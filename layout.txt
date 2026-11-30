@@ -7,86 +7,129 @@ D:.
 +---.vscode
 |       settings.json
 |       
-\---code-exam-system
-    |   .env
-    |   .gitignore
-    |   
-    +---app
-    |   +---Controllers
-    |   |       AuthController.php
-    |   |       ExamController.php
-    |   |       HomeController.php
-    |   |       
-    |   +---Models
-    |   |       ExamModel.php
-    |   |       QuestionModel.php
-    |   |       UserModel.php
-    |   |       
-    |   \---Views
-    |       |   dashboard.php
-    |       |   
-    |       +---attempts
-    |       |       .gitkeep
-    |       |       
-    |       +---auth
-    |       |       login.php
-    |       |       
-    |       +---courses
-    |       |       .gitkeep
-    |       |       
-    |       +---errors
-    |       |       404.php
-    |       |       
-    |       +---exams
-    |       |       .gitkeep
-    |       |       create.php
-    |       |       
-    |       +---includes
-    |       |       footer.php
-    |       |       header.php
-    |       |       
-    |       +---questions
-    |       |       .gitkeep
-    |       |       
-    |       +---reports
-    |       |       .gitkeep
-    |       |       
-    |       \---users
-    |               .gitkeep
-    |               
-    +---config
-    |       app.php
-    |       database.php
-    |       env.php
-    |       
-    +---core
-    |       App.php
-    |       Controller.php
-    |       Database.php
-    |       Logger.php
-    |       Router.php
-    |       Security.php
-    |       
-    +---database
-    |       .gitkeep
-    |       exam_system_db2.sql
-    |       seed_users.php
-    |       
-    +---logs
-    |       .gitkeep
-    |       app.log
-    |       
-    +---public
-    |   |   .htaccess
-    |   |   index.php
-    |   |   
-    |   \---assets
-    |       +---css
-    |       |       app.css
-    |       |       
-    |       \---js
-    |               .gitkeep
-    |               
-    \---routes
-            web.php
-            
++---code-exam-system
+|   |   .env
+|   |   .gitignore
+|   |   
+|   +---app
+|   |   +---Controllers
+|   |   |       AcademicTermController.php
+|   |   |       AttemptController.php
+|   |   |       AuthController.php
+|   |   |       ChapterController.php
+|   |   |       ConceptController.php
+|   |   |       CourseController.php
+|   |   |       CourseOfferingController.php
+|   |   |       ExamAccessCodeController.php
+|   |   |       ExamBlueprintController.php
+|   |   |       ExamController.php
+|   |   |       ExamEligibilityController.php
+|   |   |       ExamScheduleController.php
+|   |   |       ExamVersionReleaseController.php
+|   |   |       GradingController.php
+|   |   |       HomeController.php
+|   |   |       LearningContentController.php
+|   |   |       PageController.php
+|   |   |       ProgramController.php
+|   |   |       ProgramVersionCourseController.php
+|   |   |       QuestionController.php
+|   |   |       QuestionScenarioController.php
+|   |   |       ReportStatisticsController.php
+|   |   |       SectionMemberController.php
+|   |   |       
+|   |   +---Models
+|   |   |       AcademicTermModel.php
+|   |   |       AttemptModel.php
+|   |   |       AuditLogModel.php
+|   |   |       ChapterModel.php
+|   |   |       ConceptModel.php
+|   |   |       CourseModel.php
+|   |   |       CourseOfferingModel.php
+|   |   |       ExamAccessCodeModel.php
+|   |   |       ExamBlueprintModel.php
+|   |   |       ExamEligibilityModel.php
+|   |   |       ExamModel.php
+|   |   |       ExamScheduleModel.php
+|   |   |       ExamVersionReleaseModel.php
+|   |   |       GradingModel.php
+|   |   |       LearningContentModel.php
+|   |   |       ProgramModel.php
+|   |   |       ProgramVersionCourseModel.php
+|   |   |       QuestionModel.php
+|   |   |       QuestionScenarioModel.php
+|   |   |       ReportStatisticsModel.php
+|   |   |       SectionMemberModel.php
+|   |   |       UserModel.php
+|   |   |       
+|   |   \---Views
+|   |       |   dashboard.php
+|   |       |   
+|   |       +---attempts
+|   |       |       .gitkeep
+|   |       |       
+|   |       +---auth
+|   |       |       login.php
+|   |       |       
+|   |       +---courses
+|   |       |       .gitkeep
+|   |       |       
+|   |       +---errors
+|   |       |       404.php
+|   |       |       
+|   |       +---exams
+|   |       |       .gitkeep
+|   |       |       create.php
+|   |       |       
+|   |       +---includes
+|   |       |       footer.php
+|   |       |       header.php
+|   |       |       
+|   |       +---questions
+|   |       |       .gitkeep
+|   |       |       
+|   |       +---reports
+|   |       |       .gitkeep
+|   |       |       
+|   |       \---users
+|   |               .gitkeep
+|   |               
+|   +---config
+|   |       app.php
+|   |       database.php
+|   |       env.php
+|   |       
+|   +---core
+|   |       App.php
+|   |       Controller.php
+|   |       Database.php
+|   |       Logger.php
+|   |       Router.php
+|   |       Security.php
+|   |       
+|   +---database
+|   |       .gitkeep
+|   |       exam_system_db2.sql
+|   |       seed_users.php
+|   |       
+|   +---logs
+|   |       .gitkeep
+|   |       app.log
+|   |       
+|   +---public
+|   |   |   .htaccess
+|   |   |   index.php
+|   |   |   
+|   |   \---assets
+|   |       +---css
+|   |       |       app.css
+|   |       |       
+|   |       \---js
+|   |               .gitkeep
+|   |               
+|   \---routes
+|           web.php
+|           
+\---docs
+        api_contract.md
+        api_reference_frontend_exam_system.md
+        
