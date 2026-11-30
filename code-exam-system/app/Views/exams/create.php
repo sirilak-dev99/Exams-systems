@@ -1,6 +1,5 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$exams       = $exams ?? [];
 $crumbTitle  = 'จัดการชุดสอบ';
 $pageScripts = ['/js/pages/exams.js'];
 require dirname(__DIR__) . '/includes/header.php';
@@ -16,11 +15,12 @@ $modeLabels = [
     'fixed'     => ['กำหนดข้อสอบเอง', 'เลือกข้อสอบจากคลังทีละข้อ'],
     'blueprint' => ['สุ่มตามสัดส่วน', 'สุ่มจากคลังตาม Blueprint ที่กำหนด'],
 ];
-$statusLabels = [
+$statusFilters = [
+    'live'      => 'กำลังสอบ',
+    'published' => 'เผยแพร่',
     'draft'     => 'ฉบับร่าง',
-    'published' => 'เผยแพร่แล้ว',
-    'closed'    => 'ปิดรับการเข้าสอบ',
-    'archived'  => 'จัดเก็บแล้ว',
+    'closed'    => 'ปิดการสอบ',
+    'archived'  => 'เก็บถาวร',
 ];
 $showAnswerLabels = [
     'never'          => 'ไม่แสดงเฉลย',
@@ -28,63 +28,147 @@ $showAnswerLabels = [
     'after_close'    => 'หลังปิดการสอบ',
     'after_announce' => 'หลังประกาศผล',
 ];
-$openForm    = str_ends_with((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/exams/create');
-$thaiDateTime = static function (?string $value): string {
-    if (!$value) {
-        return '—';
-    }
-    $ts = strtotime($value);
-    return $ts ? date('j/n/', $ts) . ((int)date('Y', $ts) + 543) . ' ' . date('H:i', $ts) : $value;
-};
+$filters = [
+    ['exCourse', 'school',   'รายวิชา',      []],
+    ['exTerm',   'calendar', 'ภาคการศึกษา',  []],
+    ['exKind',   'list',     'ประเภทการสอบ', ['quiz' => 'Quiz เก็บคะแนน', 'midterm' => 'กลางภาค', 'final' => 'ปลายภาค', 'pre_post' => 'Pre/Post-test']],
+    ['exStatus', 'tag',      'สถานะ',        $statusFilters],
+];
+$stats = [
+    ['all',       'file',   'ชุดสอบทั้งหมด', ''],
+    ['draft',     'pencil', 'ฉบับร่าง',      ''],
+    ['published', 'check',  'เผยแพร่',       'qb-stat--ok'],
+    ['closed',    'lock',   'ปิดการสอบ',     ''],
+];
+$openForm = str_ends_with((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/exams/create');
 ?>
-<?php /* ---------- หัวข้อ ---------- */ ?>
-<div class="page-head">
-    <div class="page-title">
+<?php /* ---------- แบนเนอร์ ---------- */ ?>
+<section class="greet hub-hero" aria-label="จัดการชุดสอบ">
+    <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#CDB9F0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#D8C8F4"/></svg>
+    <span class="dash-hero__icon"><?= ui_icon('clip', 64) ?></span>
+    <div class="greet__text">
         <h1>จัดการชุดสอบ</h1>
-        <p>สร้างชุดสอบ กำหนดเวลา และเลือกกลุ่มเรียนที่เข้าสอบ</p>
+        <p>สร้าง กำหนดเวลา และติดตามการสอบในรายวิชาที่รับผิดชอบ</p>
     </div>
-    <button class="btn btn--primary" type="button" id="examNewBtn" data-open="<?= $openForm ? '1' : '0' ?>">+ สร้างชุดสอบ</button>
-</div>
+    <div class="hub-hero__actions">
+        <button class="btn btn--primary" type="button" id="examNewBtn" data-open="<?= $openForm ? '1' : '0' ?>">+ สร้างชุดสอบ</button>
+        <button class="btn btn--secondary" type="button" id="examCopyBtn"><?= ui_icon('copy', 20) ?> คัดลอกจากชุดสอบเดิม</button>
+    </div>
+</section>
+
+<?php /* ---------- ตัวกรอง ---------- */ ?>
+<section class="card qb-filters" aria-label="ตัวกรองชุดสอบ">
+    <?php foreach ($filters as [$id, $icon, $label, $options]): ?>
+        <label class="qb-filter" for="<?= $id ?>">
+            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon($icon, 22) ?></span>
+            <span class="qb-filter__text">
+                <b><?= Security::escape($label) ?></b>
+                <select id="<?= $id ?>">
+                    <option value="">ทั้งหมด</option>
+                    <?php foreach ($options as $value => $text): ?>
+                        <option value="<?= Security::escape($value) ?>"><?= Security::escape($text) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </span>
+        </label>
+    <?php endforeach; ?>
+    <label class="qb-search">
+        <?= ui_icon('search', 20) ?>
+        <span class="sr-only">ค้นหาชุดสอบ</span>
+        <input type="search" id="exSearch" placeholder="ค้นหาชื่อชุดสอบ" autocomplete="off">
+    </label>
+</section>
+
+<?php /* ---------- สรุป ---------- */ ?>
+<section class="card qb-stats" aria-label="สรุปจำนวนชุดสอบ">
+    <?php foreach ($stats as [$key, $icon, $label, $mod]): ?>
+        <div class="qb-stat <?= $mod ?>">
+            <span class="qb-stat__icon" aria-hidden="true"><?= ui_icon($icon, 24) ?></span>
+            <span><small><?= Security::escape($label) ?></small><b><span data-stat="<?= $key ?>">—</span> ชุด</b></span>
+        </div>
+    <?php endforeach; ?>
+</section>
 
 <?php /* ---------- รายการ ---------- */ ?>
 <section class="card card--flush">
-    <?php if (!$exams): ?>
-        <div class="empty"><?= ui_icon('clip', 40) ?><b>ยังไม่มีชุดสอบ</b><span>กด "สร้างชุดสอบ" เพื่อเริ่มต้น</span></div>
-    <?php else: ?>
-        <div class="table-wrap">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th scope="col">ชุดสอบ</th>
-                        <th scope="col">รายวิชา</th>
-                        <th scope="col">ประเภท</th>
-                        <th scope="col">ช่วงเวลาสอบ</th>
-                        <th scope="col" class="num">เวลา</th>
-                        <th scope="col" class="num">ข้อ / คะแนน</th>
-                        <th scope="col">สถานะ</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($exams as $e): ?>
-                        <tr>
-                            <td class="exam-title">
-                                <b><?= Security::escape((string)$e['title']) ?></b>
-                                <small class="muted block"><?= Security::escape($modeLabels[$e['mode']][0] ?? (string)$e['mode']) ?></small>
-                            </td>
-                            <td class="nowrap" data-offering="<?= (int)$e['course_offerings_id'] ?>">—</td>
-                            <td class="nowrap"><?= Security::escape($kindLabels[$e['kind']] ?? (string)$e['kind']) ?></td>
-                            <td class="nowrap"><?= Security::escape($thaiDateTime($e['open_at'])) ?><br><span class="muted">ถึง <?= Security::escape($thaiDateTime($e['close_at'])) ?></span></td>
-                            <td class="num nowrap"><?= (int)$e['duration_min'] ?> นาที</td>
-                            <td class="num nowrap"><?= (int)$e['total_questions'] ?> / <?= Security::escape(rtrim(rtrim(number_format((float)$e['total_score'], 2, '.', ''), '0'), '.')) ?></td>
-                            <td><span class="badge badge--<?= Security::escape((string)$e['status']) ?>"><?= Security::escape($statusLabels[$e['status']] ?? (string)$e['status']) ?></span></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-        <div class="table-foot">ทั้งหมด <?= count($exams) ?> ชุด</div>
-    <?php endif; ?>
+    <div class="card__head ex-head"><h2><?= ui_icon('list', 24) ?> รายการชุดสอบ</h2></div>
+    <div class="table-wrap">
+        <table class="table qb-table">
+            <thead>
+                <tr>
+                    <th scope="col">ชื่อชุดสอบ</th>
+                    <th scope="col">รายวิชา</th>
+                    <th scope="col">ประเภทการสอบ</th>
+                    <th scope="col">วันและเวลาเปิดสอบ</th>
+                    <th scope="col">ระยะเวลา</th>
+                    <th scope="col">สถานะ</th>
+                    <th scope="col" class="center">จัดการ</th>
+                </tr>
+            </thead>
+            <tbody id="exRows">
+                <tr><td colspan="7"><div class="empty"><b>กำลังโหลด…</b></div></td></tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="ex-foot">
+        <span id="exCount" aria-live="polite"></span>
+        <nav class="pager" id="exPager" aria-label="เลือกหน้า"></nav>
+    </div>
+    <div class="ex-legend">
+        <b>ปุ่มในคอลัมน์จัดการ:</b>
+        <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('eye', 16) ?></i> ดูรายละเอียด</span>
+        <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('pencil', 16) ?></i> แก้ไข (เฉพาะฉบับร่าง)</span>
+        <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('more', 16) ?></i> เผยแพร่ · ปิดการสอบ · คัดลอก · ลบ</span>
+    </div>
 </section>
+
+<?php /* ---------- เมนูเพิ่มเติม ---------- */ ?>
+<div class="ex-menu" id="exMenu" role="menu" hidden>
+    <button type="button" role="menuitem" data-act="publish"><?= ui_icon('check', 18) ?> เผยแพร่ชุดสอบ</button>
+    <button type="button" role="menuitem" data-act="close"><?= ui_icon('lock', 18) ?> ปิดการสอบ</button>
+    <button type="button" role="menuitem" data-act="copy"><?= ui_icon('copy', 18) ?> คัดลอกเป็นชุดใหม่</button>
+    <button type="button" role="menuitem" data-act="results" disabled><?= ui_icon('chart', 18) ?> ดูผลสอบ <small>เร็วๆ นี้</small></button>
+    <button type="button" role="menuitem" data-act="delete" class="is-danger"><?= ui_icon('trash', 18) ?> ลบชุดสอบ</button>
+</div>
+
+<?php /* ---------- รายละเอียดชุดสอบ ---------- */ ?>
+<div class="modal" id="exViewModal" role="dialog" aria-modal="true" aria-labelledby="exViewTitle">
+    <div class="modal__box sheet">
+        <div class="sheet__head">
+            <span class="sheet__icon" aria-hidden="true"><?= ui_icon('clip', 28) ?></span>
+            <div class="grow">
+                <h2 id="exViewTitle">ชุดสอบ</h2>
+                <p id="exViewSub"></p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="sheet__body" id="exViewBody" aria-live="polite"></div>
+        <div class="sheet__foot">
+            <span class="sheet__req"></span>
+            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
+        </div>
+    </div>
+</div>
+
+<?php /* ---------- เลือกชุดสอบต้นฉบับ ---------- */ ?>
+<div class="modal" id="exCopyModal" role="dialog" aria-modal="true" aria-labelledby="exCopyTitle">
+    <form class="modal__box modal__box--sm" id="exCopyForm" novalidate>
+        <div class="modal__head">
+            <h2 id="exCopyTitle">คัดลอกจากชุดสอบเดิม</h2>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <p class="muted">ระบบจะเติมข้อมูลจากชุดสอบที่เลือกลงในฟอร์มสร้างชุดสอบ ปรับรายวิชาและเวลาสอบได้ก่อนบันทึก</p>
+        <div class="field">
+            <label class="field__label" for="exCopySource">ชุดสอบต้นฉบับ<span class="req">*</span></label>
+            <select class="select" id="exCopySource" aria-describedby="exCopySourceError"><option value="">กำลังโหลด…</option></select>
+            <span class="field__error" id="exCopySourceError" hidden></span>
+        </div>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit">ใช้ชุดสอบนี้</button>
+        </div>
+    </form>
+</div>
 
 <?php /* ---------- ฟอร์มสร้างชุดสอบ ---------- */ ?>
 <div class="modal" id="examModal" role="dialog" aria-modal="true" aria-labelledby="examModalTitle" aria-describedby="examModalSub">
