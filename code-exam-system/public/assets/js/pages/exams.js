@@ -300,7 +300,12 @@
             tr.appendChild(st);
 
             var actions = el('td', 'qb-actions');
-            actions.appendChild(actionButton('eye', 'ดูรายละเอียด ' + e.title, { 'data-view': e.id_exams }));
+            var viewLink = el('a', 'qb-act');
+            viewLink.href = Api.url('/exams?exam=' + encodeURIComponent(e.id_exams));
+            viewLink.setAttribute('aria-label', 'ดูรายละเอียด ' + e.title);
+            viewLink.title = 'ดูรายละเอียด';
+            viewLink.appendChild(svg('eye'));
+            actions.appendChild(viewLink);
             var edit = actionButton('pencil', 'แก้ไข ' + e.title, { 'data-edit': e.id_exams });
             edit.disabled = e.status !== 'draft';
             edit.title = e.status === 'draft' ? 'แก้ไข' : 'แก้ไขได้เฉพาะฉบับร่าง';
@@ -408,6 +413,12 @@
 
         return loadExams().then(function () {
             fillFilters();
+            var editParam = new URLSearchParams(window.location.search).get('edit');
+            var target = editParam ? findExam(editParam) : null;
+            if (target && target.status === 'draft') {
+                window.history.replaceState(null, '', window.location.pathname);
+                openEdit(target, null);
+            }
         });
     });
 
@@ -482,11 +493,6 @@
     }
 
     rowsBox.addEventListener('click', function (e) {
-        var view = e.target.closest('[data-view]');
-        if (view) {
-            showExam(findExam(view.dataset.view), view);
-            return;
-        }
         var editBtn = e.target.closest('[data-edit]');
         if (editBtn && !editBtn.disabled) {
             openEdit(findExam(editBtn.dataset.edit), editBtn);
@@ -566,72 +572,6 @@
             });
         }
     });
-
-    // ---------- รายละเอียด ----------
-    var viewModal = $('exViewModal');
-
-    function showExam(exam, trigger) {
-        if (!exam) {
-            return;
-        }
-        var body = $('exViewBody');
-        var o = offerings[exam.course_offerings_id];
-        $('exViewTitle').textContent = exam.title;
-        $('exViewSub').textContent = o ? o.course_code + ' ' + o.course_name + ' · ภาค ' + o.term_no + '/' + o.academic_year : '';
-        body.textContent = '';
-        body.appendChild(el('p', 'muted', 'กำลังโหลด…'));
-        showModal(viewModal, trigger);
-
-        Api.get('/exams/' + encodeURIComponent(exam.id_exams)).then(function (res) {
-            body.textContent = '';
-            if (!res.ok) {
-                var alert = el('div', 'alert alert--danger');
-                alert.appendChild(el('b', '', res.error.message));
-                body.appendChild(alert);
-                return;
-            }
-            var x = res.data.exam;
-            var open = parseDate(x.open_at);
-            var close = parseDate(x.close_at);
-            var status = statusOf(x);
-
-            var meta = el('div', 'qb-view__meta');
-            meta.appendChild(el('span', 'qb-pill ex-kind--' + x.kind, kindLabels[x.kind] || x.kind));
-            meta.appendChild(el('span', 'badge ex-status--' + status, statusLabels[status] || status));
-            body.appendChild(meta);
-
-            var dl = el('dl', 'info-list');
-            [
-                ['รูปแบบ', modeLabels[x.mode] || x.mode],
-                ['เปิดสอบ', open ? thaiDate(open) + ' ' + hm(open) + ' น.' : '—'],
-                ['ปิดสอบ', close ? thaiDate(close) + ' ' + hm(close) + ' น.' : '—'],
-                ['เวลาทำข้อสอบ', x.duration_min + ' นาที (ผ่อนผัน ' + x.grace_period_min + ' นาที)'],
-                ['จำนวนครั้งที่สอบได้', x.max_attempts + ' ครั้ง'],
-                ['การแสดงเฉลย', showLabels[x.show_answer] || 'ไม่ระบุ'],
-                ['รหัสเข้าสอบ', Number(x.require_exam_code) ? 'ต้องใช้ (หมดอายุใน ' + x.access_code_ttl_min + ' นาที)' : 'ไม่ต้องใช้'],
-                ['กลุ่มเรียน', (res.data.sections || []).map(function (s) { return s.section_no; }).join(', ') || 'ยังไม่ได้เลือก'],
-                ['ข้อสอบ', res.data.total_questions + ' ข้อ · ' + Number(res.data.total_score) + ' คะแนน']
-            ].forEach(function (row) {
-                dl.appendChild(el('dt', '', row[0]));
-                dl.appendChild(el('dd', '', row[1]));
-            });
-            body.appendChild(dl);
-
-            var questions = res.data.questions || [];
-            if (questions.length) {
-                body.appendChild(el('h3', 'h3', 'ข้อสอบในชุด'));
-                var ol = el('ol', 'qb-view__options');
-                questions.forEach(function (q) {
-                    var li = el('li');
-                    li.appendChild(el('b', '', String(q.sort_order)));
-                    li.appendChild(el('span', '', q.text));
-                    li.appendChild(el('small', 'muted', Number(q.score) + ' คะแนน'));
-                    ol.appendChild(li);
-                });
-                body.appendChild(ol);
-            }
-        });
-    }
 
     // ---------- ผลสอบ ----------
     var resultModal   = $('exResultModal');

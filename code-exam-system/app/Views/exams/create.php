@@ -4,6 +4,10 @@ if (str_ends_with((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH)
     require __DIR__ . '/builder.php';
     return;
 }
+if (isset($_GET['exam'])) {
+    require __DIR__ . '/detail.php';
+    return;
+}
 
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'จัดการชุดสอบ';
@@ -134,25 +138,6 @@ $stats = [
     <button type="button" role="menuitem" data-act="copy"><?= ui_icon('copy', 18) ?> คัดลอกเป็นชุดใหม่</button>
     <button type="button" role="menuitem" data-act="results"><?= ui_icon('chart', 18) ?> ดูผลสอบ</button>
     <button type="button" role="menuitem" data-act="delete" class="is-danger"><?= ui_icon('trash', 18) ?> ลบชุดสอบ</button>
-</div>
-
-<?php /* ---------- รายละเอียดชุดสอบ ---------- */ ?>
-<div class="modal" id="exViewModal" role="dialog" aria-modal="true" aria-labelledby="exViewTitle">
-    <div class="modal__box sheet">
-        <div class="sheet__head">
-            <span class="sheet__icon" aria-hidden="true"><?= ui_icon('clip', 28) ?></span>
-            <div class="grow">
-                <h2 id="exViewTitle">ชุดสอบ</h2>
-                <p id="exViewSub"></p>
-            </div>
-            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
-        </div>
-        <div class="sheet__body" id="exViewBody" aria-live="polite"></div>
-        <div class="sheet__foot">
-            <span class="sheet__req"></span>
-            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
-        </div>
-    </div>
 </div>
 
 <?php /* ---------- ผลสอบ ---------- */ ?>
@@ -336,7 +321,7 @@ $stats = [
                     </div>
                 </div>
                 <div class="checks">
-                    <label class="check"><input type="checkbox" id="eShuffle"><span>สลับลำดับข้อสอบ<small>นิสิตแต่ละคนเห็นข้อสอบไม่เรียงกัน</small></span></label>
+                    <label class="check"><input type="checkbox" id="eShuffle"><span>สลับลำดับข้อสอบ<small>บันทึกการตั้งค่าไว้ แต่ตอนนี้ระบบยังไม่ได้สลับลำดับข้อให้ตอนสอบ</small></span></label>
                     <label class="check"><input type="checkbox" id="eCode"><span>ต้องใช้รหัสเข้าสอบ<small>ผู้คุมสอบออกรหัส 5 ตัวอักษรให้ก่อนเริ่มสอบ</small></span></label>
                     <div class="field field--sm" id="eTtlField" hidden>
                         <label class="field__label" for="eTtl">รหัสใช้ได้นาน (นาที)</label>

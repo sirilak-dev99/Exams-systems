@@ -1288,3 +1288,48 @@ a.qb-act { text-decoration: none; }
 .eb-done p { margin: 0; font-size: 16px; color: var(--c-text-2); }
 .eb-done .alert { max-width: 640px; text-align: left; }
 .eb-done__icon { width: 64px; height: 64px; border-radius: 999px; background: var(--c-success-bg); color: #15803D; display: inline-flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 700; }
+
+/* ==================== 34. รายละเอียดชุดสอบ — exam detail ==================== */
+.ed { display: flex; flex-direction: column; gap: 18px; }
+#edBody { display: flex; flex-direction: column; gap: 18px; }
+#edBody[hidden], .ed [hidden] { display: none !important; }
+.ed-panel { background: #FFF; border: 1px solid var(--c-line); border-radius: 14px; box-shadow: 0 2px 10px rgba(76, 29, 149, .05); padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; }
+.ed-panel h2 { margin: 0; font-size: 19px; font-weight: 700; color: var(--c-ink); }
+.ed-panel--flush { padding: 0; gap: 0; overflow: hidden; }
+.ed-panel__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 22px 16px; }
+.ed-panel__head p { margin: 4px 0 0; font-size: 15px; color: var(--c-text-2); }
+.ed-hero__top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.ed-hero__text { flex: 1 1 360px; min-width: 0; }
+.ed-hero h1 { margin: 0; font-size: 26px; font-weight: 700; color: var(--c-ink); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ed-hero h1 .badge { font-size: 14px; }
+.ed-hero p { margin: 6px 0 0; font-size: 15px; color: var(--c-text-2); }
+.ed-hero__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.ed-hero__actions .btn { min-height: 44px; }
+.ed-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; }
+.ed-stats > div { padding: 16px 18px; border-radius: 12px; background: #F6F2FD; display: flex; flex-direction: column; gap: 4px; }
+.ed-stats b { font-size: 24px; color: var(--c-ink); }
+.ed-stats span { font-size: 14px; color: var(--c-text-2); }
+.ed-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 18px; align-items: start; }
+.ed-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; margin: 0; }
+@media (max-width: 560px) { .ed-facts { grid-template-columns: 1fr; } }
+.ed-facts dt { font-size: 14px; color: var(--c-text-2); }
+.ed-facts dd { margin: 4px 0 0; font-weight: 700; color: var(--c-text); word-break: break-word; }
+.ed-rules { margin: 0; display: flex; flex-direction: column; }
+.ed-rules div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--c-line-2); }
+.ed-rules dt { color: var(--c-text-2); }
+.ed-rules dd { margin: 0; font-weight: 600; text-align: right; color: var(--c-text); }
+.ed-table th, .ed-table td { vertical-align: middle; }
+.ed-table .block { display: block; }
+.ed-grant--make_up { background: #FEF3C7; color: #78350F; }
+.ed-grant--late { background: #E0F2FE; color: #075985; }
+.ed-grant--legacy { background: #EDE5FC; color: #5B21B6; }
+.ed-revoke { border: 0; background: none; padding: 6px 4px; min-height: 40px; font: inherit; font-weight: 700; color: var(--c-danger); text-decoration: underline; cursor: pointer; }
+.ed-bloom tbody th { font-weight: 600; color: var(--c-text); }
+.ed-bloom__total, .ed-bloom__foot td, .ed-bloom__foot th { font-weight: 700; color: var(--c-ink); }
+.ed-code { border: 0; background: none; padding: 4px 0; min-height: 36px; font: inherit; font-weight: 700; color: var(--c-primary); cursor: pointer; white-space: nowrap; }
+.ed-code:hover { text-decoration: underline; }
+.ed-qtext { min-width: 280px; }
+@media print {
+    .sidebar, .topbar, .app-footer, .ed-hero__actions, .ed-panel__head .btn, .ex-foot, .qf-trail, .ed-revoke, #edGrantNew { display: none !important; }
+    .ed-panel { box-shadow: none; break-inside: avoid; }
+}
