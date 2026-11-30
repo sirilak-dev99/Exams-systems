@@ -6,144 +6,207 @@ require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- ข้อความ ----------
 $typeLabels = [
-    'multiple_choice' => ['ปรนัยหลายตัวเลือก', 'เลือกคำตอบที่ถูกจากตัวเลือก'],
-    'true_false'      => ['ถูก / ผิด', 'ตอบว่าข้อความถูกหรือผิด'],
-    'matching'        => ['จับคู่', 'จับคู่ข้อความให้ตรงกัน'],
-    'short_answer'    => ['เติมคำตอบสั้น', 'พิมพ์คำตอบสั้น ๆ'],
-    'essay'           => ['อัตนัย', 'เขียนตอบ อาจารย์ให้คะแนนเอง'],
+    'multiple_choice' => ['ปรนัย', 'ถูก 1 ข้อหรือหลายข้อ'],
+    'true_false'      => ['ถูก / ผิด', 'มี 2 ตัวเลือก'],
+    'short_answer'    => ['ตอบสั้น', 'เติมคำ ตรวจอัตโนมัติ'],
+    'essay'           => ['อัตนัย', 'อาจารย์ตรวจเอง'],
+    'matching'        => ['จับคู่', 'จับคู่ซ้าย-ขวา'],
 ];
 $bloomLevels = [
-    'remember'   => 'จำ',
-    'understand' => 'เข้าใจ',
-    'apply'      => 'นำไปใช้',
-    'analyze'    => 'วิเคราะห์',
-    'evaluate'   => 'ประเมินค่า',
-    'create'     => 'สร้างสรรค์',
+    'remember'   => ['จำ', 'ท่องจำ บอกค่าปกติ'],
+    'understand' => ['เข้าใจ', 'อธิบายเหตุผลได้'],
+    'apply'      => ['นำไปใช้', 'ใช้กับสถานการณ์ผู้ป่วย'],
+    'analyze'    => ['วิเคราะห์', 'แยกแยะ จัดลำดับความสำคัญ'],
+    'evaluate'   => ['ประเมินค่า', 'ตัดสินเลือกทางที่ดีที่สุด'],
+    'create'     => ['สร้างสรรค์', 'วางแผน ออกแบบแนวทางใหม่'],
 ];
+$authorName = (string)($authUser['display_name'] ?? '');
 ?>
-<?php /* ---------- เส้นทาง ---------- */ ?>
-<nav class="trail" aria-label="ตำแหน่งของหน้า">
-    <a class="trail__back" href="<?= Security::escape($appUrl) ?>/questions">← กลับ</a>
-    <a href="<?= Security::escape($appUrl) ?>/questions">คลังข้อสอบ</a>
-    <span aria-hidden="true">›</span>
-    <b aria-current="page">สร้างคำถามใหม่</b>
-</nav>
-
 <?php /* ---------- หัวข้อ ---------- */ ?>
-<div class="page-title">
-    <h1><?= Security::escape($pageTitle) ?></h1>
-    <p>เขียนโจทย์ ตัวเลือก และเฉลย ระบบเก็บเป็นเวอร์ชันแรกของคำถาม</p>
+<div class="qf-head">
+    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/questions">คลังข้อสอบ</a> › เพิ่มข้อสอบ</nav>
+    <h1>เพิ่มข้อสอบ · พิมพ์ทีละข้อ</h1>
+    <span class="qf-dest">ปลายทาง: คลังข้อสอบ · นิสิตยังไม่เห็น</span>
+    <a href="<?= Security::escape($appUrl) ?>/import">มีหลายข้อในไฟล์? เพิ่มจากไฟล์ Word / Excel แทน</a>
 </div>
 
-<form class="question-form" id="questionForm" novalidate>
-    <div class="alert alert--danger" id="questionFormError" role="alert" hidden><b></b></div>
+<div class="qf-layout">
+    <form class="qf-form" id="questionForm" novalidate>
+        <div class="alert alert--danger" id="questionFormError" role="alert" hidden><b></b></div>
 
-    <?php /* ---------- 1. รายวิชาและหมวด ---------- */ ?>
-    <section class="card">
-        <div class="sheet__section-head">
-            <span class="form-section__num" aria-hidden="true">1</span>
-            <h2 class="h3">รายวิชาและระดับการเรียนรู้</h2>
-        </div>
-        <div class="form-grid">
+        <?php /* ---------- 1. ชนิดข้อสอบ ---------- */ ?>
+        <fieldset class="qf-block">
+            <legend class="qf-label">1. ข้อสอบชนิดไหน?</legend>
+            <div class="qf-types">
+                <?php foreach ($typeLabels as $value => [$label, $desc]): ?>
+                    <label class="qf-type">
+                        <input type="radio" name="type" value="<?= Security::escape($value) ?>"<?= $value === 'multiple_choice' ? ' checked' : '' ?>>
+                        <span><b><?= Security::escape($label) ?></b><small><?= Security::escape($desc) ?></small></span>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+            <span class="qf-hint">ทุกข้อคิด 1 คะแนน ไม่ต้องตั้งเอง · ยกเว้นอัตนัยที่ตั้งคะแนนเต็มได้</span>
+        </fieldset>
+
+        <?php /* ---------- วางจาก Word ---------- */ ?>
+        <details class="qf-paste" id="qPasteBox">
+            <summary>มีข้อสอบใน Word อยู่แล้ว? วางทั้งข้อตรงนี้ ระบบแยกให้เอง</summary>
+            <textarea class="textarea" id="qPaste" rows="5" aria-label="วางข้อสอบทั้งข้อ" placeholder="1. [โจทย์]&#10;ก. [ตัวเลือก]&#10;*ข. [ตัวเลือกที่ถูก]&#10;ค. [ตัวเลือก]&#10;ง. [ตัวเลือก]"></textarea>
+            <div class="qf-paste__foot">
+                <span class="qf-hint">ใส่ * หน้าคำตอบที่ถูก (หลายคำตอบใส่ได้หลายข้อ) · ระบบเติมโจทย์ ตัวเลือก และเฉลยด้านล่างให้</span>
+                <button class="btn btn--secondary btn--sm" type="button" id="qPasteApply">แยกข้อสอบ</button>
+            </div>
+        </details>
+
+        <?php /* ---------- 2. รายวิชาและหัวข้อ ---------- */ ?>
+        <div class="qf-grid">
             <div class="field">
-                <label class="field__label" for="qCourse">รายวิชา<span class="req">*</span></label>
-                <select class="select" id="qCourse" required aria-describedby="qCourseError"><option value="">กำลังโหลด…</option></select>
+                <label class="qf-label" for="qCourse">2. รายวิชา</label>
+                <select class="select" id="qCourse" required aria-describedby="qCourseError qCourseHint"><option value="">กำลังโหลด…</option></select>
+                <span class="qf-hint" id="qCourseHint">จำค่าล่าสุดให้</span>
                 <span class="field__error" id="qCourseError" hidden></span>
             </div>
             <div class="field">
-                <label class="field__label" for="qChapter">บทเรียน</label>
+                <label class="qf-label" for="qChapter">หัวข้อหลัก <small>(บท)</small></label>
                 <select class="select" id="qChapter" disabled><option value="">เลือกรายวิชาก่อน</option></select>
             </div>
         </div>
-        <fieldset class="choices" id="qBloom" aria-describedby="qBloomError">
-            <legend>ระดับ Bloom<span class="req">*</span></legend>
-            <?php foreach ($bloomLevels as $code => $label): ?>
-                <label class="choice"><input type="radio" name="bloom" value="<?= Security::escape($code) ?>"><span><?= Security::escape($label) ?></span></label>
-            <?php endforeach; ?>
-        </fieldset>
-        <span class="field__error" id="qBloomError" hidden></span>
-    </section>
-
-    <?php /* ---------- 2. รูปแบบและโจทย์ ---------- */ ?>
-    <section class="card">
-        <div class="sheet__section-head">
-            <span class="form-section__num" aria-hidden="true">2</span>
-            <h2 class="h3">รูปแบบและโจทย์</h2>
+        <div class="qf-grid">
+            <div class="field">
+                <label class="qf-label" for="qMain">แนวคิดหลัก</label>
+                <select class="select" id="qMain" disabled><option value="">เลือกรายวิชาก่อน</option></select>
+            </div>
+            <div class="field">
+                <label class="qf-label" for="qSub">แนวคิดย่อย <small>(เลือกแล้วแนวคิดหลักมาเอง)</small></label>
+                <select class="select" id="qSub" disabled><option value="">เลือกรายวิชาก่อน</option></select>
+            </div>
         </div>
-        <fieldset class="picks picks--5">
-            <legend class="sr-only">รูปแบบคำถาม</legend>
-            <?php foreach ($typeLabels as $value => [$label, $desc]): ?>
-                <label class="pick">
-                    <input type="radio" name="type" value="<?= Security::escape($value) ?>"<?= $value === 'multiple_choice' ? ' checked' : '' ?>>
-                    <span class="pick__body"><b><?= Security::escape($label) ?></b><small><?= Security::escape($desc) ?></small></span>
-                </label>
-            <?php endforeach; ?>
+
+        <?php /* ---------- 3. ระดับการวัด ---------- */ ?>
+        <fieldset class="qf-block" aria-describedby="qBloomHint qBloomError">
+            <legend class="qf-label">3. ระดับการวัด</legend>
+            <div class="qf-chips" id="qBloom">
+                <?php foreach ($bloomLevels as $code => [$label, $desc]): ?>
+                    <label class="qf-chip"><input type="radio" name="bloom" value="<?= Security::escape($code) ?>" data-desc="<?= Security::escape($desc) ?>"<?= $code === 'understand' ? ' checked' : '' ?>><span><?= Security::escape($label) ?></span></label>
+                <?php endforeach; ?>
+            </div>
+            <span class="qf-hint" id="qBloomHint"></span>
+            <span class="field__error" id="qBloomError" hidden></span>
+            <div class="qf-suggest" id="qBloomSuggest" hidden>
+                <span id="qBloomSuggestText"></span>
+                <button class="btn btn--secondary btn--sm" type="button" id="qBloomSuggestUse">ใช้ระดับนี้</button>
+            </div>
         </fieldset>
+
+        <?php /* ---------- สถานการณ์ ---------- */ ?>
+        <fieldset class="qf-block">
+            <legend class="qf-label qf-label--lg">ข้อนี้ใช้โจทย์สถานการณ์ร่วมกับข้ออื่นไหม?</legend>
+            <div class="qf-chips">
+                <label class="qf-chip"><input type="radio" name="scenarioMode" value="none" checked><span>ข้อเดี่ยว</span></label>
+                <label class="qf-chip"><input type="radio" name="scenarioMode" value="new"><span>สร้างกลุ่มสถานการณ์ใหม่</span></label>
+                <label class="qf-chip"><input type="radio" name="scenarioMode" value="old"><span>ต่อในกลุ่มเดิม</span></label>
+            </div>
+            <div class="qf-scenario" id="qScenarioNew" hidden>
+                <div class="field">
+                    <label class="field__label" for="qScTitle">ชื่อสถานการณ์ <small>(นิสิตไม่เห็น · ใช้ค้นหาในคลัง)</small></label>
+                    <input class="input" id="qScTitle" maxlength="200" autocomplete="off" placeholder="เช่น ผู้ป่วยชาย 68 ปี หอบเหนื่อย" aria-describedby="qScTitleError">
+                    <span class="field__error" id="qScTitleError" hidden></span>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="qScContent">โจทย์สถานการณ์ <small>(นิสิตเห็นเหนือทุกข้อในกลุ่ม)</small></label>
+                    <textarea class="textarea" id="qScContent" rows="4" aria-describedby="qScContentError"></textarea>
+                    <span class="field__error" id="qScContentError" hidden></span>
+                </div>
+                <span class="qf-note">กลุ่มหนึ่งมีข้อย่อย 2–5 ข้อ · ข้อนี้จะเป็นข้อที่ 1 ของกลุ่ม</span>
+            </div>
+            <div class="qf-scenario" id="qScenarioOld" hidden>
+                <div class="field">
+                    <label class="field__label" for="qScPick">กลุ่มสถานการณ์</label>
+                    <select class="select" id="qScPick" aria-describedby="qScPickError"><option value="">เลือกรายวิชาก่อน</option></select>
+                    <span class="field__error" id="qScPickError" hidden></span>
+                </div>
+                <span class="qf-note" id="qScPickNote"></span>
+            </div>
+        </fieldset>
+
+        <?php /* ---------- 4. โจทย์ ---------- */ ?>
         <div class="field">
-            <label class="field__label" for="qText">โจทย์<span class="req">*</span></label>
-            <textarea class="textarea textarea--lg" id="qText" required placeholder="พิมพ์คำถาม" aria-describedby="qTextError"></textarea>
+            <label class="qf-label" for="qText">4. โจทย์</label>
+            <textarea class="textarea" id="qText" rows="4" required placeholder="พิมพ์โจทย์ เช่น ผู้ป่วยหลังผ่าตัด 6 ชั่วโมง ชีพจร 120 ครั้ง/นาที พยาบาลควรทำสิ่งใดก่อน" aria-describedby="qTextError"></textarea>
             <span class="field__error" id="qTextError" hidden></span>
         </div>
-    </section>
 
-    <?php /* ---------- 3. ตัวเลือกและเฉลย ---------- */ ?>
-    <section class="card" id="qOptionsCard">
-        <div class="sheet__section-head">
-            <span class="form-section__num" aria-hidden="true">3</span>
-            <h2 class="h3">ตัวเลือกและเฉลย</h2>
-            <p class="muted small grow" id="qOptionsHint">ทำเครื่องหมายที่คำตอบที่ถูก</p>
-        </div>
-        <div class="alert alert--danger" id="qOptionsError" role="alert" hidden><b></b></div>
-        <ol class="option-list" id="qOptions"></ol>
-        <div class="btn-row">
-            <button class="btn btn--secondary btn--sm" type="button" id="qOptionAdd">+ เพิ่มตัวเลือก</button>
-            <div class="field field--inline" id="qScoringField">
-                <label class="field__label" for="qScoring">การให้คะแนน</label>
+        <?php /* ---------- 5. ตัวเลือก ---------- */ ?>
+        <div class="qf-block" id="qOptionsCard">
+            <span class="qf-label">5. ตัวเลือก</span>
+            <span class="qf-hint" id="qOptionsHint"></span>
+            <div class="alert alert--danger" id="qOptionsError" role="alert" hidden><b></b></div>
+            <ol class="qf-options" id="qOptions"></ol>
+            <button class="qf-add" type="button" id="qOptionAdd">+ เพิ่มตัวเลือก</button>
+            <div class="field" id="qScoringField">
+                <label class="field__label" for="qScoring">ให้คะแนนอย่างไร</label>
                 <select class="select" id="qScoring">
-                    <option value="all_or_nothing">ได้คะแนนเมื่อตอบถูกครบทุกข้อ</option>
-                    <option value="partial_credit">ให้คะแนนตามสัดส่วนที่ตอบถูก</option>
+                    <option value="all_or_nothing">ต้องเลือกถูกครบทุกข้อ ถึงได้ 1 คะแนน</option>
+                    <option value="partial_credit">ได้คะแนนตามสัดส่วนที่เลือกถูก (เต็ม 1 คะแนน)</option>
                 </select>
             </div>
         </div>
-    </section>
 
-    <section class="card" id="qManualCard" hidden>
-        <div class="sheet__section-head">
-            <span class="form-section__num" aria-hidden="true">3</span>
-            <h2 class="h3">การให้คะแนน</h2>
+        <div class="qf-block" id="qManualCard" hidden>
+            <span class="qf-label">5. การให้คะแนน</span>
+            <div class="qf-score">
+                <div class="field">
+                    <label class="field__label" for="qMaxScore">คะแนนเต็มของข้อนี้</label>
+                    <input class="input qf-score__input" id="qMaxScore" type="number" min="0" step="0.5" value="5" aria-describedby="qMaxScoreError">
+                    <span class="field__error" id="qMaxScoreError" hidden></span>
+                </div>
+                <span class="qf-hint">นิสิตพิมพ์คำตอบเอง อาจารย์ให้คะแนนตามเกณฑ์ในหน้า "ตรวจข้อเขียน" หลังปิดสอบ</span>
+            </div>
+            <span class="qf-hint">เกณฑ์ให้คะแนน (rubric) ตั้งในหน้าตรวจข้อเขียน · ใส่แนวคำตอบไว้ในคำอธิบายเฉลยได้</span>
         </div>
-        <div class="field field--sm">
-            <label class="field__label" for="qMaxScore">คะแนนเต็ม</label>
-            <input class="input" id="qMaxScore" type="number" min="0" step="0.5" placeholder="เช่น 5" aria-describedby="qMaxScoreError">
-            <span class="field__error" id="qMaxScoreError" hidden></span>
-        </div>
-    </section>
 
-    <?php /* ---------- 4. คำอธิบายและการเผยแพร่ ---------- */ ?>
-    <section class="card">
-        <div class="sheet__section-head">
-            <span class="form-section__num" aria-hidden="true">4</span>
-            <h2 class="h3">คำอธิบายและการเผยแพร่</h2>
-        </div>
+        <?php /* ---------- 6. คำอธิบายเฉลย ---------- */ ?>
         <div class="field">
-            <label class="field__label" for="qExplain">คำอธิบายเฉลย</label>
-            <textarea class="textarea" id="qExplain" placeholder="อธิบายเหตุผลของคำตอบที่ถูก"></textarea>
+            <label class="qf-label" for="qExplain">6. คำอธิบายเฉลย <small>(ไม่บังคับ)</small></label>
+            <textarea class="textarea" id="qExplain" rows="2" placeholder="ทำไมข้อนี้ถึงถูก"></textarea>
         </div>
-        <div class="checks">
-            <label class="check" id="qShuffleField"><input type="checkbox" id="qShuffle" checked><span>สลับลำดับตัวเลือก<small>นิสิตแต่ละคนเห็นตัวเลือกไม่เรียงกัน</small></span></label>
-            <label class="check"><input type="checkbox" id="qVisible" checked><span>ให้นิสิตเห็นเฉลยและคำอธิบาย<small>เมื่อชุดสอบเปิดให้ดูเฉลย</small></span></label>
-        </div>
-        <fieldset class="choices">
-            <legend>สถานะ</legend>
-            <label class="choice"><input type="radio" name="status" value="draft" checked><span>ฉบับร่าง</span></label>
-            <label class="choice"><input type="radio" name="status" value="published"><span>พร้อมใช้ในชุดสอบ</span></label>
-        </fieldset>
-    </section>
 
-    <?php /* ---------- ปุ่ม ---------- */ ?>
-    <div class="form-actions">
-        <a class="btn btn--ghost" href="<?= Security::escape($appUrl) ?>/questions">ยกเลิก</a>
-        <button class="btn btn--primary" type="submit">บันทึกคำถาม</button>
-    </div>
-</form>
+        <?php /* ---------- ตัวเลือกเพิ่มเติม ---------- */ ?>
+        <div class="qf-checks">
+            <label class="qf-check" id="qShuffleField"><input type="checkbox" id="qShuffle" checked>สลับลำดับตัวเลือกให้นิสิตแต่ละคน</label>
+            <label class="qf-check"><input type="checkbox" id="qVisible" checked>ให้นิสิตเห็นข้อนี้และคำอธิบายเฉลยได้ (ตามการแสดงเฉลยที่ตั้งในชุดสอบ)</label>
+        </div>
+
+        <?php /* ---------- ปุ่ม ---------- */ ?>
+        <div class="qf-actions">
+            <button class="btn btn--ghost" type="submit" data-status="draft" data-after="list">บันทึกเป็นร่าง</button>
+            <button class="btn btn--secondary" type="submit" data-status="draft" data-after="next">บันทึก แล้วเพิ่มข้อต่อ</button>
+            <button class="btn btn--primary" type="submit" data-status="published" data-after="list">บันทึกและเผยแพร่</button>
+        </div>
+        <p class="qf-actions__note">"บันทึกเป็นร่าง" = ยังไม่สุ่มลงชุดสอบ · "บันทึกและเผยแพร่" = พร้อมใช้ทันที</p>
+    </form>
+
+    <aside class="qf-side">
+        <?php /* ---------- ตัวอย่าง ---------- */ ?>
+        <section class="qf-panel" aria-labelledby="qPreviewTitle">
+            <h2 id="qPreviewTitle">นิสิตจะเห็นแบบนี้</h2>
+            <p class="qf-preview__scenario" id="qPreviewScenario" hidden></p>
+            <p class="qf-preview__stem" id="qPreviewStem">[โจทย์]</p>
+            <span class="qf-hint" id="qPreviewHint"></span>
+            <div class="qf-preview__options" id="qPreviewOptions"></div>
+        </section>
+
+        <?php /* ---------- ข้อมูลข้อสอบ ---------- */ ?>
+        <section class="qf-panel qf-info" aria-labelledby="qInfoTitle">
+            <h2 id="qInfoTitle">ข้อมูลข้อสอบ</h2>
+            <div><span>ผู้ออกข้อสอบ</span><span><?= Security::escape($authorName !== '' ? $authorName : '—') ?> (อัตโนมัติ)</span></div>
+            <div><span>สถานะ</span><span>ตามปุ่มที่กดบันทึก</span></div>
+            <div><span>ฉบับที่</span><span>1</span></div>
+            <div><span>ความยาก · อำนาจจำแนก</span><span>คำนวณเองหลังใช้สอบ</span></div>
+            <p>แก้ข้อที่เคยใช้สอบแล้ว ระบบเก็บเป็นฉบับใหม่ ชุดสอบเดิมยังใช้ฉบับเดิม คะแนนและสถิติเดิมไม่เปลี่ยน</p>
+        </section>
+    </aside>
+</div>
+
+<div class="qf-toast" id="qToast" role="status" aria-live="polite" hidden></div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

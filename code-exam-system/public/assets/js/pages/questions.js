@@ -141,6 +141,7 @@
         rowsBox.textContent = '';
         list.forEach(function (q) {
             var tr = el('tr');
+            tr.dataset.id = q.id_questions;
 
             var check = el('td', 'qb-table__check');
             var box = el('input');
@@ -250,18 +251,88 @@
                 (res.ok ? res.data.chapters || [] : []).forEach(function (c) { chapters[c.id_chapters] = c; });
             });
             fillCourseFilter();
+            restoreFilters();
             renderStats();
             render();
+            showNewQuestion();
         });
     });
+
+    // ---------- จำตัวกรอง ----------
+    var FILTER_KEY = 'qbFilters';
+
+    function saveFilters() {
+        var state = { search: search.value };
+        Object.keys(filters).forEach(function (k) { state[k] = filters[k].value; });
+        try {
+            sessionStorage.setItem(FILTER_KEY, JSON.stringify(state));
+        } catch (e) {
+            return;
+        }
+    }
+
+    function setIfOption(sel, value) {
+        if (value && sel.querySelector('option[value="' + String(value).replace(/"/g, '') + '"]')) {
+            sel.value = value;
+        }
+    }
+
+    function restoreFilters() {
+        var state = null;
+        try {
+            state = JSON.parse(sessionStorage.getItem(FILTER_KEY) || 'null');
+        } catch (e) {
+            state = null;
+        }
+        if (!state) {
+            return;
+        }
+        setIfOption(filters.course, state.course);
+        fillChapterFilter();
+        ['chapter', 'type', 'bloom', 'status'].forEach(function (k) { setIfOption(filters[k], state[k]); });
+        search.value = state.search || '';
+    }
+
+    // ---------- ข้อที่เพิ่งเพิ่ม ----------
+    function showNewQuestion() {
+        var params = new URLSearchParams(window.location.search);
+        var id = params.get('new');
+        if (!id) {
+            return;
+        }
+        params.delete('new');
+        var rest = params.toString();
+        window.history.replaceState(null, '', window.location.pathname + (rest ? '?' + rest : ''));
+
+        var row = rowsBox.querySelector('tr[data-id="' + id.replace(/\D/g, '') + '"]');
+        var box = el('div', 'alert alert--success qb-new-alert');
+        box.setAttribute('role', 'status');
+        box.appendChild(el('b', '', row
+            ? 'บันทึกข้อ ' + code(id) + ' แล้ว'
+            : 'บันทึกข้อ ' + code(id) + ' แล้ว แต่ถูกซ่อนตามตัวกรองที่เลือกอยู่'));
+        rowsBox.closest('section').insertAdjacentElement('beforebegin', box);
+        if (row) {
+            row.classList.add('is-new');
+            row.scrollIntoView({ block: 'center' });
+        }
+    }
 
     // ---------- เหตุการณ์ ----------
     filters.course.addEventListener('change', function () {
         fillChapterFilter();
+        saveFilters();
         render();
     });
-    ['chapter', 'type', 'bloom', 'status'].forEach(function (k) { filters[k].addEventListener('change', render); });
-    search.addEventListener('input', render);
+    ['chapter', 'type', 'bloom', 'status'].forEach(function (k) {
+        filters[k].addEventListener('change', function () {
+            saveFilters();
+            render();
+        });
+    });
+    search.addEventListener('input', function () {
+        saveFilters();
+        render();
+    });
 
     $('qbAll').addEventListener('change', function () {
         var on = this.checked;
