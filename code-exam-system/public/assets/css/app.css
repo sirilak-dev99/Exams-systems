@@ -1520,3 +1520,6 @@ a.qb-act { text-decoration: none; }
 .iq-save { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 22px; border-top: 1px solid var(--c-line-2); }
 .iq-save .grow { flex: 1 1 260px; }
 .iq-skipped { color: #B45309; }
+.iq-example [role="tabpanel"] { display: flex; flex-direction: column; gap: 12px; }
+.qb-reset { flex: none; min-height: 52px; }
+.qb-reset[hidden] { display: none; }

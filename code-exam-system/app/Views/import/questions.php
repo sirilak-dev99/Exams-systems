@@ -65,6 +65,7 @@ $bloomLevels = ['remember' => 'จำ', 'understand' => 'เข้าใจ', 'a
                     <li>ข้อที่ไม่มีตัวเลือกและไม่มีเฉลย = เขียนตอบ (ใส่ [คะแนน 5] เพื่อกำหนดคะแนนเต็ม) · ข้ออื่นคิด 1 คะแนน</li>
                     <li>ยังไม่รองรับชนิดเรียงลำดับ</li>
                 </ul>
+                <a class="btn btn--secondary btn--block" href="<?= Security::escape($appUrl) ?>/assets/templates/question-import-template.docx" download="แบบฟอร์มนำเข้าข้อสอบ.docx"><?= ui_icon('file', 18) ?> ดาวน์โหลดไฟล์ตัวอย่าง (Word)</a>
             </div>
             <div id="iqExExcel" role="tabpanel" aria-labelledby="iqTabExcel" hidden>
                 <div class="table-wrap"><table class="table iq-xl"><thead><tr><th>ชนิด</th><th>หัวข้อ</th><th>ระดับ</th><th>โจทย์</th><th>ก</th><th>ข</th><th>ค</th><th>ง</th><th>เฉลย</th></tr></thead>
@@ -75,8 +76,8 @@ $bloomLevels = ['remember' => 'จำ', 'understand' => 'เข้าใจ', 'a
                     <li><b>ชนิด</b>: เลือกตอบ / หลายคำตอบ / ถูกผิด / ตอบสั้น / จับคู่ / เขียนตอบ (เว้นว่าง = เลือกตอบ)</li>
                     <li>เพิ่มคอลัมน์ <b>คำอธิบาย</b> และ <b>คะแนน</b> (ข้อเขียนตอบ) ได้</li>
                 </ul>
+                <button class="btn btn--secondary btn--block" type="button" id="iqTemplate"><?= ui_icon('file', 18) ?> ดาวน์โหลดไฟล์ตัวอย่าง (Excel/CSV)</button>
             </div>
-            <button class="btn btn--secondary btn--block" type="button" id="iqTemplate">ดาวน์โหลดไฟล์ตัวอย่าง (Excel/CSV)</button>
         </aside>
     </div>
 

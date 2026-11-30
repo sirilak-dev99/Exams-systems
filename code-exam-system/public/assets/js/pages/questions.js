@@ -15,7 +15,7 @@
         pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
         more: '<circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/>'
     };
-    var PAGE_SIZE = 20;
+    var PAGE_SIZE = 10;
 
     // ---------- ตัวช่วย ----------
     function $(id) {
@@ -168,7 +168,12 @@
         return b;
     }
 
+    function filtersActive() {
+        return search.value.trim() !== '' || Object.keys(filters).some(function (k) { return filters[k].value !== ''; });
+    }
+
     function render() {
+        $('qbReset').hidden = !filtersActive();
         var list = questions.filter(matches);
         var pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
         page = Math.min(page, pages);
@@ -176,7 +181,7 @@
         renderBulk();
         if (!list.length) {
             emptyRow(questions.length ? 'ไม่พบข้อสอบตามตัวกรอง' : 'ยังไม่มีข้อสอบในคลัง');
-            $('qbFoot').textContent = '';
+            $('qbFoot').textContent = questions.length ? 'กรองจากทั้งหมด ' + questions.length.toLocaleString('th-TH') + ' ข้อ' : '';
             $('qbAll').checked = false;
             return;
         }
@@ -255,7 +260,9 @@
             rowsBox.appendChild(tr);
         });
         $('qbAll').checked = shown.every(function (q) { return selected[q.id_questions]; });
-        $('qbFoot').textContent = 'แสดง ' + shown.length.toLocaleString('th-TH') + ' จาก ' + list.length.toLocaleString('th-TH') + ' ข้อ';
+        var first = (page - 1) * PAGE_SIZE + 1;
+        $('qbFoot').textContent = 'แสดง ' + first + ' – ' + (first + shown.length - 1) + ' จาก ' + list.length.toLocaleString('th-TH') + ' ข้อ'
+            + (list.length !== questions.length ? ' · กรองจากทั้งหมด ' + questions.length.toLocaleString('th-TH') + ' ข้อ' : '');
     }
 
     function renderPager(pages) {
@@ -387,7 +394,6 @@
             search.value = '';
             setIfOption(filters.course, courseParam);
             fillChapterFilter();
-            saveFilters();
             return;
         }
         var state = null;
@@ -458,6 +464,17 @@
         page = 1;
         saveFilters();
         render();
+    });
+
+    $('qbReset').addEventListener('click', function () {
+        Object.keys(filters).forEach(function (k) { filters[k].value = ''; });
+        search.value = '';
+        fillChapterFilter();
+        page = 1;
+        saveFilters();
+        renderStats();
+        render();
+        search.focus();
     });
 
     // ---------- เลือกหลายข้อ ----------

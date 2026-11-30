@@ -76,6 +76,7 @@ $stats = [
         <span class="sr-only">ค้นหาข้อสอบ</span>
         <input type="search" id="qbSearch" placeholder="ค้นหาด้วยข้อความหรือรหัส" autocomplete="off">
     </label>
+    <button class="btn btn--secondary qb-reset" type="button" id="qbReset" hidden><?= ui_icon('refresh', 18) ?> ล้างตัวกรอง</button>
 </section>
 
 <?php /* ---------- สรุป ---------- */ ?>
