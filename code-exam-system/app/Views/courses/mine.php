@@ -92,21 +92,4 @@ $filters = [
     <a role="menuitem" data-go="create" href="#"><?= ui_icon('file-plus', 18) ?> สร้างชุดสอบให้วิชานี้</a>
 </div>
 
-<?php /* ---------- รายชื่อนิสิต ---------- */ ?>
-<div class="modal" id="cmStudents" role="dialog" aria-modal="true" aria-labelledby="cmStudentsTitle">
-    <div class="modal__box modal__box--lg">
-        <div class="modal__head">
-            <div class="grow">
-                <h2 id="cmStudentsTitle">รายชื่อนิสิต</h2>
-                <p class="muted" id="cmStudentsSub"></p>
-            </div>
-            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
-        </div>
-        <div id="cmStudentsBody" aria-live="polite"></div>
-        <div class="modal__foot">
-            <a class="btn btn--secondary" id="cmStudentsMore" href="#">ดูกลุ่มเรียนและผู้สอน</a>
-            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
-        </div>
-    </div>
-</div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

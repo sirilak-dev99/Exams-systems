@@ -212,7 +212,7 @@
         $('cvStatTopicsLabel').textContent = 'แนวคิดหลัก · ' + subs + ' แนวคิดย่อย';
         $('cvStatBank').textContent = Api.can('question.manage') ? data.questions.length : '—';
 
-        var manageUrl = Api.url('/course-offerings?offering=' + encodeURIComponent(o.id_course_offerings));
+        var manageUrl = Api.url('/courses?edit=' + encodeURIComponent(o.id_course_offerings) + '#ceGroups');
         document.querySelectorAll('[data-manage]').forEach(function (a) {
             a.href = a.dataset.manage === 'edit' ? Api.url('/courses?edit=' + encodeURIComponent(o.id_course_offerings)) : manageUrl;
             a.hidden = !Api.can('course.manage');
@@ -295,9 +295,10 @@
             cell(tr, String(enrolled(s).length), 'center');
             cell(tr, String(s.members.length - enrolled(s).length), 'center');
             var td = el('td', 'center');
-            var a = el('a', 'btn btn--secondary btn--sm', 'ดูกลุ่ม');
-            a.href = manageUrl;
-            a.setAttribute('aria-label', 'ดูกลุ่ม ' + s.section_no);
+            var a = el('button', 'btn btn--secondary btn--sm', 'ดูกลุ่ม');
+            a.type = 'button';
+            a.dataset.section = s.id_sections;
+            a.setAttribute('aria-label', 'ดูนิสิตกลุ่ม ' + s.section_no);
             td.appendChild(a);
             tr.appendChild(td);
             body.appendChild(tr);
@@ -340,6 +341,18 @@
         }
         $('cvStuCount').textContent = 'แสดง ' + list.length + ' จาก ' + all.length + ' คน';
     }
+
+    $('cvSections').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-section]');
+        if (!b) {
+            return;
+        }
+        $('cvStuSection').value = b.dataset.section;
+        $('cvStuStatus').value = '';
+        $('cvStuSearch').value = '';
+        renderStudents();
+        selectTab('students', true);
+    });
 
     ['cvStuSearch', 'cvStuSection', 'cvStuStatus'].forEach(function (id) {
         $(id).addEventListener(id === 'cvStuSearch' ? 'input' : 'change', renderStudents);
@@ -453,8 +466,8 @@
                 var tr = el('tr');
                 var c = el('td');
                 var a = el('a', 'ed-code', code(q.id_questions));
-                a.href = Api.url('/questions/create?edit=' + encodeURIComponent(q.id_questions));
-                a.setAttribute('aria-label', 'แก้ไข ' + code(q.id_questions));
+                a.href = Api.url('/questions?view=' + encodeURIComponent(q.id_questions));
+                a.setAttribute('aria-label', 'ดูข้อสอบ ' + code(q.id_questions));
                 c.appendChild(a);
                 tr.appendChild(c);
                 cell(tr, q.text, 'ed-qtext');
@@ -467,7 +480,7 @@
                 body.appendChild(tr);
             });
         }
-        $('cvBankCount').textContent = 'แสดง ' + list.length + ' จาก ' + data.questions.length + ' ข้อ · กดรหัสเพื่อแก้ไข';
+        $('cvBankCount').textContent = 'แสดง ' + list.length + ' จาก ' + data.questions.length + ' ข้อ · กดรหัสเพื่อดูข้อสอบ';
     }
 
     if ($('cvBankChapter')) {
@@ -477,6 +490,9 @@
     function renderExams() {
         var o = data.offering;
         $('cvExamSub').textContent = 'ภาค ' + o.term_no + '/' + o.academic_year + ' · ' + data.exams.length + ' ชุดสอบ';
+        if ($('cvBankNew')) {
+            $('cvBankNew').href = Api.url('/questions/create?course=' + encodeURIComponent(o.courses_id));
+        }
         $('cvExamNew').href = Api.url('/exams/create?offering=' + encodeURIComponent(o.id_course_offerings));
         $('cvExamNew').hidden = o.status !== 'open';
         var body = $('cvExams');
@@ -503,8 +519,9 @@
             cell(tr, sm ? sm.submitted_count + '/' + sm.eligible_count : '—', 'center');
             cell(tr, sm && sm.mean_score !== null ? Number(sm.mean_score).toFixed(1) : '—', 'center');
             var act = el('td', 'center');
-            var a = el('a', 'btn btn--secondary btn--sm', e.status === 'draft' ? 'จัดชุดสอบต่อ' : 'ดูรายละเอียด');
-            a.href = Api.url('/exams?exam=' + encodeURIComponent(e.id_exams));
+            var hasResults = e.status === 'closed' || e.status === 'archived' || (sm && Number(sm.submitted_count) > 0);
+            var a = el('a', 'btn btn--secondary btn--sm', hasResults ? 'ดูผลสอบ' : 'ดูรายละเอียด');
+            a.href = Api.url(hasResults ? '/exams?report=' + encodeURIComponent(e.id_exams) : '/exams?exam=' + encodeURIComponent(e.id_exams));
             a.setAttribute('aria-label', a.textContent + ' ' + e.title);
             act.appendChild(a);
             tr.appendChild(act);

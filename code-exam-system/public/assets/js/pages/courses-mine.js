@@ -244,7 +244,7 @@
             var actions = el('td', 'qb-actions');
             var detailUrl = Api.url('/courses?offering=' + encodeURIComponent(o.id_course_offerings));
             actions.appendChild(actionLink('eye', 'ดูรายละเอียด ' + label, detailUrl));
-            actions.appendChild(actionButton('users', 'รายชื่อนิสิต ' + label, { 'data-students': o.id_course_offerings }));
+            actions.appendChild(actionLink('users', 'รายชื่อนิสิต ' + label, Api.url('/courses?offering=' + encodeURIComponent(o.id_course_offerings) + '#students')));
             if (canEdit) {
                 actions.appendChild(actionLink('gear', 'แก้ไขรายวิชา ' + label, Api.url('/courses?edit=' + encodeURIComponent(o.id_course_offerings))));
             } else {
@@ -369,81 +369,13 @@
         items[e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length].focus();
     });
 
-    // ---------- รายชื่อนิสิต ----------
-    var modal = $('cmStudents');
-    var lastTrigger = null;
-
-    function showStudents(r, trigger) {
-        var o = r.offering;
-        lastTrigger = trigger;
-        $('cmStudentsTitle').textContent = 'รายชื่อนิสิต · ' + o.course_code + ' ' + o.course_name;
-        $('cmStudentsSub').textContent = 'ภาค ' + o.term_no + '/' + o.academic_year + ' · ' + r.students + ' คน';
-        $('cmStudentsMore').href = Api.url('/course-offerings?offering=' + encodeURIComponent(o.id_course_offerings));
-        var body = $('cmStudentsBody');
-        body.textContent = '';
-        r.sections.forEach(function (s) {
-            body.appendChild(el('h3', 'h3 cm-sec', 'กลุ่ม ' + s.section_no + ' · ' + s.members.length + ' คน'));
-            if (!s.members.length) {
-                body.appendChild(el('p', 'muted', 'ยังไม่มีนิสิตในกลุ่มนี้'));
-                return;
-            }
-            var wrap = el('div', 'table-wrap');
-            var table = el('table', 'table');
-            var head = el('tr');
-            ['รหัสนิสิต', 'ชื่อ-นามสกุล', 'อีเมล'].forEach(function (h) {
-                var th = el('th', '', h);
-                th.scope = 'col';
-                head.appendChild(th);
-            });
-            table.appendChild(el('thead')).appendChild(head);
-            var tb = el('tbody');
-            s.members.forEach(function (m) {
-                var tr = el('tr');
-                tr.appendChild(el('td', 'code nowrap', m.student_code || '—'));
-                tr.appendChild(el('td', '', m.display_name));
-                tr.appendChild(el('td', 'muted', m.email || ''));
-                tb.appendChild(tr);
-            });
-            table.appendChild(tb);
-            wrap.appendChild(table);
-            body.appendChild(wrap);
-        });
-        modal.classList.add('is-open');
-        document.body.classList.add('modal-open');
-        modal.querySelector('.modal__close').focus();
-    }
-
-    function hideModal() {
-        modal.classList.remove('is-open');
-        document.body.classList.remove('modal-open');
-        if (lastTrigger && document.contains(lastTrigger)) {
-            lastTrigger.focus();
-        }
-    }
-
-    modal.addEventListener('click', function (e) {
-        if (e.target === modal || e.target.closest('[data-modal-close]')) {
-            hideModal();
-        }
-    });
-
     document.addEventListener('keydown', function (e) {
-        if (e.key !== 'Escape') {
-            return;
-        }
-        if (!menu.hidden) {
+        if (e.key === 'Escape' && !menu.hidden) {
             closeMenu(true);
-        } else if (modal.classList.contains('is-open')) {
-            hideModal();
         }
     });
 
     $('cmRows').addEventListener('click', function (e) {
-        var stu = e.target.closest('[data-students]');
-        if (stu) {
-            showStudents(findRow(stu.dataset.students), stu);
-            return;
-        }
         var more = e.target.closest('[data-more]');
         if (more) {
             var same = !menu.hidden && menuTrigger === more;

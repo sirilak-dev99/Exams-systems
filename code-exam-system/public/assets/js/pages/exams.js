@@ -529,7 +529,7 @@
             return;
         }
         if (act === 'results') {
-            showResults(exam, trigger);
+            window.location.href = Api.url('/exams?report=' + encodeURIComponent(exam.id_exams));
             return;
         }
         if (act === 'publish') {
@@ -577,125 +577,6 @@
             });
         }
     });
-
-    // ---------- ผลสอบ ----------
-    var resultModal   = $('exResultModal');
-    var resultSection = $('exResultSection');
-    var resultStatus  = $('exResultStatus');
-    var resultRows    = $('exResultRows');
-    var participationLabels = { submitted: 'ส่งแล้ว', in_progress: 'กำลังทำ', not_taken: 'ยังไม่สอบ' };
-    var participationClass  = { submitted: 'published', in_progress: 'live', not_taken: 'archived' };
-    var result = null;
-
-    function num(value) {
-        return value === null || value === undefined || value === '' ? '—' : String(Number(value));
-    }
-
-    function resultMessage(text, kind) {
-        resultRows.textContent = '';
-        var tr = el('tr');
-        var td = el('td');
-        td.colSpan = 6;
-        var box = el('div', kind === 'error' ? 'alert alert--danger' : 'empty empty--sm');
-        box.appendChild(el('b', '', text));
-        td.appendChild(box);
-        tr.appendChild(td);
-        resultRows.appendChild(tr);
-    }
-
-    function exportUrl(format) {
-        var q = 'format=' + format + (resultSection.value ? '&sections_id=' + encodeURIComponent(resultSection.value) : '');
-        return Api.url('/reports/exams/' + encodeURIComponent(result.exam.id_exams) + '/export?' + q);
-    }
-
-    function renderResults() {
-        if (!result) {
-            return;
-        }
-        $('exExportCsv').href = exportUrl('csv');
-        $('exExportXls').href = exportUrl('excel');
-
-        var list = (result.students || []).filter(function (s) {
-            return (!resultSection.value || String(s.sections_id) === resultSection.value)
-                && (!resultStatus.value || s.participation_status === resultStatus.value);
-        });
-        $('exResultCount').textContent = 'แสดง ' + list.length + ' จาก ' + (result.students || []).length + ' คน';
-        if (!list.length) {
-            resultMessage(result.students && result.students.length ? 'ไม่พบนิสิตตามตัวกรอง' : 'ยังไม่มีนิสิตที่มีสิทธิ์สอบชุดนี้');
-            return;
-        }
-        resultRows.textContent = '';
-        list.forEach(function (s) {
-            var tr = el('tr');
-            tr.appendChild(el('td', 'code nowrap', s.student_code || '—'));
-            tr.appendChild(el('td', '', s.display_name));
-            tr.appendChild(el('td', 'nowrap', s.section_no || '—'));
-            var st = el('td');
-            st.appendChild(el('span', 'badge ex-status--' + (participationClass[s.participation_status] || 'archived'), participationLabels[s.participation_status] || s.participation_status));
-            tr.appendChild(st);
-            tr.appendChild(el('td', 'num nowrap', num(s.score) + ' / ' + num(s.max_score)));
-            tr.appendChild(el('td', 'num nowrap', s.percent === null || s.percent === undefined ? '—' : Number(s.percent).toFixed(1) + '%'));
-            resultRows.appendChild(tr);
-        });
-    }
-
-    function renderResultStats(summary) {
-        var box = $('exResultStats');
-        box.textContent = '';
-        [
-            ['ผู้มีสิทธิ์สอบ', summary.eligible_count, 'คน'],
-            ['ส่งแล้ว', summary.submitted_count, 'คน'],
-            ['กำลังทำ', summary.in_progress_count, 'คน'],
-            ['ยังไม่สอบ', summary.not_taken_count, 'คน'],
-            ['คะแนนเฉลี่ย', summary.mean_score === null ? null : Number(summary.mean_score).toFixed(2), ''],
-            ['สูงสุด / ต่ำสุด', summary.max_score_val === null ? null : num(summary.max_score_val) + ' / ' + num(summary.min_score_val), '']
-        ].forEach(function (s) {
-            var item = el('div', 'ex-result__stat');
-            item.appendChild(el('small', '', s[0]));
-            var has = s[1] !== null && s[1] !== undefined;
-            item.appendChild(el('b', '', has ? s[1] + (s[2] ? ' ' + s[2] : '') : '—'));
-            box.appendChild(item);
-        });
-    }
-
-    function showResults(exam, trigger) {
-        var o = offerings[exam.course_offerings_id];
-        result = null;
-        $('exResultTitle').textContent = 'ผลสอบ · ' + exam.title;
-        $('exResultSub').textContent = o ? o.course_code + ' ' + o.course_name + ' · ภาค ' + o.term_no + '/' + o.academic_year : '';
-        $('exResultStats').textContent = '';
-        $('exResultCount').textContent = '';
-        resultSection.textContent = '';
-        resultSection.appendChild(option('', 'ทุกกลุ่ม'));
-        resultStatus.value = '';
-        $('exExportCsv').removeAttribute('href');
-        $('exExportXls').removeAttribute('href');
-        resultMessage('กำลังโหลด…');
-        showModal(resultModal, trigger);
-
-        Api.get('/reports/exams/' + encodeURIComponent(exam.id_exams) + '/scores').then(function (res) {
-            if (openModalEl !== resultModal) {
-                return;
-            }
-            if (!res.ok) {
-                resultMessage(res.error.message, 'error');
-                return;
-            }
-            result = res.data;
-            var seen = {};
-            (result.students || []).forEach(function (s) {
-                if (s.sections_id && !seen[s.sections_id]) {
-                    seen[s.sections_id] = true;
-                    resultSection.appendChild(option(s.sections_id, 'กลุ่ม ' + s.section_no));
-                }
-            });
-            renderResultStats(result.summary || {});
-            renderResults();
-        });
-    }
-
-    resultSection.addEventListener('change', renderResults);
-    resultStatus.addEventListener('change', renderResults);
 
     // ---------- คัดลอกจากชุดสอบเดิม ----------
     var copyModal = $('exCopyModal');

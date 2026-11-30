@@ -164,7 +164,7 @@ if (Security::hasPermission('exam.manage')) {
                 <label class="cv-select"><span>บท</span><select class="select" id="cvBankChapter"><option value="">ทุกบท</option></select></label>
                 <span class="grow"></span>
                 <a class="btn btn--secondary btn--sm" id="cvBankAll" href="#">เปิดในคลังข้อสอบ</a>
-                <a class="btn btn--primary btn--sm" href="<?= Security::escape($appUrl) ?>/questions/create">+ เพิ่มข้อสอบ</a>
+                <a class="btn btn--primary btn--sm" id="cvBankNew" href="<?= Security::escape($appUrl) ?>/questions/create">+ เพิ่มข้อสอบ</a>
             </div>
             <div class="table-wrap"><table class="table"><thead><tr><th scope="col">รหัส</th><th scope="col">คำถาม</th><th scope="col">บท</th><th scope="col">ระดับ</th><th scope="col">สถานะ</th></tr></thead><tbody id="cvBank"></tbody></table></div>
             <div class="ex-foot"><span id="cvBankCount" aria-live="polite"></span></div>

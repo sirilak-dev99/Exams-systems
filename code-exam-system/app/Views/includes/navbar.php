@@ -22,7 +22,7 @@ if ($isStaff && !$isTeacher) {
         $navGroups[''][] = ['จัดการรายวิชา',   'book',  '/courses',          'courses/index',    ['/academic-terms', '/course-offerings']];
         $navGroups[''][] = ['คลังข้อสอบ',      'bank',  '/questions',        'questions/index',  ['/questions/create']];
         $navGroups[''][] = ['จัดการชุดสอบ',    'clip',  '/exams',            'exams/create',     ['/exams/create']];
-        $navGroups[''][] = ['ผลสอบและรายงาน', 'chart', null, null, []];
+        $navGroups[''][] = ['ผลสอบและรายงาน', 'chart', '/exams?view=results', 'exams/results', []];
     } else {
         $navGroups[''][] = ['รายวิชาของฉัน',     'book',  '/student/courses', 'student/courses', []];
         $navGroups[''][] = ['การสอบของฉัน',     'clip',  '/student/exams',   'student/exams',   []];
@@ -44,6 +44,9 @@ $basePath    = (string)(parse_url($appUrl, PHP_URL_PATH) ?: '');
 $currentPath = (string)(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
 if ($basePath !== '' && str_starts_with($currentPath, $basePath)) {
     $currentPath = substr($currentPath, strlen($basePath)) ?: '/';
+}
+if ($currentPath === '/exams' && (($_GET['view'] ?? '') === 'results' || isset($_GET['report']))) {
+    $currentPath = '/exams?view=results';
 }
 $viewsDir = dirname(__DIR__);
 ?>

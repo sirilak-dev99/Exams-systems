@@ -185,6 +185,9 @@
         renderChapters();
         renderConcepts();
         renderOffering();
+        if (window.location.hash === '#ceGroups') {
+            $('ceGroups').scrollIntoView({ block: 'start' });
+        }
     }
 
     // ---------- บท ----------
