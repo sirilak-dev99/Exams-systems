@@ -597,7 +597,11 @@
     var selectedTerm = null;
 
     function loadCatalog() {
-        return Promise.all([Api.get('/courses'), Api.get('/course-groups'), Api.get('/questions')]).then(function (r) {
+        return Promise.all([
+            Api.get('/courses'),
+            Api.can('course.manage') ? Api.get('/course-groups') : Promise.resolve({ ok: false }),
+            Api.can('question.manage') ? Api.get('/questions') : Promise.resolve({ ok: false })
+        ]).then(function (r) {
             allCourses = r[0].ok ? (r[0].data.courses || []) : [];
             courseById = {};
             allCourses.forEach(function (c) { courseById[c.id_courses] = c; });
@@ -759,10 +763,14 @@
         box.textContent = '';
         var table = el('table', 'table');
         var head  = el('tr');
-        [['รายวิชา', ''], ['ชั้นปี · ภาค', ''], ['ผู้ประสานงาน', ''], ['กลุ่มเรียน', 'center'], ['ข้อสอบ', 'num'], ['', '']].forEach(function (col, i) {
+        var cols = [['รายวิชา', ''], ['ชั้นปี · ภาค', ''], ['ผู้ประสานงาน', ''], ['กลุ่มเรียน', 'center'], ['ข้อสอบ', 'num'], ['', '']];
+        if (questionCount === null) {
+            cols.splice(4, 1);
+        }
+        cols.forEach(function (col, i) {
             var th = el('th', col[1], col[0]);
             th.scope = 'col';
-            if (i === 5) {
+            if (i === cols.length - 1) {
                 th.appendChild(el('span', 'sr-only', 'จัดการ'));
             }
             head.appendChild(th);
@@ -787,7 +795,9 @@
             }
             tr.appendChild(coordCell);
             tr.appendChild(el('td', 'center', offering ? String(offering.sections_count) : '—'));
-            tr.appendChild(el('td', 'num nowrap', questionCount === null ? '—' : (questionCount[b.courses_id] || 0) + ' ข้อ'));
+            if (questionCount !== null) {
+                tr.appendChild(el('td', 'num nowrap', (questionCount[b.courses_id] || 0) + ' ข้อ'));
+            }
 
             var actions = el('td', 'nowrap num');
             var groupsLink = el('a', 'btn btn--secondary btn--sm', 'กลุ่มเรียน · ผู้สอน');

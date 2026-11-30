@@ -41,6 +41,10 @@ $tiles = [
     ['courses',     'รายวิชา',      Security::hasPermission('course.view') ? '/courses' : null],
     ['exams',       'ชุดสอบ',       null],
 ];
+$canExams = Security::hasPermission('exam.manage');
+if (!$canExams) {
+    $tiles = array_values(array_filter($tiles, static fn (array $t): bool => $t[0] !== 'exams'));
+}
 ?>
 <?php if ($isStaffHome): ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
@@ -92,6 +96,7 @@ $tiles = [
     </section>
 
     <?php /* ---------- กิจกรรมล่าสุด ---------- */ ?>
+    <?php if ($canExams): ?>
     <section class="card" aria-label="กิจกรรมล่าสุด" id="activityCard">
         <div class="sec-title"><h2>กิจกรรมล่าสุดในระบบ</h2></div>
         <?php if ($activities): ?>
@@ -104,6 +109,7 @@ $tiles = [
             <?= $empty('ยังไม่มีกิจกรรม') ?>
         <?php endif; ?>
     </section>
+    <?php endif; ?>
 </div>
 
 <?php /* ---------- กำลังสอบตอนนี้ ---------- */ ?>

@@ -21,6 +21,10 @@ $scripts   = array_merge(['/js/api.js'], (array)($pageScripts ?? []));
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="app-url" content="<?= Security::escape($appUrl) ?>">
 <meta name="csrf-token" content="<?= Security::escape(Security::csrfToken()) ?>">
+<meta name="permissions" content="<?= Security::escape(implode(' ', array_filter(
+    ['course.view', 'course.manage', 'program.manage', 'question.manage', 'exam.manage', 'exam.grade', 'report.view', 'user.manage', 'system.settings', 'attempt.take', 'attempt.view_own'],
+    static fn (string $code): bool => Security::hasPermission($code)
+))) ?>">
 <title><?= Security::escape($pageTitle) ?> · ระบบคลังข้อสอบ คณะพยาบาลศาสตร์</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

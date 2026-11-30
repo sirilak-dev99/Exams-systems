@@ -103,7 +103,7 @@
         });
     });
 
-    Api.get('/exams').then(function (res) {
+    (Api.can('exam.manage') ? Api.get('/exams') : Promise.resolve({ ok: false })).then(function (res) {
         if (!res.ok) {
             return;
         }
@@ -117,7 +117,7 @@
 
     // ---------- กิจกรรมล่าสุด ----------
     var card = q('#activityCard');
-    if (card && !card.querySelector('.dash-list')) {
+    if (card && Api.can('exam.manage') && !card.querySelector('.dash-list')) {
         Api.get('/audit-logs?limit=5').then(function (res) {
             var logs = res.ok ? (res.data.logs || []) : [];
             if (!logs.length) {

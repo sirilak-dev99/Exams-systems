@@ -8,6 +8,7 @@
     }
 
     var baseUrl = meta('app-url').replace(/\/+$/, '');
+    var permissions = meta('permissions').split(/\s+/).filter(Boolean);
 
     // ---------- ข้อความ error ----------
     var statusMessages = {
@@ -74,6 +75,7 @@
     // ---------- ใช้งาน ----------
     window.Api = {
         url: function (path) { return baseUrl + path; },
+        can: function (code) { return permissions.indexOf(code) !== -1; },
         get: function (path) { return request('GET', path); },
         post: function (path, body) { return request('POST', path, body || {}); },
         remove: function (path) { return request('POST', path + '/delete', {}); }
