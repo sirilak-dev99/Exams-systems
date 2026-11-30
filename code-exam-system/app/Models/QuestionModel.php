@@ -356,7 +356,16 @@ final class QuestionModel
     {
         $this->db->beginTransaction();
         try {
-            $existingQ = $this->findQuestionRow($questionId);
+            $stmtLock = $this->db->prepare("
+                SELECT *
+                FROM questions
+                WHERE id_questions = :id
+                AND deleted_at IS NULL
+                LIMIT 1
+                FOR UPDATE
+                ");
+            $stmtLock->execute([':id' => $questionId]);
+            $existingQ = $stmtLock->fetch();
             if (!$existingQ) {
                 throw new RuntimeException('QUESTION_NOT_FOUND');
             }
@@ -444,17 +453,37 @@ final class QuestionModel
     {
         $this->db->beginTransaction();
         try {
-            $this->db->prepare("
-                DELETE FROM question_options
-                WHERE question_versions_id = :vid
-            ")->execute([':vid' => $versionId]);
+            // 1. ล็อกและยืนยันว่า versionId นี้เป็นของ questionId นี้จริง
+            $stmtCheck = $this->db->prepare("
+            SELECT id_question_versions
+            FROM question_versions
+            WHERE id_question_versions = :vid
+              AND questions_id = :qid
+            LIMIT 1
+            FOR UPDATE
+        ");
+            $stmtCheck->execute([':vid' => $versionId, ':qid' => $questionId]);
+            if (!$stmtCheck->fetchColumn()) {
+                $this->db->rollBack();
+                return false;
+            }
 
-            $stmt = $this->db->prepare("
-                DELETE FROM question_versions
-                WHERE id_question_versions = :vid
-                  AND questions_id = :qid
-            ");
-            $stmt->execute([':vid' => $versionId, ':qid' => $questionId]);
+            // 2. ตรวจซ้ำใน Transaction ว่ายังไม่ถูกนำไปใช้ในชุดข้อสอบ
+            if ($this->isVersionUsedInExam($questionId, $versionId)) {
+                $this->db->rollBack();
+                return false;
+            }
+
+            $this->db->prepare("
+            DELETE FROM question_options
+            WHERE question_versions_id = :vid
+        ")->execute([':vid' => $versionId]);
+
+            $this->db->prepare("
+            DELETE FROM question_versions
+            WHERE id_question_versions = :vid
+              AND questions_id = :qid
+        ")->execute([':vid' => $versionId, ':qid' => $questionId]);
 
             $this->db->commit();
             return true;
@@ -471,8 +500,9 @@ final class QuestionModel
         $stmt = $this->db->prepare("
             UPDATE questions
             SET deleted_at = :deleted_at,
-                updated_at = :updated_at
+            updated_at = :updated_at
             WHERE id_questions = :id
+            AND deleted_at IS NULL
         ");
         $now = date('Y-m-d H:i:s');
         return $stmt->execute([':id' => $questionId, ':deleted_at' => $now, ':updated_at' => $now]);
