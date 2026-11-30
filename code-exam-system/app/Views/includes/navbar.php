@@ -34,7 +34,7 @@ if ($isStaff && !$isTeacher) {
 if ($isAdmin) {
     $navGroups['ระบบ'] = [
         ['ผู้ใช้และสิทธิ์',  'shield', '/admin/users',    'admin/users',    ['/admin/roles']],
-        ['บันทึกการใช้งาน', 'log',    null, null, []],
+        ['บันทึกการใช้งาน', 'log',    '/admin/settings?view=audit', 'admin/audit', []],
         ['ตั้งค่าระบบ',      'gear',   '/admin/settings', 'admin/settings', []],
     ];
 }
@@ -44,6 +44,9 @@ $basePath    = (string)(parse_url($appUrl, PHP_URL_PATH) ?: '');
 $currentPath = (string)(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
 if ($basePath !== '' && str_starts_with($currentPath, $basePath)) {
     $currentPath = substr($currentPath, strlen($basePath)) ?: '/';
+}
+if ($currentPath === '/admin/settings' && ($_GET['view'] ?? '') === 'audit') {
+    $currentPath = '/admin/settings?view=audit';
 }
 if ($currentPath === '/exams' && (($_GET['view'] ?? '') === 'results' || isset($_GET['report']))) {
     $currentPath = '/exams?view=results';

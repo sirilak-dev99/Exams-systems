@@ -441,7 +441,23 @@
         return p < 0.2 || p > 0.8 || r < 0.2 ? 'adjust' : 'good';
     }
 
+    function renderRuns() {
+        var runs = d.stats.runs || [];
+        var sel = $('erRun');
+        var st = d.stats.statistics;
+        sel.textContent = '';
+        runs.forEach(function (r) {
+            sel.appendChild(option(r.id_exam_statistics, 'รอบที่ ' + r.run_no + (Number(r.is_current) ? ' · รอบหลัก' : '') + ' · ' + fullDate(r.calculated_at)));
+        });
+        sel.hidden = runs.length < 2;
+        if (st) {
+            sel.value = String(st.id_exam_statistics);
+        }
+        $('erSetCurrent').hidden = !st || Number(st.is_current) === 1;
+    }
+
     function renderAnalysis() {
+        renderRuns();
         var st = d.stats.statistics;
         var items = d.stats.item_statistics || [];
         $('erCalc').textContent = st ? 'คำนวณใหม่' : 'คำนวณสถิติ';
@@ -451,8 +467,8 @@
             $('erRunTitle').textContent = 'ยังไม่ได้คำนวณสถิติ';
             $('erRunMeta').textContent = $('erCalc').disabled ? 'คำนวณได้เมื่อมีนิสิตส่งคำตอบ' : 'กด "คำนวณสถิติ" เพื่อวิเคราะห์ความยาก อำนาจจำแนก และความเชื่อมั่น';
         } else {
-            var runNo = (d.stats.runs || []).length;
-            $('erRunTitle').textContent = 'รอบคำนวณที่ ' + runNo + ' · คำนวณเมื่อ ' + fullDate(st.calculated_at || st.completed_at);
+            var runNo = st.run_no || (d.stats.runs || []).length;
+            $('erRunTitle').textContent = 'รอบคำนวณที่ ' + runNo + (Number(st.is_current) ? ' (รอบหลัก)' : '') + ' · คำนวณเมื่อ ' + fullDate(st.calculated_at || st.completed_at);
             $('erRunMeta').textContent = ['ใช้ครั้ง' + (st.attempt_selection_mode === 'best' ? 'ที่ดีที่สุด' : 'ล่าสุด'),
                 Number(st.include_makeup_attempts) ? 'รวมผู้สอบซ่อม' : null,
                 'r แบบ ' + (st.r_method === 'point_biserial' ? 'Point-biserial' : st.r_method === 'upper_lower' ? 'กลุ่มสูง-ต่ำ' : 'กลุ่มสูง-ต่ำ และ Point-biserial'),
@@ -549,6 +565,46 @@
             itemFilter = b.dataset.verdict;
             renderAnalysis();
         }
+    });
+
+    function rerenderStats() {
+        var students = d.report.students || [];
+        var submitted = students.filter(function (z) { return z.participation_status === 'submitted'; });
+        var passed = submitted.filter(function (z) { return resultOf(z) === 'pass'; });
+        renderOverview(students, submitted, passed);
+        renderTopics();
+        renderAnalysis();
+    }
+
+    $('erRun').addEventListener('change', function () {
+        var sel = this;
+        sel.disabled = true;
+        Api.get('/exams/' + encodeURIComponent(examId) + '/statistics?statistics_id=' + encodeURIComponent(sel.value)).then(function (res) {
+            sel.disabled = false;
+            if (!res.ok) {
+                setAlert($('erError'), res.error.message);
+                return;
+            }
+            d.stats = res.data;
+            rerenderStats();
+        });
+    });
+
+    $('erSetCurrent').addEventListener('click', function () {
+        var btn = this;
+        var st = d.stats.statistics;
+        btn.disabled = true;
+        Api.post('/exam-statistics/' + encodeURIComponent(st.id_exam_statistics) + '/set-current', {}).then(function (res) {
+            btn.disabled = false;
+            if (!res.ok) {
+                setAlert($('erError'), res.error.message);
+                return;
+            }
+            st.is_current = 1;
+            (d.stats.runs || []).forEach(function (r) { r.is_current = String(r.id_exam_statistics) === String(st.id_exam_statistics) ? 1 : 0; });
+            setAlert($('erNotice'), 'ตั้งรอบที่ ' + st.run_no + ' เป็นรอบหลักแล้ว · รายงานและ dashboard จะใช้รอบนี้');
+            renderAnalysis();
+        });
     });
 
     $('erCalc').addEventListener('click', function () {

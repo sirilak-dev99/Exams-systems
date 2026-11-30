@@ -1634,3 +1634,116 @@ tr.is-low td, tr.is-bad td { background: #FFF7ED; }
 .er-file--doc { background: #EAF1FF; color: #1E40AF; }
 @media print { .cv-tabs, .ed-hero__actions, .rh-qbtns, #rhAnalyze { display: none !important; } }
 .rh-quality .qv-stats small.is-warn { color: #B45309; }
+
+/* ==================== 42. รหัสเข้าสอบ — access codes ==================== */
+.ec { gap: 14px; }
+.ec-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; }
+.ec-head h2 { margin: 0; }
+.ec-head p { margin: 4px 0 0; max-width: 520px; }
+.ec-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.ec-form[hidden] { display: none; }
+.ec-form .field { margin: 0; gap: 4px; }
+.ec-form .input { width: 120px; }
+.ec-active { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
+.ec-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-radius: 12px; background: #F6F2FD; border: 1px solid #E4D9FB; }
+.ec-card.is-new { border-color: var(--c-primary); box-shadow: 0 0 0 3px rgba(124, 58, 237, .15); }
+.ec-card__info { display: flex; flex-direction: column; gap: 2px; }
+.ec-code { font-size: 34px; letter-spacing: .25em; font-family: ui-monospace, Consolas, monospace; color: var(--c-ink); }
+.ec-left { font-size: 14px; font-weight: 700; color: #15803D; }
+.ec-left.is-low { color: #B45309; }
+.ec-history summary { cursor: pointer; font-weight: 700; color: var(--c-primary); }
+.ec-history .table-wrap { margin-top: 10px; }
+
+/* ==================== 43. ตรวจข้อเขียน — essay grading ==================== */
+.gr { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 1000px) { .gr { grid-template-columns: 1fr; } }
+.gr-side { gap: 14px; position: sticky; top: 90px; }
+.gr-side h2 { margin: 0; }
+.gr-qs { display: flex; flex-direction: column; gap: 8px; }
+.gr-q { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--c-line-2); background: #FFF; font: inherit; cursor: pointer; }
+.gr-q.is-on { border-color: var(--c-primary); background: #F6F2FD; box-shadow: inset 3px 0 0 var(--c-primary); }
+.gr-q span { font-size: 13px; }
+.gr-q small { font-size: 13px; font-weight: 700; color: var(--c-text-2); }
+.gr-graders ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gr-graders li { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.gr-offline { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--c-line-2); }
+.gr-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.gr-main #grWork { display: flex; flex-direction: column; gap: 14px; }
+.gr-main #grWork[hidden] { display: none; }
+.gr-stem { margin: 4px 0 0; font-size: 17px; font-weight: 700; color: var(--c-ink); }
+.gr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.gr-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--c-line-2); background: #FFF; font: inherit; font-size: 12px; cursor: pointer; }
+.gr-cell b { font-size: 16px; }
+.gr-cell--done { background: var(--c-success-bg); border-color: #BBE5C8; color: #14532D; }
+.gr-cell--busy { background: #FEF3C7; border-color: #F5D98B; color: #92400E; }
+.gr-cell.is-on { outline: 3px solid var(--c-primary); outline-offset: 1px; }
+.gr-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 13px; color: var(--c-text-2); }
+.gr-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.gr-dot { width: 12px; height: 12px; border-radius: 4px; border: 1px solid var(--c-line-2); background: #FFF; }
+.gr-dot--done { background: var(--c-success-bg); border-color: #BBE5C8; }
+.gr-dot--busy { background: #FEF3C7; border-color: #F5D98B; }
+.gr-ans-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.gr-ans-head .btn { margin-left: auto; }
+.gr-answer { padding: 14px 16px; border-radius: 10px; background: #FAFAFB; border: 1px solid var(--c-line-2); white-space: pre-wrap; line-height: 1.7; }
+.gr-score { gap: 12px; }
+.gr-score__head { display: flex; align-items: center; justify-content: space-between; }
+.gr-score__head h2 { margin: 0; }
+.gr-score__head b { font-size: 22px; color: var(--c-primary); }
+.gr-score__head b.is-bad { color: var(--c-danger); }
+.gr-crit { display: flex; flex-direction: column; gap: 10px; }
+.gr-crit__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #F6F2FD; }
+.gr-crit__name { flex: 1 1 220px; }
+.gr-crit__name .input { width: 100%; }
+.gr-crit__nums { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.gr-num { width: 80px; }
+.gr-num--score { font-weight: 700; }
+.gr-quick { display: inline-flex; gap: 4px; }
+.gr-chip { min-height: 36px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--c-input-line); background: #FFF; font: inherit; font-size: 13px; cursor: pointer; }
+.gr-chip:hover { border-color: var(--c-primary); color: var(--c-primary); }
+.gr-del { width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; color: var(--c-danger); cursor: pointer; font-size: 16px; }
+.gr-del[hidden] { display: none; }
+.gr-actions { display: flex; justify-content: space-between; gap: 10px; }
+.gr-badge { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #B45309; color: #FFF; font-size: 12px; font-weight: 700; }
+
+/* ==================== 44. คุมสอบ — proctor ==================== */
+.pc { display: flex; flex-direction: column; gap: 18px; }
+#pcBody { display: flex; flex-direction: column; gap: 18px; }
+#pcBody[hidden] { display: none; }
+.pc-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; padding: 22px 26px; border-radius: 16px; background: #3B1E7A; color: #FFF; }
+.pc.is-ended .pc-hero { background: #3F4652; }
+.pc-hero__main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pc-hero__sub, .pc-hero__meta { font-size: 14px; color: #DCD0F5; }
+.pc.is-ended .pc-hero__sub, .pc.is-ended .pc-hero__meta { color: #D5D9DF; }
+.pc-hero h1 { margin: 0; font-size: 26px; font-weight: 700; color: #FFF; }
+.pc-time { font-variant-numeric: tabular-nums; color: #FDE68A; }
+.pc-hero__side { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.pc-code { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 12px; background: rgba(255, 255, 255, .12); }
+.pc-code[hidden] { display: none; }
+.pc-code > div { display: flex; flex-direction: column; }
+.pc-code span { font-size: 13px; color: #DCD0F5; }
+.pc-code b { font-size: 28px; letter-spacing: .25em; font-family: ui-monospace, Consolas, monospace; }
+.pc-code #pcCodeLeft.is-low { color: #FDE68A; font-weight: 700; }
+.pc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn--ghost-light { background: transparent; color: #FFF; border: 1px solid rgba(255, 255, 255, .6); }
+.btn--ghost-light:hover { background: rgba(255, 255, 255, .12); color: #FFF; }
+.pc-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 14px; }
+.pc-stat { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; border-radius: 14px; background: #FFF; border: 1px solid var(--c-line-2); border-top: 4px solid #BFC8D2; }
+.pc-stat span { font-size: 14px; color: var(--c-text-2); }
+.pc-stat b { font-size: 30px; color: var(--c-ink); font-variant-numeric: tabular-nums; }
+.pc-stat--live { border-top-color: #7C3AED; }
+.pc-stat--done { border-top-color: #15803D; }
+.pc-stat--wait { border-top-color: #B45309; }
+.pc-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.pc-tools .select { width: auto; min-width: 140px; }
+.pc-tools .input { width: 240px; }
+#pcFixEdit { align-self: flex-start; font-size: 14px; }
+
+/* ==================== 45. บันทึกการใช้งาน — audit log ==================== */
+.au-head { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.au-head h1 { margin: 0; font-size: 26px; color: var(--c-ink); }
+.au-head p { margin: 4px 0 0; }
+.au-filters .qb-filter__text input { border: 0; background: none; font: inherit; font-size: 15px; color: var(--c-text); padding: 0; min-width: 0; }
+.au-type { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #EDE5FC; color: #5B21B6; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.au-diff { font-size: 14px; color: var(--c-text-2); max-width: 320px; overflow-wrap: anywhere; }
+.er-run__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.er-run__tools .select { width: auto; }

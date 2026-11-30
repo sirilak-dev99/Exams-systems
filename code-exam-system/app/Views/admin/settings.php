@@ -1,4 +1,10 @@
 <?php
+// ---------- บันทึกการใช้งาน ----------
+if (($_GET['view'] ?? '') === 'audit') {
+    require __DIR__ . '/audit.php';
+    return;
+}
+
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle = 'ตั้งค่าระบบ';
 require dirname(__DIR__) . '/includes/header.php';

@@ -2,7 +2,7 @@
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'จัดการชุดสอบ';
 $pageTitle   = 'รายละเอียดชุดสอบ';
-$pageScripts = ['/js/pages/exam-detail.js'];
+$pageScripts = ['/js/pages/exam-detail.js', '/js/pages/exam-codes.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- ข้อมูล ----------
@@ -33,6 +33,7 @@ $bloomLevels = [
                 </div>
                 <div class="ed-hero__actions">
                     <a class="btn btn--secondary" id="edEdit" href="#" hidden><?= ui_icon('pencil', 18) ?> แก้ไข</a>
+                    <a class="btn btn--secondary" id="edProctor" href="#" hidden><?= ui_icon('users', 18) ?> คุมสอบ</a>
                     <a class="btn btn--secondary" id="edCopy" href="#"><?= ui_icon('copy', 18) ?> คัดลอกชุดสอบ</a>
                     <button class="btn btn--primary" type="button" id="edPrimary" hidden></button>
                 </div>
@@ -56,6 +57,39 @@ $bloomLevels = [
                 <dl class="ed-rules" id="edRules"></dl>
             </section>
         </div>
+
+        <?php /* ---------- รหัสเข้าสอบ ---------- */ ?>
+        <section class="ed-panel ec" id="ecPanel" aria-labelledby="ecTitle" hidden>
+            <div class="ec-head">
+                <div>
+                    <h2 id="ecTitle">รหัสเข้าสอบ</h2>
+                    <p class="muted" id="ecSub">นิสิตต้องกรอกรหัส 5 ตัวนี้ก่อนเริ่มทำข้อสอบ · สร้างรหัสใหม่จะยกเลิกรหัสเดิมของกลุ่มเดียวกันทันที</p>
+                </div>
+                <form class="ec-form" id="ecForm" novalidate>
+                    <div class="field">
+                        <label for="ecSection">ใช้กับ</label>
+                        <select class="select" id="ecSection"><option value="">ทุกกลุ่มเรียน</option></select>
+                    </div>
+                    <div class="field">
+                        <label for="ecTtl">อายุรหัส (นาที)</label>
+                        <input class="input" type="number" id="ecTtl" min="1" max="600" step="1" inputmode="numeric" aria-describedby="ecTtlError">
+                        <small class="field__error" id="ecTtlError" hidden></small>
+                    </div>
+                    <button class="btn btn--primary" type="submit" id="ecNew">สร้างรหัสใหม่</button>
+                </form>
+            </div>
+            <div class="alert alert--danger" id="ecError" role="alert" hidden><b></b></div>
+            <div class="ec-active" id="ecActive" aria-live="polite"></div>
+            <details class="ec-history">
+                <summary id="ecHistTitle">ประวัติรหัสเข้าสอบ</summary>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th scope="col">รหัส</th><th scope="col">กลุ่ม</th><th scope="col">ใช้ได้</th><th scope="col">สถานะ</th></tr></thead>
+                        <tbody id="ecHistory"></tbody>
+                    </table>
+                </div>
+            </details>
+        </section>
 
         <?php /* ---------- สิทธิ์สอบพิเศษ ---------- */ ?>
         <section class="ed-panel ed-panel--flush" aria-labelledby="edGrantTitle">

@@ -8,6 +8,10 @@ if (($_GET['view'] ?? '') === 'results') {
     require __DIR__ . '/results.php';
     return;
 }
+if (isset($_GET['proctor'])) {
+    require __DIR__ . '/proctor.php';
+    return;
+}
 if (isset($_GET['report'])) {
     require __DIR__ . '/report.php';
     return;
@@ -144,6 +148,7 @@ $stats = [
     <button type="button" role="menuitem" data-act="publish"><?= ui_icon('check', 18) ?> เผยแพร่ชุดสอบ</button>
     <button type="button" role="menuitem" data-act="close"><?= ui_icon('lock', 18) ?> ปิดการสอบ</button>
     <button type="button" role="menuitem" data-act="copy"><?= ui_icon('copy', 18) ?> คัดลอกเป็นชุดใหม่</button>
+    <button type="button" role="menuitem" data-act="proctor"><?= ui_icon('users', 18) ?> คุมสอบ</button>
     <button type="button" role="menuitem" data-act="results"><?= ui_icon('chart', 18) ?> ดูผลสอบ</button>
     <button type="button" role="menuitem" data-act="delete" class="is-danger"><?= ui_icon('trash', 18) ?> ลบชุดสอบ</button>
 </div>

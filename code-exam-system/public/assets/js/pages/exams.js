@@ -460,6 +460,7 @@
         trigger.setAttribute('aria-expanded', 'true');
         menu.querySelector('[data-act="publish"]').disabled = exam.status !== 'draft';
         menu.querySelector('[data-act="close"]').disabled = exam.status !== 'published';
+        menu.querySelector('[data-act="proctor"]').disabled = exam.status !== 'published';
         menu.querySelector('[data-act="delete"]').disabled = exam.status !== 'draft';
         menu.hidden = false;
         var r = trigger.getBoundingClientRect();
@@ -526,6 +527,10 @@
 
         if (act === 'copy') {
             window.location.href = Api.url('/exams/create?copy=' + encodeURIComponent(exam.id_exams));
+            return;
+        }
+        if (act === 'proctor') {
+            window.location.href = Api.url('/exams?proctor=' + encodeURIComponent(exam.id_exams));
             return;
         }
         if (act === 'results') {

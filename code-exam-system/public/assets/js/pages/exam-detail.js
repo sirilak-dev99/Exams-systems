@@ -190,6 +190,8 @@
 
         $('edEdit').hidden = x.status !== 'draft';
         $('edEdit').href = Api.url('/exams?edit=' + encodeURIComponent(x.id_exams));
+        $('edProctor').hidden = x.status !== 'published';
+        $('edProctor').href = Api.url('/exams?proctor=' + encodeURIComponent(x.id_exams));
         $('edCopy').href = Api.url('/exams/create?copy=' + encodeURIComponent(x.id_exams));
         var primary = $('edPrimary');
         primary.hidden = x.status !== 'draft' && x.status !== 'published';

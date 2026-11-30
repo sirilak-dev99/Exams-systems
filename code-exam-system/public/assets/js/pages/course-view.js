@@ -520,8 +520,8 @@
             cell(tr, sm && sm.mean_score !== null ? Number(sm.mean_score).toFixed(1) : '—', 'center');
             var act = el('td', 'center');
             var hasResults = e.status === 'closed' || e.status === 'archived' || (sm && Number(sm.submitted_count) > 0);
-            var a = el('a', 'btn btn--secondary btn--sm', hasResults ? 'ดูผลสอบ' : 'ดูรายละเอียด');
-            a.href = Api.url(hasResults ? '/exams?report=' + encodeURIComponent(e.id_exams) : '/exams?exam=' + encodeURIComponent(e.id_exams));
+            var a = el('a', 'btn btn--' + (status === 'live' ? 'primary' : 'secondary') + ' btn--sm', status === 'live' ? 'คุมสอบ' : hasResults ? 'ดูผลสอบ' : 'ดูรายละเอียด');
+            a.href = Api.url(status === 'live' ? '/exams?proctor=' + encodeURIComponent(e.id_exams) : hasResults ? '/exams?report=' + encodeURIComponent(e.id_exams) : '/exams?exam=' + encodeURIComponent(e.id_exams));
             a.setAttribute('aria-label', a.textContent + ' ' + e.title);
             act.appendChild(a);
             tr.appendChild(act);
