@@ -1,65 +1,212 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$courses   = $courses ?? [];
-$crumbTitle = 'หลักสูตรและรายวิชา';
+$courses     = $courses ?? [];
+$crumbTitle  = 'หลักสูตรและรายวิชา';
+$pageScripts = ['/js/pages/courses.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
+// ---------- สิทธิ์ ----------
+$canManage = Security::hasPermission('course.manage');
+$canBind   = Security::hasPermission('program.manage');
+
 // ---------- ตัวกรอง ----------
-$groupId  = trim((string)($_GET['course_groups_id'] ?? ''));
-$filtered = $groupId !== '';
+$groupId = trim((string)($_GET['course_groups_id'] ?? ''));
+$query   = trim((string)($_GET['q'] ?? ''));
 
 $groupOptions = [];
 foreach ($courses as $c) {
     $groupOptions[(int)$c['course_groups_id']] = (string)$c['course_group_name'];
 }
+asort($groupOptions);
+
+$courseData = array_map(static fn (array $c): array => [
+    'id'         => (int)$c['id_courses'],
+    'group_id'   => (int)$c['course_groups_id'],
+    'group_name' => (string)$c['course_group_name'],
+    'code'       => (string)$c['code'],
+    'name'       => (string)$c['name'],
+    'creator'    => (string)($c['created_by_name'] ?? ''),
+    'created_at' => (string)($c['created_at'] ?? ''),
+    'updated_at' => (string)($c['updated_at'] ?? ''),
+], $courses);
 ?>
 <?php $catalogTab = '/courses'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
 
-<section class="card card--flush">
+<section class="card card--flush" id="coursePage" data-can-manage="<?= $canManage ? '1' : '0' ?>" data-can-bind="<?= $canBind ? '1' : '0' ?>">
     <?php /* ---------- ตัวกรอง ---------- */ ?>
-    <form class="toolbar" method="get" action="<?= Security::escape($appUrl) ?>/courses" role="search">
+    <div class="toolbar" role="search">
+        <div class="field">
+            <label class="field__label" for="fQuery">ค้นหารายวิชา</label>
+            <div class="search">
+                <?= ui_icon('search', 20) ?>
+                <input class="input" type="search" id="fQuery" value="<?= Security::escape($query) ?>" placeholder="รหัสวิชาหรือชื่อวิชา" autocomplete="off">
+            </div>
+        </div>
         <div class="field field--sm">
             <label class="field__label" for="fGroup">กลุ่มวิชา</label>
-            <select class="select" id="fGroup" name="course_groups_id">
+            <select class="select" id="fGroup">
                 <option value="">ทุกกลุ่ม</option>
                 <?php foreach ($groupOptions as $id => $label): ?>
                     <option value="<?= $id ?>"<?= $groupId === (string)$id ? ' selected' : '' ?>><?= Security::escape($label) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
-        <div class="btn-row">
-            <button class="btn btn--primary" type="submit">ค้นหา</button>
-            <?php if ($filtered): ?><a class="btn btn--ghost" href="<?= Security::escape($appUrl) ?>/courses">ล้างตัวกรอง</a><?php endif; ?>
-        </div>
-    </form>
+        <?php if ($canManage): ?>
+            <button class="btn btn--primary" type="button" id="courseNewBtn">+ เพิ่มรายวิชา</button>
+        <?php endif; ?>
+    </div>
 
     <?php /* ---------- ตาราง ---------- */ ?>
-    <?php if (!$courses): ?>
-        <div class="empty"><?= ui_icon('inbox', 40) ?><b><?= $filtered ? 'ไม่พบรายวิชาในกลุ่มนี้' : 'ยังไม่มีรายวิชา' ?></b></div>
-    <?php else: ?>
-        <div class="table-wrap">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th scope="col">รหัสวิชา</th>
-                        <th scope="col">ชื่อรายวิชา</th>
-                        <th scope="col">กลุ่มวิชา</th>
-                        <th scope="col">ผู้สร้าง</th>
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">รหัสวิชา</th>
+                    <th scope="col">ชื่อรายวิชา</th>
+                    <th scope="col">กลุ่มวิชา</th>
+                    <th scope="col">ผู้สร้าง</th>
+                    <th scope="col" class="center">จัดการ</th>
+                </tr>
+            </thead>
+            <tbody id="courseRows">
+                <?php foreach ($courses as $c): ?>
+                    <?php $label = (string)$c['code'] . ' ' . (string)$c['name']; ?>
+                    <tr data-id="<?= (int)$c['id_courses'] ?>">
+                        <td class="code nowrap"><?= Security::escape((string)$c['code']) ?></td>
+                        <td><?= Security::escape((string)$c['name']) ?></td>
+                        <td><?= Security::escape((string)$c['course_group_name']) ?></td>
+                        <td><?= Security::escape((string)($c['created_by_name'] ?? '—')) ?></td>
+                        <td class="qb-actions">
+                            <button class="qb-act" type="button" data-act="view" aria-label="ดูรายละเอียด <?= Security::escape($label) ?>"><?= ui_icon('eye', 20) ?></button>
+                            <?php if ($canManage): ?>
+                                <button class="qb-act" type="button" data-act="edit" aria-label="แก้ไข <?= Security::escape($label) ?>"><?= ui_icon('pencil', 20) ?></button>
+                            <?php endif; ?>
+                            <?php if ($canBind): ?>
+                                <button class="qb-act" type="button" data-act="bind" aria-label="ผูก <?= Security::escape($label) ?> กับรุ่นหลักสูตร"><?= ui_icon('link', 20) ?></button>
+                            <?php endif; ?>
+                            <?php if ($canManage): ?>
+                                <button class="qb-act qb-act--danger" type="button" data-act="delete" aria-label="ลบ <?= Security::escape($label) ?>"><?= ui_icon('trash', 20) ?></button>
+                            <?php endif; ?>
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($courses as $c): ?>
-                        <tr>
-                            <td class="code nowrap"><?= Security::escape((string)$c['code']) ?></td>
-                            <td><?= Security::escape((string)$c['name']) ?></td>
-                            <td><?= Security::escape((string)$c['course_group_name']) ?></td>
-                            <td><?= Security::escape((string)($c['created_by_name'] ?? '—')) ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-        <div class="table-foot">ทั้งหมด <?= count($courses) ?> รายวิชา</div>
-    <?php endif; ?>
+                <?php endforeach; ?>
+                <tr id="courseEmpty"<?= $courses ? ' hidden' : '' ?>>
+                    <td colspan="5"><div class="empty"><?= ui_icon('inbox', 40) ?><b id="courseEmptyText">ยังไม่มีรายวิชา</b></div></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="table-foot" id="courseCount" aria-live="polite">ทั้งหมด <?= count($courses) ?> รายวิชา</div>
 </section>
+
+<script type="application/json" id="courseData"><?= json_encode($courseData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
+
+<?php /* ---------- รายละเอียดรายวิชา ---------- */ ?>
+<div class="modal" id="courseViewModal" role="dialog" aria-modal="true" aria-labelledby="courseViewTitle">
+    <div class="modal__box">
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="courseViewTitle">รายวิชา</h2>
+                <p class="muted code" id="courseViewCode"></p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <dl class="info-list" id="courseViewInfo"></dl>
+        <?php if ($canBind): ?>
+            <h3 class="h3">หลักสูตรที่ใช้รายวิชานี้</h3>
+            <div id="courseViewBindings" aria-live="polite"></div>
+        <?php endif; ?>
+        <div class="modal__foot">
+            <?php if ($canManage): ?><button class="btn btn--secondary" type="button" id="courseViewEdit"><?= ui_icon('pencil', 18) ?> แก้ไข</button><?php endif; ?>
+            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
+        </div>
+    </div>
+</div>
+
+<?php if ($canManage): ?>
+<?php /* ---------- ฟอร์มรายวิชา ---------- */ ?>
+<div class="modal" id="courseModal" role="dialog" aria-modal="true" aria-labelledby="courseModalTitle">
+    <form class="modal__box" id="courseForm" novalidate>
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="courseModalTitle">เพิ่มรายวิชา</h2>
+                <p class="muted" id="courseModalSub">รหัสวิชาต้องไม่ซ้ำกับรายวิชาอื่นในระบบ</p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="alert alert--danger" id="courseFormError" role="alert" hidden><b></b></div>
+
+        <div class="field">
+            <label class="field__label" for="cGroup">กลุ่มวิชา<span class="req">*</span></label>
+            <select class="select" id="cGroup" aria-describedby="cGroupError"><option value="">กำลังโหลด…</option></select>
+            <span class="field__error" id="cGroupError" hidden></span>
+        </div>
+        <div class="form-grid">
+            <div class="field">
+                <label class="field__label" for="cCode">รหัสวิชา<span class="req">*</span></label>
+                <input class="input input--code" id="cCode" maxlength="20" autocomplete="off" placeholder="เช่น NUR101" aria-describedby="cCodeError">
+                <span class="field__error" id="cCodeError" hidden></span>
+            </div>
+            <div class="field">
+                <label class="field__label" for="cName">ชื่อวิชา<span class="req">*</span></label>
+                <input class="input" id="cName" maxlength="150" autocomplete="off" aria-describedby="cNameError">
+                <span class="field__error" id="cNameError" hidden></span>
+            </div>
+        </div>
+
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit">บันทึกรายวิชา</button>
+        </div>
+    </form>
+</div>
+<?php endif; ?>
+
+<?php if ($canBind): ?>
+<?php /* ---------- ผูกกับรุ่นหลักสูตร ---------- */ ?>
+<div class="modal" id="bindModal" role="dialog" aria-modal="true" aria-labelledby="bindModalTitle">
+    <form class="modal__box" id="bindForm" novalidate>
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="bindModalTitle">ผูกรายวิชากับรุ่นหลักสูตร</h2>
+                <p class="muted" id="bindModalSub"></p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="alert alert--danger" id="bindFormError" role="alert" hidden><b></b></div>
+
+        <div class="form-grid">
+            <div class="field">
+                <label class="field__label" for="bProgram">หลักสูตร<span class="req">*</span></label>
+                <select class="select" id="bProgram" aria-describedby="bProgramError"><option value="">กำลังโหลด…</option></select>
+                <span class="field__error" id="bProgramError" hidden></span>
+            </div>
+            <div class="field">
+                <label class="field__label" for="bVersion">รุ่นหลักสูตร<span class="req">*</span></label>
+                <select class="select" id="bVersion" aria-describedby="bVersionError" disabled><option value="">เลือกหลักสูตรก่อน</option></select>
+                <span class="field__error" id="bVersionError" hidden></span>
+            </div>
+            <div class="field">
+                <label class="field__label" for="bYear">ชั้นปี</label>
+                <select class="select" id="bYear">
+                    <option value="">ไม่ระบุ</option>
+                    <?php for ($y = 1; $y <= 6; $y++): ?><option value="<?= $y ?>">ปี <?= $y ?></option><?php endfor; ?>
+                </select>
+            </div>
+            <div class="field">
+                <label class="field__label" for="bSemester">ภาคเรียน</label>
+                <select class="select" id="bSemester">
+                    <option value="">ไม่ระบุ</option>
+                    <?php for ($s = 1; $s <= 3; $s++): ?><option value="<?= $s ?>">ภาค <?= $s ?></option><?php endfor; ?>
+                </select>
+            </div>
+        </div>
+
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit">ผูกรายวิชา</button>
+        </div>
+    </form>
+</div>
+<?php endif; ?>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

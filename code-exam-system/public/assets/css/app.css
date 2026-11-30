@@ -1080,3 +1080,9 @@ body.layout-auth { background: var(--c-bg); }
 .ex-menu button:disabled { opacity: .45; cursor: not-allowed; }
 .ex-menu .is-danger, .ex-menu .is-danger svg { color: var(--c-danger); }
 .ex-menu .is-danger:hover:not(:disabled) { background: var(--c-danger-bg); color: var(--c-danger); }
+
+/* ==================== 27. รายวิชา — courses ==================== */
+.course-bindings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.course-bindings li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 12px 14px; border: 1px solid var(--c-line); border-radius: 12px; background: #FBF9FE; }
+.course-bindings b { color: var(--c-ink); }
+.table th.center { text-align: center; }
