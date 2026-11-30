@@ -21,6 +21,6 @@ $catalogTab = $catalogTab ?? '';
 <nav class="tabs" aria-label="หลักสูตรและรายวิชา">
     <?php foreach ($catalogTabs as [$href, $label, $icon, $can]): ?>
         <?php if (!$can) { continue; } ?>
-        <a href="<?= Security::escape($appUrl . $href) ?>"<?= $catalogTab === $href ? ' aria-current="page"' : '' ?>><?= ui_icon($icon, 20) ?><?= Security::escape($label) ?></a>
+        <a href="<?= Security::escape($appUrl . $href . ($href === '/courses' ? '?catalog=1' : '')) ?>"<?= $catalogTab === $href ? ' aria-current="page"' : '' ?>><?= ui_icon($icon, 20) ?><?= Security::escape($label) ?></a>
     <?php endforeach; ?>
 </nav>

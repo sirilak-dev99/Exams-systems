@@ -359,6 +359,11 @@
             .forEach(function (id) { filters.course.appendChild(option(id, courses[id])); });
         Object.keys(terms).sort(function (a, b) { return terms[b].sort - terms[a].sort; })
             .forEach(function (id) { filters.term.appendChild(option(id, terms[id].label)); });
+        var courseParam = new URLSearchParams(window.location.search).get('course');
+        if (courseParam && filters.course.querySelector('option[value="' + courseParam.replace(/\D/g, '') + '"]')) {
+            filters.course.value = courseParam;
+            render();
+        }
     }
 
     // ---------- โหลดข้อมูล ----------

@@ -376,6 +376,15 @@
     }
 
     function restoreFilters() {
+        var courseParam = new URLSearchParams(window.location.search).get('course');
+        if (courseParam) {
+            ['chapter', 'type', 'bloom', 'status'].forEach(function (k) { filters[k].value = ''; });
+            search.value = '';
+            setIfOption(filters.course, courseParam);
+            fillChapterFilter();
+            saveFilters();
+            return;
+        }
         var state = null;
         try {
             state = JSON.parse(sessionStorage.getItem(FILTER_KEY) || 'null');

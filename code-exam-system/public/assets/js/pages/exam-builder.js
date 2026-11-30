@@ -185,6 +185,11 @@
         list.forEach(function (o) {
             offeringSel.appendChild(option(o.id_course_offerings, o.course_code + ' ' + o.course_name + ' · ' + o.term_no + '/' + o.academic_year));
         });
+        var offeringParam = new URLSearchParams(window.location.search).get('offering');
+        if (!copyId && offeringParam && offerings[offeringParam]) {
+            offeringSel.value = offeringParam;
+            return loadOffering();
+        }
         if (!copyId && list.length === 1) {
             offeringSel.value = String(list[0].id_course_offerings);
             return loadOffering();

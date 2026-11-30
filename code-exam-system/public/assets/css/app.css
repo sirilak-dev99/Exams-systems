@@ -18,7 +18,7 @@
   --c-surface: #FFFFFF;
   --c-line: #E7DFF5;
   --c-line-2: #EEF1F4;
-  --c-input-line: #767F8C;     /* ขอบช่องกรอก เข้มพอให้เห็นชัด */
+  --c-input-line: #767F8C;     /* ขอบช่องกรอก เข้มพอให้เห็นชัด */  
 
   /* สีสถานะ */
   --c-success: #14532D;  --c-success-bg: #E7F6EC;  --c-success-line: #A6D9B5;
@@ -1333,3 +1333,94 @@ a.qb-act { text-decoration: none; }
     .sidebar, .topbar, .app-footer, .ed-hero__actions, .ed-panel__head .btn, .ex-foot, .qf-trail, .ed-revoke, #edGrantNew { display: none !important; }
     .ed-panel { box-shadow: none; break-inside: avoid; }
 }
+
+/* ==================== 35. รายวิชาของอาจารย์ — my courses ==================== */
+#myCourses { display: flex; flex-direction: column; gap: 20px; }
+.cm-hero__deco { right: 40px; }
+@media (max-width: 1100px) { .cm-hero__deco { display: none; } }
+.cm-filters .qb-search { flex: 1 1 240px; }
+.cm-filters .qb-filter[hidden] { display: none; }
+.cm-reset { flex: none; min-height: 52px; }
+.cm-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.cm-code { font-weight: 700; color: var(--c-text); white-space: nowrap; }
+.cm-name { min-width: 180px; }
+.cm-name .block { display: block; color: var(--c-text); }
+.cm-name small { font-size: 13px; }
+.cm-sec { margin: 14px 0 8px; }
+.cm-sec:first-child { margin-top: 0; }
+.ex-menu a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: var(--c-text); text-decoration: none; }
+.ex-menu a[hidden] { display: none; }
+.ex-menu a:hover, .ex-menu a:focus-visible { background: var(--c-primary-soft); color: var(--c-primary); outline: none; }
+.ex-menu a svg { color: var(--c-primary); flex: none; }
+
+/* ==================== 36. รายละเอียดรายวิชา — course view ==================== */
+.cv { display: flex; flex-direction: column; gap: 18px; }
+#cvBody { display: flex; flex-direction: column; gap: 18px; }
+#cvBody[hidden], .cv [hidden] { display: none !important; }
+.cv-hero { padding-bottom: 0; }
+.cv-tabs { display: flex; gap: 4px; overflow-x: auto; margin: 4px -22px 0; padding: 0 12px; border-top: 1px solid var(--c-line-2); }
+.cv-tabs button { flex: none; min-height: 52px; padding: 0 14px; border: 0; border-bottom: 3px solid transparent; background: none; font: inherit; font-size: 16px; font-weight: 700; color: var(--c-text-2); cursor: pointer; }
+.cv-tabs button:hover { color: var(--c-primary); }
+.cv-tabs button[aria-selected="true"] { color: var(--c-ink); border-bottom-color: var(--c-primary); }
+.cv-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 18px 24px; margin: 0; }
+.cv-facts dt { font-size: 14px; color: var(--c-text-2); }
+.cv-facts dd { margin: 4px 0 0; font-weight: 700; color: var(--c-text); }
+.cv-tools { align-items: center; }
+.cv-tools .qb-search { flex: 1 1 260px; }
+.cv-tools .grow { flex: 1; }
+.cv-select { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--c-text-2); }
+.cv-select .select { min-width: 140px; }
+.cv-note { padding: 12px 22px 18px; margin: 0; }
+.cv-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 24px; }
+.cv-two h2 { margin: 0; }
+.cv-tree { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cv-tree li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 10px; }
+.cv-tree__main { background: #F6F2FD; border: 1px solid var(--c-primary-line); }
+.cv-tree__main b { color: var(--c-ink); }
+.cv-tree__main.is-off { opacity: .6; }
+.cv-tree__sub { margin-left: 22px; border: 1px solid var(--c-line); background: #FFF; font-size: 15px; }
+.cv-content-body { white-space: pre-wrap; line-height: 1.7; }
+
+/* ==================== 37. แก้ไขรายวิชา — course edit ==================== */
+.ce { display: flex; flex-direction: column; gap: 18px; }
+#ceBody { display: flex; flex-direction: column; gap: 18px; }
+#ceBody[hidden] { display: none; }
+.ce-head__side { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.ce-lock { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; background: #F6F2FD; font-size: 14px; color: var(--c-text-2); }
+.ce-saved { font-size: 15px; font-weight: 700; color: #15803D; }
+.ce-saved.is-busy { color: var(--c-text-2); }
+.ce-saved.is-error { color: var(--c-danger); }
+.ce-sec-head { display: flex; align-items: flex-start; gap: 12px; }
+.ce-sec-head h2 { margin: 0 0 2px; }
+.ce-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ce-row { display: flex; align-items: center; gap: 12px; }
+.ce-row.is-off .input { background: #F3F4F6; color: var(--c-muted); }
+.ce-row__label { flex: none; width: 64px; color: var(--c-text); }
+.ce-row .input { flex: 1; min-width: 0; }
+.ce-count { flex: none; min-width: 52px; text-align: right; font-weight: 700; color: var(--c-primary); }
+.ce-count.is-zero { color: #B45309; }
+.ce-x { flex: none; width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--c-line); background: #FFF; color: var(--c-muted); font-size: 16px; cursor: pointer; }
+.ce-x:hover:not(:disabled) { color: var(--c-danger); border-color: var(--c-danger-line); background: var(--c-danger-bg); }
+.ce-x:disabled { opacity: .4; cursor: not-allowed; }
+.ce-add { border: 1.5px dashed var(--c-primary); border-radius: 8px; padding: 0 12px; }
+.ce-concepts { display: flex; flex-direction: column; gap: 12px; }
+.ce-main { padding: 12px; border: 1px solid var(--c-line); border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ce-concept { display: flex; align-items: center; gap: 10px; }
+.ce-concept .input { flex: 1; min-width: 0; }
+.ce-concept .ce-code { flex: none; width: 90px; font-weight: 700; }
+.ce-concept--main .input:not(.ce-code) { font-weight: 700; }
+.ce-subs { display: flex; flex-direction: column; gap: 8px; margin-left: 30px; padding-left: 12px; border-left: 2px solid var(--c-line); align-items: flex-start; }
+.ce-subs .ce-concept { align-self: stretch; }
+.ce-pass { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ce-pass label { font-weight: 700; color: var(--c-text); }
+.ce-pass .input { width: 90px; text-align: center; }
+.ce-pass .field__error { flex-basis: 100%; }
+.ce-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 14px; }
+.ce-group { padding: 14px; border: 1px solid var(--c-line); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; }
+.ce-group__head b { color: var(--c-ink); font-size: 17px; }
+.ce-person { display: flex; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid var(--c-line-2); }
+.ce-person__name { flex: 1; min-width: 0; }
+.ce-role { width: auto; min-height: 36px; padding-top: 0; padding-bottom: 0; font-size: 14px; font-weight: 700; border-radius: 999px; }
+.ce-role--coordinator { background-color: var(--c-primary); color: #FFF; }
+.ce-role--teacher { background-color: #EDE5FC; color: #5B21B6; }
+.ce-role--assistant { background-color: #E0F2FE; color: #075985; }

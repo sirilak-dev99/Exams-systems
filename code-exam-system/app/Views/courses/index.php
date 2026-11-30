@@ -1,4 +1,22 @@
 <?php
+// ---------- หน้ารายละเอียดรายวิชา ----------
+if (isset($_GET['offering'])) {
+    require __DIR__ . '/view.php';
+    return;
+}
+
+// ---------- หน้าแก้ไขรายวิชา ----------
+if (isset($_GET['edit'])) {
+    require __DIR__ . '/edit.php';
+    return;
+}
+
+// ---------- หน้าจัดการรายวิชา ----------
+if (!isset($_GET['catalog'])) {
+    require __DIR__ . '/mine.php';
+    return;
+}
+
 // ---------- ค่าพื้นฐาน ----------
 $courses     = $courses ?? [];
 $crumbTitle  = 'หลักสูตรและรายวิชา';
