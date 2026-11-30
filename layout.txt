@@ -108,6 +108,7 @@ D:.
 |   |       
 |   +---database
 |   |       .gitkeep
+|   |       exam_system_db2-v2.sql
 |   |       exam_system_db2.sql
 |   |       seed_users.php
 |   |       

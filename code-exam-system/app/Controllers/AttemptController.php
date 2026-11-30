@@ -101,6 +101,24 @@ final class AttemptController extends Controller
             return;
         }
 
+        $exam = $this->model->findExamById((int)$attempt['exams_id']);
+        if (!$exam) {
+            $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return;
+        }
+
+        $needCode = ($attempt['status'] === 'in_progress')
+            && ((int)$exam['require_exam_code'] === 1)
+            && ((int)$exam['require_code_on_resume'] === 1 || (int)$attempt['reentry_required'] === 1);
+
+        if ($needCode) {
+            $this->json(403, null, [
+                'code'    => 'REENTRY_REQUIRED',
+                'message' => 'กรุณายืนยันรหัสเข้าสอบผ่าน /attempts/' . $attemptId . '/resume ก่อนดูข้อสอบ',
+            ]);
+            return;
+        }
+
         $this->json(200, [
             'attempt'       => $attempt,
             'questions'     => $this->model->getExamQuestionsForPlayer((int)$attempt['exams_id']),
@@ -237,9 +255,7 @@ final class AttemptController extends Controller
 
     private function requireLoggedInUserId(): ?int
     {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            @session_start();
-        }
+        Security::startSession();
         $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? $_SESSION['user']['id_users'] ?? null;
         if ($uid === null || (int)$uid <= 0) {
             $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);

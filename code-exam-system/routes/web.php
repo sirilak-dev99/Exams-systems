@@ -8,6 +8,9 @@ $router->get('/login', [AuthController::class, 'showLogin']);
 $router->post('/login', [AuthController::class, 'login']);
 $router->post('/logout', [AuthController::class, 'logout']);
 
+// หน้าฟอร์มสร้างคำถามแยก
+$router->get('/questions/create', [QuestionController::class, 'create']);
+
 // สร้างชุดข้อสอบ (สำหรับอาจารย์ / แอดมิน)
 $router->get('/exams/create', [ExamController::class, 'create']);
 $router->post('/exams/create', [ExamController::class, 'store']);
@@ -195,10 +198,13 @@ $router->get('/student/results', [PageController::class, 'studentResults']);
 $router->get('/student/news',    [PageController::class, 'studentNews']);
 $router->get('/student/profile', [PageController::class, 'studentProfile']);
 
-// 3. หน้าฟอร์มสร้างคำถามแยก
-$router->get('/questions/create', [QuestionController::class, 'create']);
 
 // 4. กลุ่มหน้านำเข้าข้อมูลจาก Excel
 $router->get('/import',          [PageController::class, 'importIndex']);
 $router->get('/import/courses',  [PageController::class, 'importCourses']);
 $router->get('/import/students', [PageController::class, 'importStudents']);
+
+// ความยินยอมและบันทึกพิกัดระหว่างสอบ (FR-04)
+$router->post('/exams/{id}/location-consents', [LocationConsentController::class, 'store']);
+$router->post('/location-consents/{id}/revoke', [LocationConsentController::class, 'revoke']);
+$router->post('/attempts/{id}/locations', [LocationConsentController::class, 'storeLocation']);

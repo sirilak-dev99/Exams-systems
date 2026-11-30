@@ -271,6 +271,30 @@ final class AttemptModel
             $resumeToken     = bin2hex(random_bytes(24));
             $resumeTokenHash = hash('sha256', $resumeToken);
 
+            $activeConsentId = null;
+            if ((int)$exam['require_location_consent'] === 1) {
+                $stmtConsent = $this->db->prepare("
+                    SELECT id_exam_location_consents
+                    FROM exam_location_consents
+                    WHERE exams_id = :eid
+                    AND users_id = :uid
+                    AND consent_given = 1
+                    AND revoked_at IS NULL
+                    AND attempts_id IS NULL
+                    ORDER BY id_exam_location_consents DESC
+                    LIMIT 1
+                    FOR UPDATE
+                ");
+                $stmtConsent->execute([':eid' => $examId, ':uid' => $userId]);
+                $activeConsentId = $stmtConsent->fetchColumn();
+
+                if (!$activeConsentId) {
+                    $this->db->rollBack();
+                    return ['error' => [422, 'LOCATION_CONSENT_REQUIRED', 'กรุณากดยินยอมการเข้าถึงตำแหน่ง (GPS) ก่อนเริ่มทำข้อสอบ']];
+                }
+            }
+
+
             $stmtIns = $this->db->prepare("
                 INSERT INTO attempts (
                     exams_id, users_id, sections_id, course_offerings_id,
@@ -305,6 +329,18 @@ final class AttemptModel
 
             $attemptId = (int)$this->db->lastInsertId();
 
+            if ($activeConsentId !== false && $activeConsentId !== null) {
+                $this->db->prepare("
+                    UPDATE exam_location_consents
+                    SET attempts_id = :aid
+                    WHERE id_exam_location_consents = :cid
+                    AND attempts_id IS NULL
+                ")->execute([
+                    ':aid' => $attemptId,
+                    ':cid' => (int)$activeConsentId,
+                ]);
+            }
+
             if ($verifiedCodeId !== null) {
                 $this->logAccessCode($attemptId, $examId, $verifiedCodeId, 'start', $ipAddress, $userAgent);
             }
@@ -315,6 +351,7 @@ final class AttemptModel
                 'data' => [
                     'attempt'      => $this->findAttemptForUser($attemptId, $userId),
                     'resume_token' => $resumeToken,
+                    'consent_id' => $activeConsentId ? (int)$activeConsentId : null,
                     'questions'    => $this->getExamQuestionsForPlayer($examId),
                 ],
             ];
@@ -461,6 +498,23 @@ final class AttemptModel
             if ($attempt['status'] !== 'in_progress') {
                 $this->db->rollBack();
                 return ['error' => [409, 'ATTEMPT_LOCKED', 'ส่งข้อสอบแล้วหรือหมดเวลา ไม่สามารถแก้ไขคำตอบได้']];
+            }
+
+            if ((int)$attempt['reentry_required'] === 1) {
+                $this->db->rollBack();
+                return ['error' => [403, 'REENTRY_REQUIRED', 'กรุณายืนยันรหัสเข้าสอบเพื่อกลับเข้าทำข้อสอบก่อนบันทึกคำตอบ']];
+            }
+
+            $exam = $this->findExamById((int)$attempt['exams_id']);
+            if (!$exam) {
+                $this->db->rollBack();
+                return ['error' => [404, 'EXAM_NOT_FOUND', 'ไม่พบข้อมูลชุดข้อสอบ']];
+            }
+
+            $graceSec = ((int)$exam['grace_period_min']) * 60;
+            if (time() > (strtotime((string)$attempt['deadline_at']) + $graceSec)) {
+                $this->db->rollBack();
+                return ['error' => [422, 'ATTEMPT_EXPIRED', 'หมดเวลาทำข้อสอบแล้ว ไม่สามารถบันทึกคำตอบได้']];
             }
 
             $examId = (int)$attempt['exams_id'];
