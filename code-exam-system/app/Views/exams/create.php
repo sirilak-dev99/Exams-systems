@@ -127,7 +127,7 @@ $openForm = str_ends_with((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_U
     <button type="button" role="menuitem" data-act="publish"><?= ui_icon('check', 18) ?> เผยแพร่ชุดสอบ</button>
     <button type="button" role="menuitem" data-act="close"><?= ui_icon('lock', 18) ?> ปิดการสอบ</button>
     <button type="button" role="menuitem" data-act="copy"><?= ui_icon('copy', 18) ?> คัดลอกเป็นชุดใหม่</button>
-    <button type="button" role="menuitem" data-act="results" disabled><?= ui_icon('chart', 18) ?> ดูผลสอบ <small>เร็วๆ นี้</small></button>
+    <button type="button" role="menuitem" data-act="results"><?= ui_icon('chart', 18) ?> ดูผลสอบ</button>
     <button type="button" role="menuitem" data-act="delete" class="is-danger"><?= ui_icon('trash', 18) ?> ลบชุดสอบ</button>
 </div>
 
@@ -145,6 +145,60 @@ $openForm = str_ends_with((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_U
         <div class="sheet__body" id="exViewBody" aria-live="polite"></div>
         <div class="sheet__foot">
             <span class="sheet__req"></span>
+            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
+        </div>
+    </div>
+</div>
+
+<?php /* ---------- ผลสอบ ---------- */ ?>
+<div class="modal" id="exResultModal" role="dialog" aria-modal="true" aria-labelledby="exResultTitle">
+    <div class="modal__box sheet">
+        <div class="sheet__head">
+            <span class="sheet__icon" aria-hidden="true"><?= ui_icon('chart', 28) ?></span>
+            <div class="grow">
+                <h2 id="exResultTitle">ผลสอบ</h2>
+                <p id="exResultSub"></p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="sheet__body">
+            <div class="ex-result__stats" id="exResultStats" aria-live="polite"></div>
+            <div class="ex-result__tools">
+                <div class="field field--sm">
+                    <label class="field__label" for="exResultSection">กลุ่มเรียน</label>
+                    <select class="select" id="exResultSection"><option value="">ทุกกลุ่ม</option></select>
+                </div>
+                <div class="field field--sm">
+                    <label class="field__label" for="exResultStatus">สถานะการสอบ</label>
+                    <select class="select" id="exResultStatus">
+                        <option value="">ทั้งหมด</option>
+                        <option value="submitted">ส่งแล้ว</option>
+                        <option value="in_progress">กำลังทำ</option>
+                        <option value="not_taken">ยังไม่สอบ</option>
+                    </select>
+                </div>
+                <span class="grow"></span>
+                <a class="btn btn--secondary btn--sm" id="exExportCsv" href="#"><?= ui_icon('file', 18) ?> CSV</a>
+                <a class="btn btn--secondary btn--sm" id="exExportXls" href="#"><?= ui_icon('file', 18) ?> Excel</a>
+            </div>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th scope="col">รหัสนิสิต</th>
+                            <th scope="col">ชื่อ-นามสกุล</th>
+                            <th scope="col">กลุ่ม</th>
+                            <th scope="col">สถานะ</th>
+                            <th scope="col" class="num">คะแนน</th>
+                            <th scope="col" class="num">ร้อยละ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="exResultRows"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="sheet__foot">
+            <span class="sheet__req" id="exResultCount" aria-live="polite"></span>
             <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
         </div>
     </div>

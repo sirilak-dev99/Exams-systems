@@ -1086,3 +1086,13 @@ body.layout-auth { background: var(--c-bg); }
 .course-bindings li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 12px 14px; border: 1px solid var(--c-line); border-radius: 12px; background: #FBF9FE; }
 .course-bindings b { color: var(--c-ink); }
 .table th.center { text-align: center; }
+
+/* ==================== 28. ผลสอบ — exam results ==================== */
+.ex-result__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.ex-result__stat { padding: 12px 14px; border: 1px solid var(--c-line); border-radius: 12px; background: #FBF9FE; display: flex; flex-direction: column; gap: 2px; }
+.ex-result__stat small { font-size: 14px; color: var(--c-text-2); }
+.ex-result__stat b { font-size: 20px; color: var(--c-ink); }
+.ex-result__tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin-bottom: 12px; }
+.ex-result__tools .field { flex: 0 1 200px; margin: 0; }
+.ex-result__tools .grow { flex: 1; }
+.ex-result__tools a:not([href]) { opacity: .45; pointer-events: none; }

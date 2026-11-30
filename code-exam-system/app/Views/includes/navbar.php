@@ -19,7 +19,7 @@ if ($isStaff && !$isTeacher) {
 } else {
     $navGroups[''] = [['หน้าหลัก', 'home', '/', 'dashboard', []]];
     if ($isTeacher) {
-        $navGroups[''][] = ['จัดการรายวิชา',   'book',  null, null, []];
+        $navGroups[''][] = ['จัดการรายวิชา',   'book',  '/courses',          'courses/index',    ['/academic-terms', '/course-offerings']];
         $navGroups[''][] = ['คลังข้อสอบ',      'bank',  '/questions',        'questions/index',  ['/questions/create']];
         $navGroups[''][] = ['จัดการชุดสอบ',    'clip',  '/exams',            'exams/create',     ['/exams/create']];
         $navGroups[''][] = ['ผลสอบและรายงาน', 'chart', null, null, []];
