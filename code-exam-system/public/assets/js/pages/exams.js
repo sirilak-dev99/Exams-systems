@@ -311,6 +311,7 @@
             rowsBox.appendChild(tr);
         });
         $('exCount').textContent = 'แสดง ' + shown.length + ' จาก ' + list.length + ' รายการ';
+        loadSections(shown);
     }
 
     function renderPager(pages) {
@@ -365,18 +366,26 @@
             exams = res.data.exams || [];
             renderStats();
             render();
-            exams.forEach(function (e) {
-                if (sections[e.id_exams]) {
-                    return;
-                }
-                Api.get('/exams/' + encodeURIComponent(e.id_exams)).then(function (r) {
-                    if (r.ok) {
-                        sections[e.id_exams] = r.data.sections || [];
-                        render();
-                    }
-                });
-            });
         });
+    }
+
+    // ---------- กลุ่มเรียนของแถวที่แสดง ----------
+    var loadingSections = {};
+
+    function loadSections(shown) {
+        var missing = shown.filter(function (e) {
+            return !sections[e.id_exams] && !loadingSections[e.id_exams];
+        });
+        if (!missing.length) {
+            return;
+        }
+        missing.forEach(function (e) { loadingSections[e.id_exams] = true; });
+        Promise.all(missing.map(function (e) {
+            return Api.get('/exams/' + encodeURIComponent(e.id_exams)).then(function (r) {
+                sections[e.id_exams] = r.ok ? (r.data.sections || []) : [];
+                delete loadingSections[e.id_exams];
+            });
+        })).then(render);
     }
 
     var offeringSel = $('eOffering');
@@ -672,10 +681,14 @@
                 var x = res.ok ? res.data.exam : source;
                 parentId = x.id_exams;
                 $('examModalTitle').textContent = 'คัดลอกชุดสอบ';
-                $('examModalSub').textContent = 'จาก "' + x.title + '" · ตรวจรายวิชาและเวลาสอบก่อนบันทึก';
+                $('examModalSub').textContent = 'จาก "' + x.title + '" · คัดลอกเฉพาะการตั้งค่า ข้อสอบต้องเพิ่มใหม่หลังบันทึก';
                 $('eTitle').value = x.title + ' (สำเนา)';
-                form.querySelector('input[name="kind"][value="' + x.kind + '"]').checked = true;
-                form.querySelector('input[name="mode"][value="' + x.mode + '"]').checked = true;
+                ['kind', 'mode'].forEach(function (name) {
+                    var radio = Array.prototype.filter.call(form.querySelectorAll('input[name="' + name + '"]'), function (n) { return n.value === x[name]; })[0];
+                    if (radio) {
+                        radio.checked = true;
+                    }
+                });
                 $('eDuration').value = x.duration_min;
                 $('eAttempts').value = x.max_attempts;
                 if (x.grace_period_min !== undefined) {
@@ -762,7 +775,7 @@
             open_at: toSqlDateTime($('eOpen').value),
             close_at: toSqlDateTime($('eClose').value),
             show_answer: $('eShowAnswer').value,
-            status: $('eStatus').value,
+            status: 'draft',
             shuffle_questions: $('eShuffle').checked ? 1 : 0,
             require_exam_code: $('eCode').checked ? 1 : 0,
             access_code_ttl_min: Math.max(1, Number($('eTtl').value) || 10),

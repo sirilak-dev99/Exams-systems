@@ -157,7 +157,7 @@ $openForm = str_ends_with((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_U
             <h2 id="exCopyTitle">คัดลอกจากชุดสอบเดิม</h2>
             <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
         </div>
-        <p class="muted">ระบบจะเติมข้อมูลจากชุดสอบที่เลือกลงในฟอร์มสร้างชุดสอบ ปรับรายวิชาและเวลาสอบได้ก่อนบันทึก</p>
+        <p class="muted">ระบบจะคัดลอกเฉพาะการตั้งค่าของชุดสอบที่เลือกลงในฟอร์ม ข้อสอบในชุดต้องเพิ่มใหม่หลังบันทึก ปรับรายวิชา กลุ่มเรียน และเวลาสอบได้ก่อนบันทึก</p>
         <div class="field">
             <label class="field__label" for="exCopySource">ชุดสอบต้นฉบับ<span class="req">*</span></label>
             <select class="select" id="exCopySource" aria-describedby="exCopySourceError"><option value="">กำลังโหลด…</option></select>
@@ -273,13 +273,6 @@ $openForm = str_ends_with((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_U
                             <?php foreach ($showAnswerLabels as $value => $label): ?>
                                 <option value="<?= Security::escape($value) ?>"<?= $value === 'after_announce' ? ' selected' : '' ?>><?= Security::escape($label) ?></option>
                             <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label class="field__label" for="eStatus">สถานะเมื่อบันทึก</label>
-                        <select class="select" id="eStatus">
-                            <option value="draft" selected>ฉบับร่าง</option>
-                            <option value="published">เผยแพร่ทันที</option>
                         </select>
                     </div>
                 </div>
