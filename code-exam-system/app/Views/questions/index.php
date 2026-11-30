@@ -1,4 +1,10 @@
 <?php
+// ---------- หน้าข้อสอบ ----------
+if (isset($_GET['view'])) {
+    require __DIR__ . '/view.php';
+    return;
+}
+
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'คลังข้อสอบ';
 $pageScripts = ['/js/pages/questions.js'];
@@ -45,7 +51,7 @@ $stats = [
     </div>
     <div class="hub-hero__actions">
         <a class="btn btn--primary" href="<?= Security::escape($appUrl) ?>/questions/create">+ เพิ่มข้อสอบ</a>
-        <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import"><?= ui_icon('upload', 20) ?> นำเข้าข้อสอบ</a>
+        <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import/questions"><?= ui_icon('upload', 20) ?> นำเข้าข้อสอบ</a>
     </div>
 </section>
 
@@ -150,22 +156,4 @@ $stats = [
     </div>
 </div>
 
-<?php /* ---------- ดูข้อสอบ ---------- */ ?>
-<div class="modal" id="qbModal" role="dialog" aria-modal="true" aria-labelledby="qbModalTitle">
-    <div class="modal__box sheet">
-        <div class="sheet__head">
-            <span class="sheet__icon" aria-hidden="true"><?= ui_icon('bank', 28) ?></span>
-            <div class="grow">
-                <h2 id="qbModalTitle">ข้อสอบ</h2>
-                <p id="qbModalSub"></p>
-            </div>
-            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
-        </div>
-        <div class="sheet__body" id="qbModalBody" aria-live="polite"></div>
-        <div class="sheet__foot">
-            <span class="sheet__req"></span>
-            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
-        </div>
-    </div>
-</div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

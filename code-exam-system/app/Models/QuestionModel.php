@@ -218,62 +218,13 @@ final class QuestionModel
     {
         $this->db->beginTransaction();
         try {
-            $now = date('Y-m-d H:i:s');
-            $stmtQ = $this->db->prepare("
-                INSERT INTO questions (
-                    chapters_id, courses_id, scenario_id, scenario_sort_order,
-                    bloom_levels_code, type, text, image, explanation,
-                    manual_max_score, shuffle_options, student_visible,
-                    status, scoring_logic, created_at, updated_at, deleted_at
-                ) VALUES (
-                    :chapters_id, :courses_id, :scenario_id, :scenario_sort_order,
-                    :bloom_levels_code, :type, :text, :image, :explanation,
-                    :manual_max_score, :shuffle_options, :student_visible,
-                    :status, :scoring_logic, :created_at, :updated_at, NULL
-                )
-            ");
-            $stmtQ->execute([
-                ':chapters_id'         => $qData['chapters_id'],
-                ':courses_id'          => $qData['courses_id'],
-                ':scenario_id'         => $qData['scenario_id'],
-                ':scenario_sort_order' => $qData['scenario_sort_order'],
-                ':bloom_levels_code'   => $qData['bloom_levels_code'],
-                ':type'                => $qData['type'],
-                ':text'                => $qData['text'],
-                ':image'               => $qData['image'],
-                ':explanation'         => $qData['explanation'],
-                ':manual_max_score'    => $qData['manual_max_score'],
-                ':shuffle_options'     => $qData['shuffle_options'],
-                ':student_visible'     => $qData['student_visible'],
-                ':status'              => $qData['status'],
-                ':scoring_logic'       => $qData['scoring_logic'],
-                ':created_at'          => $now,
-                ':updated_at'          => $now,
-            ]);
-
-            $questionId = (int)$this->db->lastInsertId();
-            $normalizedOptions = $this->normalizeOptions($options);
-
-            $snapshot = $this->buildSnapshot(1, null, $qData, $normalizedOptions, $userId, $now);
-            $versionId = $this->insertVersionRow(
-                $questionId,
-                1,
-                $snapshot,
-                $qData['bloom_levels_code'],
-                null,
-                $now,
-                $userId,
-                $qData['courses_id']
-            );
-
-            $insertedOptions = $this->insertOptionsForVersion($versionId, $normalizedOptions);
-
+            $created = $this->insertQuestionWithInitialVersion($qData, $options, $userId);
             $this->db->commit();
 
             return [
-                'question' => $this->findQuestionRow($questionId),
-                'version'  => $this->findVersionById($questionId, $versionId),
-                'options'  => $insertedOptions,
+                'question' => $this->findQuestionRow($created['question_id']),
+                'version'  => $this->findVersionById($created['question_id'], $created['version_id']),
+                'options'  => $created['options'],
             ];
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) {
@@ -281,6 +232,121 @@ final class QuestionModel
             }
             throw $e;
         }
+    }
+
+    /**
+     * นำเข้าหลายข้อใน Transaction เดียว ถ้าข้อใดล้มเหลวจะไม่บันทึกเลยสักข้อ
+     *
+     * @param array<int, array{q: array, options: array, main_concept_id: ?int, sub_concept_id: ?int}> $items
+     * @return int[] รหัสข้อสอบที่สร้าง
+     */
+    public function importQuestions(array $items, int $userId): array
+    {
+        $this->db->beginTransaction();
+        try {
+            $insMain = $this->db->prepare("
+                INSERT INTO question_version_main_concepts (question_version_id, main_concepts_id, questions_id, courses_id)
+                VALUES (:vid, :mid, :qid, :cid)
+            ");
+            $insSub = $this->db->prepare("
+                INSERT INTO question_version_sub_concepts (question_version_id, sub_concepts_id, questions_id, courses_id)
+                VALUES (:vid, :sid, :qid, :cid)
+            ");
+            $ids = [];
+            foreach ($items as $item) {
+                $created = $this->insertQuestionWithInitialVersion($item['q'], $item['options'], $userId);
+                $params = [':vid' => $created['version_id'], ':qid' => $created['question_id'], ':cid' => $item['q']['courses_id']];
+                if (!empty($item['main_concept_id'])) {
+                    $insMain->execute($params + [':mid' => $item['main_concept_id']]);
+                }
+                if (!empty($item['sub_concept_id'])) {
+                    $insSub->execute($params + [':sid' => $item['sub_concept_id']]);
+                }
+                $ids[] = $created['question_id'];
+            }
+            $this->db->commit();
+            return $ids;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /** @return array<string, array{sub_id: ?int, main_id: int}> รหัสแนวคิดของรายวิชา (ไม่มีคำนำหน้า MC) */
+    public function findConceptCodesByCourse(int $courseId): array
+    {
+        $map = [];
+        $stmt = $this->db->prepare("SELECT id_main_concepts, code FROM main_concepts WHERE courses_id = :cid");
+        $stmt->execute([':cid' => $courseId]);
+        foreach ($stmt->fetchAll() as $m) {
+            $map[preg_replace('/^MC/u', '', mb_strtoupper((string)$m['code']))] = ['sub_id' => null, 'main_id' => (int)$m['id_main_concepts']];
+        }
+        $stmt = $this->db->prepare("SELECT id_sub_concepts, main_concepts_id, code FROM sub_concepts WHERE courses_id = :cid");
+        $stmt->execute([':cid' => $courseId]);
+        foreach ($stmt->fetchAll() as $s) {
+            $map[preg_replace('/^MC/u', '', mb_strtoupper((string)$s['code']))] = ['sub_id' => (int)$s['id_sub_concepts'], 'main_id' => (int)$s['main_concepts_id']];
+        }
+        return $map;
+    }
+
+    /** @return array{question_id: int, version_id: int, options: array} ต้องเรียกภายใน Transaction */
+    private function insertQuestionWithInitialVersion(array $qData, array $options, int $userId): array
+    {
+        $now = date('Y-m-d H:i:s');
+        $stmtQ = $this->db->prepare("
+            INSERT INTO questions (
+                chapters_id, courses_id, scenario_id, scenario_sort_order,
+                bloom_levels_code, type, text, image, explanation,
+                manual_max_score, shuffle_options, student_visible,
+                status, scoring_logic, created_at, updated_at, deleted_at
+            ) VALUES (
+                :chapters_id, :courses_id, :scenario_id, :scenario_sort_order,
+                :bloom_levels_code, :type, :text, :image, :explanation,
+                :manual_max_score, :shuffle_options, :student_visible,
+                :status, :scoring_logic, :created_at, :updated_at, NULL
+            )
+        ");
+        $stmtQ->execute([
+            ':chapters_id'         => $qData['chapters_id'],
+            ':courses_id'          => $qData['courses_id'],
+            ':scenario_id'         => $qData['scenario_id'],
+            ':scenario_sort_order' => $qData['scenario_sort_order'],
+            ':bloom_levels_code'   => $qData['bloom_levels_code'],
+            ':type'                => $qData['type'],
+            ':text'                => $qData['text'],
+            ':image'               => $qData['image'],
+            ':explanation'         => $qData['explanation'],
+            ':manual_max_score'    => $qData['manual_max_score'],
+            ':shuffle_options'     => $qData['shuffle_options'],
+            ':student_visible'     => $qData['student_visible'],
+            ':status'              => $qData['status'],
+            ':scoring_logic'       => $qData['scoring_logic'],
+            ':created_at'          => $now,
+            ':updated_at'          => $now,
+        ]);
+
+        $questionId = (int)$this->db->lastInsertId();
+        $normalizedOptions = $this->normalizeOptions($options);
+
+        $snapshot = $this->buildSnapshot(1, null, $qData, $normalizedOptions, $userId, $now);
+        $versionId = $this->insertVersionRow(
+            $questionId,
+            1,
+            $snapshot,
+            $qData['bloom_levels_code'],
+            null,
+            $now,
+            $userId,
+            $qData['courses_id']
+        );
+
+        return [
+            'question_id' => $questionId,
+            'version_id'  => $versionId,
+            'options'     => $this->insertOptionsForVersion($versionId, $normalizedOptions),
+        ];
     }
 
     /**

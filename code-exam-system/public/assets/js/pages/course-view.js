@@ -421,6 +421,15 @@
             btn.dataset.content = c.id_learning_contents;
             btn.setAttribute('aria-label', 'ดู ' + c.title);
             act.appendChild(btn);
+            if (Api.can('course.manage')) {
+                var next = c.status === 'published' ? 'archived' : 'published';
+                var tg = el('button', 'cv-toggle', next === 'published' ? 'เผยแพร่' : 'เก็บถาวร');
+                tg.type = 'button';
+                tg.dataset.toggle = c.id_learning_contents;
+                tg.dataset.next = next;
+                tg.setAttribute('aria-label', tg.textContent + ' ' + c.title);
+                act.appendChild(tg);
+            }
             tr.appendChild(act);
             body.appendChild(tr);
         });
@@ -599,6 +608,146 @@
             closeModal();
         }
     });
+
+    // ---------- เพิ่มเนื้อหา ----------
+    var cForm = $('cvCForm');
+
+    function reloadContents() {
+        return Api.get('/courses/' + encodeURIComponent(data.offering.courses_id) + '/learning-contents').then(function (r) {
+            data.contents = r.ok ? r.data.learning_contents || [] : data.contents;
+            renderContents();
+        });
+    }
+
+    $('cvContents').addEventListener('click', function (e) {
+        var tg = e.target.closest('[data-toggle]');
+        if (!tg) {
+            return;
+        }
+        tg.disabled = true;
+        Api.post('/learning-contents/' + encodeURIComponent(tg.dataset.toggle), { status: tg.dataset.next }).then(function (res) {
+            if (!res.ok) {
+                tg.disabled = false;
+                setAlert($('cvError'), res.error.message);
+                return;
+            }
+            setAlert($('cvError'), '');
+            reloadContents();
+        });
+    });
+
+    if (cForm) {
+        var cType = function () {
+            return cForm.querySelector('input[name="cType"]:checked').value;
+        };
+        var subParent = {};
+        var urlLabels = { file: 'ลิงก์ไฟล์ (เช่น Google Drive)', video: 'ลิงก์วิดีโอ', link: 'ลิงก์', mixed: 'ลิงก์ประกอบ (ไม่บังคับ)' };
+
+        var fillSubs = function () {
+            var sel = $('cSub');
+            if (sel.options.length > 1) {
+                return;
+            }
+            data.concepts.forEach(function (m) {
+                var og = document.createElement('optgroup');
+                og.label = m.code + ' ' + m.name;
+                m.subs.forEach(function (s) {
+                    subParent[s.id_sub_concepts] = m;
+                    og.appendChild(option(s.id_sub_concepts, s.code + ' ' + s.name));
+                });
+                if (m.subs.length) {
+                    sel.appendChild(og);
+                }
+            });
+        };
+
+        var reviewRow = function (dl, k, v, warn) {
+            dl.appendChild(el('dt', '', k));
+            dl.appendChild(el('dd', warn ? 'is-warn' : '', v));
+        };
+
+        var updateForm = function () {
+            var t = cType();
+            $('cBodyField').hidden = t !== 'text' && t !== 'mixed';
+            $('cUrlField').hidden = t === 'text';
+            $('cUrlLabel').textContent = urlLabels[t] || 'ลิงก์';
+            var m = subParent[$('cSub').value];
+            $('cMain').textContent = m ? m.code + ' ' + m.name : '—';
+            var dl = $('cReview');
+            dl.textContent = '';
+            var title = $('cTitle').value.trim();
+            reviewRow(dl, 'ชื่อเนื้อหา', title || 'ยังไม่ได้ตั้งชื่อ', !title);
+            reviewRow(dl, 'ประเภท', contentTypes[t]);
+            reviewRow(dl, 'แนวคิด', m ? m.code + ' › ' + $('cSub').options[$('cSub').selectedIndex].text : 'ไม่ระบุ');
+            reviewRow(dl, 'นิสิตเห็นเมื่อ', 'กด "เผยแพร่ให้นิสิต" = เห็นทันที · "บันทึกร่าง" = ยังไม่เห็น');
+        };
+
+        $('cvCNew').addEventListener('click', function () {
+            cForm.reset();
+            setAlert($('cvCError'), '');
+            fillSubs();
+            updateForm();
+            cForm.hidden = false;
+            $('cTitle').focus();
+        });
+        $('cCancel').addEventListener('click', function () {
+            cForm.hidden = true;
+            $('cvCNew').focus();
+        });
+        cForm.addEventListener('input', updateForm);
+        cForm.addEventListener('change', updateForm);
+
+        cForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var status = e.submitter && e.submitter.dataset.status ? e.submitter.dataset.status : 'draft';
+            var t = cType();
+            var title = $('cTitle').value.trim();
+            var url = $('cUrl').value.trim();
+            ['cTitle', 'cUrl'].forEach(function (id) {
+                $(id + 'Error').hidden = true;
+                $(id).setAttribute('aria-invalid', 'false');
+            });
+            var bad = null;
+            if (!title) {
+                $('cTitleError').textContent = 'กรุณาตั้งชื่อเนื้อหา';
+                $('cTitleError').hidden = false;
+                $('cTitle').setAttribute('aria-invalid', 'true');
+                bad = bad || $('cTitle');
+            }
+            if ((t === 'file' || t === 'video' || t === 'link') && !/^https?:\/\/\S+$/i.test(url)) {
+                $('cUrlError').textContent = 'กรุณาใส่ลิงก์ที่ขึ้นต้นด้วย http:// หรือ https://';
+                $('cUrlError').hidden = false;
+                $('cUrl').setAttribute('aria-invalid', 'true');
+                bad = bad || $('cUrl');
+            }
+            if (bad) {
+                bad.focus();
+                return;
+            }
+            var sub = $('cSub').value;
+            var main = subParent[sub];
+            var buttons = cForm.querySelectorAll('button[type="submit"]');
+            buttons.forEach(function (b) { b.disabled = true; });
+            Api.post('/courses/' + encodeURIComponent(data.offering.courses_id) + '/learning-contents', {
+                title: title,
+                content_type: t,
+                content_body: $('cBodyField').hidden ? null : $('cBody').value,
+                source_url: $('cUrlField').hidden || !url ? null : url,
+                description: $('cDesc').value.trim(),
+                status: status,
+                main_concept_ids: main ? [Number(main.id_main_concepts)] : [],
+                sub_concept_ids: sub ? [Number(sub)] : []
+            }).then(function (res) {
+                buttons.forEach(function (b) { b.disabled = false; });
+                if (!res.ok) {
+                    setAlert($('cvCError'), res.error.message);
+                    return;
+                }
+                cForm.hidden = true;
+                reloadContents();
+            });
+        });
+    }
 
     // ---------- เริ่มต้น ----------
     load();

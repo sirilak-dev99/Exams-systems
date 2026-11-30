@@ -7,6 +7,7 @@ require dirname(__DIR__) . '/includes/header.php';
 $roles   = (array)($authUser['roles'] ?? []);
 $isStaff = (bool)array_intersect(['admin', 'academic_staff'], $roles);
 $imports = [
+    ['/import/questions', 'bank', 'ข้อสอบ', 'ไฟล์ Word หรือ Excel · ตรวจก่อนบันทึกเข้าคลัง', Security::hasPermission('question.manage')],
     ['/import/courses',  'book',  'รายวิชา',     'รหัสวิชา ชื่อวิชา และกลุ่มวิชา', $isStaff],
     ['/import/students', 'users', 'รายชื่อนิสิต', 'รหัสนิสิต ชื่อ อีเมล และหลักสูตร', $isStaff],
 ];

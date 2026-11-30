@@ -94,6 +94,7 @@ $router->post('/learning-contents/{id}/delete', [LearningContentController::clas
 $router->get('/questions', [QuestionController::class, 'index']);
 $router->post('/questions', [QuestionController::class, 'store']);
 $router->get('/questions/create', [QuestionController::class, 'create']);
+$router->post('/questions/import', [QuestionController::class, 'import']); // นำเข้าข้อสอบจากไฟล์ (ต้องอยู่ก่อน /questions/{id})
 $router->get('/questions/{id}', [QuestionController::class, 'show']);
 $router->post('/questions/{id}', [QuestionController::class, 'update']);
 $router->post('/questions/{id}/delete', [QuestionController::class, 'destroy']);
@@ -200,3 +201,4 @@ $router->get('/student/profile', [PageController::class, 'studentProfile']);
 $router->get('/import',          [PageController::class, 'importIndex']);
 $router->get('/import/courses',  [PageController::class, 'importCourses']);
 $router->get('/import/students', [PageController::class, 'importStudents']);
+$router->get('/import/questions', [PageController::class, 'importQuestions']);

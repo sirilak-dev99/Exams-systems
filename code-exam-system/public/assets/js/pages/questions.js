@@ -237,7 +237,12 @@
             tr.appendChild(status);
 
             var actions = el('td', 'qb-actions');
-            actions.appendChild(actionButton('eye', 'ดู ' + code(q.id_questions), { 'data-view': q.id_questions }));
+            var view = el('a', 'qb-act');
+            view.href = Api.url('/questions?view=' + encodeURIComponent(q.id_questions));
+            view.setAttribute('aria-label', 'ดู ' + code(q.id_questions));
+            view.title = 'ดูข้อสอบ';
+            view.appendChild(svg('eye'));
+            actions.appendChild(view);
             var edit = el('a', 'qb-act');
             edit.href = Api.url('/questions/create?edit=' + encodeURIComponent(q.id_questions));
             edit.setAttribute('aria-label', 'แก้ไข ' + code(q.id_questions));
@@ -567,71 +572,6 @@
         }
     });
 
-    // ---------- ดูข้อสอบ ----------
-    var modal = $('qbModal');
-
-    function showQuestion(id, trigger) {
-        var body = $('qbModalBody');
-        $('qbModalTitle').textContent = code(id);
-        $('qbModalSub').textContent = '';
-        body.textContent = '';
-        body.appendChild(el('p', 'muted', 'กำลังโหลด…'));
-        showModal(modal, trigger);
-
-        Api.get('/questions/' + encodeURIComponent(id)).then(function (res) {
-            body.textContent = '';
-            if (!res.ok) {
-                var alert = el('div', 'alert alert--danger');
-                alert.appendChild(el('b', '', res.error.message));
-                body.appendChild(alert);
-                return;
-            }
-            var q = res.data.question;
-            var course = courses[q.courses_id];
-            var chapter = chapters[q.chapters_id];
-            $('qbModalSub').textContent = [
-                course ? course.code + ' ' + course.name : null,
-                chapter ? 'บทที่ ' + chapter.chapters_no : null,
-                res.data.version ? 'ฉบับที่ ' + res.data.version.version_no : null
-            ].filter(Boolean).join(' · ');
-
-            var meta = el('div', 'qb-view__meta');
-            meta.appendChild(el('span', 'qb-pill qb-pill--' + q.type, typeLabels[q.type] || q.type));
-            meta.appendChild(el('span', 'qb-pill qb-bloom--' + bloomKey(q.bloom_levels_code), bloomLabels[bloomKey(q.bloom_levels_code)] || q.bloom_levels_code));
-            meta.appendChild(el('span', 'badge ex-status--' + q.status, statusLabels[q.status] || q.status));
-            meta.appendChild(el('span', 'muted', 'คะแนน ' + score(q)));
-            body.appendChild(meta);
-            if (q.scenario_id && scenarios[q.scenario_id]) {
-                body.appendChild(el('p', 'qf-preview__scenario', scenarios[q.scenario_id].content));
-            }
-            body.appendChild(el('p', 'qb-view__text', q.text));
-
-            var options = res.data.options || [];
-            if (options.length) {
-                var ol = el('ol', 'qb-view__options');
-                options.forEach(function (o) {
-                    var correct = Number(o.is_correct) === 1 && q.type !== 'matching';
-                    var li = el('li', correct ? 'is-correct' : '');
-                    li.appendChild(el('b', '', o.label));
-                    li.appendChild(el('span', '', o.text));
-                    if (correct) {
-                        li.appendChild(el('small', '', 'คำตอบที่ถูก'));
-                    }
-                    ol.appendChild(li);
-                });
-                body.appendChild(ol);
-            }
-            if (q.explanation) {
-                var ex = el('div', 'alert');
-                var wrap = el('div');
-                wrap.appendChild(el('b', '', 'คำอธิบายเฉลย'));
-                wrap.appendChild(el('span', '', q.explanation));
-                ex.appendChild(wrap);
-                body.appendChild(ex);
-            }
-        });
-    }
-
     // ---------- ประวัติฉบับ ----------
     var versionModal = $('qbVersionModal');
 
@@ -771,11 +711,6 @@
     });
 
     rowsBox.addEventListener('click', function (e) {
-        var view = e.target.closest('[data-view]');
-        if (view) {
-            showQuestion(view.dataset.view, view);
-            return;
-        }
         var more = e.target.closest('[data-more]');
         if (more) {
             var same = !menu.hidden && menuTrigger === more;

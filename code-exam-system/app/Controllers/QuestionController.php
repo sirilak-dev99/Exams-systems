@@ -177,6 +177,125 @@ final class QuestionController extends Controller
         $this->json(201, $created, null);
     }
 
+    // POST /questions/import (แนบไฟล์ = ตรวจอย่างเดียว · ส่ง rows = บันทึกทั้งหมดใน Transaction เดียว)
+    public function import(): void
+    {
+        Security::requirePermission('question.manage');
+        $this->verifyCsrfIfWeb();
+
+        $isUpload = isset($_FILES['file']);
+        $input = $isUpload ? $_POST : $this->readInput();
+
+        $courseId = $this->parsePositiveId($input['courses_id'] ?? '');
+        if ($courseId === null || !$this->model->courseExists($courseId)) {
+            $this->json(422, null, ['code' => 'COURSE_REQUIRED', 'message' => 'กรุณาเลือกรายวิชาที่มีอยู่ในระบบ']);
+            return;
+        }
+        $chapterId = isset($input['chapters_id']) && $input['chapters_id'] !== '' && $input['chapters_id'] !== null
+            ? $this->parsePositiveId($input['chapters_id'])
+            : null;
+        if ($chapterId !== null && !$this->model->chapterBelongsToCourse($chapterId, $courseId)) {
+            $this->json(422, null, ['code' => 'CHAPTER_COURSE_MISMATCH', 'message' => 'บทเรียนไม่อยู่ในรายวิชาที่เลือก']);
+            return;
+        }
+
+        $parser = new QuestionImportParser();
+        $concepts = $this->model->findConceptCodesByCourse($courseId);
+
+        if ($isUpload) {
+            $file = $_FILES['file'];
+            if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$file['tmp_name'])) {
+                $this->json(422, null, ['code' => 'UPLOAD_FAILED', 'message' => 'อัปโหลดไฟล์ไม่สำเร็จ กรุณาลองใหม่']);
+                return;
+            }
+            if ((int)$file['size'] > 10 * 1024 * 1024) {
+                $this->json(422, null, ['code' => 'FILE_TOO_LARGE', 'message' => 'ไฟล์ต้องมีขนาดไม่เกิน 10 MB']);
+                return;
+            }
+            $parsed = $parser->parseFile((string)$file['tmp_name'], (string)$file['name']);
+            if ($parsed['error'] !== null) {
+                $this->json(422, null, ['code' => 'INVALID_FILE', 'message' => $parsed['error']]);
+                return;
+            }
+            $rows = array_map(static fn (array $r) => $parser->normalize($r, $concepts), $parsed['rows']);
+            $this->json(200, [
+                'file_name' => (string)$file['name'],
+                'rows'      => $rows,
+                'valid'     => count(array_filter($rows, static fn ($r) => $r['errors'] === [])),
+                'invalid'   => count(array_filter($rows, static fn ($r) => $r['errors'] !== [])),
+            ], null);
+            return;
+        }
+
+        $status = trim((string)($input['status'] ?? 'draft'));
+        if (!in_array($status, ['draft', 'published'], true)) {
+            $this->json(422, null, ['code' => 'INVALID_STATUS', 'message' => 'status ต้องเป็น draft หรือ published']);
+            return;
+        }
+        $rawRows = is_array($input['rows'] ?? null) ? $input['rows'] : [];
+        if ($rawRows === [] || count($rawRows) > QuestionImportParser::MAX_ROWS) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'ต้องมีข้อสอบ 1–' . QuestionImportParser::MAX_ROWS . ' ข้อ']);
+            return;
+        }
+
+        $items = [];
+        $problems = [];
+        foreach ($rawRows as $raw) {
+            if (!is_array($raw)) {
+                continue;
+            }
+            $level = (string)($raw['bloom_levels_code'] ?? '');
+            $row = $parser->normalize([
+                'no'          => $raw['no'] ?? 0,
+                'type'        => $raw['type'] ?? '',
+                'text'        => $raw['text'] ?? '',
+                'options'     => is_array($raw['options'] ?? null) ? $raw['options'] : [],
+                'answer'      => '',
+                'explanation' => $raw['explanation'] ?? '',
+                'level'       => $level,
+                'topic'       => $raw['topic'] ?? '',
+                'score'       => $raw['manual_max_score'] ?? '',
+            ], $concepts);
+            if ($row['errors'] !== [] || !$this->model->bloomCodeExists($row['bloom_levels_code'])) {
+                $problems[] = ['no' => $row['no'], 'errors' => $row['errors'] ?: ['ระดับ Bloom ไม่ถูกต้อง']];
+                continue;
+            }
+            $items[] = [
+                'q' => [
+                    'chapters_id'         => $chapterId,
+                    'courses_id'          => $courseId,
+                    'scenario_id'         => null,
+                    'scenario_sort_order' => null,
+                    'bloom_levels_code'   => $row['bloom_levels_code'],
+                    'type'                => $row['type'],
+                    'text'                => $row['text'],
+                    'image'               => null,
+                    'explanation'         => $row['explanation'] !== '' ? $row['explanation'] : null,
+                    'manual_max_score'    => $row['manual_max_score'],
+                    'shuffle_options'     => $row['type'] === 'multiple_choice' || $row['type'] === 'matching' ? 1 : 0,
+                    'student_visible'     => 1,
+                    'status'              => $status,
+                    'scoring_logic'       => $row['scoring_logic'],
+                ],
+                'options'         => $row['options'],
+                'main_concept_id' => $row['main_concept_id'],
+                'sub_concept_id'  => $row['sub_concept_id'],
+            ];
+        }
+
+        if ($problems !== []) {
+            $this->json(422, null, [
+                'code'    => 'IMPORT_ROWS_INVALID',
+                'message' => 'มีข้อสอบที่ยังไม่ถูกต้อง ' . count($problems) . ' ข้อ จึงยังไม่บันทึก',
+                'details' => $problems,
+            ]);
+            return;
+        }
+
+        $ids = $this->model->importQuestions($items, $this->currentUserId());
+        $this->json(201, ['created' => count($ids), 'question_ids' => $ids, 'status' => $status], null);
+    }
+
     // POST /questions/{id} (แก้ไขโจทย์ สร้างเวอร์ชันใหม่เสมอ ไม่ทับของเดิม + รองรับ _method=DELETE)
     public function update(int|string $id): void
     {

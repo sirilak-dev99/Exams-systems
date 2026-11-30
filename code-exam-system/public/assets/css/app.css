@@ -1424,3 +1424,99 @@ a.qb-act { text-decoration: none; }
 .ce-role--coordinator { background-color: var(--c-primary); color: #FFF; }
 .ce-role--teacher { background-color: #EDE5FC; color: #5B21B6; }
 .ce-role--assistant { background-color: #E0F2FE; color: #075985; }
+
+/* ==================== 38. หน้าข้อสอบ — question view ==================== */
+.qv { display: flex; flex-direction: column; gap: 18px; }
+#qvBody { display: flex; flex-direction: column; gap: 18px; }
+#qvBody[hidden], .qv [hidden] { display: none !important; }
+.qv-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1.1fr); gap: 18px; align-items: start; }
+@media (max-width: 1000px) { .qv-layout { grid-template-columns: 1fr; } }
+.qv-main, .qv-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.qv-stem { margin: 0; font-size: 18px; font-weight: 700; color: var(--c-text); line-height: 1.6; white-space: pre-wrap; }
+.qv-options { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.qv-options li { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid #BFC8D2; border-radius: 10px; }
+.qv-options li b { flex: none; }
+.qv-options li span { flex: 1; }
+.qv-options li.is-correct { border: 2px solid #15803D; background: #F0FDF4; }
+.qv-options li.is-correct small { color: #15803D; font-weight: 700; font-size: 15px; }
+.qv-answerbox { color: var(--c-muted); }
+.qv-explain { margin: 0; line-height: 1.8; white-space: pre-wrap; }
+.qv-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.qv-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.qv-tag { padding: 6px 12px; border-radius: 999px; background: #EDE5FC; color: #5B21B6; font-size: 14px; font-weight: 700; }
+.qv-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.qv-stats div { padding: 12px; border-radius: 10px; background: #F6F2FD; display: flex; flex-direction: column; gap: 2px; }
+.qv-stats b { font-size: 24px; color: var(--c-ink); }
+.qv-stats span { font-size: 13px; color: var(--c-text-2); }
+.qv-verdict { margin: 0; font-weight: 700; }
+.qv-verdict.is-good { color: #15803D; }
+.qv-verdict.is-warn { color: #B45309; }
+.qv-versions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.qv-versions li { display: flex; flex-direction: column; gap: 2px; padding: 12px 0; border-top: 1px solid var(--c-line-2); }
+.qv-versions b { color: var(--c-text); }
+.qv-versions span { font-size: 14px; }
+.qv-toggle { min-height: 44px; }
+
+/* ==================== 39. เพิ่มเนื้อหาการเรียน — content form ==================== */
+.cv-contents { display: flex; flex-direction: column; gap: 18px; }
+.cv-cform { border: 2px solid var(--c-primary); }
+.cv-cform h2 { margin: 0; }
+.cv-cform .field { margin: 0; gap: 6px; }
+.cv-cmain { display: flex; align-items: center; min-height: 46px; padding: 0 14px; border-radius: 8px; background: #F6F2FD; font-weight: 700; color: var(--c-ink); }
+.cv-review { padding: 14px 16px; border-radius: 10px; background: #FBF9FE; border: 1px solid var(--c-line); }
+.cv-review dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 24px; margin: 8px 0 0; font-size: 15px; }
+.cv-review dt { color: var(--c-text-2); }
+.cv-review dd { margin: 0; font-weight: 600; }
+.cv-review dd.is-warn { color: var(--c-danger); }
+.cv-toggle { margin-left: 8px; border: 0; background: none; padding: 6px 4px; font: inherit; font-weight: 700; color: var(--c-primary); text-decoration: underline; cursor: pointer; }
+
+/* ==================== 40. นำเข้าข้อสอบ — question import ==================== */
+.iq { display: flex; flex-direction: column; gap: 18px; }
+.iq [hidden] { display: none !important; }
+.iq-sub { margin: 0; color: var(--c-text-2); }
+.iq-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
+.iq-steps li { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 18px 0 6px; border-radius: 999px; border: 1px solid var(--c-line); background: #FFF; font-weight: 600; color: var(--c-text-2); }
+.iq-steps li span { width: 36px; height: 36px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: #EEF1F4; font-weight: 700; }
+.iq-steps li.is-current { background: var(--c-primary); border-color: var(--c-primary); color: #FFF; }
+.iq-steps li.is-current span { background: #FFF; color: var(--c-primary); }
+.iq-steps li.is-done { background: var(--c-success-bg); border-color: var(--c-success-line); color: #14532D; }
+.iq-steps li.is-done span { background: #15803D; color: #FFF; font-size: 0; }
+.iq-steps li.is-done span::before { content: "✓"; font-size: 18px; }
+.iq-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 1000px) { .iq-layout { grid-template-columns: 1fr; } }
+.iq-row-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.iq-remember { font-size: 15px; color: #15803D; font-weight: 600; }
+.iq-main h2, .iq-example h2 { margin: 0; }
+.iq-main .field { margin: 0; gap: 6px; }
+.iq-hr { border: 0; border-top: 1px solid var(--c-line-2); margin: 4px 0; }
+.iq-drop { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 36px 20px; border: 2px dashed var(--c-primary); border-radius: 14px; text-align: center; color: var(--c-primary); cursor: pointer; }
+.iq-drop b { font-size: 19px; color: var(--c-text); }
+.iq-drop.is-over { background: #F6F2FD; }
+.iq-drop.is-busy { opacity: .6; pointer-events: none; }
+.iq-drop:focus-within { outline: 3px solid #B45309; outline-offset: 2px; }
+.iq-progress { margin: 0; font-weight: 600; color: var(--c-text-2); }
+.iq-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 10px; background: #EEF1F4; }
+.iq-tabs button { min-height: 40px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-weight: 600; color: var(--c-text-2); cursor: pointer; }
+.iq-tabs button[aria-selected="true"] { background: #FFF; color: var(--c-primary); box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+.iq-sample { padding: 14px 16px; border: 1px solid var(--c-line); border-radius: 10px; background: #FBF9FE; font-size: 15px; line-height: 1.5; }
+.iq-sample p { margin: 0 0 4px; }
+.iq-sample em { font-style: normal; color: var(--c-primary); }
+.iq-sample .is-right { color: #15803D; font-weight: 700; }
+.iq-rules { margin: 0; padding-left: 20px; font-size: 14px; color: var(--c-text-2); line-height: 1.6; }
+.iq-xl { font-size: 13px; }
+.iq-table td { vertical-align: top; }
+.iq-table tr.is-bad td { background: #FEF7F6; }
+.iq-q { min-width: 300px; }
+.iq-q .block { display: block; white-space: pre-wrap; }
+.iq-opts { list-style: none; margin: 6px 0 0; padding: 0; font-size: 14px; color: var(--c-text-2); }
+.iq-opts .is-right { color: #15803D; font-weight: 700; }
+.iq-level { min-width: 130px; }
+.iq-suggest { display: block; margin-top: 4px; font-size: 12px; color: #B45309; }
+.iq-status span, .iq-status small { display: block; font-size: 14px; }
+.iq-ok { color: #15803D; font-weight: 700; }
+.iq-err { color: var(--c-danger); font-weight: 600; }
+.iq-warn { color: #B45309; }
+.qb-pill.is-bad { background: var(--c-danger-bg); color: var(--c-danger); }
+.iq-save { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 22px; border-top: 1px solid var(--c-line-2); }
+.iq-save .grow { flex: 1 1 260px; }
+.iq-skipped { color: #B45309; }

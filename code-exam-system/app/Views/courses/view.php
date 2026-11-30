@@ -98,10 +98,64 @@ if (Security::hasPermission('exam.manage')) {
         </section>
 
         <?php /* ---------- เนื้อหาการเรียน ---------- */ ?>
-        <section class="ed-panel ed-panel--flush" role="tabpanel" id="cvPanel-contents" aria-labelledby="cvTab-contents" hidden>
-            <div class="ed-panel__head"><div><h2 id="cvContentTitle">เนื้อหาการเรียน</h2><p>นิสิตเห็นเฉพาะที่เผยแพร่แล้ว</p></div></div>
+        <div role="tabpanel" id="cvPanel-contents" aria-labelledby="cvTab-contents" class="cv-contents" hidden>
+        <?php if (Security::hasPermission('course.manage')): ?>
+        <form class="ed-panel cv-cform" id="cvCForm" novalidate hidden>
+            <h2>เพิ่มเนื้อหาการเรียน</h2>
+            <div class="alert alert--danger" id="cvCError" role="alert" hidden><b></b></div>
+            <div class="field">
+                <label class="field__label" for="cTitle">ชื่อเนื้อหา</label>
+                <input class="input" id="cTitle" maxlength="255" placeholder="เช่น การประเมินผู้ป่วยที่มีภาวะหายใจลำบาก" aria-describedby="cTitleError">
+                <span class="field__error" id="cTitleError" hidden></span>
+            </div>
+            <fieldset class="eb-field">
+                <legend class="field__label">ประเภทเนื้อหา</legend>
+                <div class="qf-chips">
+                    <?php foreach (['text' => 'ข้อความ', 'file' => 'ไฟล์', 'video' => 'วิดีโอ', 'link' => 'ลิงก์', 'mixed' => 'ผสม'] as $v => $l): ?>
+                        <label class="qf-chip"><input type="radio" name="cType" value="<?= $v ?>"<?= $v === 'text' ? ' checked' : '' ?>><span><?= $l ?></span></label>
+                    <?php endforeach; ?>
+                </div>
+            </fieldset>
+            <div class="field" id="cBodyField">
+                <label class="field__label" for="cBody">เนื้อหา</label>
+                <textarea class="textarea" id="cBody" rows="5" placeholder="พิมพ์เนื้อหา"></textarea>
+            </div>
+            <div class="field" id="cUrlField" hidden>
+                <label class="field__label" for="cUrl" id="cUrlLabel">ลิงก์</label>
+                <input class="input" id="cUrl" type="url" placeholder="https://" aria-describedby="cUrlError">
+                <span class="field__error" id="cUrlError" hidden></span>
+            </div>
+            <div class="field">
+                <label class="field__label" for="cDesc">คำอธิบายสั้น ๆ <small>(ไม่บังคับ)</small></label>
+                <input class="input" id="cDesc" placeholder="นิสิตเห็นข้อความนี้ในรายการเนื้อหา">
+            </div>
+            <div class="qf-grid">
+                <div class="field">
+                    <label class="field__label" for="cSub">แนวคิดย่อย</label>
+                    <select class="select" id="cSub"><option value="">ไม่ระบุ</option></select>
+                </div>
+                <div class="field">
+                    <span class="field__label">แนวคิดหลัก</span>
+                    <span class="cv-cmain" id="cMain">—</span>
+                    <span class="qf-hint">เลือกให้อัตโนมัติจากแนวคิดย่อย</span>
+                </div>
+            </div>
+            <div class="cv-review">
+                <b>ตรวจก่อนบันทึก</b>
+                <dl id="cReview"></dl>
+            </div>
+            <div class="qf-actions">
+                <button class="btn btn--ghost" type="button" id="cCancel">ยกเลิก</button>
+                <button class="btn btn--secondary" type="submit" data-status="draft">บันทึกร่าง</button>
+                <button class="btn btn--primary" type="submit" data-status="published">เผยแพร่ให้นิสิต</button>
+            </div>
+        </form>
+        <?php endif; ?>
+        <section class="ed-panel ed-panel--flush">
+            <div class="ed-panel__head"><div><h2 id="cvContentTitle">เนื้อหาการเรียน</h2><p>นิสิตเห็นเฉพาะที่เผยแพร่แล้ว</p></div><?php if (Security::hasPermission('course.manage')): ?><button class="btn btn--primary btn--sm" type="button" id="cvCNew">+ เพิ่มเนื้อหา</button><?php endif; ?></div>
             <div class="table-wrap"><table class="table"><thead><tr><th scope="col">เนื้อหา</th><th scope="col">ประเภท</th><th scope="col">แนวคิด</th><th scope="col">สถานะ</th><th scope="col" class="center">จัดการ</th></tr></thead><tbody id="cvContents"></tbody></table></div>
         </section>
+        </div>
 
         <?php if (isset($tabs['bank'])): ?>
         <?php /* ---------- ข้อสอบ ---------- */ ?>

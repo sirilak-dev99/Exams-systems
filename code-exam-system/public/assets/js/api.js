@@ -36,7 +36,10 @@
         };
         var options = { method: method, headers: headers, credentials: 'same-origin' };
 
-        if (body !== undefined && method !== 'GET') {
+        if (body instanceof FormData) {
+            body.append('_csrf', meta('csrf-token'));
+            options.body = body;
+        } else if (body !== undefined && method !== 'GET') {
             var payload = Object.assign({}, body, { _csrf: meta('csrf-token') });
             headers['Content-Type'] = 'application/json; charset=utf-8';
             options.body = JSON.stringify(payload);
@@ -78,6 +81,7 @@
         can: function (code) { return permissions.indexOf(code) !== -1; },
         get: function (path) { return request('GET', path); },
         post: function (path, body) { return request('POST', path, body || {}); },
+        upload: function (path, formData) { return request('POST', path, formData); },
         remove: function (path) { return request('POST', path + '/delete', {}); }
     };
 })();

@@ -27,7 +27,7 @@ $authorName = (string)($authUser['display_name'] ?? '');
     <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/questions">คลังข้อสอบ</a> › <span id="qfCrumb">เพิ่มข้อสอบ</span></nav>
     <h1 id="qfTitle">เพิ่มข้อสอบ · พิมพ์ทีละข้อ</h1>
     <span class="qf-dest" id="qfDest">ปลายทาง: คลังข้อสอบ · นิสิตยังไม่เห็น</span>
-    <a href="<?= Security::escape($appUrl) ?>/import">มีหลายข้อในไฟล์? เพิ่มจากไฟล์ Word / Excel แทน</a>
+    <a href="<?= Security::escape($appUrl) ?>/import/questions">มีหลายข้อในไฟล์? เพิ่มจากไฟล์ Word / Excel แทน</a>
 </div>
 
 <div class="qf-layout">
