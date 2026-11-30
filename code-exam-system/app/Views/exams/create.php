@@ -1,4 +1,10 @@
 <?php
+// ---------- หน้าจัดชุดสอบ ----------
+if (str_ends_with((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/exams/create')) {
+    require __DIR__ . '/builder.php';
+    return;
+}
+
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'จัดการชุดสอบ';
 $pageScripts = ['/js/pages/exams.js'];
@@ -40,18 +46,17 @@ $stats = [
     ['published', 'check',  'เผยแพร่',       'qb-stat--ok'],
     ['closed',    'lock',   'ปิดการสอบ',     ''],
 ];
-$openForm = str_ends_with((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/exams/create');
 ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
 <section class="greet hub-hero" aria-label="จัดการชุดสอบ">
     <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#CDB9F0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#D8C8F4"/></svg>
-    <span class="dash-hero__icon"><?= ui_icon('clip', 64) ?></span>
+    <span class="dash-hero__icon"><svg width="72" height="72" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2.5h6a1 1 0 0 1 1 1V5h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2V3.5a1 1 0 0 1 1-1z" fill="currentColor"/><path d="m8 13.5 3 3 5-6" stroke="#FFFFFF" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     <div class="greet__text">
         <h1>จัดการชุดสอบ</h1>
         <p>สร้าง กำหนดเวลา และติดตามการสอบในรายวิชาที่รับผิดชอบ</p>
     </div>
     <div class="hub-hero__actions">
-        <button class="btn btn--primary" type="button" id="examNewBtn" data-open="<?= $openForm ? '1' : '0' ?>">+ สร้างชุดสอบ</button>
+        <a class="btn btn--primary" id="examNewBtn" href="<?= Security::escape($appUrl) ?>/exams/create">+ สร้างชุดสอบ</a>
         <button class="btn btn--secondary" type="button" id="examCopyBtn"><?= ui_icon('copy', 20) ?> คัดลอกจากชุดสอบเดิม</button>
     </div>
 </section>
@@ -118,7 +123,7 @@ $openForm = str_ends_with((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_U
         <b>ปุ่มในคอลัมน์จัดการ:</b>
         <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('eye', 16) ?></i> ดูรายละเอียด</span>
         <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('pencil', 16) ?></i> แก้ไข (เฉพาะฉบับร่าง)</span>
-        <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('more', 16) ?></i> เผยแพร่ · ปิดการสอบ · คัดลอก · ลบ</span>
+        <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('more', 16) ?></i> เผยแพร่ · ปิดการสอบ · ดูผลสอบ · คัดลอก · ลบ</span>
     </div>
 </section>
 
@@ -346,7 +351,7 @@ $openForm = str_ends_with((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_U
         <div class="sheet__foot">
             <span class="sheet__req"><span class="req">*</span> จำเป็นต้องกรอก</span>
             <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
-            <button class="btn btn--primary" type="submit">บันทึกชุดสอบ</button>
+            <button class="btn btn--primary" type="submit" id="examSubmit">บันทึกชุดสอบ</button>
         </div>
     </form>
 </div>

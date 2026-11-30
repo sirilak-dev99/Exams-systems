@@ -301,9 +301,9 @@
 
             var actions = el('td', 'qb-actions');
             actions.appendChild(actionButton('eye', 'ดูรายละเอียด ' + e.title, { 'data-view': e.id_exams }));
-            var edit = actionButton('pencil', 'แก้ไข ' + e.title + ' (เร็วๆ นี้)', {});
-            edit.disabled = true;
-            edit.title = e.status === 'draft' ? 'แก้ไข · เร็วๆ นี้' : 'แก้ไขได้เฉพาะฉบับร่าง';
+            var edit = actionButton('pencil', 'แก้ไข ' + e.title, { 'data-edit': e.id_exams });
+            edit.disabled = e.status !== 'draft';
+            edit.title = e.status === 'draft' ? 'แก้ไข' : 'แก้ไขได้เฉพาะฉบับร่าง';
             actions.appendChild(edit);
             actions.appendChild(actionButton('more', 'ตัวเลือกเพิ่มเติมของ ' + e.title, { 'data-more': e.id_exams, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }));
             tr.appendChild(actions);
@@ -408,9 +408,6 @@
 
         return loadExams().then(function () {
             fillFilters();
-            if (newBtn.dataset.open === '1') {
-                openCreate(newBtn);
-            }
         });
     });
 
@@ -490,6 +487,11 @@
             showExam(findExam(view.dataset.view), view);
             return;
         }
+        var editBtn = e.target.closest('[data-edit]');
+        if (editBtn && !editBtn.disabled) {
+            openEdit(findExam(editBtn.dataset.edit), editBtn);
+            return;
+        }
         var more = e.target.closest('[data-more]');
         if (more) {
             if (!menu.hidden && menuTrigger === more) {
@@ -512,7 +514,7 @@
         var act = item.dataset.act;
 
         if (act === 'copy') {
-            openCreate(trigger, exam);
+            window.location.href = Api.url('/exams/create?copy=' + encodeURIComponent(exam.id_exams));
             return;
         }
         if (act === 'results') {
@@ -774,17 +776,26 @@
             copySel.focus();
             return;
         }
-        openCreate($('examCopyBtn'), exam);
+        window.location.href = Api.url('/exams/create?copy=' + encodeURIComponent(exam.id_exams));
     });
 
     // ---------- สร้างชุดสอบ ----------
     var modal   = $('examModal');
     var form    = $('examForm');
     var alertEl = $('examFormError');
-    var newBtn  = $('examNewBtn');
     var parentId = null;
+    var editingId = null;
+    var pendingSections = null;
+    var lockedFields = function () {
+        return [offeringSel, $('eTitle'), $('eShuffle')]
+            .concat(Array.prototype.slice.call(form.querySelectorAll('input[name="kind"], input[name="mode"]')));
+    };
 
     function resetCreate() {
+        editingId = null;
+        pendingSections = null;
+        lockedFields().forEach(function (n) { n.disabled = false; });
+        $('examSubmit').textContent = 'บันทึกชุดสอบ';
         form.reset();
         form.querySelectorAll('[aria-invalid="true"]').forEach(function (n) { setFieldError(n, ''); });
         setAlert(alertEl, '');
@@ -797,50 +808,94 @@
         $('examModalSub').textContent = 'บันทึกเป็นฉบับร่างก่อน แล้วค่อยเพิ่มข้อสอบและเผยแพร่ภายหลัง';
     }
 
-    function openCreate(trigger, source) {
+    // ---------- แก้ไขฉบับร่าง ----------
+    function openEdit(exam, trigger) {
+        if (!exam) {
+            return;
+        }
         resetCreate();
-        if (source) {
-            Api.get('/exams/' + encodeURIComponent(source.id_exams)).then(function (res) {
-                var x = res.ok ? res.data.exam : source;
-                parentId = x.id_exams;
-                $('examModalTitle').textContent = 'คัดลอกชุดสอบ';
-                $('examModalSub').textContent = 'จาก "' + x.title + '" · คัดลอกเฉพาะการตั้งค่า ข้อสอบต้องเพิ่มใหม่หลังบันทึก';
-                $('eTitle').value = x.title + ' (สำเนา)';
-                ['kind', 'mode'].forEach(function (name) {
-                    var radio = Array.prototype.filter.call(form.querySelectorAll('input[name="' + name + '"]'), function (n) { return n.value === x[name]; })[0];
-                    if (radio) {
-                        radio.checked = true;
-                    }
-                });
-                $('eDuration').value = x.duration_min;
-                $('eAttempts').value = x.max_attempts;
-                if (x.grace_period_min !== undefined) {
-                    $('eGrace').value = x.grace_period_min;
-                }
-                if (x.show_answer) {
-                    $('eShowAnswer').value = x.show_answer;
-                }
-                $('eOpen').value = toLocalInput(x.open_at);
-                $('eClose').value = toLocalInput(x.close_at);
-                $('eShuffle').checked = Number(x.shuffle_questions) === 1;
-                $('eCode').checked = Number(x.require_exam_code) === 1;
-                $('eTtl').value = x.access_code_ttl_min || 10;
-                $('eResume').checked = x.require_code_on_resume === undefined || Number(x.require_code_on_resume) === 1;
-                $('eLocation').checked = Number(x.require_location_consent) === 1;
-                $('eTtlField').hidden = !$('eCode').checked;
-                $('eResumeField').hidden = !$('eCode').checked;
-                if (offeringSel.querySelector('option[value="' + x.course_offerings_id + '"]')) {
-                    offeringSel.value = String(x.course_offerings_id);
-                    offeringSel.dispatchEvent(new Event('change'));
+        editingId = exam.id_exams;
+        $('examModalTitle').textContent = 'แก้ไขชุดสอบ';
+        $('examModalSub').textContent = exam.title + ' · แก้ได้เฉพาะกลุ่มเรียน เวลา และการเข้าสอบ รายวิชา ชื่อ และรูปแบบแก้ไม่ได้หลังสร้าง';
+        $('examSubmit').textContent = 'บันทึกการแก้ไข';
+        $('examSubmit').disabled = true;
+        showModal(modal, trigger, $('eOpen'));
+
+        Api.get('/exams/' + encodeURIComponent(exam.id_exams)).then(function (res) {
+            $('examSubmit').disabled = false;
+            if (!res.ok) {
+                setAlert(alertEl, res.error.message);
+                return;
+            }
+            var x = res.data.exam;
+            $('eTitle').value = x.title;
+            ['kind', 'mode'].forEach(function (name) {
+                var radio = Array.prototype.filter.call(form.querySelectorAll('input[name="' + name + '"]'), function (n) { return n.value === x[name]; })[0];
+                if (radio) {
+                    radio.checked = true;
                 }
             });
-        }
-        showModal(modal, trigger, offeringSel);
+            $('eDuration').value = x.duration_min;
+            $('eAttempts').value = x.max_attempts;
+            $('eGrace').value = x.grace_period_min;
+            if (x.show_answer) {
+                $('eShowAnswer').value = x.show_answer;
+            }
+            $('eOpen').value = toLocalInput(x.open_at);
+            $('eClose').value = toLocalInput(x.close_at);
+            $('eShuffle').checked = Number(x.shuffle_questions) === 1;
+            $('eCode').checked = Number(x.require_exam_code) === 1;
+            $('eTtl').value = x.access_code_ttl_min || 10;
+            $('eResume').checked = Number(x.require_code_on_resume) === 1;
+            $('eLocation').checked = Number(x.require_location_consent) === 1;
+            $('eTtlField').hidden = !$('eCode').checked;
+            $('eResumeField').hidden = !$('eCode').checked;
+
+            if (!offeringSel.querySelector('option[value="' + x.course_offerings_id + '"]')) {
+                var o = offerings[x.course_offerings_id];
+                offeringSel.appendChild(option(x.course_offerings_id, o ? o.course_code + ' ' + o.course_name + ' · ' + o.term_no + '/' + o.academic_year : 'รายวิชาเดิม'));
+            }
+            offeringSel.value = String(x.course_offerings_id);
+            pendingSections = (res.data.sections || []).map(function (s) { return String(s.sections_id); });
+            offeringSel.dispatchEvent(new Event('change'));
+            lockedFields().forEach(function (n) { n.disabled = true; });
+        });
     }
 
-    newBtn.addEventListener('click', function () {
-        openCreate(newBtn);
-    });
+    function saveEdit(values, btn) {
+        var schedule = {
+            open_at: values.open_at,
+            close_at: values.close_at,
+            duration_min: values.duration_min,
+            grace_period_min: values.grace_period_min,
+            max_attempts: values.max_attempts,
+            show_answer: values.show_answer,
+            require_exam_code: values.require_exam_code,
+            access_code_ttl_min: values.access_code_ttl_min,
+            require_code_on_resume: values.require_code_on_resume,
+            require_location_consent: values.require_location_consent
+        };
+        var id = encodeURIComponent(editingId);
+        Api.post('/exams/' + id + '/schedule', schedule).then(function (res) {
+            if (!res.ok) {
+                return res;
+            }
+            return Api.post('/exams/' + id + '/sections', { section_ids: values.section_ids });
+        }).then(function (res) {
+            if (res.ok) {
+                window.location.href = Api.url('/exams');
+                return;
+            }
+            setBusy(btn, false);
+            if (/TIME|WINDOW/.test(res.error.code)) {
+                setFieldError($('eClose'), res.error.message);
+                $('eClose').focus();
+            } else {
+                setAlert(alertEl, res.error.message);
+                alertEl.scrollIntoView({ block: 'nearest' });
+            }
+        });
+    }
 
     // ---------- กลุ่มเรียน ----------
     var sectionBox  = $('eSections');
@@ -864,7 +919,7 @@
                 input.type = 'checkbox';
                 input.name = 'section_ids';
                 input.value = s.id_sections;
-                input.checked = true;
+                input.checked = pendingSections ? pendingSections.indexOf(String(s.id_sections)) !== -1 : true;
                 label.appendChild(input);
                 label.appendChild(el('span', '', 'กลุ่ม ' + s.section_no));
                 sectionList.appendChild(label);
@@ -938,6 +993,10 @@
 
         var btn = form.querySelector('button[type="submit"]');
         setBusy(btn, true);
+        if (editingId) {
+            saveEdit(values, btn);
+            return;
+        }
         Api.post('/exams', values).then(function (res) {
             if (res.ok) {
                 window.location.href = Api.url('/exams');
