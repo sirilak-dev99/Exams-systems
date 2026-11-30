@@ -153,7 +153,7 @@
         $('erStatus').textContent = statusLabels[st] || st;
         $('erMeta').textContent = [o ? o.course_code + ' ' + o.course_name : null, o ? 'ภาค ' + o.term_no + '/' + o.academic_year : null,
             (d.detail.sections || []).length ? 'กลุ่ม ' + d.detail.sections.map(function (z) { return z.section_no; }).join(', ') : null,
-            d.detail.total_questions + ' ข้อ ' + Number(d.detail.total_score) + ' คะแนน', fullDate(x.open_at) + (close ? '–' + pad(close.getHours()) + ':' + pad(close.getMinutes()) : ''),
+            d.detail.total_questions + ' ข้อ ' + Number(d.detail.total_score) + ' คะแนน', fullDate(x.open_at) + (close ? (open && open.toDateString() === close.toDateString() ? '–' + pad(close.getHours()) + ':' + pad(close.getMinutes()) : ' – ' + fullDate(x.close_at)) : ''),
             pass() !== null ? 'ผ่าน ' + pass() + '%' : null].filter(Boolean).join(' · ');
         $('erDetail').href = Api.url('/exams?exam=' + encodeURIComponent(x.id_exams));
 
@@ -469,8 +469,7 @@
         } else {
             var runNo = st.run_no || (d.stats.runs || []).length;
             $('erRunTitle').textContent = 'รอบคำนวณที่ ' + runNo + (Number(st.is_current) ? ' (รอบหลัก)' : '') + ' · คำนวณเมื่อ ' + fullDate(st.calculated_at || st.completed_at);
-            $('erRunMeta').textContent = ['ใช้ครั้ง' + (st.attempt_selection_mode === 'best' ? 'ที่ดีที่สุด' : 'ล่าสุด'),
-                Number(st.include_makeup_attempts) ? 'รวมผู้สอบซ่อม' : null,
+            $('erRunMeta').textContent = [{ first: 'ใช้ครั้งแรกของแต่ละคน', latest: 'ใช้ครั้งล่าสุดของแต่ละคน', highest_score: 'ใช้ครั้งที่คะแนนสูงสุด', all: 'ใช้ทุกครั้งที่สอบ' }[st.attempt_selection_mode] || 'ใช้ครั้งล่าสุดของแต่ละคน',
                 'r แบบ ' + (st.r_method === 'point_biserial' ? 'Point-biserial' : st.r_method === 'upper_lower' ? 'กลุ่มสูง-ต่ำ' : 'กลุ่มสูง-ต่ำ และ Point-biserial'),
                 'ผู้สอบ ' + (st.sample_size || 0) + ' คน'].filter(Boolean).join(' · ');
         }

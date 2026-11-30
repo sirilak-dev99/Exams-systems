@@ -18,9 +18,9 @@ $contentTypes  = ['video' => 'วิดีโอ', 'pdf' => 'ไฟล์ PDF', 
 
 // ---------- ทางลัด: [ไอคอน, ชื่อ, path หรือ null] ----------
 $quick = [
-    ['file-plus', 'เพิ่มข้อสอบในคลัง', null],
-    ['clip',      'สร้างชุดสอบ',      null],
-    ['chart',     'ดูผลสอบ',          null],
+    ['file-plus', 'เพิ่มข้อสอบในคลัง', Security::hasPermission('question.manage') ? '/questions/create' : null],
+    ['clip',      'สร้างชุดสอบ',      Security::hasPermission('exam.manage') ? '/exams/create' : null],
+    ['chart',     'ดูผลสอบ',          Security::hasPermission('exam.manage') ? '/exams?view=results' : null],
 ];
 
 // ---------- ส่วนประกอบ ----------
@@ -39,7 +39,7 @@ $tiles = [
     ['students',    'นิสิต',        null],
     ['programs',    'หลักสูตร',     Security::hasPermission('program.manage') ? '/programs' : null],
     ['courses',     'รายวิชา',      Security::hasPermission('course.view') ? '/courses' : null],
-    ['exams',       'ชุดสอบ',       null],
+    ['exams',       'ชุดสอบ',       Security::hasPermission('exam.manage') ? '/exams' : null],
 ];
 $canExams = Security::hasPermission('exam.manage');
 if (!$canExams) {
@@ -207,7 +207,7 @@ if (!$canExams) {
 <?php if ($isTeacher): ?>
 <div class="layout-main">
     <?php /* ---------- รายวิชาที่สอน ---------- */ ?>
-    <section class="card" aria-label="รายวิชาที่สอน">
+    <section class="card" aria-label="รายวิชาที่สอน" id="homeCourses" data-user="<?= (int)($user['id_users'] ?? 0) ?>"<?= $courses ? ' data-filled="1"' : '' ?>>
         <div class="sec-title"><?= ui_icon('book') ?><h2>รายวิชาที่สอน</h2></div>
         <?php if ($courses): ?>
             <ul class="course-cards">
@@ -250,7 +250,7 @@ if (!$canExams) {
 </div>
 
 <?php /* ---------- เนื้อหาการเรียนล่าสุด ---------- */ ?>
-<section class="card" aria-label="เนื้อหาการเรียนล่าสุด">
+<section class="card" aria-label="เนื้อหาการเรียนล่าสุด" id="homeContents"<?= $contents ? ' data-filled="1"' : '' ?>>
     <div class="sec-title"><?= ui_icon('file') ?><h2>เนื้อหาการเรียนล่าสุด</h2></div>
     <?php if ($contents): ?>
         <ul class="content-cards">

@@ -464,7 +464,7 @@
                 var li = el('li');
                 var t = el('div');
                 t.appendChild(el('b', 'block', (q ? 'ข้อ ' + q.sort_order : 'ข้อสอบ #' + r.questions_id) + ' · เปลี่ยนเป็นฉบับใหม่'));
-                t.appendChild(el('small', 'muted', dayTime(r.released_at) + (r.released_by_name ? ' · ' + r.released_by_name : '') + ' · ' + r.release_reason));
+                t.appendChild(el('small', 'muted', dayTime(r.released_at) + ' · ' + r.release_reason));
                 li.appendChild(t);
                 box.appendChild(li);
             });

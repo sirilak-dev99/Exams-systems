@@ -307,8 +307,8 @@
             viewLink.appendChild(svg('eye'));
             actions.appendChild(viewLink);
             var edit = actionButton('pencil', 'แก้ไข ' + e.title, { 'data-edit': e.id_exams });
-            edit.disabled = e.status !== 'draft';
-            edit.title = e.status === 'draft' ? 'แก้ไข' : 'แก้ไขได้เฉพาะฉบับร่าง';
+            edit.disabled = e.status === 'archived';
+            edit.title = e.status === 'archived' ? 'ชุดสอบที่เก็บถาวรแล้วแก้ไขไม่ได้' : 'แก้ไข';
             actions.appendChild(edit);
             actions.appendChild(actionButton('more', 'ตัวเลือกเพิ่มเติมของ ' + e.title, { 'data-more': e.id_exams, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }));
             tr.appendChild(actions);
@@ -421,8 +421,7 @@
             var editParam = new URLSearchParams(window.location.search).get('edit');
             var target = editParam ? findExam(editParam) : null;
             if (target && target.status === 'draft') {
-                window.history.replaceState(null, '', window.location.pathname);
-                openEdit(target, null);
+                window.location.replace(Api.url('/exams/create?edit=' + encodeURIComponent(target.id_exams)));
             }
         });
     });
@@ -458,7 +457,9 @@
         menuExam = exam;
         menuTrigger = trigger;
         trigger.setAttribute('aria-expanded', 'true');
-        menu.querySelector('[data-act="publish"]').disabled = exam.status !== 'draft';
+        var pub = menu.querySelector('[data-act="publish"]');
+        pub.disabled = exam.status !== 'draft' && exam.status !== 'closed';
+        pub.lastChild.textContent = exam.status === 'closed' ? ' เปิดสอบอีกครั้ง' : ' เผยแพร่ชุดสอบ';
         menu.querySelector('[data-act="close"]').disabled = exam.status !== 'published';
         menu.querySelector('[data-act="proctor"]').disabled = exam.status !== 'published';
         menu.querySelector('[data-act="delete"]').disabled = exam.status !== 'draft';
@@ -498,10 +499,15 @@
         return exams.filter(function (e) { return String(e.id_exams) === String(id); })[0];
     }
 
+    function isPast(v) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(v || '');
+        return !!m && new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) <= new Date();
+    }
+
     rowsBox.addEventListener('click', function (e) {
         var editBtn = e.target.closest('[data-edit]');
         if (editBtn && !editBtn.disabled) {
-            openEdit(findExam(editBtn.dataset.edit), editBtn);
+            window.location.href = Api.url('/exams/create?edit=' + encodeURIComponent(editBtn.dataset.edit));
             return;
         }
         var more = e.target.closest('[data-more]');
@@ -538,6 +544,12 @@
             return;
         }
         if (act === 'publish') {
+            if (exam.status === 'closed' && isPast(exam.close_at)) {
+                if (window.confirm('เวลาปิดรับคำตอบของ "' + exam.title + '" ผ่านไปแล้ว\nต้องตั้งวันและเวลาสอบใหม่ก่อนเปิดสอบอีกครั้ง · ไปที่หน้าแก้ไขชุดสอบ?')) {
+                    window.location.href = Api.url('/exams/create?edit=' + encodeURIComponent(exam.id_exams) + '&reopen=1');
+                }
+                return;
+            }
             Api.post('/exams/' + encodeURIComponent(exam.id_exams) + '/publish', {}).then(function (res) {
                 if (res.ok) {
                     loadExams();

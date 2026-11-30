@@ -31,11 +31,11 @@ $editIcon = static fn (string $key, string $label): string =>
 ?>
 <div class="eb" id="examBuilder" data-bloom='<?= Security::escape(json_encode($bloomLevels, JSON_UNESCAPED_UNICODE)) ?>'>
     <?php /* ---------- หัวข้อ ---------- */ ?>
-    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams">ชุดสอบ</a> › จัดชุดสอบ</nav>
+    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams">ชุดสอบ</a> › <span id="ebCrumb">จัดชุดสอบ</span></nav>
 
     <div id="ebMain">
         <header class="eb-head">
-            <h1>จัดชุดสอบ</h1>
+            <h1 id="ebHeading">จัดชุดสอบ</h1>
             <p id="ebIntro">ระบบเตรียมทุกอย่างให้จากค่าของวิชาแล้ว · ตรวจด้านล่าง ถ้าถูกต้องกด <b>เปิดสอบ</b> ได้เลย</p>
         </header>
 

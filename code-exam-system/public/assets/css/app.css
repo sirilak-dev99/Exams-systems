@@ -1747,3 +1747,9 @@ tr.is-low td, tr.is-bad td { background: #FFF7ED; }
 .au-diff { font-size: 14px; color: var(--c-text-2); max-width: 320px; overflow-wrap: anywhere; }
 .er-run__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .er-run__tools .select { width: auto; }
+
+/* ==================== 46. แก้ไขชุดสอบ — exam edit ==================== */
+.qf-chip:has(input:disabled) { cursor: not-allowed; }
+.qf-chip input:disabled + span { opacity: .55; }
+.qf-chip input:disabled:checked + span { opacity: .75; }
+.eb-title:disabled, #ebOffering:disabled { background: #F4F2F8; color: var(--c-text-2); cursor: not-allowed; }
