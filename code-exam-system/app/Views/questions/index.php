@@ -37,7 +37,7 @@ $stats = [
 ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
 <section class="greet hub-hero" aria-label="คลังข้อสอบ">
-    <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#CDB9F0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#D8C8F4"/></svg>
+    <svg class="hub-hero__deco qb-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><ellipse cx="260" cy="70" rx="56" ry="18" fill="#FFFFFF" fill-opacity=".9"/><path d="M204 70v70c0 10 25 18 56 18s56-8 56-18V70c0 10-25 18-56 18s-56-8-56-18z" fill="#D8C8F4"/><path d="M204 104c0 10 25 18 56 18s56-8 56-18" stroke="#FFFFFF" stroke-width="4" fill="none"/><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#CDB9F0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#D8C8F4"/></svg>
     <span class="dash-hero__icon"><?= ui_icon('bank', 64) ?></span>
     <div class="greet__text">
         <h1>คลังข้อสอบ</h1>
@@ -45,7 +45,7 @@ $stats = [
     </div>
     <div class="hub-hero__actions">
         <a class="btn btn--primary" href="<?= Security::escape($appUrl) ?>/questions/create">+ เพิ่มข้อสอบ</a>
-        <button class="btn btn--secondary" type="button" disabled title="รอ API นำเข้าข้อสอบ"><?= ui_icon('upload', 20) ?> นำเข้าข้อสอบ <small>เร็วๆ นี้</small></button>
+        <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import"><?= ui_icon('upload', 20) ?> นำเข้าข้อสอบ</a>
     </div>
 </section>
 
@@ -75,12 +75,20 @@ $stats = [
 <?php /* ---------- สรุป ---------- */ ?>
 <section class="card qb-stats" aria-label="สรุปจำนวนข้อสอบ">
     <?php foreach ($stats as [$key, $icon, $label, $mod]): ?>
-        <div class="qb-stat <?= $mod ?>">
+        <button class="qb-stat <?= $mod ?>" type="button" data-stat-filter="<?= $key === 'all' ? '' : $key ?>" aria-label="แสดง<?= Security::escape($label) ?>">
             <span class="qb-stat__icon" aria-hidden="true"><?= ui_icon($icon, 24) ?></span>
             <span><small><?= Security::escape($label) ?></small><b><span data-stat="<?= $key ?>">—</span> ข้อ</b></span>
-        </div>
+        </button>
     <?php endforeach; ?>
 </section>
+
+<?php /* ---------- เลือกหลายข้อ ---------- */ ?>
+<div class="qb-bulk" id="qbBulk" role="region" aria-label="เลือกหลายข้อ" hidden>
+    <b id="qbBulkCount">เลือกแล้ว 0 ข้อ</b>
+    <button class="btn qb-bulk__btn qb-bulk__btn--solid" type="button" data-bulk="published">เผยแพร่</button>
+    <button class="btn qb-bulk__btn" type="button" data-bulk="archived">เก็บถาวร</button>
+    <button class="btn qb-bulk__btn" type="button" id="qbBulkClear">ยกเลิกการเลือก</button>
+</div>
 
 <?php /* ---------- รายการ ---------- */ ?>
 <section class="card card--flush">
@@ -104,8 +112,43 @@ $stats = [
             </tbody>
         </table>
     </div>
-    <div class="table-foot" id="qbFoot" aria-live="polite"></div>
+    <div class="ex-foot">
+        <span id="qbFoot" aria-live="polite"></span>
+        <nav class="pager" id="qbPager" aria-label="เลือกหน้า"></nav>
+    </div>
+    <div class="ex-legend">
+        <b>ปุ่มในคอลัมน์จัดการ:</b>
+        <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('eye', 16) ?></i> ดูข้อสอบ</span>
+        <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('pencil', 16) ?></i> แก้ไข</span>
+        <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('more', 16) ?></i> คัดลอก · เผยแพร่/เก็บถาวร · ประวัติฉบับ</span>
+    </div>
 </section>
+
+<?php /* ---------- เมนูเพิ่มเติม ---------- */ ?>
+<div class="ex-menu" id="qbMenu" role="menu" hidden>
+    <button type="button" role="menuitem" data-act="copy"><?= ui_icon('copy', 18) ?> คัดลอกเป็นข้อใหม่</button>
+    <button type="button" role="menuitem" data-act="status"><?= ui_icon('check', 18) ?> <span id="qbMenuStatus">เผยแพร่</span></button>
+    <button type="button" role="menuitem" data-act="versions"><?= ui_icon('log', 18) ?> ดูประวัติฉบับ</button>
+    <button type="button" role="menuitem" data-act="delete" class="is-danger"><?= ui_icon('trash', 18) ?> ลบข้อสอบ</button>
+</div>
+
+<?php /* ---------- ประวัติฉบับ ---------- */ ?>
+<div class="modal" id="qbVersionModal" role="dialog" aria-modal="true" aria-labelledby="qbVersionTitle">
+    <div class="modal__box">
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="qbVersionTitle">ประวัติฉบับ</h2>
+                <p class="muted">แก้ข้อที่เคยใช้สอบแล้ว ระบบเก็บเป็นฉบับใหม่ ชุดสอบเดิมยังใช้ฉบับเดิม</p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div id="qbVersionBody" aria-live="polite"></div>
+        <div class="modal__foot">
+            <a class="btn btn--secondary" id="qbVersionEdit" href="#"><?= ui_icon('pencil', 18) ?> สร้างฉบับใหม่</a>
+            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
+        </div>
+    </div>
+</div>
 
 <?php /* ---------- ดูข้อสอบ ---------- */ ?>
 <div class="modal" id="qbModal" role="dialog" aria-modal="true" aria-labelledby="qbModalTitle">

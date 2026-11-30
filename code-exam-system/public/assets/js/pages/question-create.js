@@ -96,6 +96,9 @@
     var subParent  = {};
     var scenarios  = {};
     var scenarioCount = {};
+    var editId     = new URLSearchParams(window.location.search).get('edit');
+    var editScenario = null;
+    editId = editId && /^\d+$/.test(editId) ? editId : null;
 
     function currentType() {
         return form.querySelector('input[name="type"]:checked').value;
@@ -106,7 +109,7 @@
     }
 
     // ---------- รายวิชา ----------
-    Api.get('/courses').then(function (res) {
+    var coursesReady = Api.get('/courses').then(function (res) {
         courseSel.textContent = '';
         if (!res.ok) {
             courseSel.appendChild(option('', 'โหลดรายวิชาไม่สำเร็จ'));
@@ -117,7 +120,7 @@
         courseSel.appendChild(option('', courses.length ? 'เลือกรายวิชา' : 'ยังไม่มีรายวิชา'));
         courses.forEach(function (c) { courseSel.appendChild(option(c.id_courses, c.code + ' ' + c.name)); });
         var last = recall(COURSE_KEY);
-        if (last && courseSel.querySelector('option[value="' + last.replace(/\D/g, '') + '"]')) {
+        if (!editId && last && courseSel.querySelector('option[value="' + last.replace(/\D/g, '') + '"]')) {
             courseSel.value = last;
             loadCourse();
         }
@@ -150,14 +153,14 @@
             resetSelect(subSel, 'เลือกรายวิชาก่อน');
             resetSelect(scPick, 'เลือกรายวิชาก่อน');
             updatePreview();
-            return;
+            return Promise.resolve();
         }
         resetSelect(chapterSel, 'กำลังโหลด…');
         resetSelect(mainSel, 'กำลังโหลด…');
         resetSelect(subSel, 'กำลังโหลด…');
         resetSelect(scPick, 'กำลังโหลด…');
 
-        Api.get('/courses/' + encodeURIComponent(id) + '/chapters').then(function (res) {
+        var pChapters = Api.get('/courses/' + encodeURIComponent(id) + '/chapters').then(function (res) {
             if (courseSel.value !== id) {
                 return;
             }
@@ -169,7 +172,7 @@
             chapterSel.disabled = chapters.length === 0;
         });
 
-        Api.get('/courses/' + encodeURIComponent(id) + '/main-concepts').then(function (res) {
+        var pConcepts = Api.get('/courses/' + encodeURIComponent(id) + '/main-concepts').then(function (res) {
             if (courseSel.value !== id) {
                 return;
             }
@@ -204,7 +207,7 @@
             });
         });
 
-        Api.get('/question-scenarios?courses_id=' + encodeURIComponent(id)).then(function (res) {
+        var pScenarios = Api.get('/question-scenarios?courses_id=' + encodeURIComponent(id)).then(function (res) {
             if (courseSel.value !== id) {
                 return;
             }
@@ -218,9 +221,12 @@
             updateScenarioNote();
         });
         updatePreview();
+        return Promise.all([pChapters, pConcepts, pScenarios]);
     }
 
-    courseSel.addEventListener('change', loadCourse);
+    courseSel.addEventListener('change', function () {
+        loadCourse();
+    });
 
     subSel.addEventListener('change', function () {
         var parent = subParent[subSel.value];
@@ -287,6 +293,10 @@
     function updateScenarioNote() {
         var id = scPick.value;
         var n = scenarioCount[id] || 0;
+        if (editScenario && String(editScenario.id) === id) {
+            $('qScPickNote').textContent = 'ข้อนี้เป็นข้อที่ ' + editScenario.order + ' ในกลุ่มนี้';
+            return;
+        }
         $('qScPickNote').textContent = id ? 'ข้อนี้จะเป็นข้อที่ ' + (n + 1) + ' จาก 5 ข้อที่ใส่ได้ในกลุ่มนี้' : '';
     }
 
@@ -617,6 +627,9 @@
             return Promise.resolve(null);
         }
         if (mode === 'old') {
+            if (editScenario && String(editScenario.id) === scPick.value) {
+                return Promise.resolve({ id: Number(editScenario.id), order: editScenario.order });
+            }
             return Promise.resolve({ id: Number(scPick.value), order: (scenarioCount[scPick.value] || 0) + 1 });
         }
         return Api.post('/question-scenarios', {
@@ -699,7 +712,7 @@
 
         saveScenario(status).then(function (sc) {
             scenario = sc;
-            return Api.post('/questions', {
+            return Api.post(editId ? '/questions/' + encodeURIComponent(editId) : '/questions', {
                 courses_id: courseSel.value,
                 chapters_id: chapterSel.value || null,
                 scenario_id: sc ? sc.id : null,
@@ -724,7 +737,7 @@
             dirty = false;
             savedCount++;
             if (after === 'list') {
-                window.location.href = Api.url('/questions?new=' + encodeURIComponent(created.question.id_questions));
+                window.location.href = Api.url('/questions?' + (editId ? 'updated=' : 'new=') + encodeURIComponent(created.question.id_questions));
                 return;
             }
             buttons.forEach(function (b) { setBusy(b, false); });
@@ -742,8 +755,94 @@
         });
     });
 
+    // ---------- แก้ไขข้อเดิม ----------
+    function setRadio(name, value) {
+        var input = Array.prototype.filter.call(form.querySelectorAll('input[name="' + name + '"]'), function (n) { return n.value === value; })[0];
+        if (input) {
+            input.checked = true;
+        }
+        return !!input;
+    }
+
+    function setIfOption(sel, value) {
+        if (value !== null && value !== undefined && sel.querySelector('option[value="' + String(value).replace(/"/g, '') + '"]')) {
+            sel.value = String(value);
+        }
+    }
+
+    function loadForEdit() {
+        var label = 'Q-' + String(editId).padStart(4, '0');
+        var buttons = form.querySelectorAll('button[type="submit"]');
+        document.title = 'แก้ไขข้อสอบ ' + label + document.title.replace(/^[^·]*/, ' ');
+        $('qfTitle').textContent = 'แก้ไขข้อสอบ ' + label;
+        $('qfCrumb').textContent = 'แก้ไข ' + label;
+        $('qfDest').textContent = 'บันทึกเป็นฉบับใหม่ · ชุดสอบเดิมยังใช้ฉบับเดิม';
+        $('qPasteBox').hidden = true;
+        form.querySelector('[data-after="next"]').hidden = true;
+        buttons.forEach(function (b) { b.disabled = true; });
+
+        Promise.all([coursesReady, Api.get('/questions/' + encodeURIComponent(editId))]).then(function (r) {
+            var res = r[1];
+            if (!res.ok) {
+                setAlert($('questionFormError'), res.error.message);
+                return;
+            }
+            var q = res.data.question;
+            var v = res.data.version || {};
+            var statusText = { draft: 'ร่าง', published: 'เผยแพร่', archived: 'เก็บถาวร' };
+            $('qfStatus').textContent = (statusText[q.status] || q.status) + ' → ตามปุ่มที่กดบันทึก';
+            $('qfVersion').textContent = (Number(v.version_no || 0) + 1) + ' (ฉบับใหม่)';
+
+            setRadio('type', q.type);
+            resetOptions();
+            list.textContent = '';
+            (res.data.options || []).forEach(function (o) { addOption(o.text, Number(o.is_correct) === 1); });
+            if (!list.children.length) {
+                resetOptions();
+            }
+            setRadio('bloom', String(q.bloom_levels_code || '').toLowerCase());
+            $('qText').value = q.text || '';
+            $('qExplain').value = q.explanation || '';
+            if (q.manual_max_score !== null && q.manual_max_score !== undefined) {
+                $('qMaxScore').value = Number(q.manual_max_score);
+            }
+            setIfOption($('qScoring'), q.scoring_logic);
+            $('qShuffle').checked = Number(q.shuffle_options) === 1;
+            $('qVisible').checked = Number(q.student_visible) === 1;
+            if (q.scenario_id) {
+                editScenario = { id: q.scenario_id, order: q.scenario_sort_order || 1 };
+                setRadio('scenarioMode', 'old');
+            }
+
+            setIfOption(courseSel, q.courses_id);
+            var ready = courseSel.value ? loadCourse() : Promise.resolve();
+            return ready.then(function () {
+                setIfOption(chapterSel, q.chapters_id);
+                if (editScenario) {
+                    setIfOption(scPick, editScenario.id);
+                }
+                updateScenario();
+                return v.id_question_versions
+                    ? Api.get('/questions/' + encodeURIComponent(editId) + '/versions/' + encodeURIComponent(v.id_question_versions) + '/concepts')
+                    : null;
+            }).then(function (c) {
+                if (c && c.ok) {
+                    setIfOption(mainSel, (c.data.main_concept_ids || [])[0]);
+                    setIfOption(subSel, (c.data.sub_concept_ids || [])[0]);
+                }
+                updateBloom();
+                updatePreview();
+                dirty = false;
+                buttons.forEach(function (b) { b.disabled = false; });
+            });
+        });
+    }
+
     // ---------- เริ่มต้น ----------
     resetOptions();
     updateBloom();
     updateScenario();
+    if (editId) {
+        loadForEdit();
+    }
 })();

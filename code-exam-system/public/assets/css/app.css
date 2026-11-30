@@ -1188,3 +1188,24 @@ body.layout-auth { background: var(--c-bg); }
 .qf-info p { margin: 4px 0 0; color: var(--c-text-2); line-height: 1.6; }
 .qf-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 90; max-width: min(640px, calc(100vw - 48px)); padding: 14px 22px; border-radius: 12px; background: #14532D; color: #FFF; font-size: 17px; font-weight: 600; line-height: 1.45; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
 .qf-toast[hidden] { display: none; }
+
+/* ==================== 31. คลังข้อสอบ — question bank ==================== */
+.qb-hero__deco { right: 380px; }
+@media (max-width: 1200px) { .qb-hero__deco { display: none; } }
+button.qb-stat { font: inherit; text-align: left; border-top: 0; border-right: 0; border-bottom: 0; border-left-color: var(--c-line); background: none; cursor: pointer; border-radius: 0; }
+button.qb-stat:first-child { border-left: 0; }
+button.qb-stat:hover small, button.qb-stat[aria-pressed="true"] small { color: var(--c-primary); text-decoration: underline; text-underline-offset: 4px; }
+.qb-table .qb-code { color: var(--c-text); }
+a.qb-act { text-decoration: none; }
+.qb-bulk { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 18px; border-radius: 14px; background: var(--c-ink); color: #FFF; }
+.qb-bulk[hidden] { display: none; }
+.qb-bulk b { flex: 1; font-size: 17px; }
+.qb-bulk__btn { min-height: 48px; border: 1.5px solid #FFF; background: transparent; color: #FFF; }
+.qb-bulk__btn:hover { background: rgba(255, 255, 255, .12); color: #FFF; }
+.qb-bulk__btn--solid { background: #FFF; color: var(--c-ink); border-color: #FFF; }
+.qb-bulk__btn--solid:hover { background: #EDE5FC; color: var(--c-ink); }
+.qb-versions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.qb-versions li { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--c-line); border-radius: 12px; background: #FBF9FE; }
+.qb-versions__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.qb-versions__head b { color: var(--c-ink); }
+.qb-versions__head .muted { margin-left: auto; font-size: 15px; }

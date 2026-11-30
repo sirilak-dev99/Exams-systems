@@ -24,9 +24,9 @@ $authorName = (string)($authUser['display_name'] ?? '');
 ?>
 <?php /* ---------- หัวข้อ ---------- */ ?>
 <div class="qf-head">
-    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/questions">คลังข้อสอบ</a> › เพิ่มข้อสอบ</nav>
-    <h1>เพิ่มข้อสอบ · พิมพ์ทีละข้อ</h1>
-    <span class="qf-dest">ปลายทาง: คลังข้อสอบ · นิสิตยังไม่เห็น</span>
+    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/questions">คลังข้อสอบ</a> › <span id="qfCrumb">เพิ่มข้อสอบ</span></nav>
+    <h1 id="qfTitle">เพิ่มข้อสอบ · พิมพ์ทีละข้อ</h1>
+    <span class="qf-dest" id="qfDest">ปลายทาง: คลังข้อสอบ · นิสิตยังไม่เห็น</span>
     <a href="<?= Security::escape($appUrl) ?>/import">มีหลายข้อในไฟล์? เพิ่มจากไฟล์ Word / Excel แทน</a>
 </div>
 
@@ -200,8 +200,8 @@ $authorName = (string)($authUser['display_name'] ?? '');
         <section class="qf-panel qf-info" aria-labelledby="qInfoTitle">
             <h2 id="qInfoTitle">ข้อมูลข้อสอบ</h2>
             <div><span>ผู้ออกข้อสอบ</span><span><?= Security::escape($authorName !== '' ? $authorName : '—') ?> (อัตโนมัติ)</span></div>
-            <div><span>สถานะ</span><span>ตามปุ่มที่กดบันทึก</span></div>
-            <div><span>ฉบับที่</span><span>1</span></div>
+            <div><span>สถานะ</span><span id="qfStatus">ตามปุ่มที่กดบันทึก</span></div>
+            <div><span>ฉบับที่</span><span id="qfVersion">1</span></div>
             <div><span>ความยาก · อำนาจจำแนก</span><span>คำนวณเองหลังใช้สอบ</span></div>
             <p>แก้ข้อที่เคยใช้สอบแล้ว ระบบเก็บเป็นฉบับใหม่ ชุดสอบเดิมยังใช้ฉบับเดิม คะแนนและสถิติเดิมไม่เปลี่ยน</p>
         </section>
