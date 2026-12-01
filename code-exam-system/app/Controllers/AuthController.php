@@ -43,7 +43,15 @@ final class AuthController extends Controller
         }
 
         $users = new UserModel();
-        $user  = $users->findByIdentifier($identifier);
+        $ip    = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45) ?: null;
+
+        if ($users->countRecentFailedAttempts($identifier, $ip, 15) >= 5) {
+            $users->logLoginAttempt(null, $identifier, false, 'rate_limited');
+            $this->respondLoginError($isJson, 429, 'TOO_MANY_ATTEMPTS', 'ลองเข้าสู่ระบบผิดหลายครั้งเกินกำหนด กรุณารอ 15 นาทีแล้วลองใหม่', $identifier);
+            return;
+        }
+
+        $user = $users->findByIdentifier($identifier);
 
         // กรณีไม่พบบัญชี
         if (!$user) {
@@ -68,8 +76,6 @@ final class AuthController extends Controller
             return;
         }
 
-        // เข้าสู่ระบบสำเร็จ
-        $users->logLoginAttempt($userId, $identifier, true, null);
 
         session_regenerate_id(true);
         $_SESSION['user'] = [
@@ -82,6 +88,9 @@ final class AuthController extends Controller
         ];
         $_SESSION['_last_activity'] = time();
         Security::refreshCsrfToken();
+
+         // เข้าสู่ระบบสำเร็จ
+        $users->logLoginAttempt($userId, $identifier, true, null);
 
         if ($isJson) {
             $this->sendJson(200, ['user' => $_SESSION['user']], null);
@@ -126,7 +135,7 @@ final class AuthController extends Controller
             return;
         }
 
-        $this->redirect('auth/login');
+        $this->redirect('/login');
     }
 
     private function respondLoginError(bool $isJson, int $status, string $code, string $message, string $identifier): void

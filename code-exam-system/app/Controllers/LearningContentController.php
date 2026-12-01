@@ -124,6 +124,14 @@ final class LearningContentController extends Controller
             return;
         }
 
+        if ($sourceUrl !== null && !$this->isValidSourceUrl($sourceUrl)) {
+            $this->json(422, null, [
+                'code'    => 'INVALID_SOURCE_URL',
+                'message' => 'source_url ต้องเป็น URL ที่ขึ้นต้นด้วย http://, https:// หรือ path ภายในระบบที่ถูกต้อง',
+            ]);
+            return;
+        }
+
         $newId = $this->model->createWithConcepts([
             'courses_id'   => $courseId,
             'title'        => $title,
@@ -213,11 +221,26 @@ final class LearningContentController extends Controller
             }
         }
 
+
+        if ($sourceUrl !== null && !$this->isValidSourceUrl($sourceUrl)) {
+            $this->json(422, null, [
+                'code'    => 'INVALID_SOURCE_URL',
+                'message' => 'source_url ต้องเป็น URL ที่ขึ้นต้นด้วย http://, https:// หรือ path ภายในระบบที่ถูกต้อง',
+            ]);
+            return;
+        }
+
         if ($subIds !== null) {
             $checkMain = $mainIds ?? $existing['main_concept_ids'];
             $invalidSub = $this->model->findInvalidSubConceptIds($courseId, $subIds, $checkMain);
             if ($invalidSub !== []) {
                 $this->json(422, null, ['code' => 'CONCEPT_COURSE_MISMATCH', 'message' => 'sub_concepts_id บางรายการไม่อยู่ในรายวิชาหรือแนวคิดหลักเดียวกัน']);
+                return;
+            }
+        } elseif ($mainIds !== null && $existing['sub_concept_ids'] !== []) {
+            $invalidExistingSub = $this->model->findInvalidSubConceptIds($courseId, $existing['sub_concept_ids'], $mainIds);
+            if ($invalidExistingSub !== []) {
+                $this->json(422, null, ['code' => 'CONCEPT_COURSE_MISMATCH', 'message' => 'ไม่สามารถเปลี่ยน main_concept_ids ได้เนื่องจากมี sub_concept เดิมที่ไม่อยู่ใต้แนวคิดหลักใหม่']);
                 return;
             }
         }
@@ -253,6 +276,25 @@ final class LearningContentController extends Controller
 
         $this->model->deleteContent($contentId);
         $this->json(200, ['deleted_id' => $contentId], null);
+    }
+
+    private function isValidSourceUrl(string $url): bool
+    {
+        if (mb_strlen($url) > 2048) {
+            return false;
+        }
+
+        // อนุญาต relative path ภายในระบบที่ปลอดภัย (ห้ามมี .. หรือ //)
+        if (str_starts_with($url, '/')) {
+            return !str_starts_with($url, '//') && !str_contains($url, '..');
+        }
+
+        if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+            return false;
+        }
+
+        $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+        return in_array($scheme, ['http', 'https'], true);
     }
 
     private function parseIdArray(mixed $raw): ?array

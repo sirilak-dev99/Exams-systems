@@ -68,6 +68,11 @@ final class ReportStatisticsController extends Controller
         Security::requirePermission('exam.manage');
         $this->verifyCsrfIfWeb();
 
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
+
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
@@ -100,7 +105,6 @@ final class ReportStatisticsController extends Controller
             $passPercent = round((float)$input['pass_percent'], 2);
         }
 
-        $actorId = $this->currentUserId();
         $result = $this->model->calculateAndStoreStatistics(
             $examId,
             $sectionId,
@@ -123,10 +127,10 @@ final class ReportStatisticsController extends Controller
             $result['data']['current']['id_exam_statistics'] ?? $examId,
             null,
             [
-                'exams_id'        => $examId,
-                'run_no'          => $result['data']['current']['run_no'] ?? null,
-                'sample_size'     => $result['data']['current']['sample_size'] ?? 0,
-                'selection_mode'  => $selectionMode,
+                'exams_id'       => $examId,
+                'run_no'         => $result['data']['current']['run_no'] ?? null,
+                'sample_size'    => $result['data']['current']['sample_size'] ?? 0,
+                'selection_mode' => $selectionMode,
             ],
             'คำนวณสถิติชุดข้อสอบและตั้งเป็นรอบปัจจุบัน',
             $this->clientIp(),
@@ -165,13 +169,17 @@ final class ReportStatisticsController extends Controller
         Security::requirePermission('exam.manage');
         $this->verifyCsrfIfWeb();
 
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
+
         $statId = $this->parsePositiveId($id);
         if ($statId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสรอบสถิติต้องเป็นจำนวนเต็มบวก']);
             return;
         }
 
-        $actorId = $this->currentUserId();
         $result = $this->model->setCurrentRun($statId);
         if (isset($result['error'])) {
             [$status, $code, $message] = $result['error'];
@@ -199,6 +207,11 @@ final class ReportStatisticsController extends Controller
     {
         Security::requirePermission('exam.manage');
 
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
+
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
@@ -224,7 +237,7 @@ final class ReportStatisticsController extends Controller
         $filenameBase = 'exam_' . $examId . '_scores_' . date('Ymd_His');
 
         $this->auditModel->record(
-            $this->currentUserId(),
+            $actorId,
             'EXPORT_EXAM_SCORES',
             'exams',
             $examId,
@@ -277,7 +290,7 @@ final class ReportStatisticsController extends Controller
             return;
         }
 
-        // ค่าเริ่มต้น: CSV พร้อม UTF-8 BOM
+        // ค่าเริ่มต้น: CSV พร้อม UTF-8 BOM และกัน Formula Injection
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="' . $filenameBase . '.csv"');
         echo "\xEF\xBB\xBF";
@@ -285,7 +298,7 @@ final class ReportStatisticsController extends Controller
         $out = fopen('php://output', 'w');
         fputcsv($out, ['student_code', 'display_name', 'email', 'section_no', 'participation_status', 'score', 'max_score', 'percent']);
         foreach ($rows as $r) {
-            fputcsv($out, [
+            fputcsv($out, array_map(fn($v) => $this->sanitizeCsvCell($v), [
                 $r['student_code'] ?? '',
                 $r['display_name'] ?? '',
                 $r['email'] ?? '',
@@ -294,7 +307,7 @@ final class ReportStatisticsController extends Controller
                 $r['score'] ?? '',
                 $r['max_score'] ?? '',
                 $r['percent'] ?? '',
-            ]);
+            ]));
         }
         fclose($out);
     }
@@ -303,6 +316,11 @@ final class ReportStatisticsController extends Controller
     public function exportSubjectiveAnswersWord(int|string $id): void
     {
         Security::requirePermission(['exam.grade', 'exam.manage']);
+
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
 
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
@@ -329,7 +347,7 @@ final class ReportStatisticsController extends Controller
         $items  = $result['data']['items'];
 
         $this->auditModel->record(
-            $this->currentUserId(),
+            $actorId,
             'EXPORT_SUBJECTIVE_WORD',
             'exams',
             $examId,
@@ -429,13 +447,33 @@ final class ReportStatisticsController extends Controller
         ], null);
     }
 
-    private function currentUserId(): int
+    private function requireAuthenticatedUserId(): ?int
     {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            @session_start();
+        Security::startSession();
+
+        $uid = $_SESSION['user']['id_users']
+            ?? $_SESSION['user_id']
+            ?? $_SESSION['id_users']
+            ?? null;
+
+        if ($uid === null || (int)$uid <= 0) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return null;
         }
-        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? $_SESSION['user']['id_users'] ?? 1;
-        return max(1, (int)$uid);
+
+        return (int)$uid;
+    }
+
+    private function sanitizeCsvCell(mixed $value): mixed
+    {
+        if (!is_string($value)) {
+            return $value;
+        }
+        $trimmedLeft = ltrim($value);
+        if ($trimmedLeft !== '' && in_array($trimmedLeft[0], ['=', '+', '-', '@'], true)) {
+            return "'" . $value;
+        }
+        return $value;
     }
 
     private function clientIp(): ?string

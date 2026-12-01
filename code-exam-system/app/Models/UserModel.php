@@ -57,7 +57,7 @@ class UserModel
         return $this->getUserRoles($userId);
     }
 
-    
+
     public function getUserPermissions(int $userId): array
     {
         $sql = "
@@ -152,5 +152,35 @@ class UserModel
             ':ip_address'     => $ip,
             ':user_agent'     => $ua,
         ]);
+    }
+
+    //นับครั้งการล็อกอิน
+    public function countRecentFailedAttempts(string $identifier, ?string $ipAddress, int $minutes = 15): int
+    {
+        $safeMinutes = max(1, $minutes);
+
+        $sql = "
+        SELECT COUNT(*)
+        FROM login_attempt_logs
+        WHERE is_success = 0
+          AND attempted_at >= DATE_SUB(NOW(), INTERVAL {$safeMinutes} MINUTE)
+          AND (identifier = :identifier
+    ";
+
+        $params = [
+            ':identifier' => substr($identifier, 0, 254),
+        ];
+
+        if ($ipAddress !== null && $ipAddress !== '') {
+            $sql .= " OR ip_address = :ip";
+            $params[':ip'] = $ipAddress;
+        }
+
+        $sql .= ")";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return (int)$stmt->fetchColumn();
     }
 }

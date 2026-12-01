@@ -29,6 +29,7 @@ D:.
 |   |   |       GradingController.php
 |   |   |       HomeController.php
 |   |   |       LearningContentController.php
+|   |   |       LocationConsentController.php
 |   |   |       PageController.php
 |   |   |       ProgramController.php
 |   |   |       ProgramVersionCourseController.php
@@ -53,6 +54,7 @@ D:.
 |   |   |       ExamVersionReleaseModel.php
 |   |   |       GradingModel.php
 |   |   |       LearningContentModel.php
+|   |   |       LocationConsentModel.php
 |   |   |       ProgramModel.php
 |   |   |       ProgramVersionCourseModel.php
 |   |   |       QuestionModel.php
