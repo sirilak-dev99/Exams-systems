@@ -72,7 +72,7 @@ $percent = function ($value): string {
     <?php if ($canManage): ?>
         <div class="btn-row">
             <button class="btn btn--secondary" type="button" id="sectionAddBtn">+ เพิ่มกลุ่มเรียน</button>
-            <button class="btn btn--primary" type="button" disabled title="รอระบบรายชื่อนิสิต">ลงทะเบียนนิสิตในวิชานี้ <small>เร็วๆ นี้</small></button>
+            <button class="btn btn--primary" type="button" id="enrollBtn" data-pv="<?= (int)($detail['program_versions_id'] ?? 0) ?>" data-course="<?= (int)($detail['courses_id'] ?? 0) ?>">ลงทะเบียนนิสิตในวิชานี้</button>
         </div>
     <?php endif; ?>
 </section>
@@ -111,6 +111,56 @@ $percent = function ($value): string {
         <div class="alert alert--danger" id="membersError" role="alert" hidden><b></b></div>
         <div id="membersList" aria-live="polite"></div>
         <p class="muted small">นิสิตที่นำออกยังเห็นผลสอบเดิมของตัวเอง</p>
+    </div>
+</div>
+
+<?php /* ---------- ลงทะเบียนนิสิต ---------- */ ?>
+<div class="modal" id="enrollModal" role="dialog" aria-modal="true" aria-labelledby="enrollTitle">
+    <div class="modal__box modal__box--lg">
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="enrollTitle">ลงทะเบียนนิสิตในวิชานี้</h2>
+                <p class="muted" id="enrollSub">แสดงเฉพาะนิสิตที่กำลังศึกษาในหลักสูตรฉบับเดียวกับรายวิชา</p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="alert alert--danger" id="enrollError" role="alert" hidden><b></b></div>
+        <div class="alert" id="enrollNoPerm" role="note" hidden><?= ui_icon('lock', 22) ?><div><b>ค้นหานิสิตไม่ได้</b><span>การเลือกนิสิตต้องใช้สิทธิ์ "จัดการผู้ใช้" กรุณาให้ผู้ดูแลระบบลงทะเบียนแทน</span></div></div>
+        <div id="enrollBody">
+            <div class="en-filters">
+                <div class="field field--sm">
+                    <label class="field__label" for="enSection">ลงในกลุ่ม<span class="req">*</span></label>
+                    <select class="select" id="enSection"></select>
+                </div>
+                <div class="field field--sm">
+                    <label class="field__label" for="enYear">ชั้นปี</label>
+                    <select class="select" id="enYear"><option value="">ทุกชั้นปี</option></select>
+                </div>
+                <div class="field grow">
+                    <label class="field__label" for="enSearch">ค้นหา</label>
+                    <input class="input" type="search" id="enSearch" placeholder="รหัสนิสิต หรือชื่อ" autocomplete="off">
+                </div>
+            </div>
+            <details class="en-paste">
+                <summary>วางรายการรหัสนิสิตจาก Excel</summary>
+                <div class="field">
+                    <label class="field__label" for="enCodes">รหัสนิสิต คั่นด้วยขึ้นบรรทัดใหม่ ช่องว่าง หรือจุลภาค</label>
+                    <textarea class="textarea" id="enCodes" rows="3" placeholder="66160001&#10;66160002"></textarea>
+                </div>
+                <button class="btn btn--secondary btn--sm" type="button" id="enPick">เลือกตามรายการนี้</button>
+                <span class="muted small" id="enPickMsg" aria-live="polite"></span>
+            </details>
+            <div class="en-bar">
+                <label class="en-all"><input type="checkbox" id="enAll"> เลือกทั้งหมดที่แสดง</label>
+                <span class="muted" id="enCount" aria-live="polite"></span>
+            </div>
+            <div class="en-list" id="enList" aria-live="polite"><p class="muted">กำลังโหลด…</p></div>
+        </div>
+        <div class="modal__foot">
+            <span class="muted grow" id="enProgress" aria-live="polite"></span>
+            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
+            <button class="btn btn--primary" type="button" id="enSave" disabled>ลงทะเบียน</button>
+        </div>
     </div>
 </div>
 <?php else: ?>

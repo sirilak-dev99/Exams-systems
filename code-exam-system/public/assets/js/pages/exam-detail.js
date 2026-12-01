@@ -997,6 +997,144 @@
         });
     });
 
+    // ---------- คำร้องขอสอบซ่อม ----------
+    var muStatus = { pending: ['รอพิจารณา', 'exam-draft'], approved: ['อนุมัติแล้ว', 'exam-published'], rejected: ['ไม่อนุมัติ', 'exam-closed'], cancelled: ['นิสิตยกเลิก', 'exam-archived'] };
+    var muList = [];
+    var muCurrent = null;
+    var muDecision = 'approved';
+
+    function loadMakeUps() {
+        if (!Api.can('exam.manage')) {
+            return Promise.resolve();
+        }
+        return Api.get('/exams/' + encodeURIComponent(examId) + '/make-up-requests').then(function (res) {
+            muList = res.ok ? (res.data.make_up_requests || []).slice() : [];
+            muList.sort(function (a, b) {
+                var pa = a.status === 'pending' ? 0 : 1;
+                var pb = b.status === 'pending' ? 0 : 1;
+                return pa - pb || String(b.created_at).localeCompare(String(a.created_at));
+            });
+            renderMakeUps();
+        });
+    }
+
+    function renderMakeUps() {
+        var panel = $('edMuPanel');
+        var box = $('edMuList');
+        panel.hidden = !muList.length;
+        box.textContent = '';
+        var pending = muList.filter(function (r) { return r.status === 'pending'; }).length;
+        $('edMuSub').textContent = pending ? 'รอพิจารณา ' + pending + ' คำร้อง' : 'พิจารณาครบแล้ว';
+        muList.forEach(function (r) {
+            var stu = r.student || {};
+            var card = el('article', 'mu-req');
+            var head = el('div', 'mu-req__head');
+            var who = el('div');
+            who.appendChild(el('b', 'block', stu.display_name || 'นิสิต'));
+            who.appendChild(el('small', 'muted', [stu.student_code, r.section_no ? 'กลุ่ม ' + r.section_no : null, 'ยื่นเมื่อ ' + fullDateTime(r.created_at)].filter(Boolean).join(' · ')));
+            head.appendChild(who);
+            var st = muStatus[r.status] || [r.status, 'exam-archived'];
+            head.appendChild(el('span', 'badge badge--' + st[1], st[0]));
+            card.appendChild(head);
+            card.appendChild(el('p', 'mu-item__reason', r.request_reason));
+            if (r.evidence_file) {
+                var a = el('a', 'er-link', 'เปิดหลักฐานที่แนบ ↗');
+                a.href = /^\//.test(r.evidence_file) ? Api.url(r.evidence_file) : r.evidence_file;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                card.appendChild(a);
+            }
+            if (r.review_note || r.reviewer_name) {
+                card.appendChild(el('p', 'mu-item__note', [r.reviewer_name ? 'พิจารณาโดย ' + r.reviewer_name : null, r.review_note].filter(Boolean).join(' · ')));
+            }
+            if (r.status === 'pending') {
+                var btns = el('div', 'mu-req__btns');
+                [['approved', 'อนุมัติและกำหนดวันสอบ', 'btn btn--primary btn--sm'], ['rejected', 'ไม่อนุมัติ', 'btn btn--ghost btn--sm']].forEach(function (d) {
+                    var b = el('button', d[2], d[1]);
+                    b.type = 'button';
+                    b.setAttribute('aria-label', d[1] + ' คำร้องของ ' + (stu.display_name || stu.student_code || ''));
+                    b.addEventListener('click', function () { openMakeUp(b, r, d[0]); });
+                    btns.appendChild(b);
+                });
+                card.appendChild(btns);
+            }
+            box.appendChild(card);
+        });
+    }
+
+    function openMakeUp(trigger, r, decision) {
+        muCurrent = r;
+        muDecision = decision;
+        $('edMuForm').reset();
+        setAlert($('edMuError'), '');
+        ['muOpen', 'muClose', 'muNote'].forEach(function (id) { setFieldError($(id), ''); });
+        var approve = decision === 'approved';
+        $('edMuModalTitle').textContent = approve ? 'อนุมัติคำร้องขอสอบซ่อม' : 'ไม่อนุมัติคำร้อง';
+        var stu = r.student || {};
+        $('edMuWho').textContent = (stu.display_name || '') + (stu.student_code ? ' · ' + stu.student_code : '');
+        $('edMuWindow').hidden = !approve;
+        $('muNoteLabel').firstChild.textContent = approve ? 'หมายเหตุถึงนิสิต (ไม่บังคับ)' : 'เหตุผลที่ไม่อนุมัติ';
+        $('muSave').textContent = approve ? 'อนุมัติ' : 'ไม่อนุมัติ';
+        $('muSave').className = 'btn ' + (approve ? 'btn--primary' : 'btn--danger');
+        if (approve) {
+            var start = new Date();
+            start.setDate(start.getDate() + 1);
+            start.setHours(9, 0, 0, 0);
+            var end = new Date(start);
+            end.setHours(12);
+            $('muOpen').value = toLocalInput(start);
+            $('muClose').value = toLocalInput(end);
+        }
+        showModal($('edMuModal'), trigger, approve ? $('muOpen') : $('muNote'));
+    }
+
+    $('edMuForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        setAlert($('edMuError'), '');
+        ['muOpen', 'muClose', 'muNote'].forEach(function (id) { setFieldError($(id), ''); });
+        var note = $('muNote').value.trim();
+        var body = { decision: muDecision };
+        if (muDecision === 'approved') {
+            var o = $('muOpen').value;
+            var c = $('muClose').value;
+            if (!o) {
+                setFieldError($('muOpen'), 'กรุณาเลือกเวลาเปิดให้สอบ');
+                $('muOpen').focus();
+                return;
+            }
+            if (!c || c <= o) {
+                setFieldError($('muClose'), 'เวลาปิดต้องหลังเวลาเปิด');
+                $('muClose').focus();
+                return;
+            }
+            body.grant_type = 'make_up';
+            body.open_at = toSql(o);
+            body.close_at = toSql(c);
+            body.max_attempts = 1;
+        } else if (!note) {
+            setFieldError($('muNote'), 'กรุณาแจ้งเหตุผลให้นิสิตทราบ');
+            $('muNote').focus();
+            return;
+        }
+        if (note) {
+            body.review_note = note;
+        }
+        var btn = $('muSave');
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        Api.post('/make-up-requests/' + encodeURIComponent(muCurrent.id_exam_make_up_requests) + '/review', body).then(function (res) {
+            btn.disabled = false;
+            btn.setAttribute('aria-busy', 'false');
+            if (!res.ok) {
+                setAlert($('edMuError'), res.error.message);
+                return;
+            }
+            hideModal();
+            UI.toast(muDecision === 'approved' ? 'อนุมัติแล้ว นิสิตเห็นชุดสอบซ่อมตามเวลาที่กำหนด' : 'บันทึกผลไม่อนุมัติแล้ว', 'success');
+            load().then(loadMakeUps);
+        });
+    });
+
     // ---------- เริ่มต้น ----------
-    load();
+    load().then(loadMakeUps);
 })();

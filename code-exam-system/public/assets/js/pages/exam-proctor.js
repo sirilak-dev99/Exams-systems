@@ -111,6 +111,7 @@
             refresh();
             loadCodes();
             loadReleases();
+            loadEvents();
             setInterval(refresh, REFRESH_MS);
             setInterval(tick, 1000);
             reopenFix();
@@ -430,7 +431,7 @@
         if (!list.length) {
             var tr0 = el('tr');
             var td0 = el('td');
-            td0.colSpan = 6;
+            td0.colSpan = 7;
             var e = el('div', 'empty empty--sm');
             e.appendChild(el('b', '', students.length ? 'ไม่พบนิสิตตามตัวกรอง' : 'ยังไม่มีนิสิตที่มีสิทธิ์สอบชุดนี้'));
             td0.appendChild(e);
@@ -451,6 +452,15 @@
             tr.appendChild(el('td', 'center', s.attempt_no ? String(s.attempt_no) : '—'));
             tr.appendChild(el('td', 'nowrap', st === 'submitted' ? dayTime(s.submitted_at) : '—'));
             tr.appendChild(el('td', 'center nowrap', st === 'submitted' && s.score !== null ? Number(s.score) + ' / ' + Number(s.max_score) : '—'));
+            var act = el('td', 'num nowrap');
+            if (st === 'in_progress' && s.id_attempts) {
+                var cb = el('button', 'link-btn', 'สั่งการ');
+                cb.type = 'button';
+                cb.dataset.ctrlAttempt = s.id_attempts;
+                cb.setAttribute('aria-label', 'สั่งการเฉพาะ ' + s.display_name);
+                act.appendChild(cb);
+            }
+            tr.appendChild(act);
             body.appendChild(tr);
         });
         $('pcCount').textContent = 'แสดง ' + list.length + ' จาก ' + students.length + ' คน';
@@ -633,6 +643,188 @@
                 t.appendChild(el('b', 'block', (q ? 'ข้อ ' + q.sort_order : 'ข้อสอบ #' + r.questions_id) + ' · เปลี่ยนเป็นฉบับใหม่'));
                 t.appendChild(el('small', 'muted', dayTime(r.released_at) + ' · ' + r.release_reason));
                 li.appendChild(t);
+                box.appendChild(li);
+            });
+        });
+    }
+
+    // ---------- สั่งการระหว่างสอบ ----------
+    var ctrlModal = $('pcCtrlModal');
+    var ctrlTrigger = null;
+    var ctrlLabels = { extend_time: 'ต่อเวลา', pause: 'พักการสอบ', resume: 'ให้สอบต่อ', force_exit: 'บังคับออก', close_early: 'ส่งข้อสอบทันที' };
+    var ctrlNeedMin = { extend_time: true, pause: true };
+
+    function option(value, label) {
+        var o = el('option', '', label);
+        o.value = value;
+        return o;
+    }
+
+    function ctrlAct() {
+        return ctrlModal.querySelector('input[name="pcAct"]:checked').value;
+    }
+
+    function ctrlFieldError(id, text) {
+        var err = $(id + 'Error');
+        err.textContent = text || '';
+        err.hidden = !text;
+        $(id).setAttribute('aria-invalid', text ? 'true' : 'false');
+    }
+
+    function ctrlTargets() {
+        var scope = $('pcCtrlScope').value;
+        return students.filter(function (s) {
+            if (s.participation_status !== 'in_progress') {
+                return false;
+            }
+            if (scope.indexOf('a:') === 0) {
+                return String(s.id_attempts) === scope.slice(2);
+            }
+            if (scope.indexOf('s:') === 0) {
+                return String(s.sections_id) === scope.slice(2);
+            }
+            return true;
+        });
+    }
+
+    function ctrlSummary() {
+        var act = ctrlAct();
+        var n = ctrlTargets().length;
+        $('pcCtrlMinWrap').hidden = !ctrlNeedMin[act];
+        $('pcCtrlMin').previousElementSibling.firstChild.textContent = act === 'pause' ? 'พักนานกี่นาที' : 'ต่อเวลากี่นาที';
+        var min = parseInt($('pcCtrlMin').value, 10) || 0;
+        var what = ctrlLabels[act] + (ctrlNeedMin[act] && min ? ' ' + min + ' นาที' : '');
+        $('pcCtrlSum').textContent = n ? what + ' · มีผลกับนิสิตที่กำลังทำอยู่ ' + n + ' คน' : 'ตอนนี้ไม่มีนิสิตที่กำลังทำข้อสอบในขอบเขตนี้';
+        $('pcCtrlSum').className = 'pc-ctrl-sum' + (act === 'close_early' || act === 'force_exit' ? ' is-danger' : '');
+        var save = $('pcCtrlSave');
+        save.textContent = 'ยืนยัน' + ctrlLabels[act];
+        save.className = 'btn ' + (act === 'close_early' || act === 'force_exit' ? 'btn--danger' : 'btn--primary');
+        save.disabled = n === 0;
+    }
+
+    function openCtrl(trigger, attemptId) {
+        ctrlTrigger = trigger;
+        $('pcCtrlForm').reset();
+        $('pcCtrlError').hidden = true;
+        ctrlFieldError('pcCtrlMin', '');
+        ctrlFieldError('pcCtrlReason', '');
+        var sel = $('pcCtrlScope');
+        sel.textContent = '';
+        var live = students.filter(function (s) { return s.participation_status === 'in_progress'; });
+        sel.appendChild(option('', 'ทุกคนที่กำลังทำ (' + live.length + ' คน)'));
+        (detail.sections || []).forEach(function (sec) {
+            var n = live.filter(function (s) { return String(s.sections_id) === String(sec.sections_id); }).length;
+            sel.appendChild(option('s:' + sec.sections_id, 'เฉพาะกลุ่ม ' + sec.section_no + ' (' + n + ' คน)'));
+        });
+        live.forEach(function (s) {
+            sel.appendChild(option('a:' + s.id_attempts, s.student_code + ' ' + s.display_name));
+        });
+        if (attemptId) {
+            sel.value = 'a:' + attemptId;
+        }
+        ctrlSummary();
+        ctrlModal.classList.add('is-open');
+        document.body.classList.add('modal-open');
+        ctrlModal.querySelector('input[name="pcAct"]').focus();
+    }
+
+    function closeCtrl() {
+        ctrlModal.classList.remove('is-open');
+        document.body.classList.remove('modal-open');
+        if (ctrlTrigger) {
+            ctrlTrigger.focus();
+        }
+    }
+
+    $('pcCtrlOpen').addEventListener('click', function () { openCtrl(this, null); });
+
+    $('pcRows').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-ctrl-attempt]');
+        if (b) {
+            openCtrl(b, b.dataset.ctrlAttempt);
+        }
+    });
+
+    $('pcCtrlForm').addEventListener('change', ctrlSummary);
+    $('pcCtrlMin').addEventListener('input', ctrlSummary);
+    $('pcCtrlReason').addEventListener('input', function () { ctrlFieldError('pcCtrlReason', ''); });
+
+    ctrlModal.addEventListener('click', function (e) {
+        if (e.target === ctrlModal || e.target.closest('[data-ctrl-close]')) {
+            closeCtrl();
+        }
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && ctrlModal.classList.contains('is-open')) {
+            closeCtrl();
+        }
+    });
+
+    $('pcCtrlForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var act = ctrlAct();
+        var reason = $('pcCtrlReason').value.trim();
+        var min = parseInt($('pcCtrlMin').value, 10);
+        ctrlFieldError('pcCtrlMin', '');
+        ctrlFieldError('pcCtrlReason', '');
+        if (ctrlNeedMin[act] && !(min >= 1 && min <= 600)) {
+            ctrlFieldError('pcCtrlMin', 'กรอก 1–600 นาที');
+            $('pcCtrlMin').focus();
+            return;
+        }
+        if (!reason) {
+            ctrlFieldError('pcCtrlReason', 'กรุณาระบุเหตุผล ใช้บันทึกเป็นหลักฐานการคุมสอบ');
+            $('pcCtrlReason').focus();
+            return;
+        }
+        var targets = ctrlTargets();
+        if ((act === 'close_early' || act === 'force_exit') && !window.confirm(ctrlLabels[act] + ' นิสิต ' + targets.length + ' คน?\nย้อนกลับไม่ได้')) {
+            return;
+        }
+        var scope = $('pcCtrlScope').value;
+        var body = { event_type: act, reason: reason };
+        if (ctrlNeedMin[act]) {
+            body.minutes = min;
+        }
+        if (scope.indexOf('s:') === 0) {
+            body.sections_id = parseInt(scope.slice(2), 10);
+        }
+        if (scope.indexOf('a:') === 0) {
+            body.attempt_ids = [parseInt(scope.slice(2), 10)];
+        }
+        var btn = $('pcCtrlSave');
+        btn.disabled = true;
+        Api.post('/exams/' + encodeURIComponent(examId) + '/control-events', body).then(function (res) {
+            btn.disabled = false;
+            if (!res.ok) {
+                $('pcCtrlError').querySelector('b').textContent = res.error.message;
+                $('pcCtrlError').hidden = false;
+                return;
+            }
+            closeCtrl();
+            var n = (res.data.affected_attempt_ids || []).length;
+            UI.toast(ctrlLabels[act] + 'แล้ว · มีผล ' + n + ' คน', 'success');
+            refresh();
+            loadEvents();
+        });
+    });
+
+    function loadEvents() {
+        Api.get('/exams/' + encodeURIComponent(examId) + '/control-events').then(function (res) {
+            var box = $('pcEvents');
+            box.textContent = '';
+            var list = res.ok ? res.data.control_events || [] : [];
+            if (!list.length) {
+                box.appendChild(el('li', 'muted', res.ok ? 'ยังไม่มีการสั่งการระหว่างสอบ' : 'โหลดประวัติไม่สำเร็จ'));
+                return;
+            }
+            list.forEach(function (ev) {
+                var li = el('li');
+                var head = el('b', '', ctrlLabels[ev.event_type] || ev.event_type);
+                li.appendChild(head);
+                li.appendChild(el('span', '', ' · ' + (ev.sections_id ? 'กลุ่ม ' + (ev.section_no || ev.sections_id) + ' · ' : '') + 'มีผล ' + Number(ev.affected_attempts_count || 0) + ' คน'));
+                li.appendChild(el('small', 'block muted', ev.reason + ' — ' + (ev.triggered_by_name || '') + ' · ' + dayTime(ev.triggered_at)));
                 box.appendChild(li);
             });
         });

@@ -50,6 +50,7 @@ $examId = (int)($_GET['proctor'] ?? 0);
                 </div>
                 <div class="pc-tools-list">
                     <button class="pc-tool" type="button" id="pcLink"><?= ui_icon('link', 20) ?><span><b>คัดลอกลิงก์เข้าสอบ</b><small>ส่งให้นิสิตเปิดเข้าห้องสอบ</small></span></button>
+                    <button class="pc-tool" type="button" id="pcCtrlOpen"><?= ui_icon('bolt', 20) ?><span><b>สั่งการระหว่างสอบ</b><small>ต่อเวลา พักการสอบ หรือบังคับออก</small></span></button>
                     <button class="pc-tool" type="button" id="pcFixOpen"><?= ui_icon('pencil', 20) ?><span><b>แก้ข้อสอบระหว่างสอบ</b><small>เปลี่ยนเป็นฉบับใหม่ ใช้กับทุกคนทันที</small></span></button>
                     <a class="pc-tool" id="pcDetail" href="#"><?= ui_icon('eye', 20) ?><span><b>รายละเอียดชุดสอบ</b><small>เงื่อนไข ข้อสอบ และสิทธิ์สอบ</small></span></a>
                 </div>
@@ -83,7 +84,7 @@ $examId = (int)($_GET['proctor'] ?? 0);
             <div class="qf-chips er-chips" id="pcChips" role="group" aria-label="กรองตามสถานะ"></div>
             <div class="table-wrap">
                 <table class="table qb-table">
-                    <thead><tr><th scope="col">นิสิต</th><th scope="col">กลุ่ม</th><th scope="col">สถานะ</th><th scope="col">ครั้งที่</th><th scope="col">ส่งเมื่อ</th><th scope="col" class="center">คะแนน</th></tr></thead>
+                    <thead><tr><th scope="col">นิสิต</th><th scope="col">กลุ่ม</th><th scope="col">สถานะ</th><th scope="col">ครั้งที่</th><th scope="col">ส่งเมื่อ</th><th scope="col" class="center">คะแนน</th><th scope="col"><span class="sr-only">สั่งการ</span></th></tr></thead>
                     <tbody id="pcRows"></tbody>
                 </table>
             </div>
@@ -92,6 +93,11 @@ $examId = (int)($_GET['proctor'] ?? 0);
         <p class="qf-hint" id="pcFoot">ข้อมูลในหน้านี้อัปเดตเองทุก 10 วินาที</p>
 
         <?php /* ---------- ประวัติแก้ข้อสอบ ---------- */ ?>
+        <section class="ed-panel" aria-labelledby="pcEvTitle">
+            <h2 id="pcEvTitle">ประวัติการสั่งการระหว่างสอบ</h2>
+            <ul class="er-history" id="pcEvents" aria-live="polite"></ul>
+        </section>
+
         <section class="ed-panel" aria-labelledby="pcRelTitle">
             <h2 id="pcRelTitle">ประวัติการแก้ข้อสอบระหว่างสอบ</h2>
             <ul class="er-history" id="pcReleases"></ul>
@@ -129,6 +135,49 @@ $examId = (int)($_GET['proctor'] ?? 0);
         <div class="modal__foot">
             <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
             <button class="btn btn--primary" type="submit" id="pcFixSave">ใช้กับทุกคนทันที</button>
+        </div>
+    </form>
+</div>
+
+<?php /* ---------- สั่งการระหว่างสอบ ---------- */ ?>
+<div class="modal" id="pcCtrlModal" role="dialog" aria-modal="true" aria-labelledby="pcCtrlTitle">
+    <form class="modal__box" id="pcCtrlForm" novalidate>
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="pcCtrlTitle">สั่งการระหว่างสอบ</h2>
+                <p class="muted" id="pcCtrlSub">มีผลเฉพาะนิสิตที่กำลังทำข้อสอบอยู่</p>
+            </div>
+            <button class="modal__close" type="button" data-ctrl-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="alert alert--danger" id="pcCtrlError" role="alert" hidden><b></b></div>
+        <fieldset class="pc-acts">
+            <legend class="field__label">ต้องการทำอะไร</legend>
+            <label class="pc-act"><input type="radio" name="pcAct" value="extend_time" checked><span><b>ต่อเวลา</b><small>เพิ่มเวลาสอบให้นิสิต</small></span></label>
+            <label class="pc-act"><input type="radio" name="pcAct" value="pause"><span><b>พักการสอบ</b><small>ล็อกหน้าข้อสอบชั่วคราวตามจำนวนนาที</small></span></label>
+            <label class="pc-act"><input type="radio" name="pcAct" value="resume"><span><b>ให้สอบต่อ</b><small>ปลดล็อกที่พักไว้ทันที</small></span></label>
+            <label class="pc-act"><input type="radio" name="pcAct" value="force_exit"><span><b>บังคับออก</b><small>นิสิตต้องกรอกรหัสเข้าสอบใหม่เพื่อกลับเข้า คำตอบเดิมยังอยู่</small></span></label>
+            <label class="pc-act pc-act--danger"><input type="radio" name="pcAct" value="close_early"><span><b>ส่งข้อสอบทันที</b><small>ส่งคำตอบที่ทำไว้แทนนิสิต ทำต่อไม่ได้</small></span></label>
+        </fieldset>
+        <div class="form-grid form-grid--2">
+            <div class="field">
+                <label class="field__label" for="pcCtrlScope">ใช้กับ</label>
+                <select class="select" id="pcCtrlScope"></select>
+            </div>
+            <div class="field" id="pcCtrlMinWrap">
+                <label class="field__label" for="pcCtrlMin">จำนวนนาที<span class="req">*</span></label>
+                <input class="input" id="pcCtrlMin" type="number" min="1" max="600" step="1" value="10" inputmode="numeric" aria-describedby="pcCtrlMinError">
+                <span class="field__error" id="pcCtrlMinError" hidden></span>
+            </div>
+        </div>
+        <div class="field">
+            <label class="field__label" for="pcCtrlReason">เหตุผล<span class="req">*</span></label>
+            <input class="input" id="pcCtrlReason" maxlength="255" placeholder="เช่น ไฟดับในห้องสอบ 10 นาที" aria-describedby="pcCtrlReasonError">
+            <span class="field__error" id="pcCtrlReasonError" hidden></span>
+        </div>
+        <p class="pc-ctrl-sum" id="pcCtrlSum" aria-live="polite"></p>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-ctrl-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit" id="pcCtrlSave">ยืนยัน</button>
         </div>
     </form>
 </div>

@@ -91,6 +91,11 @@ $bloomLevels = [
         </section>
 
         <?php /* ---------- สิทธิ์สอบพิเศษ ---------- */ ?>
+        <section class="ed-panel" id="edMuPanel" aria-labelledby="edMuTitle" hidden>
+            <div class="iq-row-head"><h2 id="edMuTitle">คำร้องขอสอบซ่อม</h2><span class="muted" id="edMuSub"></span></div>
+            <div class="mu-review" id="edMuList" aria-live="polite"></div>
+        </section>
+
         <section class="ed-panel ed-panel--flush" aria-labelledby="edGrantTitle">
             <div class="ed-panel__head">
                 <div>
@@ -147,6 +152,35 @@ $bloomLevels = [
 </div>
 
 <?php /* ---------- ให้สิทธิ์สอบพิเศษ ---------- */ ?>
+<div class="modal" id="edMuModal" role="dialog" aria-modal="true" aria-labelledby="edMuModalTitle">
+    <form class="modal__box" id="edMuForm" novalidate>
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="edMuModalTitle">พิจารณาคำร้อง</h2>
+                <p class="muted" id="edMuWho"></p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="alert alert--danger" id="edMuError" role="alert" hidden><b></b></div>
+        <div id="edMuWindow">
+            <p class="muted">กำหนดช่วงเวลาสอบซ่อมให้นิสิตคนนี้ ระบบให้สิทธิ์สอบซ่อม 1 ครั้ง</p>
+            <div class="form-grid form-grid--2">
+                <div class="field"><label class="field__label" for="muOpen">เปิดให้สอบ<span class="req">*</span></label><input class="input" type="datetime-local" id="muOpen" aria-describedby="muOpenError"><span class="field__error" id="muOpenError" hidden></span></div>
+                <div class="field"><label class="field__label" for="muClose">ปิดรับคำตอบ<span class="req">*</span></label><input class="input" type="datetime-local" id="muClose" aria-describedby="muCloseError"><span class="field__error" id="muCloseError" hidden></span></div>
+            </div>
+        </div>
+        <div class="field">
+            <label class="field__label" for="muNote" id="muNoteLabel">หมายเหตุถึงนิสิต</label>
+            <input class="input" id="muNote" maxlength="255" aria-describedby="muNoteError">
+            <span class="field__error" id="muNoteError" hidden></span>
+        </div>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit" id="muSave">อนุมัติ</button>
+        </div>
+    </form>
+</div>
+
 <div class="modal" id="edGrantModal" role="dialog" aria-modal="true" aria-labelledby="edGrantModalTitle">
     <form class="modal__box" id="edGrantForm" novalidate>
         <div class="modal__head">

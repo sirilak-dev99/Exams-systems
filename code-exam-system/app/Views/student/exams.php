@@ -202,6 +202,12 @@ require dirname(__DIR__) . '/includes/header.php';
         </div>
         <div class="stu-tabs" id="seTabs" role="group" aria-label="กรองตามสถานะ" hidden></div>
         <div class="stu-list" id="seList" aria-live="polite"></div>
+
+        <?php /* ---------- คำร้องขอสอบซ่อม ---------- */ ?>
+        <section class="card mu-card" id="seReqCard" aria-labelledby="seReqTitle" hidden>
+            <h2 id="seReqTitle">คำร้องขอสอบซ่อมของฉัน</h2>
+            <ul class="mu-list" id="seReqList" aria-live="polite"></ul>
+        </section>
     </section>
 
     <?php /* ---------- ขั้นตอนเข้าสอบ ---------- */ ?>
@@ -213,6 +219,36 @@ require dirname(__DIR__) . '/includes/header.php';
             <li><b>ทำข้อสอบและส่ง</b><span>ระบบบันทึกคำตอบอัตโนมัติ หากหลุดการเชื่อมต่อกลับมาทำต่อได้</span></li>
         </ol>
     </aside>
+</div>
+
+<?php /* ---------- ยื่นคำร้องขอสอบซ่อม ---------- */ ?>
+<div class="modal" id="seReqModal" role="dialog" aria-modal="true" aria-labelledby="seReqModalTitle">
+    <form class="modal__box" id="seReqForm" novalidate>
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="seReqModalTitle">ขอสอบซ่อม</h2>
+                <p class="muted" id="seReqExam"></p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="alert alert--danger" id="seReqError" role="alert" hidden><b></b></div>
+        <div class="field">
+            <label class="field__label" for="seReqReason">เหตุผลที่ขาดสอบ<span class="req">*</span></label>
+            <textarea class="textarea" id="seReqReason" rows="4" maxlength="1000" placeholder="เช่น ป่วยเข้าโรงพยาบาลวันที่ 30 พ.ย." aria-describedby="seReqReasonError"></textarea>
+            <span class="field__error" id="seReqReasonError" hidden></span>
+        </div>
+        <div class="field">
+            <label class="field__label" for="seReqFile">ลิงก์หลักฐาน <span class="muted">(ไม่บังคับ)</span></label>
+            <input class="input" id="seReqFile" type="url" maxlength="255" placeholder="https://… เช่น ใบรับรองแพทย์ใน Google Drive" aria-describedby="seReqFileHint seReqFileError">
+            <span class="field__hint" id="seReqFileHint">แชร์ไฟล์ให้อาจารย์เปิดดูได้ก่อนส่งลิงก์</span>
+            <span class="field__error" id="seReqFileError" hidden></span>
+        </div>
+        <p class="muted small">อาจารย์จะพิจารณาและกำหนดวันสอบซ่อมให้ ติดตามผลได้ที่หน้านี้</p>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit" id="seReqSave">ส่งคำร้อง</button>
+        </div>
+    </form>
 </div>
 <?php endif; ?>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

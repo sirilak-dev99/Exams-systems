@@ -202,7 +202,136 @@
             r.setAttribute('aria-label', 'ดูผลสอบ ' + x.title);
             return r;
         }
-        return el('span', 'stu-exam__note', 'หมดเวลาสอบแล้ว');
+        var req = reqFor(x.id_exams);
+        var box = el('div', 'mu-side');
+        box.appendChild(el('span', 'stu-exam__note', 'หมดเวลาสอบแล้ว'));
+        if (req && req.status === 'pending') {
+            box.appendChild(badge('ส่งคำร้องขอสอบซ่อมแล้ว · รอพิจารณา', 'grant'));
+        } else if (req && req.status === 'approved') {
+            box.appendChild(badge('อนุมัติสอบซ่อมแล้ว', 'grant'));
+        } else if (Number(x.attempts_used) === 0) {
+            var b = el('button', 'btn btn--secondary', req ? 'ขอสอบซ่อมอีกครั้ง' : 'ขอสอบซ่อม');
+            b.type = 'button';
+            b.setAttribute('aria-label', 'ขอสอบซ่อม ' + x.title);
+            b.addEventListener('click', function () { openReq(b, x); });
+            box.appendChild(b);
+        }
+        return box;
+    }
+
+    // ---------- คำร้องขอสอบซ่อม ----------
+    var requests = [];
+    var reqStatus = { pending: ['รอพิจารณา', 'upcoming'], approved: ['อนุมัติ', 'open'], rejected: ['ไม่อนุมัติ', 'missed'], cancelled: ['ยกเลิกแล้ว', ''] };
+    var reqModal = UI.modal($('seReqModal'));
+    var reqExam = null;
+
+    function reqFor(examId) {
+        return requests.filter(function (r) { return String(r.exams_id) === String(examId) && r.status !== 'cancelled'; })[0] || null;
+    }
+
+    function loadRequests() {
+        return Api.get('/me/make-up-requests').then(function (res) {
+            requests = res.ok ? (res.data.make_up_requests || []).slice().sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); }) : [];
+            renderRequests();
+        });
+    }
+
+    function reqError(id, text) {
+        var e = $(id + 'Error');
+        e.textContent = text || '';
+        e.hidden = !text;
+        $(id).setAttribute('aria-invalid', text ? 'true' : 'false');
+    }
+
+    function openReq(trigger, x) {
+        reqExam = x;
+        $('seReqForm').reset();
+        $('seReqError').hidden = true;
+        reqError('seReqReason', '');
+        reqError('seReqFile', '');
+        $('seReqExam').textContent = x.title + ' · ' + [x.course_code, x.course_name].filter(Boolean).join(' ');
+        reqModal.open(trigger, $('seReqReason'));
+    }
+
+    $('seReqForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var reason = $('seReqReason').value.trim();
+        var file = $('seReqFile').value.trim();
+        reqError('seReqReason', '');
+        reqError('seReqFile', '');
+        if (!reason) {
+            reqError('seReqReason', 'กรุณาระบุเหตุผลที่ขาดสอบ');
+            $('seReqReason').focus();
+            return;
+        }
+        if (file && !/^https?://S+$/i.test(file)) {
+            reqError('seReqFile', 'ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://');
+            $('seReqFile').focus();
+            return;
+        }
+        var btn = $('seReqSave');
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        var body = { exams_id: reqExam.id_exams, requested_format: 'same', request_reason: reason };
+        if (file) {
+            body.evidence_file = file;
+        }
+        Api.post('/me/make-up-requests', body).then(function (res) {
+            btn.disabled = false;
+            btn.setAttribute('aria-busy', 'false');
+            if (!res.ok) {
+                $('seReqError').querySelector('b').textContent = res.error.message;
+                $('seReqError').hidden = false;
+                return;
+            }
+            reqModal.close();
+            UI.toast('ส่งคำร้องขอสอบซ่อมแล้ว รออาจารย์พิจารณา', 'success');
+            loadRequests().then(render);
+        });
+    });
+
+    function renderRequests() {
+        var list = $('seReqList');
+        list.textContent = '';
+        $('seReqCard').hidden = !requests.length;
+        requests.forEach(function (r) {
+            var li = el('li', 'mu-item');
+            var head = el('div', 'mu-item__head');
+            var st = reqStatus[r.status] || [r.status, ''];
+            head.appendChild(badge(st[0], st[1]));
+            head.appendChild(el('b', '', r.exam_title));
+            li.appendChild(head);
+            li.appendChild(el('span', 'muted', [r.course_code, r.course_name].filter(Boolean).join(' ') + ' · ยื่นเมื่อ ' + S.dateText(r.created_at)));
+            li.appendChild(el('p', 'mu-item__reason', r.request_reason));
+            if (r.review_note) {
+                li.appendChild(el('p', 'mu-item__note', 'อาจารย์: ' + r.review_note));
+            }
+            if (r.status === 'approved') {
+                li.appendChild(el('p', 'mu-item__note', 'ชุดสอบซ่อมจะแสดงในแท็บ "สอบได้ตอนนี้" หรือ "กำลังจะเปิด" ตามเวลาที่อาจารย์กำหนด'));
+            }
+            if (r.status === 'pending') {
+                var c = el('button', 'link-btn link-btn--danger', 'ยกเลิกคำร้อง');
+                c.type = 'button';
+                c.setAttribute('aria-label', 'ยกเลิกคำร้อง ' + r.exam_title);
+                c.addEventListener('click', function () {
+                    UI.confirm({ title: 'ยกเลิกคำร้องขอสอบซ่อม?', text: r.exam_title, ok: 'ยกเลิกคำร้อง', danger: true }).then(function (yes) {
+                        if (!yes) {
+                            return;
+                        }
+                        Api.post('/me/make-up-requests/' + encodeURIComponent(r.id_exam_make_up_requests) + '/cancel', {}).then(function (res) {
+                            if (!res.ok) {
+                                UI.toast(res.error.message, 'error');
+                                return;
+                            }
+                            UI.toast('ยกเลิกคำร้องแล้ว', 'success');
+                            loadRequests().then(render);
+                        });
+                    });
+                });
+                li.appendChild(c);
+            }
+            list.appendChild(li);
+        });
     }
 
     function render() {
@@ -287,7 +416,7 @@
         });
     }
 
-    load();
+    loadRequests().then(load);
     setInterval(function () {
         if (!exams.length) {
             return;
