@@ -216,3 +216,15 @@ $router->get('/me/results', [MeController::class, 'results']);
 $router->get('/me/results/{attemptId}', [MeController::class, 'resultDetail']);
 $router->get('/announcements', [MeController::class, 'announcements']);
 $router->get('/me/profile', [MeController::class, 'profile']);
+
+// กลุ่ม API จัดการผู้ใช้ บทบาท และสิทธิ์ฝั่งแอดมิน (Admin Users & Roles API)
+$router->get('/api/admin/users', [AdminUserRoleController::class, 'userIndex']);
+$router->post('/api/admin/users', [AdminUserRoleController::class, 'userStore']);
+$router->post('/api/admin/users/{id}', [AdminUserRoleController::class, 'userUpdate']);
+$router->post('/api/admin/users/{id}/toggle-active', [AdminUserRoleController::class, 'userToggleActive']);
+$router->post('/api/admin/users/{id}/delete', [AdminUserRoleController::class, 'userDestroy']);
+$router->post('/api/admin/users/{id}/roles', [AdminUserRoleController::class, 'syncUserRoles']);
+
+$router->get('/api/admin/roles', [AdminUserRoleController::class, 'roleIndex']);
+$router->get('/api/admin/permissions', [AdminUserRoleController::class, 'permissionIndex']);
+$router->post('/api/admin/roles/{id}/permissions', [AdminUserRoleController::class, 'syncRolePermissions']);
