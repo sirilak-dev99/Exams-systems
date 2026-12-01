@@ -68,6 +68,15 @@ $scripts   = array_merge(['/js/api.js'], (array)($pageScripts ?? []));
                     <span class="user__caret"><?= ui_icon('chev', 18) ?></span>
                 </summary>
                 <div class="profile__menu">
+                    <div class="profile__head">
+                        <b><?= Security::escape((string)($authUser['display_name'] ?? '')) ?></b>
+                        <span><?= Security::escape((string)($authUser['student_code'] ?? $authUser['email'] ?? '')) ?></span>
+                    </div>
+                    <div class="profile__sep" role="separator"></div>
+                    <?php if (in_array('student', (array)($authUser['roles'] ?? []), true)): ?>
+                        <?php $onProfile = str_ends_with(rtrim((string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH), '/'), '/student/profile'); ?>
+                        <a class="profile__item<?= $onProfile ? ' is-current' : '' ?>" href="<?= Security::escape($appUrl) ?>/student/profile"<?= $onProfile ? ' aria-current="page"' : '' ?>><?= ui_icon('user', 20) ?>โปรไฟล์ของฉัน</a>
+                    <?php endif; ?>
                     <span class="profile__item profile__item--soon" aria-disabled="true"><?= ui_icon('gear', 20) ?>ตั้งค่า<small>เร็วๆ นี้</small></span>
                     <div class="profile__sep" role="separator"></div>
                     <form method="post" action="<?= Security::escape($appUrl) ?>/logout" data-logout>

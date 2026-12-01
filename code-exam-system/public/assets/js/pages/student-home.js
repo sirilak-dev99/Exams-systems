@@ -1,0 +1,142 @@
+(function () {
+    'use strict';
+
+    var openBox = document.getElementById('shOpen');
+    if (!window.Stu || !openBox) {
+        return;
+    }
+    var S = window.Stu;
+    var el = S.el;
+    function $(id) {
+        return document.getElementById(id);
+    }
+
+    // ---------- การสอบ ----------
+    function loadExams() {
+        S.loading(openBox, 1);
+        S.loading($('shSoon'), 2);
+        S.load('/me/exams').then(function (r) {
+            S.done(openBox);
+            S.done($('shSoon'));
+            if (r.state === 'error') {
+                S.failed(openBox, r.error, loadExams);
+                $('shSoon').textContent = '';
+                return;
+            }
+            var now = S.serverNow(r.data);
+            var exams = (r.data.exams || []).map(function (x) {
+                x._state = S.examState(x, now);
+                return x;
+            });
+            renderOpen(exams.filter(function (x) { return x._state === 'in_progress' || x._state === 'open'; }), now);
+            renderSoon(exams.filter(function (x) { return x._state === 'upcoming'; }), now);
+        });
+    }
+
+    function renderOpen(list, now) {
+        openBox.textContent = '';
+        if (!list.length) {
+            var card = el('div', 'card');
+            S.empty(card, { small: true, icon: 'clip', title: 'ยังไม่มีชุดสอบที่เปิดให้ทำ', text: 'เมื่ออาจารย์เปิดสอบ ชุดสอบจะแสดงที่นี่' });
+            openBox.appendChild(card);
+            return;
+        }
+        list.sort(function (a, b) { return (a._state === 'in_progress' ? -1 : 0) - (b._state === 'in_progress' ? -1 : 0) || (S.parseSql(a.close_at) || 0) - (S.parseSql(b.close_at) || 0); });
+        list.forEach(function (x) {
+            var card = el('article', 'stu-exam stu-exam--' + x._state + ' stu-exam--home');
+            var body = el('div', 'stu-exam__body');
+            var top = el('div', 'stu-exam__top');
+            top.appendChild(el('span', 'stu-pill stu-pill--' + x._state, S.examLabels[x._state]));
+            if (Number(x.require_exam_code) === 1) {
+                top.appendChild(el('span', 'stu-pill stu-pill--flag', 'ใช้รหัสเข้าสอบ'));
+            }
+            body.appendChild(top);
+            body.appendChild(el('h3', 'stu-exam__title', x.title));
+            body.appendChild(el('p', 'stu-exam__course', [x.course_code, x.course_name].filter(Boolean).join(' ')));
+            var close = S.parseSql(x.close_at);
+            if (close) {
+                body.appendChild(el('p', 'stu-exam__due', 'ปิดรับคำตอบ ' + S.hm(close) + ' น. · เหลืออีก ' + S.untilText(close - now)));
+            }
+            card.appendChild(body);
+            var side = el('div', 'stu-exam__side');
+            var a = el('a', 'btn btn--primary', x._state === 'in_progress' ? 'ทำข้อสอบต่อ' : 'เข้าสอบ');
+            a.href = Api.url('/student/exams?exam=' + encodeURIComponent(x.id_exams));
+            a.setAttribute('aria-label', a.textContent + ' ' + x.title);
+            side.appendChild(a);
+            card.appendChild(side);
+            openBox.appendChild(card);
+        });
+    }
+
+    function miniEmpty(box, text) {
+        box.textContent = '';
+        box.appendChild(el('li', 'stu-mini__empty', text));
+    }
+
+    function renderSoon(list, now) {
+        var box = $('shSoon');
+        box.textContent = '';
+        if (!list.length) {
+            miniEmpty(box, 'ยังไม่มีกำหนดสอบ');
+            return;
+        }
+        list.sort(function (a, b) { return (S.parseSql(a.open_at) || 0) - (S.parseSql(b.open_at) || 0); }).slice(0, 4).forEach(function (x) {
+            var d = S.parseSql(x.open_at);
+            var li = el('li', 'stu-mini__row');
+            var date = el('span', 'stu-mini__date');
+            date.appendChild(el('b', '', d ? String(d.getDate()) : '—'));
+            date.appendChild(el('span', '', d ? S.dateText(d, { year: false }).replace(/^\d+ /, '') : ''));
+            li.appendChild(date);
+            var t = el('div', 'stu-mini__text');
+            t.appendChild(el('b', '', x.title));
+            t.appendChild(el('span', '', (d ? S.hm(d) + ' น. · ' : '') + 'อีก ' + S.untilText(d - now)));
+            li.appendChild(t);
+            box.appendChild(li);
+        });
+    }
+
+    // ---------- ผลสอบ ----------
+    function loadResults() {
+        var box = $('shResults');
+        S.loading(box, 2);
+        S.load('/me/results').then(function (r) {
+            S.done(box);
+            var list = r.state === 'ok' ? r.data.results || [] : [];
+            box.textContent = '';
+            if (!list.length) {
+                miniEmpty(box, 'ยังไม่มีผลสอบ');
+                return;
+            }
+            list.slice(0, 3).forEach(function (x) {
+                var li = el('li', 'stu-mini__row');
+                var t = el('div', 'stu-mini__text');
+                t.appendChild(el('b', '', x.exam_title));
+                t.appendChild(el('span', '', [x.course_code, 'ส่ง ' + S.dateText(x.submitted_at, { year: false })].filter(Boolean).join(' · ')));
+                li.appendChild(t);
+                var visible = x.score_visible && x.total_score !== null && x.total_score !== undefined;
+                li.appendChild(el('span', 'stu-mini__score' + (visible ? '' : ' is-wait'), visible ? S.num(x.total_score) + '/' + S.num(x.max_score) : 'รอประกาศผล'));
+                box.appendChild(li);
+            });
+        });
+    }
+
+    // ---------- ประกาศ ----------
+    function loadNotice() {
+        S.load('/announcements').then(function (r) {
+            var list = r.state === 'ok' ? (r.data.announcements || []).slice() : [];
+            if (!list.length) {
+                return;
+            }
+            list.sort(function (a, b) { return (S.parseSql(b.created_at) || 0) - (S.parseSql(a.created_at) || 0); });
+            var a = list[0];
+            $('shNoticeTitle').textContent = a.title;
+            $('shNoticeTitle').href = Api.url('/student/news#news-' + encodeURIComponent(a.id_announcements));
+            $('shNoticeDate').textContent = S.dateText(a.created_at, { day: true }) + (list.length > 1 ? ' · มีประกาศอีก ' + (list.length - 1) + ' เรื่อง' : '');
+            $('shNotice').hidden = false;
+        });
+    }
+
+    loadExams();
+    loadResults();
+    loadNotice();
+})();

@@ -5,6 +5,9 @@ $userRoles   = (array)($user['roles'] ?? []);
 $isStaffHome = array_intersect($userRoles, ['admin', 'academic_staff']) && !in_array('instructor', $userRoles, true);
 $crumbTitle  = 'หน้าหลัก';
 $pageScripts = ['/js/pages/dashboard.js'];
+if (!$isStaffHome && !in_array('instructor', $userRoles, true)) {
+    $pageScripts = ['/js/student.js', '/js/pages/student-home.js'];
+}
 require __DIR__ . '/includes/header.php';
 
 $name          = (string)($user['display_name'] ?? '');
@@ -159,32 +162,28 @@ if (!$canExams) {
 
 <?php if ($isStudent): ?>
 <?php /* ---------- ประกาศจากคณะ ---------- */ ?>
-<section class="notice-box" aria-label="ประกาศจากคณะ">
+<section class="notice-box" id="shNotice" aria-label="ประกาศจากคณะ" hidden>
     <p class="notice-box__label"><?= ui_icon('news', 20) ?>ประกาศจากคณะ</p>
-    <?php if ($announcements): $a = $announcements[0]; ?>
-        <p class="notice-box__title"><?= Security::escape((string)($a['title'] ?? '')) ?></p>
-        <?php if (!empty($a['date'])): ?><p class="notice-box__date"><?= Security::escape(thai_date((string)$a['date'])) ?></p><?php endif; ?>
-    <?php else: ?>
-        <p class="notice-box__title">ยังไม่มีประกาศ</p>
-    <?php endif; ?>
+    <a class="notice-box__title" id="shNoticeTitle" href="<?= Security::escape($appUrl) ?>/student/news"></a>
+    <p class="notice-box__date" id="shNoticeDate"></p>
 </section>
 
 <div class="student-home">
     <?php /* ---------- สอบได้ตอนนี้ ---------- */ ?>
     <section aria-labelledby="hOpen">
-        <h2 class="student-home__title" id="hOpen">สอบได้ตอนนี้</h2>
-        <div class="card"><?= $empty('ยังไม่มีชุดสอบที่เปิดให้ทำ', 'เมื่ออาจารย์เปิดสอบ ชุดสอบจะแสดงที่นี่') ?></div>
+        <div class="student-home__bar"><h2 class="student-home__title" id="hOpen">สอบได้ตอนนี้</h2><?= $more('/student/exams', 'การสอบทั้งหมด') ?></div>
+        <div class="stu-list" id="shOpen" aria-live="polite"></div>
     </section>
     <div class="student-home__side">
         <?php /* ---------- กำลังจะเปิด ---------- */ ?>
         <section aria-labelledby="hSoon">
             <h2 class="student-home__title" id="hSoon">กำลังจะเปิด</h2>
-            <div class="card"><?= $empty('ยังไม่มีกำหนดสอบ') ?></div>
+            <div class="card card--flush"><ul class="stu-mini" id="shSoon" aria-live="polite"></ul></div>
         </section>
         <?php /* ---------- ผลสอบล่าสุด ---------- */ ?>
         <section aria-labelledby="hResult">
-            <h2 class="student-home__title" id="hResult">ผลสอบล่าสุด</h2>
-            <div class="card"><?= $empty('ยังไม่มีผลสอบ') ?></div>
+            <div class="student-home__bar"><h2 class="student-home__title" id="hResult">ผลสอบล่าสุด</h2><?= $more('/student/results', 'ผลทั้งหมด') ?></div>
+            <div class="card card--flush"><ul class="stu-mini" id="shResults" aria-live="polite"></ul></div>
         </section>
     </div>
 </div>

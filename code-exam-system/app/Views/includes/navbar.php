@@ -28,7 +28,6 @@ if ($isStaff && !$isTeacher) {
         $navGroups[''][] = ['การสอบของฉัน',     'clip',  '/student/exams',   'student/exams',   []];
         $navGroups[''][] = ['ผลการสอบ',         'chart', '/student/results', 'student/results', []];
         $navGroups[''][] = ['ข่าวประชาสัมพันธ์', 'news',  '/student/news',    'student/news',    []];
-        $navGroups[''][] = ['โปรไฟล์',          'user',  '/student/profile', 'student/profile', []];
     }
 }
 if ($isAdmin) {

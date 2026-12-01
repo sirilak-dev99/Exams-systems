@@ -4,6 +4,8 @@ $crumbTitle = 'การสอบของฉัน';
 $examId     = (int)($_GET['exam'] ?? 0);
 if ($examId > 0) {
     $pageScripts = ['/js/pages/exam-player.js'];
+} else {
+    $pageScripts = ['/js/student.js', '/js/pages/student-exams.js'];
 }
 require dirname(__DIR__) . '/includes/header.php';
 ?>
@@ -162,42 +164,43 @@ require dirname(__DIR__) . '/includes/header.php';
     </form>
 </div>
 <?php else: ?>
-<?php /* ---------- หัวข้อ ---------- */ ?>
-<div class="page-title">
-    <h1><?= Security::escape($pageTitle) ?></h1>
-    <p>การสอบที่เปิดให้เข้าสอบ และกำหนดการสอบที่จะมาถึง</p>
-</div>
-
-<?php /* ---------- เข้าสอบด้วยหมายเลข ---------- */ ?>
-<section class="card" aria-labelledby="xpJoinTitle">
-    <div class="card__head">
-        <h2 id="xpJoinTitle">เข้าห้องสอบ</h2>
-        <p>เปิดลิงก์เข้าสอบที่อาจารย์ส่งให้ หรือกรอกหมายเลขชุดสอบ</p>
+<?php /* ---------- แบนเนอร์ ---------- */ ?>
+<section class="greet hub-hero stu-hero" aria-labelledby="seTitle">
+    <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#CDB9F0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#D8C8F4"/></svg>
+    <span class="stu-hero__icon" aria-hidden="true"><?= ui_icon('clip', 34) ?></span>
+    <div class="greet__text">
+        <h1 id="seTitle">การสอบของฉัน</h1>
+        <p>ชุดสอบในรายวิชาที่ลงทะเบียน ทั้งที่เปิดให้เข้าสอบ กำหนดการที่จะมาถึง และการสอบที่ทำไปแล้ว</p>
     </div>
-    <form class="xp-join" method="get" action="<?= Security::escape($appUrl) ?>/student/exams">
-        <div class="field">
-            <label class="field__label" for="xpJoinId">หมายเลขชุดสอบ</label>
-            <input class="input" id="xpJoinId" name="exam" type="number" min="1" step="1" inputmode="numeric" required placeholder="เช่น 12">
+</section>
+
+<div class="stu-layout">
+    <?php /* ---------- รายการ ---------- */ ?>
+    <section class="stu-layout__main" aria-labelledby="seListTitle">
+        <h2 class="sr-only" id="seListTitle">รายการชุดสอบ</h2>
+        <div class="card stu-filter" id="seFilter" role="search" aria-label="ค้นหาการสอบ" hidden>
+            <div class="field">
+                <label class="field__label" for="seCourse">รายวิชาที่ลงทะเบียน</label>
+                <select class="select" id="seCourse"><option value="">ทุกรายวิชา</option></select>
+            </div>
+            <div class="field stu-filter__q">
+                <label class="field__label" for="seSearch">ค้นหาการสอบ</label>
+                <input class="input" type="search" id="seSearch" placeholder="ชื่อชุดสอบ รหัสวิชา หรือชื่อวิชา" autocomplete="off">
+            </div>
         </div>
-        <button class="btn btn--primary" type="submit">ไปที่ห้องสอบ</button>
-    </form>
-</section>
+        <div class="stu-tabs" id="seTabs" role="group" aria-label="กรองตามสถานะ" hidden></div>
+        <div class="stu-list" id="seList" aria-live="polite"></div>
+    </section>
 
-<?php /* ---------- ขั้นตอนเข้าสอบ ---------- */ ?>
-<section class="card">
-    <div class="card__head"><h2>ก่อนเข้าสอบ</h2></div>
-    <ol class="steps">
-        <li><b>ตรวจช่วงเวลาสอบ</b><span>เข้าสอบได้เฉพาะช่วงเวลาที่อาจารย์เปิดไว้</span></li>
-        <li><b>รับรหัสเข้าสอบ 5 ตัวอักษร</b><span>บางชุดสอบต้องใช้รหัสจากผู้คุมสอบ</span></li>
-        <li><b>ทำข้อสอบและส่ง</b><span>ระบบบันทึกคำตอบอัตโนมัติ หากหลุดการเชื่อมต่อสามารถกลับมาทำต่อได้</span></li>
-    </ol>
-</section>
-
-<?php /* ---------- รายการ ---------- */ ?>
-<section class="card">
-    <div class="card__head"><h2>ชุดสอบของฉัน</h2></div>
-    <?php $pendingApi = 'ยังไม่มี endpoint รายการชุดสอบที่นิสิตมีสิทธิ์สอบ ตอนนี้เข้าสอบผ่านลิงก์หรือหมายเลขชุดสอบด้านบนได้'; require dirname(__DIR__) . '/includes/api-pending.php'; ?>
-    <div class="empty"><?= ui_icon('clip', 40) ?><b>ยังไม่มีการสอบที่เปิดให้เข้าสอบ</b></div>
-</section>
+    <?php /* ---------- ขั้นตอนเข้าสอบ ---------- */ ?>
+    <aside class="card stu-steps" aria-labelledby="seStepsTitle">
+        <h2 id="seStepsTitle">ก่อนเข้าสอบ</h2>
+        <ol class="steps">
+            <li><b>ตรวจช่วงเวลาสอบ</b><span>เข้าสอบได้เฉพาะช่วงเวลาที่อาจารย์เปิดไว้</span></li>
+            <li><b>รับรหัสเข้าสอบ 5 ตัวอักษร</b><span>ชุดสอบที่มีป้าย "ใช้รหัสเข้าสอบ" ต้องใช้รหัสจากผู้คุมสอบ</span></li>
+            <li><b>ทำข้อสอบและส่ง</b><span>ระบบบันทึกคำตอบอัตโนมัติ หากหลุดการเชื่อมต่อกลับมาทำต่อได้</span></li>
+        </ol>
+    </aside>
+</div>
 <?php endif; ?>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

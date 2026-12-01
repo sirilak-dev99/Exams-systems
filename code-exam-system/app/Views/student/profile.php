@@ -1,6 +1,7 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle = 'โปรไฟล์';
+$crumbTitle  = 'โปรไฟล์';
+$pageScripts = ['/js/student.js', '/js/pages/student-profile.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- ข้อมูลผู้ใช้ ----------
@@ -8,11 +9,15 @@ $user      = $user ?? $authUser ?? [];
 $roleNames = ['student' => 'นิสิต', 'instructor' => 'อาจารย์ผู้สอน', 'academic_staff' => 'เจ้าหน้าที่ฝ่ายวิชาการ', 'admin' => 'ผู้ดูแลระบบ'];
 $roles     = array_map(static fn ($r) => $roleNames[$r] ?? $r, (array)($user['roles'] ?? []));
 ?>
-<?php /* ---------- หัวข้อ ---------- */ ?>
-<div class="page-title">
-    <h1><?= Security::escape($pageTitle) ?></h1>
-    <p>ข้อมูลบัญชีที่ใช้เข้าสู่ระบบ</p>
-</div>
+<?php /* ---------- แบนเนอร์ ---------- */ ?>
+<section class="greet hub-hero stu-hero" aria-labelledby="spTitle">
+    <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#CDB9F0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#D8C8F4"/></svg>
+    <span class="stu-hero__icon" aria-hidden="true"><?= ui_icon('user', 34) ?></span>
+    <div class="greet__text">
+        <h1 id="spTitle">โปรไฟล์</h1>
+        <p>ข้อมูลบัญชีที่ใช้เข้าสู่ระบบ และข้อมูลการศึกษา</p>
+    </div>
+</section>
 
 <?php /* ---------- บัญชี ---------- */ ?>
 <section class="card profile-card">
@@ -36,6 +41,6 @@ $roles     = array_map(static fn ($r) => $roleNames[$r] ?? $r, (array)($user['ro
 <?php /* ---------- ข้อมูลการศึกษา ---------- */ ?>
 <section class="card">
     <div class="card__head"><h2>ข้อมูลการศึกษา</h2></div>
-    <?php $pendingApi = 'หลักสูตร ชั้นปี และสถานะการศึกษาของนิสิตจะแสดงเมื่อมี API ข้อมูลนิสิตของตัวเอง'; require dirname(__DIR__) . '/includes/api-pending.php'; ?>
+    <div id="spEdu" aria-live="polite"></div>
 </section>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

@@ -1,0 +1,110 @@
+(function () {
+    'use strict';
+
+    var list = document.getElementById('snList');
+    if (!window.Stu || !list) {
+        return;
+    }
+    var S = window.Stu;
+    var el = S.el;
+    var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    var NEW_DAYS = 7;
+
+    // ---------- โหลดข้อมูล ----------
+    function load() {
+        S.loading(list, 3);
+        S.load('/announcements').then(function (r) {
+            S.done(list);
+            if (r.state === 'error') {
+                S.failed(list, r.error, load);
+                return;
+            }
+            var items = (r.data.announcements || []).slice().sort(function (a, b) {
+                return (S.parseSql(b.created_at) || 0) - (S.parseSql(a.created_at) || 0);
+            });
+            if (!items.length) {
+                S.empty(list, { icon: 'news', title: 'ยังไม่มีประกาศ', text: 'ข่าวและประกาศจากคณะจะแสดงที่นี่' });
+                return;
+            }
+            list.textContent = '';
+            var now = new Date();
+            items.forEach(function (a) { list.appendChild(card(a, now)); });
+            openFromHash();
+        });
+    }
+
+    // ---------- ประกาศ ----------
+    function card(a, now) {
+        var d = S.parseSql(a.created_at);
+        var art = el('article', 'card stu-news');
+        art.id = 'news-' + a.id_announcements;
+        var date = el('div', 'stu-news__date');
+        date.setAttribute('aria-hidden', 'true');
+        date.appendChild(el('b', '', d ? String(d.getDate()) : '—'));
+        date.appendChild(el('span', '', d ? months[d.getMonth()] + ' ' + String(d.getFullYear() + 543).slice(-2) : ''));
+        art.appendChild(date);
+
+        var body = el('div', 'stu-news__body');
+        var top = el('div', 'stu-exam__top');
+        if (d && now - d < NEW_DAYS * 86400000) {
+            top.appendChild(el('span', 'stu-pill stu-pill--open', 'ใหม่'));
+        }
+        top.appendChild(el('span', 'stu-pill', a.target_role === 'student' ? 'สำหรับนิสิต' : 'ทุกคน'));
+        body.appendChild(top);
+        body.appendChild(el('h2', 'stu-news__title', a.title));
+        body.appendChild(el('p', 'stu-news__by', [a.created_by_name, S.dateText(a.created_at, { day: true })].filter(Boolean).join(' · ')));
+
+        var content = el('p', 'stu-news__content is-clamped', a.content || '');
+        content.id = 'news-body-' + a.id_announcements;
+        body.appendChild(content);
+
+        var files = (a.attachments || []).filter(function (f) { return f.file_url; });
+        if (files.length) {
+            var fl = el('ul', 'stu-news__files');
+            files.forEach(function (f) {
+                var li = el('li');
+                var link = el('a', '', f.file_name || 'ไฟล์แนบ');
+                link.href = /^https?:\/\//.test(f.file_url) ? f.file_url : Api.url(f.file_url);
+                link.target = '_blank';
+                link.rel = 'noopener';
+                link.insertBefore(S.icon('file', 18), link.firstChild);
+                li.appendChild(link);
+                fl.appendChild(li);
+            });
+            body.appendChild(fl);
+        }
+
+        if (String(a.content || '').length > 160 || String(a.content || '').indexOf('\n') !== -1) {
+            var more = el('button', 'stu-link stu-news__more', 'อ่านต่อ');
+            more.type = 'button';
+            more.setAttribute('aria-expanded', 'false');
+            more.setAttribute('aria-controls', content.id);
+            more.addEventListener('click', function () {
+                var open = content.classList.toggle('is-clamped') === false;
+                more.textContent = open ? 'ย่อ' : 'อ่านต่อ';
+                more.setAttribute('aria-expanded', String(open));
+            });
+            content.after(more);
+        } else {
+            content.classList.remove('is-clamped');
+        }
+        art.appendChild(body);
+        return art;
+    }
+
+    function openFromHash() {
+        var m = /^#news-(\d+)$/.exec(window.location.hash);
+        var target = m && document.getElementById('news-' + m[1]);
+        if (!target) {
+            return;
+        }
+        var more = target.querySelector('.stu-news__more');
+        if (more && more.getAttribute('aria-expanded') === 'false') {
+            more.click();
+        }
+        target.classList.add('is-target');
+        target.scrollIntoView({ block: 'start' });
+    }
+
+    load();
+})();
