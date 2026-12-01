@@ -179,6 +179,19 @@ final class LearningContentModel
     {
         $this->db->beginTransaction();
         try {
+            $stmtLock = $this->db->prepare("
+                SELECT id_learning_contents
+                FROM learning_contents
+                WHERE id_learning_contents = :id
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $stmtLock->execute([':id' => $contentId]);
+            if (!$stmtLock->fetchColumn()) {
+                $this->db->rollBack();
+                return false;
+            }
+
             $stmt = $this->db->prepare("
                 UPDATE learning_contents
                 SET title = :title,
@@ -219,6 +232,19 @@ final class LearningContentModel
     {
         $this->db->beginTransaction();
         try {
+            $stmtLock = $this->db->prepare("
+                SELECT id_learning_contents
+                FROM learning_contents
+                WHERE id_learning_contents = :id
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $stmtLock->execute([':id' => $contentId]);
+            if (!$stmtLock->fetchColumn()) {
+                $this->db->rollBack();
+                return false;
+            }
+
             $this->db->prepare("DELETE FROM learning_content_main_concepts WHERE learning_content_id = :id")
                 ->execute([':id' => $contentId]);
             $this->db->prepare("DELETE FROM learning_content_sub_concepts WHERE learning_content_id = :id")
