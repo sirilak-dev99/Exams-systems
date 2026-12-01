@@ -208,3 +208,11 @@ $router->get('/import/students', [PageController::class, 'importStudents']);
 $router->post('/exams/{id}/location-consents', [LocationConsentController::class, 'store']);
 $router->post('/location-consents/{id}/revoke', [LocationConsentController::class, 'revoke']);
 $router->post('/attempts/{id}/locations', [LocationConsentController::class, 'storeLocation']);
+
+// ข้อมูลส่วนตัวของนิสิตที่ล็อกอินอยู่ (Student Self-Service / Me API)
+$router->get('/me/courses', [MeController::class, 'courses']);
+$router->get('/me/exams', [MeController::class, 'exams']);
+$router->get('/me/results', [MeController::class, 'results']);
+$router->get('/me/results/{attemptId}', [MeController::class, 'resultDetail']);
+$router->get('/announcements', [MeController::class, 'announcements']);
+$router->get('/me/profile', [MeController::class, 'profile']);
