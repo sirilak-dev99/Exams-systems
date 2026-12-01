@@ -238,8 +238,6 @@ $router->get('/api/admin/announcements/{id}', [AdminAnnouncementController::clas
 $router->post('/api/admin/announcements', [AdminAnnouncementController::class, 'store']);
 $router->post('/api/admin/announcements/{id}', [AdminAnnouncementController::class, 'update']);
 $router->post('/api/admin/announcements/{id}/delete', [AdminAnnouncementController::class, 'destroy']);
-<<<<<<< HEAD
-=======
 
 // กลุ่ม API ทะเบียนนิสิตและการเลื่อนชั้นปีฝั่งแอดมิน (Admin Students & Promotion API)
 $router->get('/api/admin/students', [AdminStudentController::class, 'index']);
@@ -252,4 +250,3 @@ $router->post('/api/admin/enrollments/{id}', [AdminStudentController::class, 'up
 // กลุ่ม API ประวัติการเข้าสู่ระบบและเฝ้าระวัง Rate Limit ฝั่งแอดมิน (Admin Login Logs API)
 $router->get('/api/admin/login-logs/summary', [AdminLoginLogController::class, 'summary']);
 $router->get('/api/admin/login-logs', [AdminLoginLogController::class, 'index']);
->>>>>>> 32e4bc345bb3dff2f15ebc794df9e741522cb9e9

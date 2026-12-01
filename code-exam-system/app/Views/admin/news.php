@@ -1,20 +1,83 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle = 'ประชาสัมพันธ์';
+$crumbTitle  = 'ประชาสัมพันธ์';
+$pageScripts = ['/js/pages/admin-news.js'];
 require dirname(__DIR__) . '/includes/header.php';
 ?>
-<?php /* ---------- หัวข้อ ---------- */ ?>
-<div class="page-head">
-    <div class="page-title">
-        <h1><?= Security::escape($pageTitle) ?></h1>
-        <p>สร้างและเผยแพร่ข่าวประชาสัมพันธ์ให้ผู้สอนและนิสิต</p>
+<div id="adminNews">
+    <?php /* ---------- แบนเนอร์ ---------- */ ?>
+    <section class="greet hub-hero stu-hero" aria-labelledby="anTitle">
+        <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#CDB9F0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#D8C8F4"/></svg>
+        <span class="stu-hero__icon" aria-hidden="true"><?= ui_icon('news', 34) ?></span>
+        <div class="greet__text">
+            <h1 id="anTitle">ข่าวประชาสัมพันธ์</h1>
+            <p>สร้างและเผยแพร่ข่าวให้นิสิต อาจารย์ หรือทุกคนในระบบ</p>
+        </div>
+        <div class="hub-hero__actions">
+            <button class="btn btn--primary" type="button" id="anNew">+ สร้างข่าว</button>
+        </div>
+    </section>
+
+    <div class="alert alert--danger" id="anError" role="alert" hidden><b></b></div>
+
+    <?php /* ---------- ตัวกรอง ---------- */ ?>
+    <div class="an-tools" id="anTools">
+        <div class="stu-tabs" id="anTabs" role="group" aria-label="กรองตามผู้รับ"></div>
+        <div class="field an-search">
+            <label class="sr-only" for="anSearch">ค้นหาข่าว</label>
+            <input class="input" id="anSearch" type="search" placeholder="ค้นหาหัวข้อหรือเนื้อหา" autocomplete="off">
+        </div>
     </div>
-    <button class="btn btn--primary" type="button" disabled title="รอ API ข่าวประชาสัมพันธ์">+ สร้างข่าว <small>เร็วๆ นี้</small></button>
+
+    <?php /* ---------- รายการ ---------- */ ?>
+    <section aria-label="รายการข่าว">
+        <div class="stu-list" id="anList" aria-live="polite"></div>
+    </section>
 </div>
 
-<?php /* ---------- รายการ ---------- */ ?>
-<section class="card">
-    <?php $pendingApi = 'ตาราง announcements มีในฐานข้อมูลแล้ว แต่ยังไม่มี endpoint สำหรับดู สร้าง และแก้ไขข่าว'; require dirname(__DIR__) . '/includes/api-pending.php'; ?>
-    <div class="empty"><?= ui_icon('news', 40) ?><b>ยังไม่มีข่าวประชาสัมพันธ์</b></div>
-</section>
+<?php /* ---------- ฟอร์มข่าว ---------- */ ?>
+<div class="modal" id="anModal" role="dialog" aria-modal="true" aria-labelledby="anModalTitle">
+    <form class="modal__box an-form" id="anForm" novalidate>
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="anModalTitle">สร้างข่าว</h2>
+                <p class="muted">ข่าวจะแสดงในหน้าข่าวและหน้าหลักของผู้รับทันทีที่บันทึก</p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="alert alert--danger" id="anFormError" role="alert" hidden><b></b></div>
+        <div class="field">
+            <label class="field__label" for="nTitle">หัวข้อ<span class="req">*</span></label>
+            <input class="input" id="nTitle" maxlength="255" autocomplete="off" aria-describedby="nTitleError">
+            <span class="field__error" id="nTitleError" hidden></span>
+        </div>
+        <fieldset class="an-target">
+            <legend class="field__label">ส่งถึง<span class="req">*</span></legend>
+            <div class="qf-chips">
+                <label class="qf-chip"><input type="radio" name="nTarget" value="all" checked><span>ทุกคน</span></label>
+                <label class="qf-chip"><input type="radio" name="nTarget" value="student"><span>นิสิต</span></label>
+                <label class="qf-chip"><input type="radio" name="nTarget" value="teacher"><span>อาจารย์</span></label>
+                <label class="qf-chip"><input type="radio" name="nTarget" value="admin"><span>ผู้ดูแลระบบ</span></label>
+            </div>
+        </fieldset>
+        <div class="field">
+            <label class="field__label" for="nContent">เนื้อหา<span class="req">*</span></label>
+            <textarea class="textarea" id="nContent" rows="7" aria-describedby="nContentHint nContentError"></textarea>
+            <small class="field__hint" id="nContentHint">ขึ้นบรรทัดใหม่ได้ตามต้องการ ระบบแสดงเป็นข้อความธรรมดา</small>
+            <span class="field__error" id="nContentError" hidden></span>
+        </div>
+        <fieldset class="an-files">
+            <legend class="field__label">ไฟล์แนบ</legend>
+            <p class="field__hint">ใส่ลิงก์ที่ขึ้นต้นด้วย https:// หรือ path ในระบบที่ขึ้นต้นด้วย /</p>
+            <div class="an-files__list" id="nFiles"></div>
+            <button class="btn btn--secondary btn--sm" type="button" id="nAddFile">+ เพิ่มไฟล์แนบ</button>
+        </fieldset>
+        <div class="modal__foot au-foot">
+            <button class="btn btn--danger-outline" type="button" id="anDelete" hidden>ลบข่าว</button>
+            <span class="grow"></span>
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit" id="anSave">เผยแพร่ข่าว</button>
+        </div>
+    </form>
+</div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

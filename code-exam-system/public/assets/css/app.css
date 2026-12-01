@@ -12372,3 +12372,89 @@ button {
     transition: none !important;
   }
 }
+
+/* ==================== 51. กล่องยืนยัน — UI.confirm ==================== */
+.ui-confirm { align-items: flex-start; gap: 12px; }
+.ui-confirm__icon { width: 52px; height: 52px; border-radius: 16px; background: var(--c-primary-soft); color: var(--c-primary); display: inline-flex; align-items: center; justify-content: center; }
+.ui-confirm.is-danger .ui-confirm__icon { background: var(--c-danger-bg); color: var(--c-danger); }
+.ui-confirm h2 { margin: 0; font-size: 21px; color: var(--c-ink); }
+.ui-confirm p { margin: 0; color: var(--c-text-2); overflow-wrap: anywhere; }
+.ui-confirm .modal__foot { align-self: stretch; }
+
+/* ==================== 52. ผู้ใช้และสิทธิ์ — admin users & roles ==================== */
+.au-stats { flex-direction: row; flex-wrap: wrap; gap: 12px 0; padding: 18px 8px; }
+.au-stats .qb-stat:nth-child(1) .qb-stat__icon { background: #E0F2FE; color: #0369A1; }
+.au-stats .qb-stat:nth-child(3) .qb-stat__icon { background: #FCE7F3; color: #9D174D; }
+.au-stats .qb-stat:nth-child(4) .qb-stat__icon { background: var(--c-ink); color: #FFF; }
+.au-stats .au-stat--off .qb-stat__icon { background: var(--c-neutral-bg); color: var(--c-neutral); }
+.au-user { display: flex; align-items: center; gap: 12px; min-width: 220px; }
+.au-avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--c-primary-soft); color: var(--c-primary-dark); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; }
+.au-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.au-pill { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--c-neutral-bg); color: var(--c-neutral); white-space: nowrap; }
+.au-pill--student { background: #E0F2FE; color: #075985; }
+.au-pill--instructor { background: var(--c-primary-soft); color: var(--c-primary-dark); }
+.au-pill--academic_staff { background: #FCE7F3; color: #9D174D; }
+.au-pill--admin { background: var(--c-ink); color: #FFF; }
+.au-table td.center { white-space: nowrap; }
+.au-toggle { margin-left: 8px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--c-danger); cursor: pointer; text-decoration: underline; }
+.au-toggle.is-off { color: var(--c-success); }
+.au-toggle:hover { background: var(--c-neutral-bg); }
+.au-toggle:focus-visible { outline: none; box-shadow: var(--focus); }
+.au-me { margin-left: 8px; font-size: 13px; color: var(--c-muted); }
+.au-roles { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.au-roles__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.au-role { padding: 10px 14px; border: 1px solid var(--c-line); border-radius: 12px; }
+.au-role:has(input:checked) { border-color: var(--c-primary); background: var(--c-primary-soft); }
+.au-role:has(input:disabled) { opacity: .7; cursor: not-allowed; }
+.au-role span, .au-active span { display: flex; flex-direction: column; }
+.au-foot { align-items: center; }
+
+.ar-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px; }
+.ar-role { gap: 8px; border-top: 5px solid var(--c-primary); }
+.ar-role--student { border-top-color: #0369A1; }
+.ar-role--academic_staff { border-top-color: #BE185D; }
+.ar-role--admin { border-top-color: var(--c-ink); }
+.ar-role__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.ar-role__head h3 { margin: 0; font-size: 18px; color: var(--c-ink); }
+.ar-role__head .code { font-size: 13px; color: var(--c-muted); }
+.ar-role p { margin: 0; font-size: 14px; }
+.ar-role__foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--c-line-2); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--c-text-2); }
+.ar-role__count b { font-size: 18px; color: var(--c-ink); }
+.ar-matrix th[scope="col"] { min-width: 120px; }
+.ar-perm b { font-weight: 600; color: var(--c-ink); }
+.ar-perm small { font-size: 13px; color: var(--c-muted); }
+.ar-check { width: 22px; height: 22px; accent-color: var(--c-primary); cursor: pointer; }
+.ar-check:disabled { cursor: not-allowed; }
+.ar-matrix td.is-changed { background: var(--c-warning-bg); }
+.ar-bar { position: fixed; z-index: 40; left: calc(var(--sidebar-w) + 32px); right: 32px; bottom: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 20px; border: 1px solid var(--c-warning-line); border-radius: 14px; background: #FFF8EB; box-shadow: 0 14px 34px rgba(46, 16, 101, .18); }
+#adminRoles { padding-bottom: 72px; }
+@media (max-width: 960px) { .ar-bar { left: 16px; right: 16px; } }
+.ar-bar[hidden] { display: none; }
+.ar-bar span { flex: 1 1 260px; font-weight: 600; color: var(--c-warning); }
+
+/* ==================== 53. ข่าวประชาสัมพันธ์ฝั่งแอดมิน — admin news ==================== */
+.an-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.an-tools[hidden] { display: none; }
+.an-search { flex: 0 1 320px; margin: 0; }
+.an-item { flex-wrap: wrap; }
+.an-item .stu-news__body { flex: 1 1 360px; }
+.an-item__actions { flex: none; align-self: flex-start; }
+.an-pill--student { background: #E0F2FE; color: #075985; }
+.an-pill--teacher { background: var(--c-primary-soft); color: var(--c-primary-dark); }
+.an-pill--admin { background: var(--c-ink); color: #FFF; }
+.an-form { max-width: 720px; }
+.an-target, .an-files { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.an-files .field__hint { margin: 0; }
+.an-files__list { display: flex; flex-direction: column; gap: 8px; }
+.an-files__list:empty { display: none; }
+.an-file { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 44px; gap: 8px; align-items: center; }
+.an-file__del { width: 44px; height: 44px; border: 1px solid var(--c-line); border-radius: 10px; background: #FFF; color: var(--c-danger); font: inherit; cursor: pointer; }
+.an-file__del:hover { background: var(--c-danger-bg); }
+.an-file__del:focus-visible { outline: none; box-shadow: var(--focus); }
+.an-files .btn { align-self: flex-start; }
+@media (max-width: 700px) {
+  .an-file { grid-template-columns: 1fr 44px; }
+  .an-file__url { grid-column: 1; }
+  .an-file__del { grid-row: 1 / span 2; grid-column: 2; }
+  .an-search { flex-basis: 100%; }
+}

@@ -149,8 +149,131 @@
                 box.firstChild.remove();
             }
             box.appendChild(item);
-        }
+        },
+        modal: modal,
+        confirm: confirmBox
     };
+
+    // ---------- หน้าต่าง ----------
+    var modalStack = [];
+
+    function focusables(box) {
+        return Array.prototype.filter.call(box.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'), function (n) {
+            return !n.disabled && n.offsetParent !== null;
+        });
+    }
+
+    function modal(el) {
+        var api = {
+            el: el,
+            open: function (trigger, focusEl) {
+                api.trigger = trigger || document.activeElement;
+                el.classList.add('is-open');
+                document.body.classList.add('modal-open');
+                if (modalStack.indexOf(api) === -1) {
+                    modalStack.push(api);
+                }
+                var f = focusEl || el.querySelector('[autofocus]') || focusables(el)[0];
+                if (f) {
+                    f.focus();
+                }
+            },
+            close: function () {
+                if (el.querySelector('[aria-busy="true"]')) {
+                    return;
+                }
+                el.classList.remove('is-open');
+                modalStack = modalStack.filter(function (m) { return m !== api; });
+                if (!modalStack.length) {
+                    document.body.classList.remove('modal-open');
+                }
+                if (api.onclose) {
+                    api.onclose();
+                }
+                if (api.trigger && document.contains(api.trigger)) {
+                    api.trigger.focus();
+                }
+            }
+        };
+        el.addEventListener('click', function (e) {
+            if (e.target === el || e.target.closest('[data-modal-close]')) {
+                api.close();
+            }
+        });
+        return api;
+    }
+
+    document.addEventListener('keydown', function (e) {
+        var top = modalStack[modalStack.length - 1];
+        if (!top) {
+            return;
+        }
+        if (e.key === 'Escape') {
+            top.close();
+            return;
+        }
+        if (e.key === 'Tab') {
+            var items = focusables(top.el);
+            if (!items.length) {
+                return;
+            }
+            if (e.shiftKey && document.activeElement === items[0]) {
+                e.preventDefault();
+                items[items.length - 1].focus();
+            } else if (!e.shiftKey && document.activeElement === items[items.length - 1]) {
+                e.preventDefault();
+                items[0].focus();
+            }
+        }
+    });
+
+    // ---------- ยืนยัน ----------
+    var confirmApi = null;
+
+    function confirmBox(opts) {
+        if (!confirmApi) {
+            var wrap = document.createElement('div');
+            wrap.className = 'modal';
+            wrap.setAttribute('role', 'alertdialog');
+            wrap.setAttribute('aria-modal', 'true');
+            wrap.setAttribute('aria-labelledby', 'uiConfirmTitle');
+            wrap.setAttribute('aria-describedby', 'uiConfirmText');
+            wrap.innerHTML = '<div class="modal__box modal__box--sm ui-confirm">'
+                + '<span class="ui-confirm__icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5"/><path d="M12 16.5h.01"/><circle cx="12" cy="12" r="9"/></svg></span>'
+                + '<h2 id="uiConfirmTitle"></h2><p id="uiConfirmText"></p>'
+                + '<div class="modal__foot"><button class="btn btn--ghost" type="button" data-modal-close></button><button class="btn" type="button" data-ok></button></div></div>';
+            document.body.appendChild(wrap);
+            confirmApi = modal(wrap);
+        }
+        var el = confirmApi.el;
+        var o = opts || {};
+        el.querySelector('h2').textContent = o.title || 'ยืนยันการทำรายการ';
+        el.querySelector('p').textContent = o.text || '';
+        el.querySelector('[data-modal-close]').textContent = o.cancel || 'ยกเลิก';
+        var ok = el.querySelector('[data-ok]');
+        ok.textContent = o.ok || 'ยืนยัน';
+        ok.className = 'btn ' + (o.danger ? 'btn--danger' : 'btn--primary');
+        el.querySelector('.ui-confirm').classList.toggle('is-danger', !!o.danger);
+        return new Promise(function (resolve) {
+            var done = false;
+            var finish = function (v) {
+                if (done) {
+                    return;
+                }
+                done = true;
+                ok.removeEventListener('click', onOk);
+                resolve(v);
+            };
+            var onOk = function () {
+                confirmApi.onclose = null;
+                confirmApi.close();
+                finish(true);
+            };
+            ok.addEventListener('click', onOk);
+            confirmApi.onclose = function () { finish(false); };
+            confirmApi.open(null, ok);
+        });
+    }
 
     // ---------- ออกจากระบบ ----------
     document.addEventListener('submit', function (e) {

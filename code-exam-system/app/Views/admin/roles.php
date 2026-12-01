@@ -1,6 +1,7 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle = 'ผู้ใช้และสิทธิ์';
+$crumbTitle  = 'ผู้ใช้และสิทธิ์';
+$pageScripts = ['/js/pages/admin-roles.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- บทบาทและสิทธิ์ ----------
@@ -34,66 +35,44 @@ $permissionGroups = [
     ],
 ];
 ?>
-<?php /* ---------- หัวข้อ ---------- */ ?>
-<div class="page-title">
-    <h1><?= Security::escape($pageTitle) ?></h1>
-    <p>บทบาทในระบบและรหัสสิทธิ์ที่ใช้ตรวจการเข้าถึงแต่ละส่วน</p>
+<div id="adminRoles" data-roles='<?= Security::escape(json_encode($roles, JSON_UNESCAPED_UNICODE)) ?>' data-groups='<?= Security::escape(json_encode($permissionGroups, JSON_UNESCAPED_UNICODE)) ?>'>
+    <?php /* ---------- แบนเนอร์ ---------- */ ?>
+    <section class="greet hub-hero stu-hero" aria-labelledby="arTitle">
+        <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#CDB9F0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#D8C8F4"/></svg>
+        <span class="stu-hero__icon" aria-hidden="true"><?= ui_icon('shield', 34) ?></span>
+        <div class="greet__text">
+            <h1 id="arTitle">ผู้ใช้และสิทธิ์</h1>
+            <p>กำหนดว่าแต่ละบทบาททำอะไรในระบบได้บ้าง การเปลี่ยนสิทธิ์มีผลกับผู้ใช้ทุกคนในบทบาทนั้น</p>
+        </div>
+    </section>
+
+    <?php /* ---------- แท็บ ---------- */ ?>
+    <nav class="tabs" aria-label="ผู้ใช้และสิทธิ์">
+        <a href="<?= Security::escape($appUrl) ?>/admin/users">ผู้ใช้</a>
+        <a href="<?= Security::escape($appUrl) ?>/admin/roles" aria-current="page">บทบาทและสิทธิ์</a>
+    </nav>
+
+    <div class="alert alert--danger" id="arError" role="alert" hidden><b></b></div>
+
+    <?php /* ---------- บทบาท ---------- */ ?>
+    <section class="ar-roles" id="arRoles" aria-label="บทบาทในระบบ"></section>
+
+    <?php /* ---------- สิทธิ์ ---------- */ ?>
+    <section class="card card--flush" aria-labelledby="arMatrixTitle">
+        <div class="card__head">
+            <div>
+                <h2 id="arMatrixTitle">สิทธิ์ของแต่ละบทบาท</h2>
+                <p>ติ๊กเพื่อให้สิทธิ์ ระบบตรวจสิทธิ์จากรหัสเหล่านี้ทุกครั้งที่เข้าถึงข้อมูล</p>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="table ar-matrix" id="arMatrix" aria-describedby="arMatrixTitle"></table>
+        </div>
+        <div class="ar-bar" id="arBar" hidden>
+            <span id="arDirty" aria-live="polite"></span>
+            <button class="btn btn--ghost" type="button" id="arReset">ยกเลิกการเปลี่ยนแปลง</button>
+            <button class="btn btn--primary" type="button" id="arSave">บันทึกสิทธิ์</button>
+        </div>
+    </section>
 </div>
-
-<?php /* ---------- แท็บ ---------- */ ?>
-<nav class="tabs" aria-label="ผู้ใช้และสิทธิ์">
-    <a href="<?= Security::escape($appUrl) ?>/admin/users">ผู้ใช้</a>
-    <a href="<?= Security::escape($appUrl) ?>/admin/roles" aria-current="page">บทบาทและสิทธิ์</a>
-</nav>
-
-<?php /* ---------- บทบาท ---------- */ ?>
-<section class="card card--flush">
-    <div class="card__head"><h2>บทบาท</h2><p>ผู้ใช้หนึ่งคนมีได้หลายบทบาท</p></div>
-    <div class="table-wrap">
-        <table class="table">
-            <thead>
-                <tr>
-                    <th scope="col">บทบาท</th>
-                    <th scope="col">รหัส</th>
-                    <th scope="col">หน้าที่</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php foreach ($roles as $key => [$name, $desc]): ?>
-                    <tr>
-                        <td class="nowrap"><b><?= Security::escape($name) ?></b></td>
-                        <td class="code nowrap"><?= Security::escape($key) ?></td>
-                        <td><?= Security::escape($desc) ?></td>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
-</section>
-
-<?php /* ---------- สิทธิ์ ---------- */ ?>
-<section class="card card--flush">
-    <div class="card__head"><h2>รหัสสิทธิ์</h2><p>การกำหนดสิทธิ์ให้แต่ละบทบาทจะเปิดใช้เมื่อมี API บทบาทและสิทธิ์</p></div>
-    <div class="table-wrap">
-        <table class="table">
-            <thead>
-                <tr>
-                    <th scope="col">รหัสสิทธิ์</th>
-                    <th scope="col">ใช้ทำอะไร</th>
-                </tr>
-            </thead>
-            <?php foreach ($permissionGroups as $group => $items): ?>
-                <tbody>
-                    <tr class="table__group"><th scope="rowgroup" colspan="2"><?= Security::escape($group) ?></th></tr>
-                    <?php foreach ($items as $code => $desc): ?>
-                        <tr>
-                            <td class="code nowrap"><?= Security::escape($code) ?></td>
-                            <td><?= Security::escape($desc) ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            <?php endforeach; ?>
-        </table>
-    </div>
-</section>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>
