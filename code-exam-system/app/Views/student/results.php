@@ -1,7 +1,7 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'ผลการสอบ';
-$pageScripts = ['/js/student.js', '/js/pages/student-results.js'];
+$pageScripts = ['/js/student-preview.js', '/js/student.js', '/js/pages/student-results.js'];
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <div id="studentResults">

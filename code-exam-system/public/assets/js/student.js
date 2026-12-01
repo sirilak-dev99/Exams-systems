@@ -19,6 +19,7 @@
         arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
         play: '<circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/>',
         check: '<path d="m5 12 5 5 9-10"/>',
+        eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
         refresh: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
         school: '<path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>'
     };
@@ -95,6 +96,41 @@
         return Number.isInteger(n) ? String(n) : (Math.round(n * 100) / 100).toString();
     }
 
+    // ---------- โหมดตัวอย่าง ----------
+    var preview = (function () {
+        try {
+            var p = new URLSearchParams(window.location.search).get('preview');
+            if (p === '1') {
+                window.sessionStorage.setItem('stuPreview', '1');
+            } else if (p === '0') {
+                window.sessionStorage.removeItem('stuPreview');
+            }
+            return window.sessionStorage.getItem('stuPreview') === '1' && !!window.StuPreview;
+        } catch (e) {
+            return false;
+        }
+    })();
+    var previewShown = false;
+
+    function previewBanner() {
+        if (previewShown) {
+            return;
+        }
+        previewShown = true;
+        var main = document.querySelector('.content') || document.body;
+        var bar = el('div', 'alert stu-preview');
+        bar.setAttribute('role', 'note');
+        bar.appendChild(icon('eye', 22));
+        var t = el('div');
+        t.appendChild(el('b', '', 'โหมดตัวอย่าง · ' + window.StuPreview.label));
+        t.appendChild(el('span', '', 'API ฝั่งนิสิตบางส่วนยังไม่พร้อม หน้านี้จึงแสดงข้อมูลตัวอย่าง ส่วนการเข้าสอบและส่งคำตอบใช้ระบบจริง'));
+        bar.appendChild(t);
+        var off = el('a', 'btn btn--secondary btn--sm', 'ปิดโหมดตัวอย่าง');
+        off.href = window.location.pathname + '?preview=0';
+        bar.appendChild(off);
+        main.insertBefore(bar, main.firstChild);
+    }
+
     // ---------- โหลดข้อมูล ----------
     function load(path) {
         return Api.get(path).then(function (res) {
@@ -102,8 +138,12 @@
                 return { state: 'ok', data: res.data || {} };
             }
             if (res.status === 404 || res.status === 403 || res.status === 405) {
+                if (preview && window.StuPreview.data[path]) {
+                    previewBanner();
+                    return { state: 'ok', data: JSON.parse(JSON.stringify(window.StuPreview.data[path])) };
+                }
                 if (window.console) {
-                    window.console.info('[student] ' + path + ' ยังไม่พร้อมใช้งาน (HTTP ' + res.status + ') ดู docs/student_api_spec.md');
+                    window.console.info('[student] ' + path + ' ยังไม่พร้อมใช้งาน (HTTP ' + res.status + ') ดู docs/student_api_spec.md · เปิดโหมดตัวอย่างด้วย ?preview=1');
                 }
                 return { state: 'unavailable', data: {} };
             }

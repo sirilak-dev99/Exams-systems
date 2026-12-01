@@ -5,7 +5,7 @@ $examId     = (int)($_GET['exam'] ?? 0);
 if ($examId > 0) {
     $pageScripts = ['/js/pages/exam-player.js'];
 } else {
-    $pageScripts = ['/js/student.js', '/js/pages/student-exams.js'];
+    $pageScripts = ['/js/student-preview.js', '/js/student.js', '/js/pages/student-exams.js'];
 }
 require dirname(__DIR__) . '/includes/header.php';
 ?>
@@ -52,15 +52,27 @@ require dirname(__DIR__) . '/includes/header.php';
     <?php /* ---------- ทำข้อสอบ ---------- */ ?>
     <div class="xp-exam" id="xpExam" hidden>
         <header class="xp-bar">
+            <span class="xp-bar__brand" aria-hidden="true"><?= ui_icon('brand', 30) ?></span>
             <div class="xp-bar__title">
+                <span class="xp-bar__eyebrow">กำลังทำข้อสอบ</span>
                 <b id="xpTitle">ชุดสอบหมายเลข <?= $examId ?></b>
                 <span class="xp-save" id="xpSave" role="status" aria-live="polite">พร้อมบันทึก</span>
+            </div>
+            <div class="xp-bar__who">
+                <span class="xp-bar__avatar" aria-hidden="true"><?= ui_icon('user', 20) ?></span>
+                <span><b><?= Security::escape((string)($authUser['display_name'] ?? '')) ?></b><small><?= Security::escape((string)($authUser['student_code'] ?? '')) ?></small></span>
             </div>
             <div class="xp-timer" id="xpTimer" role="timer" aria-label="เวลาที่เหลือ">
                 <span>เหลือเวลา</span>
                 <b id="xpClock">--:--</b>
             </div>
+            <button class="xp-bar__tool" type="button" id="xpFull" aria-pressed="false" title="เต็มจอ">
+                <svg class="xp-full-on" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+                <svg class="xp-full-off" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+                <span class="sr-only" id="xpFullLabel">เต็มจอ</span>
+            </button>
             <button class="btn btn--primary" type="button" id="xpSubmitOpen">ส่งข้อสอบ</button>
+            <span class="xp-bar__line" aria-hidden="true"><span id="xpTimeLine"></span></span>
         </header>
         <div class="alert alert--danger xp-offline" id="xpOffline" role="alert" hidden>
             <?= ui_icon('bolt', 22) ?>

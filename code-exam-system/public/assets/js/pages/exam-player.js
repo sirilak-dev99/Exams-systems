@@ -437,6 +437,29 @@
         }
     });
 
+    // ---------- เต็มจอ ----------
+    var full = $('xpFull');
+    if (!document.fullscreenEnabled) {
+        full.hidden = true;
+    }
+
+    function syncFull() {
+        var on = !!document.fullscreenElement;
+        full.setAttribute('aria-pressed', String(on));
+        full.title = on ? 'ออกจากเต็มจอ' : 'เต็มจอ';
+        $('xpFullLabel').textContent = full.title;
+        document.body.classList.toggle('is-fullscreen', on);
+    }
+
+    full.addEventListener('click', function () {
+        if (document.fullscreenElement) {
+            document.exitFullscreen().catch(function () { /* ออกแล้ว */ });
+        } else {
+            document.documentElement.requestFullscreen().catch(function () { UI.toast('เบราว์เซอร์นี้เปิดเต็มจอไม่ได้', 'info'); });
+        }
+    });
+    document.addEventListener('fullscreenchange', syncFull);
+
     // ---------- กันจอดับ ----------
     var wakeLock = null;
 
@@ -529,6 +552,10 @@
             }
             var left = (deadline.getTime() - now()) / 1000;
             $('xpClock').textContent = clockText(left);
+            var started = parseSql(attempt.started_at);
+            var total = started ? deadline.getTime() - started.getTime() : 0;
+            $('xpTimeLine').style.width = total > 0 ? Math.max(0, Math.min(100, left * 1000 / total * 100)) + '%' : '100%';
+            $('xpTimeLine').classList.toggle('is-low', left <= 300);
             $('xpTimer').classList.toggle('is-low', left <= 300);
             $('xpTimer').setAttribute('aria-label', 'เหลือเวลา ' + clockText(left) + ' ส่งภายใน ' + timeText(deadline));
             if (left <= 300 && !warned) {
@@ -968,6 +995,9 @@
         clearInterval(beatTimer);
         clearTimeout(retryTimer);
         releaseAwake();
+        if (document.fullscreenElement) {
+            document.exitFullscreen().catch(function () { /* ออกแล้ว */ });
+        }
         window.removeEventListener('beforeunload', guard);
         closeModal();
         ['pending', 'flags', 'at', 'consent'].forEach(function (k) { store(key(k), null); });

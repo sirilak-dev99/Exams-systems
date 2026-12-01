@@ -1862,20 +1862,55 @@ tr.is-low td, tr.is-bad td { background: #FFF7ED; }
 
 .xp-exam { display: flex; flex-direction: column; gap: 16px; }
 .xp-bar {
-  position: sticky; top: 78px; z-index: 15; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px;
-  padding: 14px 20px; border-radius: 16px; background: #3B1E7A; color: #FFF; box-shadow: var(--shadow);
+  position: sticky; top: 78px; z-index: 15; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px;
+  padding: 12px 20px; border-radius: 16px; background: #FFF; border: 1px solid var(--c-line); box-shadow: var(--shadow); overflow: hidden;
 }
-.xp-bar__title { flex: 1 1 240px; display: flex; flex-direction: column; min-width: 0; }
-.xp-bar__title b { font-size: 18px; overflow-wrap: anywhere; }
-.xp-save { font-size: 14px; color: #DCD0F5; }
-.xp-save.is-busy { color: #FFF; }
-.xp-save.is-error { color: #FDE68A; font-weight: 700; }
-.xp-timer { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
-.xp-timer span { font-size: 13px; color: #DCD0F5; }
-.xp-timer b { font-size: 30px; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-.xp-timer.is-low b { color: #FDE68A; }
-.xp-bar .btn--primary { background: #FFF; color: var(--c-ink); border-color: #FFF; }
-.xp-bar .btn--primary:hover { background: #EDE5FC; color: var(--c-ink); }
+.xp-bar__brand { display: none; flex: none; width: 46px; height: 46px; border-radius: 12px; background: var(--c-primary-soft); color: var(--c-primary); align-items: center; justify-content: center; }
+.xp-bar__title { flex: 1 1 240px; display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.xp-bar__eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .04em; color: var(--c-primary); }
+.xp-bar__title b { font-size: 18px; color: var(--c-ink); overflow-wrap: anywhere; }
+.xp-save { font-size: 14px; color: var(--c-text-2); }
+.xp-save.is-busy { color: var(--c-primary); }
+.xp-save.is-error { color: var(--c-danger); font-weight: 700; }
+.xp-bar__who { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border-radius: 999px; background: #FBF9FE; border: 1px solid var(--c-line); }
+.xp-bar__who > span:last-child { display: flex; flex-direction: column; line-height: 1.3; }
+.xp-bar__who b { font-size: 15px; color: var(--c-ink); }
+.xp-bar__who small { font-size: 13px; color: var(--c-muted); font-variant-numeric: tabular-nums; }
+.xp-bar__avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--c-primary-soft); color: var(--c-primary); display: inline-flex; align-items: center; justify-content: center; }
+.xp-timer { display: flex; flex-direction: column; align-items: center; min-width: 132px; padding: 6px 16px; border-radius: 12px; background: var(--c-primary-soft); line-height: 1.2; }
+.xp-timer span { font-size: 12px; font-weight: 700; color: var(--c-text-2); }
+.xp-timer b { font-size: 28px; color: var(--c-primary-dark); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.xp-timer.is-low { background: var(--c-danger-bg); }
+.xp-timer.is-low b { color: var(--c-danger); }
+.xp-bar__tool { flex: none; width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--c-line); background: #FFF; color: var(--c-ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.xp-bar__tool[hidden] { display: none; }
+.xp-bar__tool:hover { border-color: var(--c-primary); color: var(--c-primary); }
+.xp-bar__tool:focus-visible { outline: none; box-shadow: var(--focus); }
+.xp-bar__tool .xp-full-off, .is-fullscreen .xp-bar__tool .xp-full-on { display: none; }
+.is-fullscreen .xp-bar__tool .xp-full-off { display: block; }
+.xp-bar .btn--primary { min-height: 46px; padding: 0 22px; }
+.xp-bar__line { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--c-line-2); }
+.xp-bar__line span { display: block; width: 100%; height: 100%; background: var(--c-primary); transition: width 1s linear; }
+.xp-bar__line span.is-low { background: var(--c-danger); }
+
+/* ---------- โหมดทำข้อสอบ ---------- */
+body.is-exam .sidebar, body.is-exam .topbar, body.is-exam .app-footer, body.is-exam #xpTrail { display: none; }
+body.is-exam .content { max-width: none; padding: 0 0 32px; gap: 0; }
+body.is-exam .xp-exam { gap: 18px; }
+body.is-exam .xp-bar { top: 0; border-radius: 0; border-width: 0 0 1px; padding: 12px max(24px, calc((100% - 1240px) / 2)); box-shadow: 0 2px 12px rgba(46, 16, 101, .08); }
+body.is-exam .xp-bar__brand { display: inline-flex; }
+body.is-exam .xp-exam > :not(.xp-bar), body.is-exam #xpError { width: calc(100% - 48px); max-width: 1240px; margin-inline: auto; }
+body.is-exam .xp-side { top: 100px; }
+body.is-exam .toast-zone { top: 96px; }
+@media (max-width: 960px) { body.is-exam .xp-bar__who { display: none; } }
+@media (max-width: 700px) {
+  body.is-exam .xp-bar { padding: 10px 14px; gap: 10px; }
+  body.is-exam .xp-bar__brand, body.is-exam .xp-bar__tool { display: none; }
+  body.is-exam .xp-exam > :not(.xp-bar) { width: calc(100% - 28px); }
+  .xp-timer { min-width: 0; padding: 4px 12px; }
+  .xp-timer b { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .xp-bar__line span { transition: none; } }
 
 .xp-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
 .xp-q { gap: 18px; padding: 26px 28px; }
@@ -1955,13 +1990,7 @@ tr.is-low td, tr.is-bad td { background: #FFF7ED; }
   .xp-side { position: static; order: -1; }
   .xp-map { grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); max-height: none; }
 }
-@media (max-width: 960px) {
-  .xp-bar { top: 0; }
-  body.is-exam .sidebar { display: none; }
-}
 @media (max-width: 700px) {
-  .xp-bar { padding: 12px 14px; }
-  .xp-timer b { font-size: 24px; }
   .xp-q { padding: 18px 16px; }
   .xp-flag { margin-left: 0; }
   .xp-match__row { grid-template-columns: 1fr; }
@@ -2222,3 +2251,6 @@ a.notice-box__title:hover { text-decoration: underline; }
 }
 @media (prefers-reduced-motion: reduce) { .stu-skeleton { animation: none; } }
 .stu-hero:has(.stu-hero__stats:not([hidden])) .hub-hero__deco, .stu-hero:has(.stu-hero__stat:not([hidden])) .hub-hero__deco { display: none; }
+.stu-preview { align-items: center; border-color: #F3C77A; background: #FFF8EB; }
+.stu-preview > div { flex: 1; display: flex; flex-direction: column; }
+.stu-preview .stu-ic { color: #B45309; }
