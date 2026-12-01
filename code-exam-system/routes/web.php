@@ -243,3 +243,7 @@ $router->post('/api/admin/students/promote', [AdminStudentController::class, 'pr
 $router->get('/api/admin/students/{id}', [AdminStudentController::class, 'show']);
 $router->post('/api/admin/students/{id}/enrollments', [AdminStudentController::class, 'storeEnrollment']);
 $router->post('/api/admin/enrollments/{id}', [AdminStudentController::class, 'updateEnrollment']);
+
+// กลุ่ม API ประวัติการเข้าสู่ระบบและเฝ้าระวัง Rate Limit ฝั่งแอดมิน (Admin Login Logs API)
+$router->get('/api/admin/login-logs/summary', [AdminLoginLogController::class, 'summary']);
+$router->get('/api/admin/login-logs', [AdminLoginLogController::class, 'index']);
