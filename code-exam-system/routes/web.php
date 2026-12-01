@@ -228,3 +228,10 @@ $router->post('/api/admin/users/{id}/roles', [AdminUserRoleController::class, 's
 $router->get('/api/admin/roles', [AdminUserRoleController::class, 'roleIndex']);
 $router->get('/api/admin/permissions', [AdminUserRoleController::class, 'permissionIndex']);
 $router->post('/api/admin/roles/{id}/permissions', [AdminUserRoleController::class, 'syncRolePermissions']);
+
+// กลุ่ม API จัดการข่าวประกาศฝั่งแอดมิน (Admin Announcements API)
+$router->get('/api/admin/announcements', [AdminAnnouncementController::class, 'index']);
+$router->get('/api/admin/announcements/{id}', [AdminAnnouncementController::class, 'show']);
+$router->post('/api/admin/announcements', [AdminAnnouncementController::class, 'store']);
+$router->post('/api/admin/announcements/{id}', [AdminAnnouncementController::class, 'update']);
+$router->post('/api/admin/announcements/{id}/delete', [AdminAnnouncementController::class, 'destroy']);
