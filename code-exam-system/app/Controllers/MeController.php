@@ -141,7 +141,7 @@ final class MeController extends Controller
     // 5. GET /announcements
     public function announcements(): void
     {
-        $userId = $this->requireAuthenticatedUserId();
+        $userId = $this->requireAuthenticatedUserId(null);
         if ($userId === null) {
             return;
         }
@@ -177,7 +177,7 @@ final class MeController extends Controller
         $this->json(200, $profile, null);
     }
 
-    private function requireAuthenticatedUserId(): ?int
+    private function requireAuthenticatedUserId(?string $permission = 'attempt.view_own'): ?int
     {
         Security::startSession();
 
@@ -190,6 +190,14 @@ final class MeController extends Controller
             $this->json(401, null, [
                 'code'    => 'UNAUTHORIZED',
                 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน',
+            ]);
+            return null;
+        }
+
+        if ($permission !== null && !Security::hasPermission($permission)) {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'ข้อมูลส่วนนี้สำหรับนิสิตเท่านั้น',
             ]);
             return null;
         }

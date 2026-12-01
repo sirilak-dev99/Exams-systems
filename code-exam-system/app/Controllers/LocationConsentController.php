@@ -172,6 +172,11 @@ final class LocationConsentController extends Controller
             return null;
         }
 
+        if (!Security::hasPermission('attempt.take')) {
+            $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'การเข้าสอบสำหรับนิสิตเท่านั้น']);
+            return null;
+        }
+
         return (int)$uid;
     }
 

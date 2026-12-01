@@ -261,6 +261,10 @@ final class AttemptController extends Controller
             $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
             return null;
         }
+        if (!Security::hasPermission('attempt.take')) {
+            $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'การเข้าสอบสำหรับนิสิตเท่านั้น']);
+            return null;
+        }
         return (int)$uid;
     }
 

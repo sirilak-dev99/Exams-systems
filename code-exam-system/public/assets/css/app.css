@@ -12458,3 +12458,69 @@ button {
   .an-file__del { grid-row: 1 / span 2; grid-column: 2; }
   .an-search { flex-basis: 100%; }
 }
+
+/* ==================== 54. จัดการนิสิต — admin students ==================== */
+.as-tabs button { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 18px; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: none; font: inherit; font-weight: 600; color: var(--c-text-2); cursor: pointer; }
+.as-tabs button:hover { color: var(--c-primary); background: var(--c-primary-soft); }
+.as-tabs button[aria-selected="true"] { color: var(--c-primary); border-bottom-color: var(--c-primary); }
+.as-tabs button:focus-visible { outline: none; box-shadow: var(--focus); }
+.as-panel { display: flex; flex-direction: column; gap: 16px; }
+.as-panel[hidden] { display: none; }
+.as-note { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--c-neutral-bg); color: var(--c-text-2); font-size: 15px; }
+.au-stats .as-stat--studying b { color: var(--c-success); }
+.au-stats .as-stat--suspended b { color: var(--c-warning); }
+.au-stats .as-stat--graduated b { color: var(--c-primary-dark); }
+.au-stats .as-stat--none b { color: var(--c-danger); }
+.au-stats .qb-stat { padding-left: 24px; }
+
+.as-detail { max-width: 720px; }
+.as-detail .modal__head h2 { margin: 0; font-size: 21px; color: var(--c-ink); }
+.as-h { margin: 6px 0 0; font-size: 16px; color: var(--c-ink); }
+.as-empty { margin: 0; padding: 14px 16px; border-radius: 12px; border: 1.5px dashed var(--c-primary-line); background: #FBF9FE; color: var(--c-text-2); font-size: 15px; }
+#stBody { display: flex; flex-direction: column; gap: 10px; }
+.as-enroll { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 14px; align-items: start; padding: 14px 16px; border: 1px solid var(--c-line); border-radius: 12px; }
+.as-enroll__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; grid-column: 1 / -1; }
+.as-enroll__facts { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 14px; }
+.as-enroll__facts dt { color: var(--c-muted); }
+.as-enroll__facts dd { margin: 0; font-weight: 700; color: var(--c-ink); }
+.as-enroll .btn { align-self: end; }
+.as-timeline { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 2px solid var(--c-primary-line); display: flex; flex-direction: column; gap: 12px; }
+.as-timeline li { position: relative; display: flex; flex-direction: column; gap: 1px; }
+.as-timeline li::before { content: ""; position: absolute; left: -25px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--c-primary); border: 2px solid #FFF; }
+.as-timeline b { color: var(--c-ink); }
+.as-timeline span { font-size: 14px; color: var(--c-text-2); }
+.as-timeline small { font-size: 13px; }
+.as-yearchange { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--c-warning-line); background: var(--c-warning-bg); }
+.as-yearchange[hidden], #enProgramField[hidden], #enGradField[hidden] { display: none; }
+.as-yearchange p { margin: 0; color: var(--c-warning); }
+
+.as-promote { max-width: 720px; }
+.as-pick { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.as-pick__all { padding: 6px 0; }
+.as-pick__all span { display: flex; flex-direction: column; }
+.as-pick__list { max-height: 260px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; padding: 4px; border: 1px solid var(--c-line); border-radius: 12px; background: #FBF9FE; }
+.as-pick__list > p { grid-column: 1 / -1; margin: 0; }
+.as-pick__item { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 10px; border-radius: 8px; background: #FFF; cursor: pointer; }
+.as-pick__item:has(input:not(:checked)) { opacity: .6; text-decoration: line-through; }
+.as-pick__item input { width: 20px; height: 20px; accent-color: var(--c-primary); flex: none; }
+.as-pick__item .code { font-size: 14px; color: var(--c-muted); }
+
+/* ==================== 55. หน้าหลักผู้ดูแล — admin home ==================== */
+.dash-card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.dash-card__head h2 { margin: 0; font-size: 20px; color: var(--c-ink); }
+.dash-card__more { font-size: 16px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.dash-card__more:hover { text-decoration: underline; }
+.dash-list__empty { color: var(--c-muted); }
+#adminTiles li[data-tile] { display: flex; }
+#adminTiles .dash-tile { width: 100%; }
+@media (max-width: 900px) { #adminTiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { #adminTiles { grid-template-columns: 1fr; } }
+.layout-main--even > :only-child { grid-column: 1 / -1; }
+
+/* ==================== 56. นำเข้านิสิต — import students ==================== */
+.is-pass { display: flex; flex-direction: column; gap: 10px; }
+.is-radio { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; cursor: pointer; }
+.is-radio input { width: 20px; height: 20px; accent-color: var(--c-primary); }
+.is-msg { margin-top: 4px; font-size: 14px; color: var(--c-danger, #B42318); }
+.is-cols td { vertical-align: top; }
+.is-cols .req { margin-left: 2px; }

@@ -32,22 +32,17 @@ $empty = fn (string $title, string $hint = 'จะแสดงเมื่อร
 $more = fn (string $href, string $text): string =>
     '<a class="home-more" href="' . Security::escape($appUrl . $href) . '">' . Security::escape($text) . ui_icon('arrow', 18) . '</a>';
 
-// ---------- ข้อมูล Dashboard: [คีย์, ชื่อ, path หรือ null] ----------
-$stats      = (array)($stats ?? []);
-$activities = array_slice((array)($activities ?? []), 0, 5);
-$liveExams  = (array)($liveExams ?? []);
-$tiles = [
-    ['users',       'ผู้ใช้ทั้งหมด', null],
-    ['instructors', 'อาจารย์',     null],
-    ['students',    'นิสิต',        null],
-    ['programs',    'หลักสูตร',     Security::hasPermission('program.manage') ? '/programs' : null],
-    ['courses',     'รายวิชา',      Security::hasPermission('course.view') ? '/courses' : null],
-    ['exams',       'ชุดสอบ',       Security::hasPermission('exam.manage') ? '/exams' : null],
-];
-$canExams = Security::hasPermission('exam.manage');
-if (!$canExams) {
-    $tiles = array_values(array_filter($tiles, static fn (array $t): bool => $t[0] !== 'exams'));
-}
+// ---------- ข้อมูล Dashboard: [คีย์, ชื่อ, path] ----------
+$canUsers    = Security::hasPermission('user.manage');
+$canSettings = Security::hasPermission('system.settings');
+$tiles = array_values(array_filter([
+    $canUsers ? ['users', 'ผู้ใช้ทั้งหมด', '/admin/users'] : null,
+    $canUsers ? ['instructors', 'อาจารย์', '/admin/users?role=instructor'] : null,
+    $canUsers ? ['students', 'นิสิต', '/admin/students'] : null,
+    Security::hasPermission('program.manage') ? ['programs', 'หลักสูตร', '/programs'] : null,
+    Security::hasPermission('course.view') ? ['courses', 'รายวิชา', '/courses'] : null,
+    $canSettings ? ['logins', 'เข้าสู่ระบบวันนี้', '/admin/settings?view=audit'] : (Security::hasPermission('course.manage') ? ['offerings', 'การเปิดสอนภาคนี้', '/course-offerings'] : null),
+]));
 ?>
 <?php if ($isStaffHome): ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
@@ -70,74 +65,55 @@ if (!$canExams) {
 </section>
 
 <?php /* ---------- ตัวเลขสรุป ---------- */ ?>
-<ul class="dash-tiles">
+<ul class="dash-tiles" id="adminTiles">
     <?php foreach ($tiles as [$key, $label, $href]): ?>
-        <?php $value = $stats[$key]['value'] ?? null; $sub = $stats[$key]['sub'] ?? ''; ?>
-        <li>
-            <?php if ($href !== null): ?><a class="dash-tile" href="<?= Security::escape($appUrl . $href) ?>"><?php else: ?><span class="dash-tile"><?php endif; ?>
-                <b data-tile-value="<?= Security::escape($key) ?>"><?= $value !== null ? Security::escape(number_format((float)$value)) : '—' ?></b>
+        <li data-tile="<?= Security::escape($key) ?>">
+            <a class="dash-tile" href="<?= Security::escape($appUrl . $href) ?>">
+                <b data-tile-value="<?= Security::escape($key) ?>">—</b>
                 <span class="dash-tile__label"><?= Security::escape($label) ?></span>
-                <span class="dash-tile__sub" data-tile-sub="<?= Security::escape($key) ?>"><?= $sub !== '' ? Security::escape((string)$sub) : 'ยังไม่มีข้อมูล' ?></span>
-            <?php if ($href !== null): ?></a><?php else: ?></span><?php endif; ?>
+                <span class="dash-tile__sub" data-tile-sub="<?= Security::escape($key) ?>">กำลังโหลด…</span>
+            </a>
         </li>
     <?php endforeach; ?>
 </ul>
 
 <div class="layout-main layout-main--even">
     <?php /* ---------- ประกาศล่าสุด ---------- */ ?>
-    <section class="card" aria-label="ประกาศล่าสุด">
-        <div class="sec-title"><h2>ประกาศล่าสุด</h2></div>
-        <?php if ($announcements): ?>
-            <ul class="dash-list">
-                <?php foreach (array_slice($announcements, 0, 3) as $a): ?>
-                    <li><b><?= Security::escape((string)($a['title'] ?? '')) ?></b><span><?= Security::escape((string)($a['meta'] ?? (isset($a['date']) ? thai_date((string)$a['date']) : ''))) ?></span></li>
-                <?php endforeach; ?>
-            </ul>
-        <?php else: ?>
-            <?= $empty('ยังไม่มีประกาศ') ?>
-        <?php endif; ?>
+    <section class="card" aria-labelledby="dashNewsTitle" id="dashNews">
+        <div class="dash-card__head">
+            <h2 id="dashNewsTitle">ประกาศล่าสุด</h2>
+            <?php if ($canSettings): ?><a class="dash-card__more" href="<?= Security::escape($appUrl) ?>/admin/news">จัดการประกาศ ›</a><?php endif; ?>
+        </div>
+        <ul class="dash-list" id="dashNewsList" aria-live="polite"></ul>
     </section>
 
     <?php /* ---------- กิจกรรมล่าสุด ---------- */ ?>
-    <?php if ($canExams): ?>
-    <section class="card" aria-label="กิจกรรมล่าสุด" id="activityCard">
-        <div class="sec-title"><h2>กิจกรรมล่าสุดในระบบ</h2></div>
-        <?php if ($activities): ?>
-            <ul class="dash-list dash-list--log">
-                <?php foreach ($activities as $l): ?>
-                    <li><span class="dash-list__time"><?= Security::escape((string)($l['time'] ?? '')) ?></span><span><b><?= Security::escape((string)($l['who'] ?? '')) ?></b> <?= Security::escape((string)($l['what'] ?? '')) ?></span></li>
-                <?php endforeach; ?>
-            </ul>
-        <?php else: ?>
-            <?= $empty('ยังไม่มีกิจกรรม') ?>
-        <?php endif; ?>
+    <?php if ($canSettings): ?>
+    <section class="card" aria-labelledby="dashLogTitle" id="activityCard">
+        <div class="dash-card__head">
+            <h2 id="dashLogTitle">กิจกรรมล่าสุดในระบบ</h2>
+            <a class="dash-card__more" href="<?= Security::escape($appUrl) ?>/admin/settings?view=audit">ดูบันทึกทั้งหมด ›</a>
+        </div>
+        <ul class="dash-list dash-list--log" id="dashLogList" aria-live="polite"></ul>
     </section>
     <?php endif; ?>
 </div>
 
-<?php /* ---------- กำลังสอบตอนนี้ ---------- */ ?>
-<section class="card card--flush" aria-label="ชุดสอบที่กำลังสอบ">
-    <div class="card__head"><div class="sec-title"><h2>กำลังสอบตอนนี้ (<?= count($liveExams) ?>)</h2></div></div>
-    <?php if ($liveExams): ?>
-        <div class="table-wrap">
-            <table class="table">
-                <thead><tr><th scope="col">ชุดสอบ</th><th scope="col">รายวิชา</th><th scope="col">ปิดรับ</th><th scope="col">ส่งแล้ว</th></tr></thead>
-                <tbody>
-                    <?php foreach ($liveExams as $x): ?>
-                        <tr>
-                            <td><b><?= Security::escape((string)($x['title'] ?? '')) ?></b></td>
-                            <td><?= Security::escape((string)($x['course'] ?? '')) ?></td>
-                            <td class="nowrap"><?= Security::escape(thai_date($x['close_at'] ?? null, true)) ?></td>
-                            <td class="nowrap"><?= Security::escape((string)($x['submitted'] ?? '—')) ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    <?php else: ?>
-        <?= $empty('ไม่มีชุดสอบที่กำลังสอบ') ?>
-    <?php endif; ?>
+<?php /* ---------- การเข้าสู่ระบบล่าสุด ---------- */ ?>
+<?php if ($canSettings): ?>
+<section class="card card--flush" aria-labelledby="dashLoginTitle">
+    <div class="card__head">
+        <div class="sec-title"><h2 id="dashLoginTitle">การเข้าสู่ระบบล่าสุด</h2></div>
+        <span class="muted" id="dashLoginSum"></span>
+    </div>
+    <div class="table-wrap">
+        <table class="table qb-table">
+            <thead><tr><th scope="col">เวลา</th><th scope="col">ผู้ใช้</th><th scope="col">ช่องทาง</th><th scope="col">ผล</th><th scope="col">IP</th></tr></thead>
+            <tbody id="dashLoginRows" aria-live="polite"></tbody>
+        </table>
+    </div>
 </section>
+<?php endif; ?>
 <?php else: ?>
 <?php /* ---------- ทักทาย ---------- */ ?>
 <section class="greet greet--art" aria-label="สวัสดี <?= Security::escape($name) ?>">

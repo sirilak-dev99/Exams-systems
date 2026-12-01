@@ -1,38 +1,262 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'จัดการนิสิต';
-$pageScripts = ['/js/pages/admin-students.js'];
+$pageScripts = ['/js/pages/admin-students.js', '/js/pages/admin-registry.js'];
 require dirname(__DIR__) . '/includes/header.php';
+$canManage = Security::hasPermission('user.manage');
 ?>
-<?php /* ---------- หัวข้อ ---------- */ ?>
-<div class="page-head">
-    <div class="page-title">
-        <h1><?= Security::escape($pageTitle) ?></h1>
-        <p>รายชื่อนิสิตในแต่ละรายวิชาและกลุ่มเรียน</p>
+<div id="adminStudents" data-manage="<?= $canManage ? '1' : '0' ?>">
+    <?php /* ---------- แบนเนอร์ ---------- */ ?>
+    <section class="greet hub-hero stu-hero" aria-labelledby="asTitle">
+        <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#CDB9F0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#D8C8F4"/></svg>
+        <span class="stu-hero__icon" aria-hidden="true"><?= ui_icon('users', 34) ?></span>
+        <div class="greet__text">
+            <h1 id="asTitle">จัดการนิสิต</h1>
+            <p>ทะเบียนนิสิต หลักสูตรที่สังกัด ชั้นปี การเลื่อนชั้นปี และรายชื่อในแต่ละรายวิชา</p>
+        </div>
+        <div class="hub-hero__actions">
+            <?php if ($canManage): ?>
+                <button class="btn btn--primary" type="button" id="asPromote"><?= ui_icon('arrow', 20) ?> เลื่อนชั้นปี</button>
+            <?php endif; ?>
+            <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import/students"><?= ui_icon('file-plus', 20) ?> นำเข้าจาก Excel</a>
+        </div>
+    </section>
+
+    <?php /* ---------- แท็บ ---------- */ ?>
+    <div class="tabs as-tabs" role="tablist" aria-label="จัดการนิสิต">
+        <?php if ($canManage): ?>
+            <button type="button" role="tab" id="tabReg" aria-controls="panelReg" aria-selected="true">ทะเบียนนิสิต</button>
+        <?php endif; ?>
+        <button type="button" role="tab" id="tabRoster" aria-controls="panelRoster" aria-selected="<?= $canManage ? 'false' : 'true' ?>">รายชื่อตามรายวิชา</button>
+        <?php if ($canManage): ?>
+            <button type="button" role="tab" id="tabHist" aria-controls="panelHist" aria-selected="false">ประวัติการเลื่อนชั้นปี</button>
+        <?php endif; ?>
     </div>
-    <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import/students"><?= ui_icon('file-plus', 20) ?> นำเข้านิสิตจาก Excel</a>
+
+    <?php if ($canManage): ?>
+    <?php /* ---------- ทะเบียนนิสิต ---------- */ ?>
+    <section id="panelReg" role="tabpanel" aria-labelledby="tabReg" class="as-panel">
+        <div class="alert alert--danger" id="arError" role="alert" hidden><b></b></div>
+        <div class="card qb-stats au-stats" id="regStats" aria-label="สรุปสถานะนิสิต"></div>
+        <div class="card card--flush">
+            <div class="toolbar" role="search">
+                <div class="field">
+                    <label class="field__label" for="regSearch">ค้นหา</label>
+                    <input class="input" id="regSearch" type="search" placeholder="ชื่อ อีเมล หรือรหัสนิสิต" autocomplete="off">
+                </div>
+                <div class="field field--sm">
+                    <label class="field__label" for="regProgram">หลักสูตร</label>
+                    <select class="select" id="regProgram"><option value="">ทุกหลักสูตร</option></select>
+                </div>
+                <div class="field field--sm">
+                    <label class="field__label" for="regYear">ชั้นปี</label>
+                    <select class="select" id="regYear"><option value="">ทุกชั้นปี</option></select>
+                </div>
+                <div class="field field--sm">
+                    <label class="field__label" for="regStatus">สถานะ</label>
+                    <select class="select" id="regStatus"><option value="">ทุกสถานะ</option></select>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="table qb-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">นิสิต</th>
+                            <th scope="col">รหัสนิสิต</th>
+                            <th scope="col">หลักสูตร</th>
+                            <th scope="col" class="center">ชั้นปี</th>
+                            <th scope="col" class="center">ปีที่เข้า</th>
+                            <th scope="col">สถานะ</th>
+                            <th scope="col" class="center">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="regRows" aria-live="polite"></tbody>
+                </table>
+            </div>
+            <div class="ex-foot">
+                <span id="regCount"></span>
+                <button class="btn btn--secondary btn--sm" type="button" id="regMore" hidden>แสดงเพิ่ม</button>
+            </div>
+        </div>
+    </section>
+    <?php endif; ?>
+
+    <?php /* ---------- รายชื่อตามรายวิชา ---------- */ ?>
+    <section id="panelRoster" role="tabpanel" aria-labelledby="tabRoster" class="as-panel" <?= $canManage ? 'hidden' : '' ?>>
+        <?php if (!$canManage): ?>
+            <p class="as-note"><?= ui_icon('lock', 18) ?> ทะเบียนนิสิตและการเลื่อนชั้นปีต้องใช้สิทธิ์ "จัดการบัญชีผู้ใช้" ติดต่อผู้ดูแลระบบหากต้องการใช้งาน</p>
+        <?php endif; ?>
+        <div class="card card--flush">
+            <div class="toolbar">
+                <div class="field field--sm">
+                    <label class="field__label" for="sTerm">ภาคการศึกษา</label>
+                    <select class="select" id="sTerm"><option value="">กำลังโหลด…</option></select>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="sOffering">รายวิชา</label>
+                    <select class="select" id="sOffering" disabled><option value="">เลือกภาคการศึกษาก่อน</option></select>
+                </div>
+                <div class="field field--sm">
+                    <label class="field__label" for="sSection">กลุ่มเรียน</label>
+                    <select class="select" id="sSection" disabled><option value="">ทุกกลุ่ม</option></select>
+                </div>
+                <div class="field field--sm">
+                    <label class="field__label" for="sSearch">ค้นหา</label>
+                    <input class="input" id="sSearch" type="search" placeholder="ชื่อหรือรหัสนิสิต" autocomplete="off">
+                </div>
+            </div>
+            <div id="studentList" aria-live="polite"><div class="empty"><?= ui_icon('users', 40) ?><b>เลือกรายวิชาเพื่อดูรายชื่อนิสิต</b></div></div>
+        </div>
+    </section>
+
+    <?php if ($canManage): ?>
+    <?php /* ---------- ประวัติการเลื่อนชั้นปี ---------- */ ?>
+    <section id="panelHist" role="tabpanel" aria-labelledby="tabHist" class="as-panel" hidden>
+        <div class="card card--flush">
+            <div class="table-wrap">
+                <table class="table qb-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">วันที่เลื่อน</th>
+                            <th scope="col">หลักสูตร</th>
+                            <th scope="col">ภาคเรียนที่มีผล</th>
+                            <th scope="col" class="center">ชั้นปี</th>
+                            <th scope="col" class="center">จำนวนนิสิต</th>
+                            <th scope="col">ผู้ดำเนินการ · หมายเหตุ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="histRows" aria-live="polite"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+    <?php endif; ?>
 </div>
 
-<?php /* ---------- รายชื่อ ---------- */ ?>
-<section class="card card--flush">
-    <div class="toolbar">
-        <div class="field field--sm">
-            <label class="field__label" for="sTerm">ภาคการศึกษา</label>
-            <select class="select" id="sTerm"><option value="">กำลังโหลด…</option></select>
+<?php if ($canManage): ?>
+<?php /* ---------- รายละเอียดนิสิต ---------- */ ?>
+<div class="modal" id="stModal" role="dialog" aria-modal="true" aria-labelledby="stTitle">
+    <div class="modal__box as-detail">
+        <div class="modal__head">
+            <div class="au-user grow">
+                <span class="au-avatar" id="stAvatar" aria-hidden="true"></span>
+                <div>
+                    <h2 id="stTitle">นิสิต</h2>
+                    <p class="muted" id="stSub"></p>
+                </div>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
         </div>
-        <div class="field">
-            <label class="field__label" for="sOffering">รายวิชา</label>
-            <select class="select" id="sOffering" disabled><option value="">เลือกภาคการศึกษาก่อน</option></select>
-        </div>
-        <div class="field field--sm">
-            <label class="field__label" for="sSection">กลุ่มเรียน</label>
-            <select class="select" id="sSection" disabled><option value="">ทุกกลุ่ม</option></select>
-        </div>
-        <div class="field field--sm">
-            <label class="field__label" for="sSearch">ค้นหา</label>
-            <input class="input" id="sSearch" type="search" placeholder="ชื่อหรือรหัสนิสิต" autocomplete="off">
+        <div class="alert alert--danger" id="stError" role="alert" hidden><b></b></div>
+        <div id="stBody" aria-live="polite"></div>
+        <div class="modal__foot">
+            <button class="btn btn--secondary" type="button" id="stAddEnroll">+ เพิ่มการลงทะเบียนหลักสูตร</button>
+            <span class="grow"></span>
+            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
         </div>
     </div>
-    <div id="studentList" aria-live="polite"><div class="empty"><?= ui_icon('users', 40) ?><b>เลือกรายวิชาเพื่อดูรายชื่อนิสิต</b></div></div>
-</section>
+</div>
+
+<?php /* ---------- ฟอร์มลงทะเบียนหลักสูตร ---------- */ ?>
+<div class="modal" id="enModal" role="dialog" aria-modal="true" aria-labelledby="enTitle">
+    <form class="modal__box" id="enForm" novalidate>
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="enTitle">แก้ไขการลงทะเบียน</h2>
+                <p class="muted" id="enSub"></p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="alert alert--danger" id="enError" role="alert" hidden><b></b></div>
+        <div class="form-grid">
+            <div class="field span-2" id="enProgramField">
+                <label class="field__label" for="enProgram">หลักสูตร (รุ่น)<span class="req">*</span></label>
+                <select class="select" id="enProgram"></select>
+            </div>
+            <div class="field">
+                <label class="field__label" for="enYear">ชั้นปีปัจจุบัน<span class="req">*</span></label>
+                <select class="select" id="enYear"></select>
+            </div>
+            <div class="field">
+                <label class="field__label" for="enStatus">สถานะ<span class="req">*</span></label>
+                <select class="select" id="enStatus"></select>
+            </div>
+            <div class="field">
+                <label class="field__label" for="enAdmission">ปีที่เข้าศึกษา (พ.ศ.)<span class="req">*</span></label>
+                <input class="input" id="enAdmission" type="number" min="2500" max="2700" inputmode="numeric">
+            </div>
+            <div class="field">
+                <label class="field__label" for="enStarted">วันที่เริ่มศึกษา</label>
+                <input class="input" id="enStarted" type="date">
+            </div>
+            <div class="field" id="enGradField">
+                <label class="field__label" for="enGraduated">วันที่สำเร็จการศึกษา</label>
+                <input class="input" id="enGraduated" type="date">
+            </div>
+        </div>
+        <div class="as-yearchange" id="enYearChange" hidden>
+            <p><b>มีการเปลี่ยนชั้นปี</b> ระบบจะบันทึกลงประวัติชั้นปีของนิสิต</p>
+            <div class="form-grid">
+                <div class="field">
+                    <label class="field__label" for="enTerm">มีผลตั้งแต่ภาคเรียน<span class="req">*</span></label>
+                    <select class="select" id="enTerm"></select>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="enReason">เหตุผล</label>
+                    <input class="input" id="enReason" maxlength="255" placeholder="เช่น ซ้ำชั้น ลาพักกลับเข้าศึกษา">
+                </div>
+            </div>
+        </div>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit" id="enSave">บันทึก</button>
+        </div>
+    </form>
+</div>
+
+<?php /* ---------- เลื่อนชั้นปี ---------- */ ?>
+<div class="modal" id="prModal" role="dialog" aria-modal="true" aria-labelledby="prTitle">
+    <form class="modal__box as-promote" id="prForm" novalidate>
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="prTitle">เลื่อนชั้นปีนิสิต</h2>
+                <p class="muted">เลื่อนชั้นปีนิสิตสถานะ "กำลังศึกษา" ทั้งรุ่นในครั้งเดียว ระบบเก็บประวัติไว้ทุกครั้ง</p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="alert alert--danger" id="prError" role="alert" hidden><b></b></div>
+        <div class="form-grid">
+            <div class="field span-2">
+                <label class="field__label" for="prProgram">หลักสูตร (รุ่น)<span class="req">*</span></label>
+                <select class="select" id="prProgram"></select>
+            </div>
+            <div class="field">
+                <label class="field__label" for="prFrom">จากชั้นปี<span class="req">*</span></label>
+                <select class="select" id="prFrom"></select>
+            </div>
+            <div class="field">
+                <label class="field__label" for="prTo">เป็นชั้นปี<span class="req">*</span></label>
+                <select class="select" id="prTo"></select>
+            </div>
+            <div class="field span-2">
+                <label class="field__label" for="prTerm">มีผลตั้งแต่ภาคเรียน<span class="req">*</span></label>
+                <select class="select" id="prTerm"></select>
+            </div>
+        </div>
+        <fieldset class="as-pick">
+            <legend class="field__label">นิสิตที่จะเลื่อนชั้น <span id="prCount" class="muted"></span></legend>
+            <label class="check as-pick__all"><input type="checkbox" id="prAll" checked><span><b>เลือกทั้งหมด</b><small>เอาเครื่องหมายออกสำหรับนิสิตที่ไม่เลื่อนชั้น เช่น ซ้ำชั้น</small></span></label>
+            <div class="as-pick__list" id="prList" aria-live="polite"></div>
+        </fieldset>
+        <div class="field">
+            <label class="field__label" for="prNote">หมายเหตุ</label>
+            <input class="input" id="prNote" maxlength="255" placeholder="เช่น เลื่อนชั้นปีประจำปีการศึกษา 2569">
+        </div>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit" id="prSave">เลื่อนชั้นปี</button>
+        </div>
+    </form>
+</div>
+<?php endif; ?>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

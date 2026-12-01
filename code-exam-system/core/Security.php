@@ -27,6 +27,38 @@ final class Security
 
         session_start();
         self::enforceIdleTimeout();
+        self::refreshSessionUser();
+    }
+
+    // อ่านบทบาทและสิทธิ์ล่าสุดจากฐานข้อมูลทุกคำขอ ให้การเปลี่ยนสิทธิ์หรือปิดบัญชีมีผลทันที
+    private static function refreshSessionUser(): void
+    {
+        $userId = (int)($_SESSION['user']['id_users'] ?? 0);
+        if ($userId <= 0) {
+            return;
+        }
+
+        try {
+            $stmt = Database::getConnection()->prepare("
+                SELECT active, deleted_at
+                FROM users
+                WHERE id_users = :id
+                LIMIT 1
+            ");
+            $stmt->execute([':id' => $userId]);
+            $row = $stmt->fetch();
+
+            if (!$row || (int)$row['active'] !== 1 || $row['deleted_at'] !== null) {
+                self::destroySessionData();
+                return;
+            }
+
+            $users = new UserModel();
+            $_SESSION['user']['roles']       = $users->getUserRoles($userId);
+            $_SESSION['user']['permissions'] = $users->getUserPermissions($userId);
+        } catch (Throwable $e) {
+            // ใช้ข้อมูลใน session ต่อหากอ่านฐานข้อมูลไม่ได้
+        }
     }
 
     private static function enforceIdleTimeout(): void
@@ -176,11 +208,6 @@ final class Security
         $user = self::currentUser();
         if ($user === null) {
             return false;
-        }
-
-        // admin มีสิทธิ์เข้าถึงทุกคำสั่งโดยอัตโนมัติ
-        if (in_array('admin', $user['roles'] ?? [], true)) {
-            return true;
         }
 
         return in_array($permissionCode, $user['permissions'] ?? [], true);

@@ -108,7 +108,7 @@ $cardUrl  = static function (int $programId) use ($appUrl, $termId): string {
             <div class="panel__bar">
                 <span class="muted">นิสิตลงทะเบียนเป็นรุ่น · ชั้นปีเลื่อนให้เองเมื่อเริ่มปีการศึกษาใหม่</span>
                 <div class="btn-row">
-                    <button class="btn btn--secondary" type="button" disabled>นำเข้ารายชื่อจากงานทะเบียน</button>
+                    <?php if (Security::hasPermission('user.manage')): ?><a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import/students">นำเข้ารายชื่อนิสิต</a><?php endif; ?>
                     <button class="btn btn--primary" type="button" disabled>+ เพิ่มรุ่น</button>
                 </div>
             </div>

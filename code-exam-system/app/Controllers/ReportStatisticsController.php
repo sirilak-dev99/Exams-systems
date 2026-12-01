@@ -427,7 +427,11 @@ final class ReportStatisticsController extends Controller
     // GET /audit-logs (Task 50: หน้า/API ดูประวัติการทำงานสำหรับ Admin)
     public function indexAuditLogs(): void
     {
-        Security::requirePermission('exam.manage');
+        Security::requirePermission(['system.settings', 'exam.manage']);
+        $scopeUserId = Security::hasPermission('system.settings') ? null : $this->requireAuthenticatedUserId();
+        if (!Security::hasPermission('system.settings') && $scopeUserId === null) {
+            return;
+        }
 
         $entityTable = isset($_GET['entity_table']) && trim((string)$_GET['entity_table']) !== ''
             ? trim((string)$_GET['entity_table'])
@@ -443,7 +447,7 @@ final class ReportStatisticsController extends Controller
             : 50;
 
         $this->json(200, [
-            'logs' => $this->auditModel->listLogs($entityTable, $userId, $action, $limit),
+            'logs' => $this->auditModel->listLogs($entityTable, $userId, $action, $limit, $scopeUserId),
         ], null);
     }
 
