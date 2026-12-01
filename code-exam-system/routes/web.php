@@ -96,7 +96,6 @@ $router->post('/learning-contents/{id}/delete', [LearningContentController::clas
 // คลังข้อสอบและระบบเวอร์ชันข้อสอบ (Questions & Versions - ลำดับ 22-23)
 $router->get('/questions', [QuestionController::class, 'index']);
 $router->post('/questions', [QuestionController::class, 'store']);
-$router->get('/questions/create', [QuestionController::class, 'create']);
 $router->post('/questions/import', [QuestionController::class, 'import']); // นำเข้าข้อสอบจากไฟล์ (ต้องอยู่ก่อน /questions/{id})
 $router->get('/questions/{id}', [QuestionController::class, 'show']);
 $router->post('/questions/{id}', [QuestionController::class, 'update']);
@@ -250,3 +249,34 @@ $router->post('/api/admin/enrollments/{id}', [AdminStudentController::class, 'up
 // กลุ่ม API ประวัติการเข้าสู่ระบบและเฝ้าระวัง Rate Limit ฝั่งแอดมิน (Admin Login Logs API)
 $router->get('/api/admin/login-logs/summary', [AdminLoginLogController::class, 'summary']);
 $router->get('/api/admin/login-logs', [AdminLoginLogController::class, 'index']);
+
+// กลุ่ม API นำเข้ารายวิชาและนิสิตจากไฟล์ CSV / Excel (Import API)
+$router->get('/api/import/courses/template', [ImportController::class, 'coursesTemplate']);
+$router->post('/api/import/courses', [ImportController::class, 'importCourses']);
+$router->get('/api/import/students/template', [ImportController::class, 'studentsTemplate']);
+$router->post('/api/import/students', [ImportController::class, 'importStudents']);
+
+// กลุ่ม API คำร้องขอสอบซ่อม (Exam Make-Up Requests API)
+$router->get('/me/make-up-requests', [MakeUpRequestController::class, 'myIndex']);
+$router->post('/me/make-up-requests', [MakeUpRequestController::class, 'myStore']);
+$router->post('/me/make-up-requests/{id}/cancel', [MakeUpRequestController::class, 'myCancel']);
+
+$router->get('/exams/{id}/make-up-requests', [MakeUpRequestController::class, 'examIndex']);
+$router->post('/make-up-requests/{id}/review', [MakeUpRequestController::class, 'review']);
+
+// กลุ่ม API ควบคุมห้องสอบระหว่างดำเนินการ (Exam Control Events API - FR-14)
+$router->get('/exams/{id}/control-events', [ExamControlEventController::class, 'index']);
+$router->post('/exams/{id}/control-events', [ExamControlEventController::class, 'store']);
+
+// กลุ่ม API ผลการเรียนรู้ (Learning Outcomes API)
+$router->get('/courses/{id}/learning-outcomes', [LearningOutcomeController::class, 'index']);
+$router->post('/courses/{id}/learning-outcomes', [LearningOutcomeController::class, 'store']);
+$router->post('/learning-outcomes/{id}', [LearningOutcomeController::class, 'update']);
+$router->post('/learning-outcomes/{id}/delete', [LearningOutcomeController::class, 'destroy']);
+
+$router->get('/questions/{id}/versions/{versionId}/learning-outcomes', [LearningOutcomeController::class, 'getVersionOutcomes']);
+$router->post('/questions/{id}/versions/{versionId}/learning-outcomes', [LearningOutcomeController::class, 'syncVersionOutcomes']);
+
+// กลุ่ม API รีเซ็ตรหัสผ่าน (Password Reset API)
+$router->post('/forgot-password', [PasswordResetController::class, 'forgotPassword']);
+$router->post('/reset-password', [PasswordResetController::class, 'resetPassword']);
