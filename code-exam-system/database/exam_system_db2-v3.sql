@@ -1,4 +1,11 @@
 -- MySQL Workbench Forward Engineering v15
+-- exam_system_db2-v3
+-- การเปลี่ยนแปลงจาก v2:
+--   1) academic_terms: start_date, end_date เป็น NOT NULL
+--   2) exam_access_codes: เพิ่มคอลัมน์ ttl_minutes (คำนวณจาก valid_until - valid_from)
+--   3) exam_control_events: เพิ่มคอลัมน์ minutes สำหรับ extend_time พร้อม CHECK
+--   4) เพิ่มตาราง system_settings และข้อมูลตั้งต้น
+--   5) เพิ่มข้อมูลตั้งต้น roles, permissions, role_permissions, bloom_levels
 
 SET @OLD_UNIQUE_CHECKS = @@UNIQUE_CHECKS, UNIQUE_CHECKS = 0;
 
@@ -13,7 +20,7 @@ SET
 -- -----------------------------------------------------
 -- Schema exam_system
 -- -----------------------------------------------------
--- DROP SCHEMA IF EXISTS exam_system;
+-- DROP SCHEMA IF EXISTS exam_system ใช้คำสั่งนี้ด้วยความระมัดระวัง เพราะจะลบข้อมูลทั้งหมดใน schema นี้;
 CREATE SCHEMA IF NOT EXISTS `exam_system` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 
 USE `exam_system`;
@@ -81,6 +88,23 @@ CREATE TABLE IF NOT EXISTS `password_reset_tokens` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
+-- -----------------------------------------------------
+-- Table `system_settings` (ค่าตั้งระบบระดับส่วนกลาง)
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS `system_settings` (
+    `id_system_settings` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `setting_key` VARCHAR(100) NOT NULL,
+    `setting_value` VARCHAR(255) NOT NULL,
+    `description` VARCHAR(255) NULL DEFAULT NULL,
+    `updated_by` INT UNSIGNED NULL DEFAULT NULL,
+    `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id_system_settings`),
+    UNIQUE INDEX `setting_key_UNIQUE` (`setting_key` ASC),
+    INDEX `fk_system_settings_updated_by_idx` (`updated_by` ASC),
+    CONSTRAINT `fk_system_settings_updated_by` FOREIGN KEY (`updated_by`)
+        REFERENCES `users` (`id_users`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
+
 -- Table `programs` (หลักสูตร)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `programs` (
@@ -200,19 +224,15 @@ CREATE TABLE IF NOT EXISTS `academic_terms` (
     `id_academic_terms` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `academic_year` INT NOT NULL,
     `term_no` INT NOT NULL,
-    `start_date` DATE NULL,
-    `end_date` DATE NULL,
+    `start_date` DATE NOT NULL,
+    `end_date` DATE NOT NULL,
     `status` VARCHAR(20) NOT NULL DEFAULT 'active',
     PRIMARY KEY (`id_academic_terms`),
     UNIQUE INDEX `uq_year_term` (
         `academic_year` ASC,
         `term_no` ASC
     ),
-    CONSTRAINT `chk_term_dates` CHECK (
-        `end_date` IS NULL
-        OR `start_date` IS NULL
-        OR `end_date` >= `start_date`
-    ),
+    CONSTRAINT `chk_term_dates` CHECK (`end_date` >= `start_date`),
     CONSTRAINT `chk_at_year` CHECK (`academic_year` >= 2500),
     CONSTRAINT `chk_at_term` CHECK (`term_no` IN (1, 2, 3)),
     CONSTRAINT `chk_at_status` CHECK (
@@ -841,6 +861,8 @@ CREATE TABLE IF NOT EXISTS `exam_access_codes` (
     ) STORED COMMENT 'บังคับให้มีรหัส active ได้เพียง 1 รหัสต่อชุดสอบ/กลุ่มเรียน',
     `valid_from` DATETIME NOT NULL,
     `valid_until` DATETIME NOT NULL,
+    `ttl_minutes` INT GENERATED ALWAYS AS (TIMESTAMPDIFF(MINUTE, `valid_from`, `valid_until`)) STORED
+        COMMENT 'อายุรหัส (นาที) คำนวณจาก valid_until - valid_from',
     `created_by` INT UNSIGNED NOT NULL,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `revoked_by` INT UNSIGNED NULL DEFAULT NULL COMMENT 'ผู้ยกเลิกรหัสหรือผู้กดสร้างรหัสใหม่แทน',
@@ -1075,6 +1097,7 @@ CREATE TABLE IF NOT EXISTS `exam_control_events` (
     `exams_id` INT UNSIGNED NOT NULL,
     `sections_id` INT UNSIGNED NULL DEFAULT NULL COMMENT 'NULL = มีผลกับทุกกลุ่มเรียนในชุดสอบ',
     `event_type` ENUM('force_exit', 'pause', 'resume', 'extend_time', 'close_early') NOT NULL,
+    `minutes` INT UNSIGNED NULL DEFAULT NULL COMMENT 'จำนวนนาทีที่เพิ่ม/ลด (ใช้กับ extend_time)',
     `reason` VARCHAR(255) NOT NULL,
     `affected_attempts_count` INT UNSIGNED NOT NULL DEFAULT 0,
     `triggered_by` INT UNSIGNED NOT NULL,
@@ -1085,7 +1108,9 @@ CREATE TABLE IF NOT EXISTS `exam_control_events` (
     INDEX `idx_ece_triggered_by` (`triggered_by` ASC),
     CONSTRAINT `fk_ece_exam` FOREIGN KEY (`exams_id`) REFERENCES `exams` (`id_exams`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_ece_exam_section` FOREIGN KEY (`exams_id`, `sections_id`) REFERENCES `exam_sections` (`exams_id`, `sections_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `fk_ece_triggered_by` FOREIGN KEY (`triggered_by`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT `fk_ece_triggered_by` FOREIGN KEY (`triggered_by`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `chk_ece_minutes` CHECK (`minutes` IS NULL OR `minutes` BETWEEN 1 AND 600),
+    CONSTRAINT `chk_ece_extend_minutes` CHECK (`event_type` <> 'extend_time' OR `minutes` IS NOT NULL)
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
@@ -2566,6 +2591,53 @@ BEGIN
 END$$
 
 DELIMITER ;
+
+-- =====================================================
+-- ข้อมูลตั้งต้น (Lookup / Seed) รันซ้ำได้ด้วย INSERT IGNORE
+-- =====================================================
+INSERT IGNORE INTO `roles` (`name`) VALUES ('admin'), ('teacher'), ('student');
+
+INSERT IGNORE INTO `permissions` (`code`, `description`) VALUES
+    ('user.manage', 'จัดการผู้ใช้ บทบาท และสิทธิ์'),
+    ('system.settings', 'จัดการการตั้งค่าระบบ ข่าวประกาศ และประวัติการล็อกอิน'),
+    ('program.manage', 'จัดการหลักสูตร รุ่นหลักสูตร และภาคการศึกษา'),
+    ('course.manage', 'จัดการรายวิชา การเปิดสอน กลุ่มเรียน และสมาชิก'),
+    ('course.view', 'ดูรายวิชา การเปิดสอน และเนื้อหา'),
+    ('question.manage', 'จัดการคลังข้อสอบ โจทย์ และเวอร์ชัน'),
+    ('exam.manage', 'สร้าง กำหนดสิทธิ์ และควบคุมชุดสอบ'),
+    ('exam.grade', 'ตรวจและให้คะแนนข้อสอบอัตนัย'),
+    ('attempt.take', 'เข้าทำข้อสอบและส่งข้อสอบ'),
+    ('attempt.view_own', 'ดูผลสอบและประวัติการทำข้อสอบของตนเอง'),
+    ('report.view', 'ดูรายงานและสถิติข้อสอบ');
+
+INSERT IGNORE INTO `role_permissions` (`roles_id`, `permissions_id`)
+SELECT r.`id_roles`, p.`id_permissions`
+FROM `roles` r CROSS JOIN `permissions` p
+WHERE r.`name` = 'admin';
+
+INSERT IGNORE INTO `role_permissions` (`roles_id`, `permissions_id`)
+SELECT r.`id_roles`, p.`id_permissions`
+FROM `roles` r JOIN `permissions` p
+  ON p.`code` IN ('course.view', 'question.manage', 'exam.manage', 'exam.grade', 'report.view')
+WHERE r.`name` = 'teacher';
+
+INSERT IGNORE INTO `role_permissions` (`roles_id`, `permissions_id`)
+SELECT r.`id_roles`, p.`id_permissions`
+FROM `roles` r JOIN `permissions` p
+  ON p.`code` IN ('attempt.take', 'attempt.view_own')
+WHERE r.`name` = 'student';
+
+INSERT IGNORE INTO `bloom_levels` (`code`, `name_th`, `name_en`, `sort_order`) VALUES
+    ('REM', 'ความจำ', 'Remember', 1),
+    ('UND', 'ความเข้าใจ', 'Understand', 2),
+    ('APP', 'การนำไปใช้', 'Apply', 3),
+    ('ANA', 'การวิเคราะห์', 'Analyze', 4),
+    ('EVA', 'การประเมินค่า', 'Evaluate', 5),
+    ('CRE', 'การสร้างสรรค์', 'Create', 6);
+
+INSERT IGNORE INTO `system_settings` (`setting_key`, `setting_value`, `description`) VALUES
+    ('login_rate_window_min', '15', 'ช่วงเวลา (นาที) ที่ใช้นับการล็อกอินผิดพลาด'),
+    ('login_rate_threshold', '5', 'จำนวนครั้งที่ล็อกอินผิดพลาดก่อนถูกแจ้งเตือน');
 
 SET SQL_MODE = @OLD_SQL_MODE;
 

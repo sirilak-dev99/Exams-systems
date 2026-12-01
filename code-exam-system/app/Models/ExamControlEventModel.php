@@ -161,10 +161,10 @@ final class ExamControlEventModel
             // บันทึกเหตุการณ์ลง exam_control_events ก่อนเพื่อให้ได้ eventId ที่ Trigger ตรวจสอบได้
             $stmtEv = $this->db->prepare("
                 INSERT INTO exam_control_events (
-                    exams_id, sections_id, event_type, reason,
+                    exams_id, sections_id, event_type, minutes, reason,
                     affected_attempts_count, triggered_by, triggered_at
                 ) VALUES (
-                    :eid, :sid, :etype, :reason,
+                    :eid, :sid, :etype, :minutes, :reason,
                     :count, :by_user, NOW()
                 )
             ");
@@ -172,6 +172,7 @@ final class ExamControlEventModel
                 ':eid'     => $examId,
                 ':sid'     => $sectionId,
                 ':etype'   => $eventType,
+                ':minutes' => $minutes,
                 ':reason'  => $reason,
                 ':count'   => $affectedCount,
                 ':by_user' => $actorUserId,
