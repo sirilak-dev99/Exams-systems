@@ -247,3 +247,9 @@ $router->post('/api/admin/enrollments/{id}', [AdminStudentController::class, 'up
 // กลุ่ม API ประวัติการเข้าสู่ระบบและเฝ้าระวัง Rate Limit ฝั่งแอดมิน (Admin Login Logs API)
 $router->get('/api/admin/login-logs/summary', [AdminLoginLogController::class, 'summary']);
 $router->get('/api/admin/login-logs', [AdminLoginLogController::class, 'index']);
+
+// กลุ่ม API นำเข้ารายวิชาและนิสิตจากไฟล์ CSV / Excel (Import API)
+$router->get('/api/import/courses/template', [ImportController::class, 'coursesTemplate']);
+$router->post('/api/import/courses', [ImportController::class, 'importCourses']);
+$router->get('/api/import/students/template', [ImportController::class, 'studentsTemplate']);
+$router->post('/api/import/students', [ImportController::class, 'importStudents']);

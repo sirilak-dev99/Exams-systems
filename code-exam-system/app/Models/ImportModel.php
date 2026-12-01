@@ -1,0 +1,689 @@
+<?php
+
+declare(strict_types=1);
+
+final class ImportModel
+{
+    private PDO $db;
+
+    public function __construct()
+    {
+        $this->db = Database::getConnection();
+    }
+
+    /**
+     * อ่านไฟล์ CSV หรือ XLSX เป็นรายการแถวแบบ Associative Array (ใช้แถวแรกเป็น Header)
+     *
+     * @return array{headers: array<int, string>, rows: array<int, array{row_no: int, data: array<string, string>}>}|array{error: array{0:int,1:string,2:string}}
+     */
+    public function parseTabularFile(string $filePath, string $extension): array
+    {
+        $ext = strtolower($extension);
+        if ($ext === 'csv') {
+            $rawRows = $this->readCsvRows($filePath);
+        } elseif ($ext === 'xlsx') {
+            $rawRows = $this->readXlsxRows($filePath);
+        } else {
+            return ['error' => [422, 'UNSUPPORTED_FILE_TYPE', 'รองรับเฉพาะไฟล์ .csv และ .xlsx เท่านั้น']];
+        }
+
+        if (isset($rawRows['error'])) {
+            return $rawRows;
+        }
+
+        if (count($rawRows) < 2) {
+            return ['error' => [422, 'EMPTY_FILE', 'ไฟล์ไม่มีข้อมูลสำหรับนำเข้า (ต้องมีแถวหัวตารางและข้อมูลอย่างน้อย 1 แถว)']];
+        }
+
+        $headers = array_map(
+            static fn(string $h): string => strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', $h) ?? $h)),
+            $rawRows[0]
+        );
+
+        $rows = [];
+        $totalRaw = count($rawRows);
+        for ($i = 1; $i < $totalRaw; $i++) {
+            $vals = $rawRows[$i];
+            $assoc = [];
+            $hasAnyValue = false;
+
+            foreach ($headers as $colIdx => $colName) {
+                if ($colName === '') {
+                    continue;
+                }
+                $val = isset($vals[$colIdx]) ? trim((string)$vals[$colIdx]) : '';
+                if ($val !== '') {
+                    $hasAnyValue = true;
+                }
+                $assoc[$colName] = $val;
+            }
+
+            if (!$hasAnyValue) {
+                continue; // ข้ามแถวว่าง
+            }
+
+            $rows[] = [
+                'row_no' => $i + 1, // เลขบรรทัดจริงในไฟล์ (เริ่มที่ 2)
+                'data'   => $assoc,
+            ];
+        }
+
+        if ($rows === []) {
+            return ['error' => [422, 'EMPTY_FILE', 'ไม่พบแถวข้อมูลที่ใช้งานได้ในไฟล์']];
+        }
+
+        return [
+            'headers' => $headers,
+            'rows'    => $rows,
+        ];
+    }
+
+    /**
+     * นำเข้ารายวิชา (POST /api/import/courses)
+     * คอลัมน์ที่รองรับ: code*, name*, course_groups_id หรือ course_group_name
+     */
+    public function importCourses(array $rows, int $actorUserId, bool $dryRun = false, ?int $defaultGroupId = null): array
+    {
+        // โหลดรายวิชาที่มีอยู่แล้วและกลุ่มวิชาทั้งหมด
+        $existingCodes = [];
+        $stmtCodes = $this->db->query("SELECT UPPER(code) FROM courses WHERE deleted_at IS NULL");
+        foreach ($stmtCodes->fetchAll(PDO::FETCH_COLUMN) as $c) {
+            $existingCodes[(string)$c] = true;
+        }
+
+        $groupsById   = [];
+        $groupsByName = [];
+        $stmtGroups = $this->db->query("SELECT id_course_groups, name FROM course_groups");
+        foreach ($stmtGroups->fetchAll() as $g) {
+            $gid = (int)$g['id_course_groups'];
+            $groupsById[$gid] = $g['name'];
+            $groupsByName[mb_strtolower(trim((string)$g['name']))] = $gid;
+        }
+
+        if ($defaultGroupId !== null && !isset($groupsById[$defaultGroupId])) {
+            return ['error' => [404, 'COURSE_GROUP_NOT_FOUND', 'ไม่พบกลุ่มวิชาเริ่มต้น (course_groups_id) ที่ระบุ']];
+        }
+
+        $seenInFile = [];
+        $validRows  = [];
+        $skipped    = [];
+        $errors     = [];
+
+        foreach ($rows as $entry) {
+            $rowNo = $entry['row_no'];
+            $d     = $entry['data'];
+
+            $code      = strtoupper(trim($d['code'] ?? ($d['course_code'] ?? '')));
+            $name      = trim($d['name'] ?? ($d['course_name'] ?? ''));
+            $groupIdRaw = trim($d['course_groups_id'] ?? '');
+            $groupName  = trim($d['course_group_name'] ?? '');
+
+            $rowErrors = [];
+            if ($code === '' || mb_strlen($code) > 20) {
+                $rowErrors[] = 'code ต้องมีความยาว 1-20 ตัวอักษร';
+            }
+            if ($name === '' || mb_strlen($name) > 150) {
+                $rowErrors[] = 'name ต้องมีความยาว 1-150 ตัวอักษร';
+            }
+
+            $resolvedGroupId = null;
+            $newGroupName    = null;
+
+            if ($groupIdRaw !== '') {
+                if (!ctype_digit($groupIdRaw) || !isset($groupsById[(int)$groupIdRaw])) {
+                    $rowErrors[] = "ไม่พบ course_groups_id = {$groupIdRaw} ในระบบ";
+                } else {
+                    $resolvedGroupId = (int)$groupIdRaw;
+                }
+            } elseif ($groupName !== '') {
+                if (mb_strlen($groupName) > 100) {
+                    $rowErrors[] = 'course_group_name ต้องไม่เกิน 100 ตัวอักษร';
+                } else {
+                    $lowerName = mb_strtolower($groupName);
+                    if (isset($groupsByName[$lowerName])) {
+                        $resolvedGroupId = $groupsByName[$lowerName];
+                    } else {
+                        $newGroupName = $groupName;
+                    }
+                }
+            } elseif ($defaultGroupId !== null) {
+                $resolvedGroupId = $defaultGroupId;
+            } else {
+                $rowErrors[] = 'กรุณาระบุ course_groups_id หรือ course_group_name';
+            }
+
+            if ($rowErrors !== []) {
+                $errors[] = [
+                    'row_no'  => $rowNo,
+                    'code'    => $code,
+                    'reasons' => $rowErrors,
+                ];
+                continue;
+            }
+
+            if (isset($seenInFile[$code])) {
+                $skipped[] = [
+                    'row_no' => $rowNo,
+                    'code'   => $code,
+                    'reason' => 'รหัสวิชาซ้ำกันภายในไฟล์นำเข้า',
+                ];
+                continue;
+            }
+            $seenInFile[$code] = true;
+
+            if (isset($existingCodes[$code])) {
+                $skipped[] = [
+                    'row_no' => $rowNo,
+                    'code'   => $code,
+                    'reason' => 'รหัสวิชานี้มีอยู่ในระบบแล้ว',
+                ];
+                continue;
+            }
+
+            $validRows[] = [
+                'row_no'           => $rowNo,
+                'code'             => $code,
+                'name'             => $name,
+                'course_groups_id' => $resolvedGroupId,
+                'new_group_name'   => $newGroupName,
+            ];
+        }
+
+        if ($dryRun) {
+            return [
+                'data' => [
+                    'dry_run'        => true,
+                    'total_rows'     => count($rows),
+                    'valid_count'    => count($validRows),
+                    'inserted_count' => 0,
+                    'skipped_count'  => count($skipped),
+                    'error_count'    => count($errors),
+                    'preview_valid'  => $validRows,
+                    'skipped'        => $skipped,
+                    'errors'         => $errors,
+                ],
+            ];
+        }
+
+        $insertedItems = [];
+        $this->db->beginTransaction();
+        try {
+            $stmtCreateGroup = $this->db->prepare("
+                INSERT INTO course_groups (name, created_at)
+                VALUES (:name, NOW())
+            ");
+            $stmtInsertCourse = $this->db->prepare("
+                INSERT INTO courses (
+                    course_groups_id, created_by, code, name, created_at, updated_at
+                ) VALUES (
+                    :gid, :created_by, :code, :name, NOW(), NOW()
+                )
+            ");
+
+            foreach ($validRows as $item) {
+                $gid = $item['course_groups_id'];
+                if ($gid === null && $item['new_group_name'] !== null) {
+                    $lowerName = mb_strtolower($item['new_group_name']);
+                    if (isset($groupsByName[$lowerName])) {
+                        $gid = $groupsByName[$lowerName];
+                    } else {
+                        $stmtCreateGroup->execute([':name' => $item['new_group_name']]);
+                        $gid = (int)$this->db->lastInsertId();
+                        $groupsByName[$lowerName] = $gid;
+                    }
+                }
+
+                $stmtInsertCourse->execute([
+                    ':gid'        => $gid,
+                    ':created_by' => $actorUserId,
+                    ':code'       => $item['code'],
+                    ':name'       => $item['name'],
+                ]);
+
+                $insertedItems[] = [
+                    'row_no'           => $item['row_no'],
+                    'id_courses'       => (int)$this->db->lastInsertId(),
+                    'code'             => $item['code'],
+                    'name'             => $item['name'],
+                    'course_groups_id' => $gid,
+                ];
+            }
+
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+
+        return [
+            'data' => [
+                'dry_run'        => false,
+                'total_rows'     => count($rows),
+                'valid_count'    => count($validRows),
+                'inserted_count' => count($insertedItems),
+                'skipped_count'  => count($skipped),
+                'error_count'    => count($errors),
+                'inserted'       => $insertedItems,
+                'skipped'        => $skipped,
+                'errors'         => $errors,
+            ],
+        ];
+    }
+
+    /**
+     * นำเข้านิสิต (POST /api/import/students)
+     * คอลัมน์ที่รองรับ:
+     *   - จำเป็น: student_code (8 หลัก), email, display_name
+     *   - ทางเลือก: password (ค่าเริ่มต้นใช้ student_code), program_versions_id, admission_year (>=2500), current_year_level (1-8), started_at (YYYY-MM-DD)
+     */
+    public function importStudents(
+        array $rows,
+        bool $dryRun = false,
+        ?int $defaultProgramVersionId = null,
+        ?int $defaultAdmissionYear = null
+    ): array {
+        $studentRoleId = $this->findRoleIdByName('student');
+        if ($studentRoleId === null) {
+            return ['error' => [500, 'STUDENT_ROLE_MISSING', 'ไม่พบบทบาท student ในตาราง roles']];
+        }
+
+        // โหลด program_versions ที่มีอยู่
+        $validPvIds = [];
+        $stmtPv = $this->db->query("SELECT id_program_versions FROM program_versions");
+        foreach ($stmtPv->fetchAll(PDO::FETCH_COLUMN) as $pv) {
+            $validPvIds[(int)$pv] = true;
+        }
+
+        if ($defaultProgramVersionId !== null && !isset($validPvIds[$defaultProgramVersionId])) {
+            return ['error' => [404, 'PROGRAM_VERSION_NOT_FOUND', 'ไม่พบรุ่นหลักสูตรเริ่มต้น (program_versions_id) ที่ระบุ']];
+        }
+
+        // โหลดอีเมลและรหัสนิสิตที่มีอยู่แล้วในระบบ (รวมทุกแถวเพราะ UNIQUE index คุมทั้งตาราง)
+        $existingEmails = [];
+        $existingCodes  = [];
+        $stmtUsers = $this->db->query("SELECT LOWER(email) AS email, student_code FROM users");
+        foreach ($stmtUsers->fetchAll() as $u) {
+            $existingEmails[(string)$u['email']] = true;
+            if ($u['student_code'] !== null && $u['student_code'] !== '') {
+                $existingCodes[(string)$u['student_code']] = true;
+            }
+        }
+
+        $seenEmails = [];
+        $seenCodes  = [];
+        $validRows  = [];
+        $skipped    = [];
+        $errors     = [];
+
+        $today = date('Y-m-d');
+        $currentThaiYear = (int)date('Y') + 543;
+
+        foreach ($rows as $entry) {
+            $rowNo = $entry['row_no'];
+            $d     = $entry['data'];
+
+            $studentCode = trim($d['student_code'] ?? '');
+            $email       = strtolower(trim($d['email'] ?? ''));
+            $displayName = trim($d['display_name'] ?? ($d['name'] ?? ''));
+            $password    = trim($d['password'] ?? '');
+            $pvRaw       = trim($d['program_versions_id'] ?? '');
+            $admYearRaw  = trim($d['admission_year'] ?? '');
+            $yearLvlRaw  = trim($d['current_year_level'] ?? ($d['year_level'] ?? ''));
+            $startedAt   = trim($d['started_at'] ?? '');
+
+            $rowErrors = [];
+            if (!preg_match('/^[0-9]{8}$/', $studentCode)) {
+                $rowErrors[] = 'student_code ต้องเป็นตัวเลข 8 หลัก';
+            }
+            if ($email === '' || mb_strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                $rowErrors[] = 'รูปแบบ email ไม่ถูกต้อง';
+            }
+            if ($displayName === '' || mb_strlen($displayName) > 100) {
+                $rowErrors[] = 'display_name ต้องมีความยาว 1-100 ตัวอักษร';
+            }
+            if ($password !== '' && strlen($password) < 6) {
+                $rowErrors[] = 'password ต้องมีความยาวอย่างน้อย 6 ตัวอักษร';
+            }
+
+            // ตรวจสอบข้อมูลการลงทะเบียนหลักสูตร (ทางเลือก)
+            $resolvedPvId = null;
+            if ($pvRaw !== '') {
+                if (!ctype_digit($pvRaw) || !isset($validPvIds[(int)$pvRaw])) {
+                    $rowErrors[] = "ไม่พบ program_versions_id = {$pvRaw} ในระบบ";
+                } else {
+                    $resolvedPvId = (int)$pvRaw;
+                }
+            } elseif ($defaultProgramVersionId !== null) {
+                $resolvedPvId = $defaultProgramVersionId;
+            }
+
+            $resolvedAdmYear  = null;
+            $resolvedYearLvl  = 1;
+            $resolvedStartAt  = $today;
+
+            if ($resolvedPvId !== null) {
+                if ($admYearRaw !== '') {
+                    if (!ctype_digit($admYearRaw) || (int)$admYearRaw < 2500) {
+                        $rowErrors[] = 'admission_year ต้องเป็นปี พ.ศ. ตั้งแต่ 2500 ขึ้นไป';
+                    } else {
+                        $resolvedAdmYear = (int)$admYearRaw;
+                    }
+                } else {
+                    $resolvedAdmYear = $defaultAdmissionYear ?? $currentThaiYear;
+                }
+
+                if ($yearLvlRaw !== '') {
+                    if (!ctype_digit($yearLvlRaw) || (int)$yearLvlRaw < 1 || (int)$yearLvlRaw > 8) {
+                        $rowErrors[] = 'current_year_level ต้องอยู่ระหว่าง 1 ถึง 8';
+                    } else {
+                        $resolvedYearLvl = (int)$yearLvlRaw;
+                    }
+                }
+
+                if ($startedAt !== '') {
+                    if (!$this->isValidDate($startedAt)) {
+                        $rowErrors[] = 'started_at ต้องอยู่ในรูปแบบ YYYY-MM-DD';
+                    } else {
+                        $resolvedStartAt = $startedAt;
+                    }
+                }
+            }
+
+            if ($rowErrors !== []) {
+                $errors[] = [
+                    'row_no'       => $rowNo,
+                    'student_code' => $studentCode,
+                    'email'        => $email,
+                    'reasons'      => $rowErrors,
+                ];
+                continue;
+            }
+
+            if (isset($seenEmails[$email]) || isset($seenCodes[$studentCode])) {
+                $skipped[] = [
+                    'row_no'       => $rowNo,
+                    'student_code' => $studentCode,
+                    'email'        => $email,
+                    'reason'       => 'อีเมลหรือรหัสนิสิตซ้ำกันภายในไฟล์นำเข้า',
+                ];
+                continue;
+            }
+            $seenEmails[$email] = true;
+            $seenCodes[$studentCode] = true;
+
+            if (isset($existingEmails[$email]) || isset($existingCodes[$studentCode])) {
+                $skipped[] = [
+                    'row_no'       => $rowNo,
+                    'student_code' => $studentCode,
+                    'email'        => $email,
+                    'reason'       => 'อีเมลหรือรหัสนิสิตนี้มีอยู่ในระบบแล้ว',
+                ];
+                continue;
+            }
+
+            $validRows[] = [
+                'row_no'              => $rowNo,
+                'student_code'        => $studentCode,
+                'email'               => $email,
+                'display_name'        => $displayName,
+                'plain_password'      => $password !== '' ? $password : $studentCode,
+                'program_versions_id' => $resolvedPvId,
+                'admission_year'      => $resolvedAdmYear,
+                'current_year_level'  => $resolvedYearLvl,
+                'started_at'          => $resolvedStartAt,
+            ];
+        }
+
+        if ($dryRun) {
+            $preview = array_map(static function (array $r): array {
+                unset($r['plain_password']);
+                return $r;
+            }, $validRows);
+
+            return [
+                'data' => [
+                    'dry_run'        => true,
+                    'total_rows'     => count($rows),
+                    'valid_count'    => count($validRows),
+                    'inserted_count' => 0,
+                    'skipped_count'  => count($skipped),
+                    'error_count'    => count($errors),
+                    'preview_valid'  => $preview,
+                    'skipped'        => $skipped,
+                    'errors'         => $errors,
+                ],
+            ];
+        }
+
+        $insertedItems = [];
+        $this->db->beginTransaction();
+        try {
+            $stmtUser = $this->db->prepare("
+                INSERT INTO users (
+                    email, student_code, display_name, active, password_hash, created_at, updated_at
+                ) VALUES (
+                    :email, :student_code, :display_name, 1, :password_hash, NOW(), NOW()
+                )
+            ");
+            $stmtRole = $this->db->prepare("
+                INSERT INTO user_roles (users_id, roles_id)
+                VALUES (:uid, :rid)
+            ");
+            $stmtEnroll = $this->db->prepare("
+                INSERT INTO student_program_enrollments (
+                    users_id, program_versions_id, admission_year,
+                    current_year_level, status, started_at, graduated_at
+                ) VALUES (
+                    :uid, :pv_id, :adm_year,
+                    :year_lvl, 'studying', :started_at, NULL
+                )
+            ");
+
+            foreach ($validRows as $item) {
+                $stmtUser->execute([
+                    ':email'         => $item['email'],
+                    ':student_code'  => $item['student_code'],
+                    ':display_name'  => $item['display_name'],
+                    ':password_hash' => password_hash($item['plain_password'], PASSWORD_BCRYPT),
+                ]);
+
+                $newUserId = (int)$this->db->lastInsertId();
+
+                $stmtRole->execute([
+                    ':uid' => $newUserId,
+                    ':rid' => $studentRoleId,
+                ]);
+
+                $enrollmentId = null;
+                if ($item['program_versions_id'] !== null) {
+                    $stmtEnroll->execute([
+                        ':uid'        => $newUserId,
+                        ':pv_id'      => $item['program_versions_id'],
+                        ':adm_year'   => $item['admission_year'],
+                        ':year_lvl'   => $item['current_year_level'],
+                        ':started_at' => $item['started_at'],
+                    ]);
+                    $enrollmentId = (int)$this->db->lastInsertId();
+                }
+
+                $insertedItems[] = [
+                    'row_no'         => $item['row_no'],
+                    'id_users'       => $newUserId,
+                    'student_code'   => $item['student_code'],
+                    'email'          => $item['email'],
+                    'display_name'   => $item['display_name'],
+                    'id_enrollments' => $enrollmentId,
+                ];
+            }
+
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+
+        return [
+            'data' => [
+                'dry_run'        => false,
+                'total_rows'     => count($rows),
+                'valid_count'    => count($validRows),
+                'inserted_count' => count($insertedItems),
+                'skipped_count'  => count($skipped),
+                'error_count'    => count($errors),
+                'inserted'       => $insertedItems,
+                'skipped'        => $skipped,
+                'errors'         => $errors,
+            ],
+        ];
+    }
+
+    /**
+     * อ่านไฟล์ CSV (รองรับ UTF-8 BOM และแปลง TIS-620/Windows-874 อัตโนมัติกรณีเปิดจาก Excel ภาษาไทย)
+     */
+    private function readCsvRows(string $filePath): array
+    {
+
+        $raw = file_get_contents($filePath);
+        if ($raw === false) {
+            return ['error' => [400, 'FILE_READ_ERROR', 'ไม่สามารถอ่านไฟล์ CSV ได้']];
+        }
+
+        if (!mb_check_encoding($raw, 'UTF-8')) {
+            $converted = @iconv('WINDOWS-874', 'UTF-8//IGNORE', $raw);
+            if ($converted !== false) {
+                $raw = $converted;
+            }
+        }
+
+        $stream = fopen('php://temp', 'r+');
+        if ($stream === false) {
+            return ['error' => [500, 'STREAM_ERROR', 'ไม่สามารถเปิดหน่วยความจำชั่วคราวได้']];
+        }
+
+        fwrite($stream, $raw);
+        rewind($stream);
+
+        $rows = [];
+        while (($row = fgetcsv($stream, 0, ',', '"', '\\')) !== false) {
+            $rows[] = array_map(static fn($v): string => (string)$v, $row);
+        }
+        fclose($stream);
+
+        return $rows;
+    }
+
+    /**
+     * อ่านไฟล์ XLSX (Sheet แรก) ด้วย ZipArchive + SimpleXML โดยไม่ต้องติดตั้ง Composer เพิ่ม
+     */
+    private function readXlsxRows(string $filePath): array
+    {
+        if (!class_exists('ZipArchive')) {
+            return ['error' => [500, 'ZIP_EXTENSION_MISSING', 'เซิร์ฟเวอร์ยังไม่เปิดใช้งาน PHP ZipArchive สำหรับอ่านไฟล์ .xlsx']];
+        }
+
+        $zip = new ZipArchive();
+        if ($zip->open($filePath) !== true) {
+            return ['error' => [422, 'INVALID_XLSX', 'ไฟล์ .xlsx เสียหายหรือไม่ใช่รูปแบบ Excel ที่ถูกต้อง']];
+        }
+
+        $sharedStrings = [];
+        $ssXml = $zip->getFromName('xl/sharedStrings.xml');
+        if ($ssXml !== false) {
+            $ss = @simplexml_load_string($ssXml);
+            if ($ss !== false) {
+                foreach ($ss->si as $si) {
+                    if (isset($si->t)) {
+                        $sharedStrings[] = (string)$si->t;
+                    } else {
+                        $text = '';
+                        foreach ($si->r as $r) {
+                            $text .= (string)$r->t;
+                        }
+                        $sharedStrings[] = $text;
+                    }
+                }
+            }
+        }
+
+        $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+
+        if ($sheetXml === false) {
+            return ['error' => [422, 'INVALID_XLSX', 'ไม่พบข้อมูลชีตแรก (sheet1.xml) ในไฟล์ .xlsx']];
+        }
+
+        $sheet = @simplexml_load_string($sheetXml);
+        if ($sheet === false || !isset($sheet->sheetData)) {
+            return ['error' => [422, 'INVALID_XLSX', 'ไม่สามารถอ่านโครงสร้าง XML ของไฟล์ .xlsx ได้']];
+        }
+
+        $rows = [];
+        foreach ($sheet->sheetData->row as $rowNode) {
+            $rowData = [];
+            $maxCol  = -1;
+
+            foreach ($rowNode->c as $cell) {
+                $ref = (string)$cell['r'];
+                $colLetters = preg_replace('/[0-9]+/', '', $ref) ?? '';
+                $colIdx = $colLetters !== '' ? $this->columnLettersToIndex($colLetters) : ($maxCol + 1);
+                if ($colIdx > $maxCol) {
+                    $maxCol = $colIdx;
+                }
+
+                $type = (string)$cell['t'];
+                if ($type === 's') {
+                    $idx = (int)$cell->v;
+                    $val = $sharedStrings[$idx] ?? '';
+                } elseif ($type === 'inlineStr') {
+                    $val = (string)($cell->is->t ?? '');
+                } else {
+                    $val = (string)($cell->v ?? '');
+                }
+
+                $rowData[$colIdx] = $val;
+            }
+
+            if ($maxCol >= 0) {
+                $normalized = [];
+                for ($c = 0; $c <= $maxCol; $c++) {
+                    $normalized[] = $rowData[$c] ?? '';
+                }
+                $rows[] = $normalized;
+            }
+        }
+
+        return $rows;
+    }
+
+    private function columnLettersToIndex(string $letters): int
+    {
+        $letters = strtoupper($letters);
+        $len = strlen($letters);
+        $index = 0;
+        for ($i = 0; $i < $len; $i++) {
+            $index = ($index * 26) + (ord($letters[$i]) - ord('A') + 1);
+        }
+        return max(0, $index - 1);
+    }
+
+    private function findRoleIdByName(string $name): ?int
+    {
+        $stmt = $this->db->prepare("SELECT id_roles FROM roles WHERE name = :name LIMIT 1");
+        $stmt->execute([':name' => $name]);
+        $val = $stmt->fetchColumn();
+        return $val !== false ? (int)$val : null;
+    }
+
+    private function isValidDate(string $date): bool
+    {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            return false;
+        }
+        [$y, $m, $d] = array_map('intval', explode('-', $date));
+        return checkdate($m, $d, $y);
+    }
+}
