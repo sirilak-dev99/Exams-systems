@@ -5,7 +5,7 @@ $examId     = (int)($_GET['exam'] ?? 0);
 if ($examId > 0) {
     $pageScripts = ['/js/pages/exam-player.js'];
 } else {
-    $pageScripts = ['/js/student-preview.js', '/js/student.js', '/js/pages/student-exams.js'];
+    $pageScripts = ['/js/student.js', '/js/pages/student-exams.js'];
 }
 require dirname(__DIR__) . '/includes/header.php';
 ?>

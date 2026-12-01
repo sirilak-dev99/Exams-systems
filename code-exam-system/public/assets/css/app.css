@@ -2251,6 +2251,3 @@ a.notice-box__title:hover { text-decoration: underline; }
 }
 @media (prefers-reduced-motion: reduce) { .stu-skeleton { animation: none; } }
 .stu-hero:has(.stu-hero__stats:not([hidden])) .hub-hero__deco, .stu-hero:has(.stu-hero__stat:not([hidden])) .hub-hero__deco { display: none; }
-.stu-preview { align-items: center; border-color: #F3C77A; background: #FFF8EB; }
-.stu-preview > div { flex: 1; display: flex; flex-direction: column; }
-.stu-preview .stu-ic { color: #B45309; }

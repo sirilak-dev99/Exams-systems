@@ -159,6 +159,25 @@
         }
     }
 
+    // ---------- ชื่อชุดสอบ ----------
+    var examTitle = 'ชุดสอบหมายเลข ' + examId;
+
+    function loadTitle() {
+        Api.get('/me/exams').then(function (res) {
+            var x = res.ok ? (res.data.exams || []).filter(function (e) { return String(e.id_exams) === String(examId); })[0] : null;
+            if (!x || !x.title) {
+                return;
+            }
+            examTitle = x.title;
+            $('xpIntroTitle').textContent = x.title;
+            $('xpTrail').lastElementChild.textContent = $('xpExam').hidden && $('xpDone').hidden ? x.title : $('xpTrail').lastElementChild.textContent;
+            if (attempt) {
+                $('xpTitle').textContent = x.title + ' · รอบที่ ' + attempt.attempt_no;
+            }
+            document.title = x.title + ' · ' + document.title.split('·').slice(1).join('·').trim();
+        });
+    }
+
     // ---------- เริ่มต้น ----------
     function boot() {
         show('xpLoading');
@@ -374,7 +393,7 @@
         flags = store(key('flags')) || {};
         consentId = consentId || store(key('consent'));
         deadline = parseSql(attempt.deadline_at);
-        $('xpTitle').textContent = 'ชุดสอบหมายเลข ' + examId + ' · รอบที่ ' + attempt.attempt_no;
+        $('xpTitle').textContent = examTitle + ' · รอบที่ ' + attempt.attempt_no;
         $('xpTrail').lastElementChild.textContent = 'ทำข้อสอบ';
         setAlert('');
         show('xpExam');
@@ -1081,6 +1100,7 @@
         }
     });
 
+    loadTitle();
     boot();
     startHeartbeat();
 })();

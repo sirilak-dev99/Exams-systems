@@ -23,13 +23,25 @@
     // ---------- รายการผลสอบ ----------
     function loadList() {
         S.loading(list, 3);
-        S.load('/me/results').then(function (r) {
+        Promise.all([S.load('/me/results'), S.load('/me/courses')]).then(function (all) {
+            var r = all[0];
+            var pass = {};
+            (all[1].state === 'ok' ? all[1].data.courses || [] : []).forEach(function (c) {
+                if (c.pass_percent !== null && c.pass_percent !== undefined && (pass[c.courses_id] === undefined || c.term_status === 'active')) {
+                    pass[c.courses_id] = Number(c.pass_percent);
+                }
+            });
             S.done(list);
             if (r.state === 'error') {
                 S.failed(list, r.error, loadList);
                 return;
             }
-            var results = r.data.results || [];
+            var results = (r.data.results || []).map(function (x) {
+                if ((x.pass_percent === null || x.pass_percent === undefined) && pass[x.courses_id] !== undefined) {
+                    x.pass_percent = pass[x.courses_id];
+                }
+                return x;
+            });
             if (!results.length) {
                 S.empty(list, {
                     icon: 'chart',

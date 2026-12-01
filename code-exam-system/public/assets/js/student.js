@@ -96,54 +96,132 @@
         return Number.isInteger(n) ? String(n) : (Math.round(n * 100) / 100).toString();
     }
 
-    // ---------- โหมดตัวอย่าง ----------
-    var preview = (function () {
-        try {
-            var p = new URLSearchParams(window.location.search).get('preview');
-            if (p === '1') {
-                window.sessionStorage.setItem('stuPreview', '1');
-            } else if (p === '0') {
-                window.sessionStorage.removeItem('stuPreview');
-            }
-            return window.sessionStorage.getItem('stuPreview') === '1' && !!window.StuPreview;
-        } catch (e) {
-            return false;
-        }
-    })();
-    var previewShown = false;
+    // ---------- แปลงข้อมูลจาก backend ----------
+    function bool(v) {
+        return v === true ? 1 : v === false ? 0 : v;
+    }
 
-    function previewBanner() {
-        if (previewShown) {
-            return;
+    var releaseNotes = {
+        waiting_exam_close: 'แสดงผลหลังปิดการสอบ',
+        waiting_announcement: 'รออาจารย์ประกาศผล',
+        hidden_by_policy: 'ชุดสอบนี้ไม่แสดงคะแนนและเฉลย'
+    };
+
+    function result(r) {
+        var visible = r.score_visible !== false;
+        var total = r.total_score !== undefined ? r.total_score : r.score;
+        return Object.assign({}, r, {
+            kind: r.kind || r.exam_kind,
+            courses_id: r.courses_id || r.id_courses,
+            score_visible: visible,
+            answers_visible: r.answers_visible !== undefined ? r.answers_visible : visible,
+            total_score: visible && total !== undefined ? total : null,
+            percent: visible ? r.percent : null,
+            release_note: r.release_note || (visible ? null : releaseNotes[r.visibility_reason] || null)
+        });
+    }
+
+    var adapters = {
+        '/me/courses': function (d) {
+            if (d.courses) {
+                return d;
+            }
+            var list = [];
+            (d.terms || []).forEach(function (t) {
+                (t.courses || []).forEach(function (c) {
+                    list.push(Object.assign({}, c, {
+                        course_offerings_id: c.course_offerings_id || c.id_course_offerings,
+                        courses_id: c.courses_id || c.id_courses,
+                        sections_id: c.sections_id || c.id_sections,
+                        academic_year: t.academic_year,
+                        term_no: t.term_no,
+                        term_status: t.status,
+                        exam_count: c.exam_count !== undefined ? c.exam_count : null
+                    }));
+                });
+            });
+            return Object.assign({}, d, { courses: list });
+        },
+        '/me/exams': function (d) {
+            return Object.assign({}, d, {
+                exams: (d.exams || []).map(function (x) {
+                    return Object.assign({}, x, {
+                        status: x.status || x.exam_status,
+                        sections_id: x.sections_id || x.id_sections,
+                        require_exam_code: bool(x.require_exam_code),
+                        require_location_consent: bool(x.require_location_consent)
+                    });
+                })
+            });
+        },
+        '/me/results': function (d) {
+            return Object.assign({}, d, { results: (d.results || []).map(result) });
+        },
+        '/me/results/': function (d) {
+            var head = result(d.result || d.attempt || {});
+            if (!head.answers_visible) {
+                return { result: head, items: null };
+            }
+            return {
+                result: head,
+                items: (d.items || []).map(function (i) {
+                    return {
+                        sort_order: i.sort_order,
+                        type: i.type || i.question_type,
+                        text: i.text !== undefined ? i.text : i.question_text,
+                        score: i.score !== undefined ? i.score : i.question_max_score,
+                        earned: i.earned !== undefined ? i.earned : i.earned_score,
+                        is_correct: bool(i.is_correct),
+                        answer_text: i.answer_text,
+                        selected_option_ids: i.selected_option_ids || [],
+                        options: (i.options || i.options_with_answer || []).map(function (o) {
+                            return Object.assign({}, o, { is_correct: bool(o.is_correct) });
+                        }),
+                        explanation: i.explanation || null,
+                        feedback: i.feedback || null
+                    };
+                })
+            };
+        },
+        '/announcements': function (d) {
+            return Object.assign({}, d, {
+                announcements: (d.announcements || []).map(function (a) {
+                    return Object.assign({}, a, { created_by_name: a.created_by_name || a.author_name });
+                })
+            });
+        },
+        '/me/profile': function (d) {
+            if (d.enrollment !== undefined) {
+                return d;
+            }
+            var s = d.academic_summary;
+            return Object.assign({}, d, {
+                enrollment: s ? {
+                    program_code: s.program_code,
+                    program_name: s.program_name,
+                    program_version_no: s.version_no,
+                    admission_year: s.admission_year,
+                    current_year_level: s.current_year_level,
+                    status: s.enrollment_status
+                } : null
+            });
         }
-        previewShown = true;
-        var main = document.querySelector('.content') || document.body;
-        var bar = el('div', 'alert stu-preview');
-        bar.setAttribute('role', 'note');
-        bar.appendChild(icon('eye', 22));
-        var t = el('div');
-        t.appendChild(el('b', '', 'โหมดตัวอย่าง · ' + window.StuPreview.label));
-        t.appendChild(el('span', '', 'API ฝั่งนิสิตบางส่วนยังไม่พร้อม หน้านี้จึงแสดงข้อมูลตัวอย่าง ส่วนการเข้าสอบและส่งคำตอบใช้ระบบจริง'));
-        bar.appendChild(t);
-        var off = el('a', 'btn btn--secondary btn--sm', 'ปิดโหมดตัวอย่าง');
-        off.href = window.location.pathname + '?preview=0';
-        bar.appendChild(off);
-        main.insertBefore(bar, main.firstChild);
+    };
+
+    function adapt(path, data) {
+        var fn = adapters[path] || (/^\/me\/results\/\d+$/.test(path) ? adapters['/me/results/'] : null);
+        return fn ? fn(data) : data;
     }
 
     // ---------- โหลดข้อมูล ----------
     function load(path) {
         return Api.get(path).then(function (res) {
             if (res.ok) {
-                return { state: 'ok', data: res.data || {} };
+                return { state: 'ok', data: adapt(path, res.data || {}) };
             }
             if (res.status === 404 || res.status === 403 || res.status === 405) {
-                if (preview && window.StuPreview.data[path]) {
-                    previewBanner();
-                    return { state: 'ok', data: JSON.parse(JSON.stringify(window.StuPreview.data[path])) };
-                }
                 if (window.console) {
-                    window.console.info('[student] ' + path + ' ยังไม่พร้อมใช้งาน (HTTP ' + res.status + ') ดู docs/student_api_spec.md · เปิดโหมดตัวอย่างด้วย ?preview=1');
+                    window.console.info('[student] ' + path + ' ใช้ไม่ได้ (HTTP ' + res.status + ')');
                 }
                 return { state: 'unavailable', data: {} };
             }

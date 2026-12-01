@@ -1,7 +1,7 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'โปรไฟล์';
-$pageScripts = ['/js/student-preview.js', '/js/student.js', '/js/pages/student-profile.js'];
+$pageScripts = ['/js/student.js', '/js/pages/student-profile.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- ข้อมูลผู้ใช้ ----------

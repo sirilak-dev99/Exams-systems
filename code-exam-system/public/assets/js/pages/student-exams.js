@@ -30,7 +30,7 @@
     var course = params.get('course') || '';
 
     function courseKey(x) {
-        return x.course_offerings_id ? String(x.course_offerings_id) : 'code:' + (x.course_code || '');
+        return x.courses_id ? String(x.courses_id) : 'code:' + (x.course_code || '');
     }
 
     // ---------- โหลดข้อมูล ----------
@@ -79,7 +79,7 @@
             }
         };
         enrolled.filter(function (c) { return c.enrollment_status !== 'dropped'; }).forEach(function (c) {
-            add(String(c.course_offerings_id), c.course_code, c.course_name, c.term_status === 'active');
+            add(String(c.courses_id), c.course_code, c.course_name, c.term_status === 'active');
         });
         exams.forEach(function (x) {
             var k = courseKey(x);

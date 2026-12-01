@@ -1,5 +1,18 @@
 # สเปก API ฝั่งนิสิต (Student Self-Service API)
 
+> **สถานะ (1 ธ.ค. 2569):** backend ทำครบ 6 endpoint แล้วใน PR #18 (`MeController` / `MeModel`) รูปแบบ JSON จริงต่างจากร่างด้านล่างบางจุด หน้าจอแปลงให้แล้วที่ `public/assets/js/student.js` (ส่วน "แปลงข้อมูลจาก backend")
+>
+> | Endpoint | รูปแบบจริงที่ต่างจากร่าง |
+> |---|---|
+> | `/me/courses` | จัดกลุ่มเป็น `terms[].courses[]`, ใช้ `id_course_offerings`, `id_courses`, `id_sections`, สถานะภาคอยู่ที่ `terms[].status`, ไม่มี `exam_count` |
+> | `/me/exams` | `exam_status` แทน `status`, ค่าเงื่อนไขเป็น boolean, มี `courses_id` แต่ไม่มี `course_offerings_id` และ `total_questions`, มี `student_status` (open/upcoming/completed/closed) |
+> | `/me/results` | `exam_kind`, `score` (แทน `total_score`), `id_courses`, `visibility_reason`, ไม่มี `answers_visible` / `pass_percent` / `pending_manual` (หน้าจอใช้ `pass_percent` จาก `/me/courses`) |
+> | `/me/results/{id}` | หัวอยู่ที่ `attempt`, รายข้อใช้ `question_type`, `question_text`, `question_max_score`, `earned_score`, `options_with_answer`, `is_correct` เป็น boolean |
+> | `/announcements` | `author_name` แทน `created_by_name` |
+> | `/me/profile` | `academic_summary` (+ `enrollments[]`) แทน `enrollment`, ใช้ `version_no`, `enrollment_status` |
+>
+> ที่ยังอยากได้เพิ่ม: `title` ของชุดสอบใน `GET /exams/{id}/attempts/active` (หน้าทำข้อสอบตอนนี้ดึงชื่อจาก `/me/exams` แทน), `pending_manual` ใน `/me/results`
+
 เอกสารนี้ระบุ endpoint ที่หน้าจอฝั่งนิสิตเรียกใช้ หน้าจอทำเสร็จและเรียก endpoint ตามนี้แล้ว เมื่อ backend เปิดใช้ ข้อมูลจะแสดงทันทีโดยไม่ต้องแก้หน้าจอ
 
 ## ข้อกำหนดร่วม

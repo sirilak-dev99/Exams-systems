@@ -1,7 +1,7 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'ข่าวประชาสัมพันธ์';
-$pageScripts = ['/js/student-preview.js', '/js/student.js', '/js/pages/student-news.js'];
+$pageScripts = ['/js/student.js', '/js/pages/student-news.js'];
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>

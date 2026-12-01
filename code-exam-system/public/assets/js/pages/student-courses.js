@@ -107,7 +107,7 @@
             var foot = el('div', 'stu-course__foot');
             foot.appendChild(el('span', 'muted', c.exam_count !== null && c.exam_count !== undefined ? 'ชุดสอบ ' + c.exam_count + ' ชุด' : ''));
             var a = el('a', 'stu-link', 'ดูการสอบ');
-            a.href = Api.url('/student/exams?course=' + encodeURIComponent(c.course_offerings_id));
+            a.href = Api.url('/student/exams?course=' + encodeURIComponent(c.courses_id));
             a.appendChild(S.icon('arrow', 18));
             a.setAttribute('aria-label', 'ดูการสอบของวิชา ' + c.course_code + ' ' + c.course_name);
             foot.appendChild(a);

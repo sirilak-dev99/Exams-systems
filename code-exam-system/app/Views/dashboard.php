@@ -6,7 +6,7 @@ $isStaffHome = array_intersect($userRoles, ['admin', 'academic_staff']) && !in_a
 $crumbTitle  = 'หน้าหลัก';
 $pageScripts = ['/js/pages/dashboard.js'];
 if (!$isStaffHome && !in_array('instructor', $userRoles, true)) {
-    $pageScripts = ['/js/student-preview.js', '/js/student.js', '/js/pages/student-home.js'];
+    $pageScripts = ['/js/student.js', '/js/pages/student-home.js'];
 }
 require __DIR__ . '/includes/header.php';
 
