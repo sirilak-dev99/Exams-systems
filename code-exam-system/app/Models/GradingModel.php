@@ -317,36 +317,64 @@ final class GradingModel
 
     public function updateAssignmentStatus(int $assignmentId, string $status, ?string $note): array
     {
-        $existing = $this->findAssignmentById($assignmentId);
-        if (!$existing) {
-            return ['error' => [404, 'ASSIGNMENT_NOT_FOUND', 'ไม่พบรายการมอบหมายงานตรวจ']];
+        $this->db->beginTransaction();
+        try {
+            $stmtLock = $this->db->prepare("
+                SELECT *
+                FROM grading_assignments
+                WHERE id_grading_assignments = :id
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $stmtLock->execute([':id' => $assignmentId]);
+            $existing = $stmtLock->fetch();
+
+            if (!$existing) {
+                $this->db->rollBack();
+                return ['error' => [404, 'ASSIGNMENT_NOT_FOUND', 'ไม่พบรายการมอบหมายงานตรวจ']];
+            }
+
+            $startedSql   = "started_at";
+            $completedSql = "completed_at";
+
+            if ($status === 'in_progress') {
+                $startedSql = "COALESCE(started_at, NOW())";
+            } elseif ($status === 'completed') {
+                $startedSql   = "COALESCE(started_at, NOW())";
+                $completedSql = "NOW()";
+            }
+
+            $stmt = $this->db->prepare("
+                UPDATE grading_assignments
+                SET status = :status,
+                    started_at = {$startedSql},
+                    completed_at = {$completedSql},
+                    note = COALESCE(:note, note)
+                WHERE id_grading_assignments = :id
+            ");
+            $stmt->execute([
+                ':status' => $status,
+                ':note'   => $note,
+                ':id'     => $assignmentId,
+            ]);
+
+            $this->db->commit();
+
+            return ['data' => ['assignment' => $this->findAssignmentById($assignmentId)]];
+        } catch (PDOException $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            if ($e->getCode() === '23000') {
+                return ['error' => [409, 'DUPLICATE_ACTIVE_ASSIGNMENT', 'มีงานมอบหมายที่กำลังดำเนินการอยู่แล้วสำหรับผู้ตรวจคนนี้ในคำตอบข้อนี้']];
+            }
+            throw $e;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
         }
-
-        $startedSql   = "started_at";
-        $completedSql = "completed_at";
-
-        if ($status === 'in_progress') {
-            $startedSql = "COALESCE(started_at, NOW())";
-        } elseif ($status === 'completed') {
-            $startedSql   = "COALESCE(started_at, NOW())";
-            $completedSql = "NOW()";
-        }
-
-        $stmt = $this->db->prepare("
-            UPDATE grading_assignments
-            SET status = :status,
-                started_at = {$startedSql},
-                completed_at = {$completedSql},
-                note = COALESCE(:note, note)
-            WHERE id_grading_assignments = :id
-        ");
-        $stmt->execute([
-            ':status' => $status,
-            ':note'   => $note,
-            ':id'     => $assignmentId,
-        ]);
-
-        return ['data' => ['assignment' => $this->findAssignmentById($assignmentId)]];
     }
 
     /**
@@ -363,6 +391,31 @@ final class GradingModel
     ): array {
         $this->db->beginTransaction();
         try {
+            // 1. หา attempts_id ก่อน แล้วล็อกแถว attempts เป็นอันดับแรก (เรียงลำดับล็อกเหมือน gradeObjectiveAttempt)
+            $stmtFindAtt = $this->db->prepare("
+                SELECT attempts_id
+                FROM attempt_answers
+                WHERE id_attempt_answers = :aaid
+                LIMIT 1
+            ");
+            $stmtFindAtt->execute([':aaid' => $attemptAnswerId]);
+            $targetAttemptId = $stmtFindAtt->fetchColumn();
+
+            if (!$targetAttemptId) {
+                $this->db->rollBack();
+                return ['error' => [404, 'ATTEMPT_ANSWER_NOT_FOUND', 'ไม่พบคำตอบของนิสิตที่ระบุ']];
+            }
+
+            $stmtLockAtt = $this->db->prepare("
+                SELECT id_attempts
+                FROM attempts
+                WHERE id_attempts = :aid
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $stmtLockAtt->execute([':aid' => (int)$targetAttemptId]);
+
+            // 2. ล็อกแถว attempt_answers
             $stmtAns = $this->db->prepare("
                 SELECT
                     aa.*,
@@ -380,7 +433,6 @@ final class GradingModel
                 $this->db->rollBack();
                 return ['error' => [404, 'ATTEMPT_ANSWER_NOT_FOUND', 'ไม่พบคำตอบของนิสิตที่ระบุ']];
             }
-
             $oldScore        = $ans['score'] !== null ? round((float)$ans['score'], 2) : null;
             $questionMax     = round((float)$ans['question_max_score'], 2);
             $trimmedReason   = trim((string)$reason);
@@ -403,8 +455,8 @@ final class GradingModel
                     SELECT 1
                     FROM grading_assignments
                     WHERE id_grading_assignments = :gaid
-                      AND attempt_answer_id = :aaid
-                      AND grader_id = :gid
+                    AND attempt_answer_id = :aaid
+                    AND grader_id = :gid
                     LIMIT 1
                 ");
                 $stmtGa->execute([
@@ -474,6 +526,8 @@ final class GradingModel
                 ]);
             }
 
+            
+
             // ตั้งค่าตัวแปร Session เพื่อบันทึกประวัติลง score_versions อัตโนมัติผ่าน Trigger
             $auditReason = $trimmedReason !== '' ? $trimmedReason : 'ให้คะแนนตามเกณฑ์ Rubric';
             $this->setAuditSessionVars($graderId, $auditReason);
@@ -521,7 +575,10 @@ final class GradingModel
             }
             throw $e;
         }
+        
     }
+    
+    
 
     /**
      * [Task 45] ดึงรายละเอียดเกณฑ์ Rubric (grading_details) และประวัติการแก้คะแนน (score_versions)
