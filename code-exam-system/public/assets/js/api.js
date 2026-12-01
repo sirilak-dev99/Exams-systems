@@ -84,4 +84,81 @@
         upload: function (path, formData) { return request('POST', path, formData); },
         remove: function (path) { return request('POST', path + '/delete', {}); }
     };
+
+    // ---------- แจ้งเตือนชั่วคราว ----------
+    var toastZone = null;
+
+    function zone() {
+        if (!toastZone) {
+            toastZone = document.createElement('div');
+            toastZone.className = 'toast-zone';
+            toastZone.setAttribute('role', 'status');
+            toastZone.setAttribute('aria-live', 'polite');
+            document.body.appendChild(toastZone);
+        }
+        return toastZone;
+    }
+
+    if (document.body) {
+        zone();
+    } else {
+        document.addEventListener('DOMContentLoaded', zone);
+    }
+
+    window.UI = {
+        toast: function (text, kind) {
+            var box = zone();
+            var item = document.createElement('div');
+            var timer = null;
+            var ms = Math.min(9000, 3500 + String(text).length * 45);
+            item.className = 'toast' + (kind ? ' toast--' + kind : '');
+            item.textContent = text;
+            var hide = function () {
+                item.classList.add('is-leaving');
+                setTimeout(function () { item.remove(); }, 200);
+            };
+            var arm = function () {
+                clearTimeout(timer);
+                timer = setTimeout(hide, ms);
+            };
+            item.addEventListener('mouseenter', function () { clearTimeout(timer); });
+            item.addEventListener('mouseleave', arm);
+            item.addEventListener('click', hide);
+            Array.prototype.forEach.call(box.children, function (old) {
+                if (old.textContent === item.textContent) {
+                    old.remove();
+                }
+            });
+            while (box.children.length >= 3) {
+                box.firstChild.remove();
+            }
+            box.appendChild(item);
+            arm();
+        }
+    };
+
+    // ---------- ออกจากระบบ ----------
+    document.addEventListener('submit', function (e) {
+        var form = e.target.closest('form[data-logout]');
+        if (!form) {
+            return;
+        }
+        e.preventDefault();
+        var btn = form.querySelector('button[type="submit"]');
+        if (btn) {
+            btn.disabled = true;
+            btn.setAttribute('aria-busy', 'true');
+        }
+        request('POST', '/logout', {}).then(function (res) {
+            if (res.ok || res.status === 401) {
+                window.location.replace(baseUrl + '/login');
+                return;
+            }
+            if (btn) {
+                btn.disabled = false;
+                btn.removeAttribute('aria-busy');
+            }
+            window.alert('ออกจากระบบไม่สำเร็จ: ' + res.error.message);
+        });
+    });
 })();

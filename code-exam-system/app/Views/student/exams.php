@@ -1,13 +1,168 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle = 'การสอบของฉัน';
+$examId     = (int)($_GET['exam'] ?? 0);
+if ($examId > 0) {
+    $pageScripts = ['/js/pages/exam-player.js'];
+}
 require dirname(__DIR__) . '/includes/header.php';
 ?>
+<?php if ($examId > 0): ?>
+<?php /* ---------- หน้าทำข้อสอบ ---------- */ ?>
+<div class="xp" id="examPlayer" data-exam="<?= $examId ?>">
+    <nav class="qf-trail" aria-label="ตำแหน่ง" id="xpTrail"><a href="<?= Security::escape($appUrl) ?>/student/exams">← การสอบของฉัน</a> › <span>ชุดสอบหมายเลข <?= $examId ?></span></nav>
+    <div class="alert alert--danger" id="xpError" role="alert" hidden><b></b></div>
+
+    <?php /* ---------- กำลังโหลด ---------- */ ?>
+    <section class="card xp-intro" id="xpLoading" aria-busy="true">
+        <p class="muted">กำลังตรวจสอบสิทธิ์เข้าสอบ…</p>
+    </section>
+
+    <?php /* ---------- ก่อนเริ่มสอบ ---------- */ ?>
+    <section class="card xp-intro" id="xpIntro" aria-labelledby="xpIntroTitle" hidden>
+        <div class="xp-intro__head">
+            <span class="xp-intro__icon" aria-hidden="true"><?= ui_icon('clip', 30) ?></span>
+            <div>
+                <span class="xp-eyebrow" id="xpIntroEyebrow">พร้อมเข้าสอบ</span>
+                <h1 id="xpIntroTitle">ชุดสอบหมายเลข <?= $examId ?></h1>
+            </div>
+        </div>
+        <div class="alert" id="xpResumeNote" hidden>
+            <?= ui_icon('bolt', 22) ?>
+            <div><b>คุณมีรอบสอบที่ยังทำไม่เสร็จ</b><span id="xpResumeText">คำตอบที่บันทึกไว้ยังอยู่ครบ กดทำต่อเพื่อกลับเข้าสอบ</span></div>
+        </div>
+        <ul class="xp-rules">
+            <li>ระบบบันทึกคำตอบให้อัตโนมัติทุกครั้งที่ตอบ ถ้าเน็ตหลุดหรือปิดหน้าไป กลับมาที่ลิงก์นี้เพื่อทำต่อได้</li>
+            <li>เวลานับถอยหลังตั้งแต่กดเริ่ม เมื่อหมดเวลา ระบบจะส่งข้อสอบให้ทันที</li>
+            <li>กดส่งข้อสอบแล้วจะกลับมาแก้คำตอบไม่ได้</li>
+        </ul>
+        <form class="xp-start" id="xpStartForm" novalidate>
+            <div class="field" id="xpCodeField">
+                <label class="field__label" for="xpCode">รหัสเข้าสอบ 5 ตัวอักษร</label>
+                <input class="input input--code" id="xpCode" name="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ถ้าผู้คุมสอบแจ้งรหัส ให้กรอกที่นี่" aria-describedby="xpCodeHint xpCodeError">
+                <span class="field__hint" id="xpCodeHint">ชุดสอบที่ไม่ใช้รหัส เว้นว่างไว้ได้</span>
+                <span class="field__error" id="xpCodeError" hidden></span>
+            </div>
+            <button class="btn btn--primary btn--lg" type="submit" id="xpStartBtn">เริ่มทำข้อสอบ</button>
+        </form>
+    </section>
+
+    <?php /* ---------- ทำข้อสอบ ---------- */ ?>
+    <div class="xp-exam" id="xpExam" hidden>
+        <header class="xp-bar">
+            <div class="xp-bar__title">
+                <b id="xpTitle">ชุดสอบหมายเลข <?= $examId ?></b>
+                <span class="xp-save" id="xpSave" role="status" aria-live="polite">พร้อมบันทึก</span>
+            </div>
+            <div class="xp-timer" id="xpTimer" role="timer" aria-label="เวลาที่เหลือ">
+                <span>เหลือเวลา</span>
+                <b id="xpClock">--:--</b>
+            </div>
+            <button class="btn btn--primary" type="button" id="xpSubmitOpen">ส่งข้อสอบ</button>
+        </header>
+        <div class="alert alert--danger xp-offline" id="xpOffline" role="alert" hidden>
+            <?= ui_icon('bolt', 22) ?>
+            <div><b>ยังบันทึกคำตอบไม่ได้</b><span id="xpOfflineText">ตรวจสอบอินเทอร์เน็ต ระบบจะลองบันทึกให้ใหม่อัตโนมัติ อย่าปิดหน้านี้</span></div>
+        </div>
+
+        <div class="xp-layout">
+            <section class="xp-q card" id="xpQuestion" aria-labelledby="xpQNo" tabindex="-1">
+                <div class="xp-q__head">
+                    <h2 id="xpQNo">ข้อ 1</h2>
+                    <span class="xp-q__meta" id="xpQMeta"></span>
+                    <button class="xp-flag" type="button" id="xpFlag" aria-pressed="false">ทบทวนข้อนี้ภายหลัง</button>
+                </div>
+                <div class="xp-q__text" id="xpQText"></div>
+                <div class="xp-q__answer" id="xpQAnswer"></div>
+                <div class="xp-q__nav">
+                    <button class="btn btn--secondary" type="button" id="xpPrev">← ข้อก่อนหน้า</button>
+                    <button class="btn btn--primary" type="button" id="xpNext">ข้อถัดไป →</button>
+                </div>
+            </section>
+
+            <aside class="xp-side card" aria-labelledby="xpMapTitle">
+                <div class="xp-side__head">
+                    <h2 id="xpMapTitle">ข้อสอบทั้งหมด</h2>
+                    <span id="xpProgress">ตอบแล้ว 0 / 0</span>
+                </div>
+                <div class="xp-meter" aria-hidden="true"><span id="xpMeter"></span></div>
+                <ol class="xp-map" id="xpMap"></ol>
+                <ul class="xp-legend" aria-label="ความหมายของสี">
+                    <li><i class="xp-key xp-key--done"></i>ตอบแล้ว</li>
+                    <li><i class="xp-key"></i>ยังไม่ตอบ</li>
+                    <li><i class="xp-key xp-key--flag"></i>ทบทวนภายหลัง</li>
+                </ul>
+            </aside>
+        </div>
+    </div>
+
+    <?php /* ---------- ส่งแล้ว ---------- */ ?>
+    <section class="card xp-done" id="xpDone" aria-labelledby="xpDoneTitle" tabindex="-1" hidden>
+        <span class="xp-done__icon" aria-hidden="true">✓</span>
+        <h1 id="xpDoneTitle">ส่งข้อสอบเรียบร้อยแล้ว</h1>
+        <p id="xpDoneText"></p>
+        <dl class="xp-done__facts" id="xpDoneFacts"></dl>
+        <div class="btn-row">
+            <a class="btn btn--primary" href="<?= Security::escape($appUrl) ?>/student/results">ดูผลการสอบ</a>
+            <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/student/exams">กลับไปหน้าการสอบของฉัน</a>
+        </div>
+    </section>
+</div>
+
+<?php /* ---------- ยืนยันส่ง ---------- */ ?>
+<div class="modal" id="xpSubmitModal" role="dialog" aria-modal="true" aria-labelledby="xpSubmitTitle">
+    <div class="modal__box modal__box--sm">
+        <div class="modal__head">
+            <h2 id="xpSubmitTitle">ส่งข้อสอบเลยไหม</h2>
+            <button class="modal__close" type="button" data-close aria-label="ปิด">✕</button>
+        </div>
+        <p id="xpSubmitSummary"></p>
+        <div class="xp-unanswered" id="xpSubmitList" hidden></div>
+        <p class="muted small">ส่งแล้วจะกลับมาแก้คำตอบไม่ได้</p>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-close>กลับไปทำต่อ</button>
+            <button class="btn btn--primary" type="button" id="xpSubmitConfirm">ยืนยันส่งข้อสอบ</button>
+        </div>
+    </div>
+</div>
+
+<?php /* ---------- ยินยอมตำแหน่ง ---------- */ ?>
+<div class="modal" id="xpConsentModal" role="dialog" aria-modal="true" aria-labelledby="xpConsentTitle">
+    <div class="modal__box modal__box--sm">
+        <div class="modal__head">
+            <h2 id="xpConsentTitle">ชุดสอบนี้ขอใช้ตำแหน่งของคุณ</h2>
+            <button class="modal__close" type="button" data-close aria-label="ปิด">✕</button>
+        </div>
+        <p>ระบบจะบันทึกพิกัด GPS เป็นระยะระหว่างทำข้อสอบ เพื่อยืนยันว่าเข้าสอบจากสถานที่สอบ ใช้เฉพาะการสอบครั้งนี้เท่านั้น</p>
+        <p class="muted small">เมื่อกดยินยอม เบราว์เซอร์จะถามสิทธิ์เข้าถึงตำแหน่ง ให้กด “อนุญาต”</p>
+        <div class="alert alert--danger" id="xpConsentError" role="alert" hidden><b></b></div>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-close>ยังไม่เริ่มสอบ</button>
+            <button class="btn btn--primary" type="button" id="xpConsentOk">ยินยอมและเริ่มสอบ</button>
+        </div>
+    </div>
+</div>
+<?php else: ?>
 <?php /* ---------- หัวข้อ ---------- */ ?>
 <div class="page-title">
     <h1><?= Security::escape($pageTitle) ?></h1>
     <p>การสอบที่เปิดให้เข้าสอบ และกำหนดการสอบที่จะมาถึง</p>
 </div>
+
+<?php /* ---------- เข้าสอบด้วยหมายเลข ---------- */ ?>
+<section class="card" aria-labelledby="xpJoinTitle">
+    <div class="card__head">
+        <h2 id="xpJoinTitle">เข้าห้องสอบ</h2>
+        <p>เปิดลิงก์เข้าสอบที่อาจารย์ส่งให้ หรือกรอกหมายเลขชุดสอบ</p>
+    </div>
+    <form class="xp-join" method="get" action="<?= Security::escape($appUrl) ?>/student/exams">
+        <div class="field">
+            <label class="field__label" for="xpJoinId">หมายเลขชุดสอบ</label>
+            <input class="input" id="xpJoinId" name="exam" type="number" min="1" step="1" inputmode="numeric" required placeholder="เช่น 12">
+        </div>
+        <button class="btn btn--primary" type="submit">ไปที่ห้องสอบ</button>
+    </form>
+</section>
 
 <?php /* ---------- ขั้นตอนเข้าสอบ ---------- */ ?>
 <section class="card">
@@ -22,7 +177,8 @@ require dirname(__DIR__) . '/includes/header.php';
 <?php /* ---------- รายการ ---------- */ ?>
 <section class="card">
     <div class="card__head"><h2>ชุดสอบของฉัน</h2></div>
-    <?php $pendingApi = 'การเริ่มสอบ บันทึกคำตอบ และส่งข้อสอบมี API แล้ว (/exams/{id}/attempts/start, /attempts/{id}) แต่ยังไม่มี endpoint รายการชุดสอบที่นิสิตมีสิทธิ์สอบ'; require dirname(__DIR__) . '/includes/api-pending.php'; ?>
+    <?php $pendingApi = 'ยังไม่มี endpoint รายการชุดสอบที่นิสิตมีสิทธิ์สอบ ตอนนี้เข้าสอบผ่านลิงก์หรือหมายเลขชุดสอบด้านบนได้'; require dirname(__DIR__) . '/includes/api-pending.php'; ?>
     <div class="empty"><?= ui_icon('clip', 40) ?><b>ยังไม่มีการสอบที่เปิดให้เข้าสอบ</b></div>
 </section>
+<?php endif; ?>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

@@ -10,7 +10,6 @@ $questionId = (int)($_GET['view'] ?? 0);
 <div class="qv" id="questionView" data-question="<?= $questionId ?>">
     <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/questions">← คลังข้อสอบ</a> › <span id="qvCrumb">ข้อสอบ</span></nav>
     <div class="alert alert--danger" id="qvError" role="alert" hidden><b></b></div>
-    <div class="alert alert--success" id="qvNotice" role="status" hidden><b></b></div>
 
     <div id="qvBody" hidden>
         <?php /* ---------- หัวข้อสอบ ---------- */ ?>

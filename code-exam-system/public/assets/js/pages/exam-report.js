@@ -601,7 +601,7 @@
             }
             st.is_current = 1;
             (d.stats.runs || []).forEach(function (r) { r.is_current = String(r.id_exam_statistics) === String(st.id_exam_statistics) ? 1 : 0; });
-            setAlert($('erNotice'), 'ตั้งรอบที่ ' + st.run_no + ' เป็นรอบหลักแล้ว · รายงานและ dashboard จะใช้รอบนี้');
+            UI.toast('ตั้งรอบที่ ' + st.run_no + ' เป็นรอบหลักแล้ว · รายงานและ dashboard จะใช้รอบนี้');
             renderAnalysis();
         });
     });
@@ -619,7 +619,7 @@
                 return;
             }
             load().then(function () {
-                setAlert($('erNotice'), 'คำนวณสถิติแล้ว');
+                UI.toast('คำนวณสถิติแล้ว');
                 selectTab('analysis', false);
             });
         });

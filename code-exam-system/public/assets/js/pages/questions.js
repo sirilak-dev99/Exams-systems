@@ -80,6 +80,10 @@
         if (old) {
             old.remove();
         }
+        if (kind !== 'error') {
+            UI.toast(text);
+            return;
+        }
         var box = el('div', 'alert ' + (kind === 'error' ? 'alert--danger' : 'alert--success') + ' qb-new-alert');
         box.setAttribute('role', kind === 'error' ? 'alert' : 'status');
         box.appendChild(el('b', '', text));

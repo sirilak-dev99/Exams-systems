@@ -70,7 +70,7 @@ $scripts   = array_merge(['/js/api.js'], (array)($pageScripts ?? []));
                 <div class="profile__menu">
                     <span class="profile__item profile__item--soon" aria-disabled="true"><?= ui_icon('gear', 20) ?>ตั้งค่า<small>เร็วๆ นี้</small></span>
                     <div class="profile__sep" role="separator"></div>
-                    <form method="post" action="<?= Security::escape($appUrl) ?>/logout">
+                    <form method="post" action="<?= Security::escape($appUrl) ?>/logout" data-logout>
                         <input type="hidden" name="_csrf" value="<?= Security::escape(Security::csrfToken()) ?>">
                         <button type="submit" class="profile__item"><?= ui_icon('logout', 20) ?>ออกจากระบบ</button>
                     </form>

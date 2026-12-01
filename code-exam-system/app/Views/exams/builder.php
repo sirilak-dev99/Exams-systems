@@ -45,10 +45,11 @@ $editIcon = static fn (string $key, string $label): string =>
         <section class="eb-panel" aria-label="รายวิชาและประเภทการสอบ">
             <div class="eb-top">
                 <div class="eb-field">
-                    <label class="eb-label" for="ebOffering">รายวิชาที่เปิดสอนภาคนี้ · กลุ่มเรียนที่สอบ (เลือกได้หลายกลุ่ม)</label>
+                    <label class="eb-label" for="ebOffering">รายวิชาที่จะสอบ (เปิดสอนในภาคนี้)</label>
                     <select class="select" id="ebOffering" aria-describedby="ebOfferingError"><option value="">กำลังโหลด…</option></select>
                     <span class="field__error" id="ebOfferingError" hidden></span>
-                    <div class="qf-chips" id="ebSections" role="group" aria-label="กลุ่มเรียนที่สอบ"></div>
+                    <span class="eb-label" id="ebSectionsLabel" hidden>กลุ่มเรียนที่สอบ · กดเพื่อเลือกหรือเอาออก (เลือกได้หลายกลุ่ม)</span>
+                    <div class="qf-chips" id="ebSections" role="group" aria-labelledby="ebSectionsLabel"></div>
                 </div>
                 <fieldset class="eb-field">
                     <legend class="eb-label">ประเภทการสอบ</legend>
@@ -73,7 +74,7 @@ $editIcon = static fn (string $key, string $label): string =>
             <div class="eb-card__row">
                 <span class="eb-card__icon" aria-hidden="true">?</span>
                 <div class="eb-card__text">
-                    <span id="ebQLabel">ข้อสอบ</span>
+                    <span id="ebQLabel">ขั้นที่ 1 · ข้อสอบ</span>
                     <b id="ebQValue">—</b>
                     <span id="ebQNote"></span>
                     <button class="btn eb-fix" type="button" id="ebFix" hidden>แก้ให้อัตโนมัติ (จำนวนรวมเท่าเดิม)</button>
@@ -88,6 +89,7 @@ $editIcon = static fn (string $key, string $label): string =>
                 <p class="qf-hint">ทุกคนได้ชุดข้อสอบเดียวกัน</p>
                 <div id="ebGridBox">
                     <p class="qf-hint">ตัวเลขใหญ่ = จำนวนข้อที่ต้องการ · ตัวเลขเล็ก = ข้อที่เผยแพร่แล้วในคลัง · ทุกข้อคิด 1 คะแนน</p>
+                    <p class="eb-warn small" id="ebEssayNote" hidden></p>
                     <div class="table-wrap">
                         <table class="eb-grid">
                             <thead><tr><th scope="col">บท</th><?php foreach ($bloomLevels as $label): ?><th scope="col"><?= Security::escape($label) ?></th><?php endforeach; ?><th scope="col">รวม</th></tr></thead>
@@ -110,7 +112,7 @@ $editIcon = static fn (string $key, string $label): string =>
             <div class="eb-card__row">
                 <span class="eb-card__icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
                 <div class="eb-card__text">
-                    <span id="ebTLabel">วันและเวลาสอบ</span>
+                    <span id="ebTLabel">ขั้นที่ 2 · วันและเวลาสอบ</span>
                     <b id="ebTValue">—</b>
                     <span>นิสิตเริ่มได้ระหว่างเวลาเปิด-ปิด · เวลาของแต่ละคนนับจากที่กดเริ่ม</span>
                 </div>
@@ -140,7 +142,7 @@ $editIcon = static fn (string $key, string $label): string =>
             <div class="eb-card__row">
                 <span class="eb-card__icon" aria-hidden="true"><?= ui_icon('users', 22) ?></span>
                 <div class="eb-card__text">
-                    <span id="ebWLabel">ผู้มีสิทธิ์สอบ</span>
+                    <span id="ebWLabel">ขั้นที่ 3 · ผู้มีสิทธิ์สอบ</span>
                     <b id="ebWValue">—</b>
                     <span>ตัดสิทธิ์รายคนได้ภายหลัง (เช่น ลาป่วย)</span>
                 </div>
@@ -155,16 +157,16 @@ $editIcon = static fn (string $key, string $label): string =>
             </div>
         </section>
 
-        <?php /* ---------- หลังสอบ ---------- */ ?>
+        <?php /* ---------- กติกาการสอบ ---------- */ ?>
         <section class="eb-card" aria-labelledby="ebALabel">
             <div class="eb-card__row">
                 <span class="eb-card__icon" aria-hidden="true">✓</span>
                 <div class="eb-card__text">
-                    <span id="ebALabel">หลังสอบ</span>
+                    <span id="ebALabel">ขั้นที่ 4 · กติกาการสอบและการแสดงเฉลย</span>
                     <b id="ebAValue">—</b>
                     <span id="ebANote"></span>
                 </div>
-                <?= $editIcon('a', 'หลังสอบ') ?>
+                <?= $editIcon('a', 'กติกาการสอบและการแสดงเฉลย') ?>
             </div>
             <div class="eb-card__body" id="ebABody" hidden>
                 <fieldset class="eb-field">
@@ -230,10 +232,35 @@ $editIcon = static fn (string $key, string $label): string =>
         <h1 id="ebDoneTitle">เปิดสอบแล้ว</h1>
         <p id="ebDoneText"></p>
         <div class="alert" id="ebDoneNote" hidden><b></b></div>
+        <div class="eb-share" id="ebShare" hidden>
+            <span class="eb-label">ลิงก์เข้าสอบสำหรับส่งให้นิสิต</span>
+            <div class="eb-share__row">
+                <input class="input" id="ebShareLink" readonly aria-label="ลิงก์เข้าสอบ">
+                <button class="btn btn--secondary" type="button" id="ebShareCopy">คัดลอกลิงก์</button>
+            </div>
+        </div>
         <div class="btn-row">
-            <a class="btn btn--primary" href="<?= Security::escape($appUrl) ?>/exams">กลับไปหน้าชุดสอบ</a>
+            <a class="btn btn--primary" id="ebDoneDetail" href="<?= Security::escape($appUrl) ?>/exams" hidden>ดูรายละเอียดชุดสอบ</a>
+            <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/exams">กลับไปหน้าชุดสอบ</a>
         </div>
     </section>
+</div>
+
+<?php /* ---------- ยืนยันเปิดสอบ ---------- */ ?>
+<div class="modal" id="ebConfirm" role="dialog" aria-modal="true" aria-labelledby="ebConfirmTitle" aria-describedby="ebConfirmLead">
+    <div class="modal__box">
+        <div class="modal__head">
+            <h2 id="ebConfirmTitle">ตรวจอีกครั้งก่อนเปิดสอบ</h2>
+            <button class="modal__close" type="button" data-confirm-close aria-label="ปิด">✕</button>
+        </div>
+        <p id="ebConfirmLead">เมื่อเปิดสอบ นิสิตที่มีสิทธิ์จะเห็นชุดสอบนี้และเข้าสอบได้ตามเวลาที่ตั้งไว้</p>
+        <dl class="eb-confirm" id="ebConfirmList"></dl>
+        <p class="qf-hint">หลังมีนิสิตเริ่มสอบแล้ว จะเปลี่ยนรายการข้อสอบและกลุ่มเรียนไม่ได้ (เปลี่ยนเวลาและผู้มีสิทธิ์สอบได้)</p>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-confirm-close>กลับไปแก้</button>
+            <button class="btn btn--primary" type="button" id="ebConfirmOk">ยืนยันเปิดสอบ</button>
+        </div>
+    </div>
 </div>
 
 <div class="qf-toast" id="qToast" role="status" aria-live="polite" hidden></div>

@@ -125,10 +125,7 @@
     }
 
     function notice(text) {
-        setAlert($('edNotice'), text);
-        if (text) {
-            $('edNotice').scrollIntoView({ block: 'nearest' });
-        }
+        UI.toast(text);
     }
 
     // ---------- สถานะ ----------
@@ -461,14 +458,352 @@
         }
     });
 
+    // ---------- พิมพ์ชุดข้อสอบ ----------
+    var typeLabels = { multiple_choice: 'ปรนัย', true_false: 'ถูก / ผิด', short_answer: 'เติมคำตอบสั้น', matching: 'จับคู่', essay: 'อัตนัย' };
+    var thaiLetters = 'กขคดจฉชซฌญ';
+    var versionCache = {};
+    var scenarioCache = null;
+
     $('edPrint').addEventListener('click', function () {
-        var keep = PAGE_SIZE;
-        PAGE_SIZE = 100000;
-        renderQuestions();
-        window.print();
-        PAGE_SIZE = keep;
-        renderQuestions();
+        setAlert($('edPrintError'), '');
+        showModal($('edPrintModal'), this, $('edPrintForm').querySelector('input[name="ppKind"]:checked'));
     });
+
+    $('edPrintForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var btn = $('edPrintGo');
+        var withKey = this.querySelector('input[name="ppKind"]:checked').value === 'key';
+        setAlert($('edPrintError'), '');
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        paperData().then(function (items) {
+            btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+            hideModal();
+            printPaper(items, withKey);
+        }).catch(function (err) {
+            btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+            setAlert($('edPrintError'), 'เตรียมกระดาษข้อสอบไม่สำเร็จ: ' + err.message);
+        });
+    });
+
+    function paperData() {
+        var list = (detail.questions || []).slice().sort(function (a, b) {
+            return (Number(a.sort_order) - Number(b.sort_order)) || (Number(a.id_exam_questions) - Number(b.id_exam_questions));
+        });
+        var ids = [];
+        list.forEach(function (q) {
+            if (!versionCache[q.question_version_id] && ids.indexOf(String(q.questions_id)) === -1) {
+                ids.push(String(q.questions_id));
+            }
+        });
+        return Promise.all(ids.map(function (id) {
+            return Api.get('/questions/' + encodeURIComponent(id) + '/versions').then(function (res) {
+                if (!res.ok) {
+                    throw new Error(code(id) + ' ' + res.error.message);
+                }
+                (res.data.versions || []).forEach(function (v) { versionCache[v.id_question_versions] = v; });
+            });
+        })).then(function () {
+            var items = list.map(function (q) {
+                var v = versionCache[q.question_version_id] || null;
+                var snap = v && v.content_snapshot && v.content_snapshot.question ? v.content_snapshot.question : {};
+                var info = questionInfo[q.questions_id] || {};
+                return {
+                    q: q,
+                    type: snap.type || q.type,
+                    text: snap.text || q.text,
+                    image: snap.image || info.image || null,
+                    explanation: snap.explanation !== undefined ? snap.explanation : info.explanation,
+                    scenarioId: snap.scenario_id !== undefined ? snap.scenario_id : info.scenario_id,
+                    options: v ? (v.options || []).slice().sort(function (a, b) { return Number(a.sort_order) - Number(b.sort_order); }) : []
+                };
+            });
+            var missing = items.filter(function (it) { return !versionCache[it.q.question_version_id]; });
+            if (missing.length) {
+                throw new Error('ไม่พบฉบับที่ชุดสอบใช้ของข้อ ' + missing.map(function (it) { return it.q.sort_order; }).join(', '));
+            }
+            var needScenario = items.some(function (it) { return it.scenarioId; });
+            if (!needScenario || scenarioCache) {
+                return items;
+            }
+            return Api.get('/question-scenarios').then(function (res) {
+                scenarioCache = {};
+                (res.ok ? res.data.scenarios || [] : []).forEach(function (s) { scenarioCache[s.id_question_scenarios] = s; });
+                return items;
+            });
+        });
+    }
+
+    function seeded(seed) {
+        var s = seed % 2147483647;
+        if (s <= 0) {
+            s += 2147483646;
+        }
+        return function () {
+            s = s * 16807 % 2147483647;
+            return (s - 1) / 2147483646;
+        };
+    }
+
+    function shuffled(list, seed) {
+        var out = list.slice();
+        var rnd = seeded(seed);
+        for (var i = out.length - 1; i > 0; i--) {
+            var j = Math.floor(rnd() * (i + 1));
+            var t = out[i];
+            out[i] = out[j];
+            out[j] = t;
+        }
+        return out;
+    }
+
+    function pairsOf(options) {
+        return options.map(function (o) {
+            var t = String(o.text || '');
+            var at = t.indexOf('=');
+            return at > 0 ? { left: t.slice(0, at).trim(), right: t.slice(at + 1).trim() } : null;
+        }).filter(Boolean);
+    }
+
+    function optionLabel(o, i) {
+        return o.label && String(o.label).trim() ? String(o.label).trim() : thaiLetters.charAt(i);
+    }
+
+    function correctOf(it) {
+        return it.options.filter(function (o) { return Number(o.is_correct) === 1; });
+    }
+
+    function lines(n) {
+        var box = el('div', 'pp-lines');
+        for (var i = 0; i < n; i++) {
+            box.appendChild(el('span'));
+        }
+        return box;
+    }
+
+    function paperHead(withKey) {
+        var x = detail.exam;
+        var head = el('header', 'pp-head');
+        if (offering) {
+            head.appendChild(el('p', 'pp-course', offering.course_code + ' ' + offering.course_name + ' · ภาคเรียนที่ ' + offering.term_no + '/' + offering.academic_year));
+        }
+        head.appendChild(el('h1', '', x.title));
+        var open = parseSql(x.open_at);
+        var facts = [
+            kindLabels[x.kind] || x.kind,
+            detail.total_questions + ' ข้อ',
+            'คะแนนเต็ม ' + num(detail.total_score),
+            'เวลา ' + x.duration_min + ' นาที'
+        ];
+        if (open) {
+            facts.push('สอบวันที่ ' + thaiDate(open, true));
+        }
+        head.appendChild(el('p', 'pp-facts', facts.join(' · ')));
+        if (withKey) {
+            head.appendChild(el('p', 'pp-keyflag', 'ฉบับเฉลย สำหรับอาจารย์ ห้ามแจกนิสิต'));
+            return head;
+        }
+        var who = el('div', 'pp-who');
+        [['ชื่อ–นามสกุล', 'pp-who__name'], ['รหัสนิสิต', ''], ['กลุ่มเรียน', ''], ['เลขที่นั่งสอบ', '']].forEach(function (f) {
+            var d = el('div', f[1]);
+            d.appendChild(el('span', '', f[0]));
+            d.appendChild(el('i'));
+            who.appendChild(d);
+        });
+        head.appendChild(who);
+        return head;
+    }
+
+    function paperIntro(items, withKey) {
+        var count = {};
+        items.forEach(function (it) {
+            count[it.type] = count[it.type] || { n: 0, score: 0 };
+            count[it.type].n++;
+            count[it.type].score += Number(it.q.score);
+        });
+        var box = el('section', 'pp-intro');
+        box.appendChild(el('h2', '', 'คำชี้แจง'));
+        var ul = el('ul');
+        ul.appendChild(el('li', '', 'ข้อสอบมีทั้งหมด ' + items.length + ' ข้อ คะแนนเต็ม ' + num(detail.total_score) + ' คะแนน เวลา ' + detail.exam.duration_min + ' นาที'));
+        Object.keys(typeLabels).forEach(function (t) {
+            if (count[t]) {
+                ul.appendChild(el('li', '', typeLabels[t] + ' ' + count[t].n + ' ข้อ รวม ' + num(count[t].score) + ' คะแนน'));
+            }
+        });
+        if (!withKey) {
+            ul.appendChild(el('li', '', 'เขียนชื่อและรหัสนิสิตให้ครบก่อนลงมือทำ'));
+        }
+        box.appendChild(ul);
+        return box;
+    }
+
+    function paperQuestion(it, no, withKey) {
+        var art = el('article', 'pp-q');
+        var head = el('div', 'pp-q__head');
+        head.appendChild(el('b', 'pp-q__no', no + '.'));
+        head.appendChild(el('p', 'pp-q__text', it.text));
+        head.appendChild(el('span', 'pp-q__score', '(' + num(it.q.score) + ' คะแนน)'));
+        art.appendChild(head);
+        if (it.image) {
+            art.appendChild(el('p', 'pp-note', '[มีภาพประกอบ ดูได้ในระบบ]'));
+        }
+        var body = el('div', 'pp-q__body');
+        var right = correctOf(it);
+
+        if (it.type === 'multiple_choice' || it.type === 'true_false') {
+            if (it.type === 'multiple_choice' && right.length > 1) {
+                body.appendChild(el('p', 'pp-note', 'เลือกได้มากกว่า 1 คำตอบ'));
+            }
+            var ol = el('ol', 'pp-opts' + (it.type === 'true_false' ? ' pp-opts--row' : ''));
+            it.options.forEach(function (o, i) {
+                var ok = withKey && Number(o.is_correct) === 1;
+                var li = el('li', ok ? 'is-correct' : '');
+                li.appendChild(el('b', 'pp-opts__mark', it.type === 'true_false' ? '○' : optionLabel(o, i) + '.'));
+                li.appendChild(el('span', '', o.text));
+                if (ok) {
+                    li.appendChild(el('small', 'pp-ok', '✓ คำตอบที่ถูก'));
+                }
+                ol.appendChild(li);
+            });
+            body.appendChild(ol);
+        } else if (it.type === 'matching') {
+            var pairs = pairsOf(it.options);
+            var rights = shuffled(pairs.map(function (p) { return p.right; }), Number(it.q.questions_id) * 7919 + 17);
+            body.appendChild(el('p', 'pp-note', 'นำตัวอักษรจากคอลัมน์ขวามาเติมหน้าข้อในคอลัมน์ซ้ายให้ถูกคู่'));
+            var grid = el('div', 'pp-match');
+            var left = el('ol', 'pp-match__left');
+            pairs.forEach(function (p, i) {
+                var li = el('li');
+                li.appendChild(el('b', '', (i + 1) + '.'));
+                var blank = el('span', 'pp-blank', withKey ? thaiLetters.charAt(rights.indexOf(p.right)) : '');
+                li.appendChild(blank);
+                li.appendChild(el('span', '', p.left));
+                left.appendChild(li);
+            });
+            var rcol = el('ul', 'pp-match__right');
+            rights.forEach(function (r, i) {
+                var li = el('li');
+                li.appendChild(el('b', '', thaiLetters.charAt(i) + '.'));
+                li.appendChild(el('span', '', r));
+                rcol.appendChild(li);
+            });
+            grid.appendChild(left);
+            grid.appendChild(rcol);
+            body.appendChild(grid);
+        } else if (it.type === 'short_answer') {
+            var ans = el('div', 'pp-answer');
+            ans.appendChild(el('span', '', 'ตอบ'));
+            ans.appendChild(el('i', '', withKey ? right.map(function (o) { return o.text; }).join(' / ') : ''));
+            body.appendChild(ans);
+        } else if (!withKey) {
+            body.appendChild(lines(Math.min(18, Math.max(6, Math.round(Number(it.q.score) * 2)))));
+        }
+
+        if (withKey && (it.explanation || it.type === 'essay')) {
+            var ex = el('div', 'pp-explain');
+            ex.appendChild(el('b', '', it.type === 'essay' ? 'แนวคำตอบ / เกณฑ์ให้คะแนน' : 'คำอธิบาย'));
+            ex.appendChild(el('p', '', it.explanation || 'ยังไม่ได้ใส่แนวคำตอบในคลังข้อสอบ'));
+            body.appendChild(ex);
+        }
+        art.appendChild(body);
+        return art;
+    }
+
+    function answerText(it) {
+        var right = correctOf(it);
+        if (it.type === 'multiple_choice') {
+            return right.map(function (o) { return optionLabel(o, it.options.indexOf(o)); }).join(', ') || '—';
+        }
+        if (it.type === 'true_false' || it.type === 'short_answer') {
+            return right.map(function (o) { return o.text; }).join(' / ') || '—';
+        }
+        if (it.type === 'matching') {
+            var pairs = pairsOf(it.options);
+            var rights = shuffled(pairs.map(function (p) { return p.right; }), Number(it.q.questions_id) * 7919 + 17);
+            return pairs.map(function (p, i) { return (i + 1) + '–' + thaiLetters.charAt(rights.indexOf(p.right)); }).join(', ');
+        }
+        return 'ตรวจตามแนวคำตอบ';
+    }
+
+    function answerKey(items) {
+        var sec = el('section', 'pp-key');
+        sec.appendChild(el('h2', '', 'ตารางเฉลย · ' + detail.exam.title));
+        var table = el('table');
+        var thead = el('thead');
+        var hr = el('tr');
+        ['ข้อ', 'ประเภท', 'คำตอบ', 'คะแนน'].forEach(function (h) {
+            var th = el('th', '', h);
+            th.scope = 'col';
+            hr.appendChild(th);
+        });
+        thead.appendChild(hr);
+        table.appendChild(thead);
+        var tbody = el('tbody');
+        items.forEach(function (it, i) {
+            var tr = el('tr');
+            tr.appendChild(el('td', 'center', String(i + 1)));
+            tr.appendChild(el('td', '', typeLabels[it.type] || it.type));
+            tr.appendChild(el('td', '', answerText(it)));
+            tr.appendChild(el('td', 'center', num(it.q.score)));
+            tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        var tfoot = el('tfoot');
+        var fr = el('tr');
+        var ft = el('th', '', 'รวม');
+        ft.colSpan = 3;
+        fr.appendChild(ft);
+        fr.appendChild(el('td', 'center', num(detail.total_score)));
+        tfoot.appendChild(fr);
+        table.appendChild(tfoot);
+        sec.appendChild(table);
+        return sec;
+    }
+
+    function printPaper(items, withKey) {
+        var old = $('edPaper');
+        if (old) {
+            old.remove();
+        }
+        var paper = el('div', 'pp' + (withKey ? ' pp--key' : ''));
+        paper.id = 'edPaper';
+        paper.appendChild(paperHead(withKey));
+        paper.appendChild(paperIntro(items, withKey));
+        var lastScenario = null;
+        items.forEach(function (it, i) {
+            var sid = it.scenarioId ? String(it.scenarioId) : null;
+            if (sid && sid !== lastScenario && scenarioCache && scenarioCache[sid]) {
+                var end = i;
+                while (end + 1 < items.length && String(items[end + 1].scenarioId || '') === sid) {
+                    end++;
+                }
+                var sc = el('section', 'pp-scenario');
+                sc.appendChild(el('b', '', 'สถานการณ์สำหรับข้อ ' + (i + 1) + (end > i ? '–' + (end + 1) : '')));
+                sc.appendChild(el('p', '', scenarioCache[sid].content || scenarioCache[sid].title || ''));
+                paper.appendChild(sc);
+            }
+            lastScenario = sid;
+            paper.appendChild(paperQuestion(it, i + 1, withKey));
+        });
+        paper.appendChild(el('p', 'pp-end', '— หมดข้อสอบ —'));
+        if (withKey) {
+            paper.appendChild(answerKey(items));
+        }
+        document.body.appendChild(paper);
+        document.body.classList.add('is-printing-paper');
+        var keepTitle = document.title;
+        document.title = detail.exam.title + (withKey ? ' (ฉบับเฉลย)' : '');
+        var cleanup = function () {
+            window.removeEventListener('afterprint', cleanup);
+            document.body.classList.remove('is-printing-paper');
+            document.title = keepTitle;
+            paper.remove();
+        };
+        window.addEventListener('afterprint', cleanup);
+        window.print();
+    }
 
     // ---------- หน้าต่าง ----------
     var openModalEl = null;

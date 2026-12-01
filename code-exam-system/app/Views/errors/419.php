@@ -13,7 +13,7 @@ require dirname(__DIR__) . '/includes/header.php';
     <?php /* ---------- ปุ่ม ---------- */ ?>
     <div class="btn-row">
         <?php if (Security::currentUser() !== null): ?>
-            <form method="post" action="<?= Security::escape($appUrl) ?>/logout">
+            <form method="post" action="<?= Security::escape($appUrl) ?>/logout" data-logout>
                 <input type="hidden" name="_csrf" value="<?= Security::escape(Security::csrfToken()) ?>">
                 <button class="btn btn--secondary" type="submit">ออกจากระบบอีกครั้ง</button>
             </form>

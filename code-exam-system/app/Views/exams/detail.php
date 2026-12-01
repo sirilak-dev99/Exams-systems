@@ -21,7 +21,6 @@ $bloomLevels = [
     <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams">← จัดการชุดสอบ</a> › <span id="edCrumb">รายละเอียดชุดสอบ</span></nav>
 
     <div class="alert alert--danger" id="edError" role="alert" hidden><b></b></div>
-    <div class="alert alert--success" id="edNotice" role="status" hidden><b></b></div>
 
     <div id="edBody" hidden>
         <?php /* ---------- หัวชุดสอบ ---------- */ ?>
@@ -202,5 +201,33 @@ $bloomLevels = [
         <div id="edQModalBody" aria-live="polite"></div>
         <div class="modal__foot"><button class="btn btn--ghost" type="button" data-modal-close>ปิด</button></div>
     </div>
+</div>
+<?php /* ---------- พิมพ์ชุดข้อสอบ ---------- */ ?>
+<div class="modal" id="edPrintModal" role="dialog" aria-modal="true" aria-labelledby="edPrintTitle">
+    <form class="modal__box modal__box--sm" id="edPrintForm" novalidate>
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="edPrintTitle">พิมพ์ชุดข้อสอบ</h2>
+                <p class="muted">พิมพ์เฉพาะกระดาษข้อสอบ ไม่รวมหน้าจอระบบ</p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="alert alert--danger" id="edPrintError" role="alert" hidden><b></b></div>
+        <fieldset class="pp-choices">
+            <legend class="field__label">เลือกฉบับ</legend>
+            <label class="pp-choice">
+                <input type="radio" name="ppKind" value="student" checked>
+                <span><b>ฉบับนิสิต</b><small>ไม่มีเฉลย มีช่องกรอกชื่อและรหัสนิสิต ใช้แจกในห้องสอบ</small></span>
+            </label>
+            <label class="pp-choice">
+                <input type="radio" name="ppKind" value="key">
+                <span><b>ฉบับเฉลย สำหรับอาจารย์</b><small>ทำเครื่องหมายคำตอบที่ถูกในแต่ละข้อ พร้อมคำอธิบาย และตารางเฉลยแยกหน้าท้ายเล่ม</small></span>
+            </label>
+        </fieldset>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit" id="edPrintGo"><?= ui_icon('file', 18) ?> พิมพ์</button>
+        </div>
+    </form>
 </div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

@@ -446,7 +446,7 @@
                 setAlert('grError', res.error.message);
                 return;
             }
-            setAlert('grNotice', 'บันทึกคะแนน ' + num(sum) + ' / ' + num(was.max) + ' แล้ว' + (mine ? '' : ' (ตรวจแทนผู้ตรวจที่ได้รับมอบหมาย)'));
+            UI.toast('บันทึกคะแนน ' + num(sum) + ' / ' + num(was.max) + ' แล้ว' + (mine ? '' : ' (ตรวจแทนผู้ตรวจที่ได้รับมอบหมาย)'));
             var list2 = visible();
             var after = list2.slice(list2.indexOf(was) + 1).filter(function (a) { return stateOf(a) === 'wait'; })[0];
             load(was.score === null && after ? after.id : was.id);
@@ -563,7 +563,7 @@
                 return;
             }
             closeModal();
-            setAlert('grNotice', 'เปลี่ยนผู้ตรวจแล้ว');
+            UI.toast('เปลี่ยนผู้ตรวจแล้ว');
             load(old.id);
         });
     });

@@ -313,7 +313,7 @@
                 return;
             }
             setAlert($('qvError'), '');
-            load().then(function () { setAlert($('qvNotice'), (status === 'archived' ? 'เก็บถาวร ' : 'เผยแพร่ ') + code(qid) + ' แล้ว'); });
+            load().then(function () { UI.toast((status === 'archived' ? 'เก็บถาวร ' : 'เผยแพร่ ') + code(qid) + ' แล้ว'); });
         });
     });
 

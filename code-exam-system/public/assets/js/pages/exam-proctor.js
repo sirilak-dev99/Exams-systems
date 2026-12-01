@@ -104,8 +104,37 @@
             loadReleases();
             setInterval(refresh, REFRESH_MS);
             setInterval(tick, 1000);
+            reopenFix();
         });
     }
+
+    // ---------- กลับมาจากหน้าแก้ข้อสอบ ----------
+    function reopenFix() {
+        var params = new URLSearchParams(window.location.search);
+        var fix = params.get('fix');
+        if (!fix) {
+            return;
+        }
+        params.delete('fix');
+        window.history.replaceState(null, '', window.location.pathname + '?' + params.toString() + window.location.hash);
+        if ($('pcFixOpen').hidden || !(detail.questions || []).some(function (q) { return String(q.id_exam_questions) === fix; })) {
+            return;
+        }
+        $('pcFixOpen').click();
+        $('pcFixQ').value = fix;
+        loadVersions();
+    }
+
+    // ---------- ลิงก์เข้าสอบ ----------
+    $('pcLink').addEventListener('click', function () {
+        var link = Api.url('/student/exams?exam=' + encodeURIComponent(examId));
+        var done = function () { UI.toast('คัดลอกลิงก์เข้าสอบแล้ว ส่งให้นิสิตได้เลย'); };
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(link).then(done, function () { window.prompt('คัดลอกลิงก์เข้าสอบ', link); });
+        } else {
+            window.prompt('คัดลอกลิงก์เข้าสอบ', link);
+        }
+    });
 
     function refresh() {
         Api.get('/reports/exams/' + encodeURIComponent(examId) + '/scores').then(function (res) {
@@ -225,7 +254,7 @@
                 setAlert('pcError', res.error.message);
                 return;
             }
-            setAlert('pcNotice', 'สร้างรหัสใหม่แล้ว · รหัสเดิมใช้ไม่ได้ทันที');
+            UI.toast('สร้างรหัสใหม่แล้ว · รหัสเดิมใช้ไม่ได้ทันที');
             loadCodes();
         });
     });
@@ -318,7 +347,7 @@
             }
             detail.exam = res.data.exam || detail.exam;
             detail.exam.status = 'closed';
-            setAlert('pcNotice', 'ปิดการสอบแล้ว');
+            UI.toast('ปิดการสอบแล้ว');
             renderHead();
         });
     });
@@ -346,7 +375,8 @@
         sel.textContent = '';
         sel.disabled = true;
         $('pcFixVerHint').textContent = 'กำลังโหลดฉบับของข้อนี้…';
-        $('pcFixEdit').href = Api.url('/questions/create?edit=' + encodeURIComponent(q.questions_id));
+        var back = '/exams?proctor=' + encodeURIComponent(examId) + '&fix=' + encodeURIComponent(q.id_exam_questions);
+        $('pcFixEdit').href = Api.url('/questions/create?edit=' + encodeURIComponent(q.questions_id) + '&return=' + encodeURIComponent(back));
         var fill = function (list) {
             var newer = list.filter(function (v) { return String(v.id_question_versions) !== String(q.question_version_id) && Number(v.version_no) > Number(q.version_no); });
             newer.sort(function (a, b) { return b.version_no - a.version_no; }).forEach(function (v) {
@@ -440,7 +470,7 @@
                 return;
             }
             closeModal();
-            setAlert('pcNotice', 'เปลี่ยนข้อ ' + q.sort_order + ' เป็นฉบับใหม่แล้ว');
+            UI.toast('เปลี่ยนข้อ ' + q.sort_order + ' เป็นฉบับใหม่แล้ว');
             Api.get('/exams/' + encodeURIComponent(examId)).then(function (r) {
                 if (r.ok) {
                     detail = r.data;

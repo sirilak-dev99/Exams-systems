@@ -10,7 +10,6 @@ $examId = (int)($_GET['proctor'] ?? 0);
 <div class="pc" id="examProctor" data-exam="<?= $examId ?>">
     <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams">← จัดการชุดสอบ</a> › <span id="pcCrumb">คุมสอบ</span></nav>
     <div class="alert alert--danger" id="pcError" role="alert" hidden><b></b></div>
-    <div class="alert alert--success" id="pcNotice" role="status" hidden><b></b></div>
 
     <div id="pcBody" hidden>
         <?php /* ---------- หัวคุมสอบ ---------- */ ?>
@@ -30,6 +29,7 @@ $examId = (int)($_GET['proctor'] ?? 0);
                     <button class="btn btn--secondary btn--sm" type="button" id="pcNewCode">สร้างรหัสใหม่</button>
                 </div>
                 <div class="pc-actions">
+                    <button class="btn btn--ghost-light" type="button" id="pcLink">คัดลอกลิงก์เข้าสอบ</button>
                     <button class="btn btn--ghost-light" type="button" id="pcFixOpen">แก้ข้อสอบระหว่างสอบ</button>
                     <a class="btn btn--ghost-light" id="pcDetail" href="#">รายละเอียดชุดสอบ</a>
                     <button class="btn btn--danger" type="button" id="pcClose">ปิดการสอบ</button>
@@ -92,7 +92,8 @@ $examId = (int)($_GET['proctor'] ?? 0);
             <label class="field__label" for="pcFixVer">ใช้ฉบับ<span class="req">*</span></label>
             <select class="select" id="pcFixVer" aria-describedby="pcFixVerHint"></select>
             <small class="qf-hint" id="pcFixVerHint"></small>
-            <a class="er-link" id="pcFixEdit" href="#" target="_blank" rel="noopener">แก้ไขข้อสอบเพื่อสร้างฉบับใหม่ ↗</a>
+            <a class="er-link" id="pcFixEdit" href="#" aria-describedby="pcFixEditHint">แก้ไขข้อสอบเพื่อสร้างฉบับใหม่ →</a>
+            <small class="qf-hint" id="pcFixEditHint">บันทึกแล้วระบบพากลับมาที่หน้านี้ให้เลือกฉบับใหม่ต่อได้เลย</small>
         </div>
         <div class="field">
             <label class="field__label" for="pcFixReason">เหตุผล<span class="req">*</span></label>

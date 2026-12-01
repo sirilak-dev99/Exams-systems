@@ -12,7 +12,6 @@ $tabs = ['overview' => 'ภาพรวม', 'students' => 'ผลรายค�
 <div class="cv er" id="examReport" data-exam="<?= $examId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-bloom='<?= Security::escape(json_encode($bloomLevels, JSON_UNESCAPED_UNICODE)) ?>'>
     <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams?view=results">← ผลสอบและรายงาน</a> › <span id="erCrumb">รายงานผลสอบ</span></nav>
     <div class="alert alert--danger" id="erError" role="alert" hidden><b></b></div>
-    <div class="alert alert--success" id="erNotice" role="status" hidden><b></b></div>
 
     <div id="erBody" hidden>
         <?php /* ---------- หัวรายงาน ---------- */ ?>
@@ -150,7 +149,6 @@ $tabs = ['overview' => 'ภาพรวม', 'students' => 'ผลรายค�
                 </aside>
                 <div class="gr-main">
                     <div class="alert alert--danger" id="grError" role="alert" hidden><b></b></div>
-                    <div class="alert alert--success" id="grNotice" role="status" hidden><b></b></div>
                     <div id="grEmpty"></div>
                     <div id="grWork" hidden>
                         <section class="ed-panel" aria-labelledby="grQHead">

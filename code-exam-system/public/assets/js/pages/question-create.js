@@ -97,6 +97,17 @@
     var scenarios  = {};
     var scenarioCount = {};
     var editId     = new URLSearchParams(window.location.search).get('edit');
+    var returnTo   = new URLSearchParams(window.location.search).get('return') || '';
+    if (!/^\/exams\?[\w=&%.-]*$/.test(returnTo)) {
+        returnTo = '';
+    }
+    if (returnTo) {
+        var trailLink = document.querySelector('.qf-trail a');
+        if (trailLink) {
+            trailLink.href = Api.url(returnTo);
+            trailLink.textContent = '← กลับไปหน้าคุมสอบ';
+        }
+    }
     var editScenario = null;
     editId = editId && /^\d+$/.test(editId) ? editId : null;
 
@@ -737,7 +748,9 @@
             dirty = false;
             savedCount++;
             if (after === 'list') {
-                window.location.href = Api.url('/questions?' + (editId ? 'updated=' : 'new=') + encodeURIComponent(created.question.id_questions));
+                window.location.href = returnTo
+                    ? Api.url(returnTo)
+                    : Api.url('/questions?' + (editId ? 'updated=' : 'new=') + encodeURIComponent(created.question.id_questions));
                 return;
             }
             buttons.forEach(function (b) { setBusy(b, false); });
