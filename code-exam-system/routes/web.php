@@ -274,3 +274,7 @@ $router->post('/learning-outcomes/{id}/delete', [LearningOutcomeController::clas
 
 $router->get('/questions/{id}/versions/{versionId}/learning-outcomes', [LearningOutcomeController::class, 'getVersionOutcomes']);
 $router->post('/questions/{id}/versions/{versionId}/learning-outcomes', [LearningOutcomeController::class, 'syncVersionOutcomes']);
+
+// กลุ่ม API รีเซ็ตรหัสผ่าน (Password Reset API)
+$router->post('/forgot-password', [PasswordResetController::class, 'forgotPassword']);
+$router->post('/reset-password', [PasswordResetController::class, 'resetPassword']);
