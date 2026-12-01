@@ -265,3 +265,12 @@ $router->post('/make-up-requests/{id}/review', [MakeUpRequestController::class, 
 // กลุ่ม API ควบคุมห้องสอบระหว่างดำเนินการ (Exam Control Events API - FR-14)
 $router->get('/exams/{id}/control-events', [ExamControlEventController::class, 'index']);
 $router->post('/exams/{id}/control-events', [ExamControlEventController::class, 'store']);
+
+// กลุ่ม API ผลการเรียนรู้ (Learning Outcomes API)
+$router->get('/courses/{id}/learning-outcomes', [LearningOutcomeController::class, 'index']);
+$router->post('/courses/{id}/learning-outcomes', [LearningOutcomeController::class, 'store']);
+$router->post('/learning-outcomes/{id}', [LearningOutcomeController::class, 'update']);
+$router->post('/learning-outcomes/{id}/delete', [LearningOutcomeController::class, 'destroy']);
+
+$router->get('/questions/{id}/versions/{versionId}/learning-outcomes', [LearningOutcomeController::class, 'getVersionOutcomes']);
+$router->post('/questions/{id}/versions/{versionId}/learning-outcomes', [LearningOutcomeController::class, 'syncVersionOutcomes']);
