@@ -253,3 +253,11 @@ $router->get('/api/import/courses/template', [ImportController::class, 'coursesT
 $router->post('/api/import/courses', [ImportController::class, 'importCourses']);
 $router->get('/api/import/students/template', [ImportController::class, 'studentsTemplate']);
 $router->post('/api/import/students', [ImportController::class, 'importStudents']);
+
+// กลุ่ม API คำร้องขอสอบซ่อม (Exam Make-Up Requests API)
+$router->get('/me/make-up-requests', [MakeUpRequestController::class, 'myIndex']);
+$router->post('/me/make-up-requests', [MakeUpRequestController::class, 'myStore']);
+$router->post('/me/make-up-requests/{id}/cancel', [MakeUpRequestController::class, 'myCancel']);
+
+$router->get('/exams/{id}/make-up-requests', [MakeUpRequestController::class, 'examIndex']);
+$router->post('/make-up-requests/{id}/review', [MakeUpRequestController::class, 'review']);
