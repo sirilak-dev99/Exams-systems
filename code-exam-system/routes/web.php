@@ -261,3 +261,7 @@ $router->post('/me/make-up-requests/{id}/cancel', [MakeUpRequestController::clas
 
 $router->get('/exams/{id}/make-up-requests', [MakeUpRequestController::class, 'examIndex']);
 $router->post('/make-up-requests/{id}/review', [MakeUpRequestController::class, 'review']);
+
+// กลุ่ม API ควบคุมห้องสอบระหว่างดำเนินการ (Exam Control Events API - FR-14)
+$router->get('/exams/{id}/control-events', [ExamControlEventController::class, 'index']);
+$router->post('/exams/{id}/control-events', [ExamControlEventController::class, 'store']);
