@@ -10,6 +10,8 @@
     var examId = root.dataset.exam;
     var stLabels = { in_progress: 'กำลังทำ', submitted: 'ส่งแล้ว', not_taken: 'ยังไม่เข้าสอบ' };
     var stClass = { in_progress: 'live', submitted: 'published', not_taken: 'archived' };
+    var examLabels = { live: 'กำลังสอบ', before: 'รอเริ่มสอบ', ended: 'หมดเวลาสอบ', closed: 'ปิดการสอบแล้ว', archived: 'เก็บถาวร', draft: 'ฉบับร่าง' };
+    var examClass = { live: 'live', before: 'draft', ended: 'archived', closed: 'closed', archived: 'archived', draft: 'draft' };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     var REFRESH_MS = 10000;
 
@@ -62,6 +64,10 @@
         return (h ? h + ':' + pad(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + pad(s % 60);
     }
 
+    function num(v) {
+        return String(Math.round(Number(v) * 100) / 100);
+    }
+
     // ---------- สถานะ ----------
     var detail = null;
     var offering = null;
@@ -69,6 +75,8 @@
     var codes = [];
     var filter = '';
     var lastLoad = null;
+    var needCode = false;
+    var codesLoaded = false;
 
     // ---------- โหลดข้อมูล ----------
     function loadAll() {
@@ -96,8 +104,9 @@
             $('pcBody').hidden = false;
             $('pcDetail').href = Api.url('/exams?exam=' + encodeURIComponent(x.id_exams));
             $('pcCrumb').textContent = x.title;
+            $('pcTitle').textContent = x.title;
             document.title = 'คุมสอบ ' + x.title + ' · ' + document.title.split('·').slice(1).join('·').trim();
-            $('pcCodeBox').hidden = !Number(x.require_exam_code);
+            needCode = Number(x.require_exam_code) === 1;
             renderHead();
             refresh();
             loadCodes();
@@ -167,18 +176,27 @@
         var x = detail.exam;
         var close = parseSql(x.close_at);
         var open = parseSql(x.open_at);
-        $('pcSub').textContent = 'คุมสอบ · ' + x.title + (offering ? ' · ' + offering.course_code : '');
-        $('pcMeta').textContent = [
-            (detail.sections || []).length ? 'กลุ่ม ' + detail.sections.map(function (s) { return s.section_no; }).join(', ') : null,
-            detail.total_questions + ' ข้อ · ' + x.duration_min + ' นาทีต่อคน',
-            open && close ? 'เปิด ' + dayTime(x.open_at) + ' – ' + hm(close) : null
-        ].filter(Boolean).join(' · ');
+        var meta = $('pcMeta');
+        meta.textContent = '';
+        [
+            offering ? ['book', offering.course_code + ' ' + offering.course_name] : null,
+            (detail.sections || []).length ? ['users', 'กลุ่ม ' + detail.sections.map(function (s) { return s.section_no; }).join(', ')] : null,
+            ['list', detail.total_questions + ' ข้อ · ' + num(detail.total_score) + ' คะแนน'],
+            ['clock', x.duration_min + ' นาทีต่อคน']
+        ].filter(Boolean).forEach(function (m) {
+            meta.appendChild(el('li', 'pc-meta__' + m[0], m[1]));
+        });
+        $('pcWindow').textContent = open && close
+            ? 'ช่วงสอบ ' + dayTime(x.open_at) + ' – ' + (open.toDateString() === close.toDateString() ? hm(close) : dayTime(x.close_at)) + ' น.'
+            : '';
         var st = statusOf();
+        $('pcStatus').className = 'badge ex-status--' + (examClass[st] || 'archived');
+        $('pcStatus').textContent = examLabels[st] || st;
         $('pcClose').hidden = x.status !== 'published';
         $('pcFixOpen').hidden = x.status !== 'published';
-        $('pcNewCode').hidden = x.status !== 'published' && x.status !== 'draft';
-        root.classList.toggle('is-ended', st !== 'live' && st !== 'before');
+        $('pcNewCode').hidden = !needCode || (x.status !== 'published' && x.status !== 'draft');
         tick();
+        renderCodes();
     }
 
     function tick() {
@@ -187,31 +205,32 @@
         }
         var x = detail.exam;
         var st = statusOf();
-        var clock = $('pcClock');
-        clock.textContent = '';
-        if (st === 'live') {
-            clock.appendChild(document.createTextNode('ปิดรับคำตอบในอีก '));
-            clock.appendChild(el('span', 'pc-time', span(parseSql(x.close_at) - new Date())));
-        } else if (st === 'before') {
-            clock.appendChild(document.createTextNode('เริ่มสอบในอีก '));
-            clock.appendChild(el('span', 'pc-time', span(parseSql(x.open_at) - new Date())));
-        } else if (st === 'ended') {
-            clock.textContent = 'หมดเวลาสอบแล้ว · ยังไม่ได้กดปิดการสอบ';
-        } else if (st === 'closed' || st === 'archived') {
-            clock.textContent = 'ปิดการสอบแล้ว';
-        } else {
-            clock.textContent = 'ชุดสอบยังเป็นฉบับร่าง';
-        }
-        var left = $('pcCodeLeft');
-        if (left.dataset.until) {
-            var ms = parseSql(left.dataset.until) - new Date();
+        var labels = { live: 'ปิดรับคำตอบในอีก', before: 'เริ่มสอบในอีก', ended: 'หมดเวลาสอบแล้ว' };
+        var value = st === 'live' ? span(parseSql(x.close_at) - new Date())
+            : st === 'before' ? span(parseSql(x.open_at) - new Date())
+            : st === 'ended' ? 'ยังไม่ได้กดปิดการสอบ'
+            : st === 'draft' ? 'ยังเป็นฉบับร่าง' : 'ปิดการสอบแล้ว';
+        $('pcClockBox').className = 'pc-clock pc-clock--' + st;
+        $('pcClockLabel').textContent = labels[st] || 'สถานะการสอบ';
+        $('pcClock').textContent = value;
+        var expired = false;
+        Array.prototype.forEach.call($('pcCodes').querySelectorAll('[data-until]'), function (n) {
+            var ms = parseSql(n.dataset.until) - new Date();
             if (ms <= 0) {
-                left.dataset.until = '';
-                loadCodes();
-            } else {
-                left.textContent = 'หมดอายุใน ' + span(ms);
-                left.classList.toggle('is-low', ms < 60000);
+                expired = true;
+                return;
             }
+            n.textContent = 'ใช้ได้อีก ' + span(ms);
+            var row = n.closest('.pc-code__row');
+            row.classList.toggle('is-low', ms < 60000);
+            var bar = row.querySelector('.pc-code__bar span');
+            var total = parseSql(n.dataset.until) - parseSql(n.dataset.from);
+            if (bar && total > 0) {
+                bar.style.width = Math.max(0, Math.min(100, ms / total * 100)) + '%';
+            }
+        });
+        if (expired) {
+            loadCodes();
         }
         if (lastLoad) {
             $('pcUpdated').textContent = 'อัปเดตเมื่อ ' + Math.round((new Date() - lastLoad) / 1000) + ' วินาทีที่แล้ว';
@@ -219,43 +238,155 @@
     }
 
     // ---------- รหัสเข้าสอบ ----------
+    function activeCodes() {
+        var now = new Date();
+        return codes.filter(function (c) { return c.status === 'active' && parseSql(c.valid_until) > now; });
+    }
+
+    function sectionName(id) {
+        var sec = (detail.sections || []).filter(function (s) { return String(s.sections_id) === String(id); })[0];
+        return sec ? 'กลุ่ม ' + sec.section_no : 'ทุกกลุ่มเรียน';
+    }
+
     function loadCodes() {
-        if ($('pcCodeBox').hidden) {
+        if (!needCode) {
+            renderCodes();
             return;
         }
         Api.get('/exams/' + encodeURIComponent(examId) + '/access-codes').then(function (res) {
             codes = res.ok ? res.data.access_codes || [] : [];
-            var now = new Date();
-            var active = codes.filter(function (c) { return c.status === 'active' && parseSql(c.valid_until) > now; });
-            var c = active.filter(function (z) { return !z.sections_id; })[0] || active[0];
-            var left = $('pcCodeLeft');
-            if (c) {
-                var sec = (detail.sections || []).filter(function (s) { return String(s.sections_id) === String(c.sections_id); })[0];
-                $('pcCodeScope').textContent = 'รหัสเข้าสอบ · ' + (sec ? 'กลุ่ม ' + sec.section_no : 'ทุกกลุ่ม') + (active.length > 1 ? ' (+' + (active.length - 1) + ' รหัส)' : '');
-                $('pcCode').textContent = c.access_code;
-                left.dataset.until = c.valid_until;
-            } else {
-                $('pcCodeScope').textContent = 'รหัสเข้าสอบ';
-                $('pcCode').textContent = '—';
-                left.dataset.until = '';
-                left.textContent = 'ยังไม่มีรหัสที่ใช้ได้';
-                left.classList.remove('is-low');
-            }
-            tick();
+            codesLoaded = true;
+            renderCodes();
         });
+    }
+
+    function renderCodes() {
+        var box = $('pcCodes');
+        box.textContent = '';
+        if (!needCode) {
+            var off = el('div', 'pc-code__empty');
+            off.appendChild(el('b', '', 'ชุดสอบนี้ไม่ใช้รหัสเข้าสอบ'));
+            off.appendChild(el('span', '', 'นิสิตที่มีสิทธิ์เข้าสอบผ่านลิงก์ได้เลย'));
+            box.appendChild(off);
+            return;
+        }
+        if (!codesLoaded) {
+            box.appendChild(el('p', 'muted', 'กำลังโหลดรหัสเข้าสอบ…'));
+            return;
+        }
+        var list = activeCodes();
+        var canEdit = !$('pcNewCode').hidden;
+        if (!list.length) {
+            var empty = el('div', 'pc-code__empty');
+            empty.appendChild(el('b', '', 'ยังไม่มีรหัสที่ใช้ได้'));
+            empty.appendChild(el('span', '', canEdit
+                ? 'นิสิตเริ่มสอบหรือกลับเข้าสอบไม่ได้จนกว่าจะกด "สร้างรหัสใหม่"'
+                : 'การสอบนี้ไม่ได้เปิดอยู่'));
+            box.appendChild(empty);
+            renderPastCodes(box);
+            return;
+        }
+        list.forEach(function (c) {
+            var row = el('div', 'pc-code__row');
+            var top = el('div', 'pc-code__top');
+            top.appendChild(el('span', 'pc-code__scope', 'ใช้กับ' + sectionName(c.sections_id)));
+            var left = el('span', 'pc-code__left');
+            left.dataset.until = c.valid_until;
+            left.dataset.from = c.valid_from;
+            top.appendChild(left);
+            row.appendChild(top);
+            var main = el('div', 'pc-code__main');
+            var tiles = el('div', 'pc-code__tiles');
+            tiles.setAttribute('role', 'text');
+            tiles.setAttribute('aria-label', 'รหัส ' + c.access_code.split('').join(' '));
+            c.access_code.split('').forEach(function (ch) {
+                var t = el('span', 'pc-code__tile', ch);
+                t.setAttribute('aria-hidden', 'true');
+                tiles.appendChild(t);
+            });
+            main.appendChild(tiles);
+            if (canEdit) {
+                var btn = el('button', 'btn btn--danger-outline', 'ปิดรหัส');
+                btn.type = 'button';
+                btn.dataset.revoke = c.id_exam_access_codes;
+                btn.dataset.code = c.access_code;
+                btn.setAttribute('aria-label', 'ปิดรหัส ' + c.access_code + ' ก่อนหมดเวลา');
+                main.appendChild(btn);
+            }
+            row.appendChild(main);
+            var bar = el('div', 'pc-code__bar');
+            bar.setAttribute('aria-hidden', 'true');
+            bar.appendChild(el('span'));
+            row.appendChild(bar);
+            box.appendChild(row);
+        });
+        renderPastCodes(box);
+        tick();
+    }
+
+    function renderPastCodes(box) {
+        var live = activeCodes();
+        var past = codes.filter(function (c) { return live.indexOf(c) === -1; }).slice(0, 3);
+        if (!past.length) {
+            return;
+        }
+        var wrap = el('div', 'pc-past');
+        wrap.appendChild(el('span', 'pc-past__title', 'รหัสก่อนหน้า'));
+        var ul = el('ul');
+        past.forEach(function (c) {
+            var li = el('li');
+            li.appendChild(el('b', 'pc-past__code', c.access_code));
+            li.appendChild(el('span', '', sectionName(c.sections_id)));
+            var closed = c.status === 'revoked';
+            li.appendChild(el('span', 'pc-past__st' + (closed ? ' is-closed' : ''), closed
+                ? 'ปิดแล้ว ' + (c.revoked_at ? hm(parseSql(c.revoked_at)) + ' น.' : '')
+                : 'หมดอายุ ' + hm(parseSql(c.valid_until)) + ' น.'));
+            ul.appendChild(li);
+        });
+        wrap.appendChild(ul);
+        box.appendChild(wrap);
     }
 
     $('pcNewCode').addEventListener('click', function () {
         var b = this;
+        var current = activeCodes();
+        if (current.length && !window.confirm('สร้างรหัสใหม่?\nรหัส ' + current.map(function (c) { return c.access_code; }).join(', ') + ' จะใช้ไม่ได้ทันที')) {
+            return;
+        }
         b.disabled = true;
+        b.setAttribute('aria-busy', 'true');
         Api.post('/exams/' + encodeURIComponent(examId) + '/access-codes', {}).then(function (res) {
             b.disabled = false;
+            b.removeAttribute('aria-busy');
             if (!res.ok) {
                 setAlert('pcError', res.error.message);
                 return;
             }
-            UI.toast('สร้างรหัสใหม่แล้ว · รหัสเดิมใช้ไม่ได้ทันที');
+            setAlert('pcError', '');
+            UI.toast(current.length ? 'สร้างรหัสใหม่แล้ว · รหัสเดิมใช้ไม่ได้แล้ว' : 'สร้างรหัสเข้าสอบแล้ว');
             loadCodes();
+        });
+    });
+
+    $('pcCodes').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-revoke]');
+        if (!b) {
+            return;
+        }
+        if (!window.confirm('ปิดรหัส ' + b.dataset.code + ' ตอนนี้เลย?\nนิสิตจะใช้รหัสนี้เริ่มสอบหรือกลับเข้าสอบไม่ได้ทันที\nนิสิตที่กำลังทำข้อสอบอยู่ทำต่อได้ตามปกติ')) {
+            return;
+        }
+        b.disabled = true;
+        Api.post('/access-codes/' + encodeURIComponent(b.dataset.revoke) + '/revoke', {}).then(function (res) {
+            if (!res.ok) {
+                b.disabled = false;
+                setAlert('pcError', res.error.message);
+                return;
+            }
+            setAlert('pcError', '');
+            UI.toast('ปิดรหัส ' + b.dataset.code + ' แล้ว');
+            loadCodes();
+            $('pcNewCode').focus();
         });
     });
 
@@ -267,6 +398,12 @@
         $('pcDone').textContent = count.submitted;
         $('pcWait').textContent = count.not_taken;
         $('pcAll').textContent = students.length;
+        var all = students.length || 1;
+        $('pcBarDone').style.width = (count.submitted / all * 100) + '%';
+        $('pcBarLive').style.width = (count.in_progress / all * 100) + '%';
+        $('pcProgressText').textContent = 'ส่งแล้ว ' + count.submitted + ' จาก ' + students.length + ' คน'
+            + (students.length ? ' (' + Math.round(count.submitted / students.length * 100) + '%)' : '')
+            + (count.in_progress ? ' · กำลังทำอยู่ ' + count.in_progress + ' คน' : '');
 
         var chips = $('pcChips');
         chips.textContent = '';

@@ -9,7 +9,7 @@ require dirname(__DIR__) . '/includes/header.php';
 ?>
 <?php if ($examId > 0): ?>
 <?php /* ---------- หน้าทำข้อสอบ ---------- */ ?>
-<div class="xp" id="examPlayer" data-exam="<?= $examId ?>">
+<div class="xp" id="examPlayer" data-exam="<?= $examId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
     <nav class="qf-trail" aria-label="ตำแหน่ง" id="xpTrail"><a href="<?= Security::escape($appUrl) ?>/student/exams">← การสอบของฉัน</a> › <span>ชุดสอบหมายเลข <?= $examId ?></span></nav>
     <div class="alert alert--danger" id="xpError" role="alert" hidden><b></b></div>
 
@@ -141,6 +141,25 @@ require dirname(__DIR__) . '/includes/header.php';
             <button class="btn btn--primary" type="button" id="xpConsentOk">ยินยอมและเริ่มสอบ</button>
         </div>
     </div>
+</div>
+<?php /* ---------- เข้าสู่ระบบอีกครั้ง ---------- */ ?>
+<div class="modal" id="xpLoginModal" role="dialog" aria-modal="true" aria-labelledby="xpLoginTitle" aria-describedby="xpLoginText" data-locked>
+    <form class="modal__box modal__box--sm xp-relogin" id="xpLoginForm" novalidate>
+        <span class="xp-relogin__icon" aria-hidden="true"><?= ui_icon('lock', 28) ?></span>
+        <h2 id="xpLoginTitle">หมดเวลาเข้าสู่ระบบ</h2>
+        <p id="xpLoginText">ไม่มีการใช้งานนานเกินไป ระบบจึงออกจากระบบให้เพื่อความปลอดภัย <b>คำตอบที่ทำไว้ยังอยู่ครบ</b> ใส่รหัสผ่านเพื่อทำข้อสอบต่อจากเดิม</p>
+        <div class="alert alert--danger" id="xpLoginError" role="alert" hidden><b></b></div>
+        <div class="field">
+            <label class="field__label" for="xpLoginId">อีเมลหรือรหัสนิสิต</label>
+            <input class="input" id="xpLoginId" type="text" autocomplete="username" value="<?= Security::escape((string)($authUser['student_code'] ?? $authUser['email'] ?? '')) ?>" readonly>
+        </div>
+        <div class="field">
+            <label class="field__label" for="xpLoginPw">รหัสผ่าน</label>
+            <input class="input" id="xpLoginPw" type="password" autocomplete="current-password" required aria-describedby="xpLoginError">
+        </div>
+        <button class="btn btn--primary btn--block btn--lg" type="submit" id="xpLoginGo">เข้าสู่ระบบและทำข้อสอบต่อ</button>
+        <p class="xp-relogin__alt">ไม่ใช่บัญชีนี้? <a href="<?= Security::escape($appUrl) ?>/login">ไปหน้าเข้าสู่ระบบ</a></p>
+    </form>
 </div>
 <?php else: ?>
 <?php /* ---------- หัวข้อ ---------- */ ?>

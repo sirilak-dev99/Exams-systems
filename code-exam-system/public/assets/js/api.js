@@ -28,6 +28,8 @@
         };
     }
 
+    var unauthorized = null;
+
     // ---------- ส่งคำขอ ----------
     function request(method, path, body) {
         var headers = {
@@ -51,8 +53,12 @@
                     var json = null;
                     try { json = text ? JSON.parse(text) : null; } catch (e) { json = null; }
 
-                    if (res.status === 401) {
-                        window.location.href = baseUrl + '/login';
+                    if (res.status === 401 && path !== '/login') {
+                        if (unauthorized) {
+                            unauthorized();
+                        } else {
+                            window.location.href = baseUrl + '/login';
+                        }
                     }
 
                     if (json && typeof json === 'object' && 'data' in json) {
@@ -82,7 +88,8 @@
         get: function (path) { return request('GET', path); },
         post: function (path, body) { return request('POST', path, body || {}); },
         upload: function (path, formData) { return request('POST', path, formData); },
-        remove: function (path) { return request('POST', path + '/delete', {}); }
+        remove: function (path) { return request('POST', path + '/delete', {}); },
+        onUnauthorized: function (fn) { unauthorized = fn; }
     };
 
     // ---------- แจ้งเตือนชั่วคราว ----------
@@ -105,35 +112,43 @@
         document.addEventListener('DOMContentLoaded', zone);
     }
 
+    var toastIcons = {
+        success: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+        danger: '<path d="M12 7v6"/><path d="M12 17h.01"/>',
+        info: '<path d="M12 11v6"/><path d="M12 7h.01"/>'
+    };
+
     window.UI = {
         toast: function (text, kind) {
             var box = zone();
+            var type = toastIcons[kind] ? kind : 'success';
+            var ms = Math.min(9000, 4000 + String(text).length * 45);
             var item = document.createElement('div');
-            var timer = null;
-            var ms = Math.min(9000, 3500 + String(text).length * 45);
-            item.className = 'toast' + (kind ? ' toast--' + kind : '');
-            item.textContent = text;
+            item.className = 'toast toast--' + type;
+            item.innerHTML = '<span class="toast__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">' + toastIcons[type] + '</svg></span>'
+                + '<p class="toast__text"></p>'
+                + '<button class="toast__close" type="button" aria-label="ปิดการแจ้งเตือน">✕</button>'
+                + '<span class="toast__timer" aria-hidden="true"></span>';
+            item.querySelector('.toast__text').textContent = text;
+            item.querySelector('.toast__timer').style.animationDuration = ms + 'ms';
             var hide = function () {
+                if (item.classList.contains('is-leaving')) {
+                    return;
+                }
                 item.classList.add('is-leaving');
-                setTimeout(function () { item.remove(); }, 200);
+                setTimeout(function () { item.remove(); }, 220);
             };
-            var arm = function () {
-                clearTimeout(timer);
-                timer = setTimeout(hide, ms);
-            };
-            item.addEventListener('mouseenter', function () { clearTimeout(timer); });
-            item.addEventListener('mouseleave', arm);
-            item.addEventListener('click', hide);
-            Array.prototype.forEach.call(box.children, function (old) {
-                if (old.textContent === item.textContent) {
-                    old.remove();
+            item.querySelector('.toast__timer').addEventListener('animationend', hide);
+            item.querySelector('.toast__close').addEventListener('click', hide);
+            Array.prototype.forEach.call(box.querySelectorAll('.toast__text'), function (old) {
+                if (old.textContent === String(text)) {
+                    old.parentNode.remove();
                 }
             });
             while (box.children.length >= 3) {
                 box.firstChild.remove();
             }
             box.appendChild(item);
-            arm();
         }
     };
 

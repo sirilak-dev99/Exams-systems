@@ -381,6 +381,7 @@
         buildMap();
         go(Number(store(key('at'))) || 0);
         startClock();
+        keepAwake();
         window.addEventListener('beforeunload', guard);
         window.addEventListener('online', flushAll);
         if (waiting().length) {
@@ -427,9 +428,86 @@
     }
 
     document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible' && Date.now() - lastBeat > HEARTBEAT_MS) {
+        if (document.visibilityState !== 'visible') {
+            return;
+        }
+        keepAwake();
+        if (Date.now() - lastBeat > HEARTBEAT_MS) {
             heartbeat();
         }
+    });
+
+    // ---------- กันจอดับ ----------
+    var wakeLock = null;
+
+    function keepAwake() {
+        if (wakeLock || finished || !navigator.wakeLock || $('xpExam').hidden || document.visibilityState !== 'visible') {
+            return;
+        }
+        navigator.wakeLock.request('screen').then(function (lock) {
+            wakeLock = lock;
+            lock.addEventListener('release', function () { wakeLock = null; });
+        }).catch(function () { /* เบราว์เซอร์ไม่อนุญาต */ });
+    }
+
+    function releaseAwake() {
+        if (wakeLock) {
+            wakeLock.release().catch(function () { /* ปล่อยแล้ว */ });
+            wakeLock = null;
+        }
+    }
+
+    // ---------- หมดเวลาเข้าสู่ระบบ ----------
+    var sessionLost = false;
+
+    Api.onUnauthorized(function () {
+        if (sessionLost || finished) {
+            return;
+        }
+        sessionLost = true;
+        closeModal();
+        $('xpLoginError').hidden = true;
+        $('xpLoginPw').value = '';
+        openModal('xpLoginModal');
+        $('xpLoginPw').focus();
+    });
+
+    $('xpLoginForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var pw = $('xpLoginPw').value;
+        var err = $('xpLoginError');
+        if (!pw) {
+            err.querySelector('b').textContent = 'กรุณากรอกรหัสผ่าน';
+            err.hidden = false;
+            $('xpLoginPw').focus();
+            return;
+        }
+        var btn = $('xpLoginGo');
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        Api.post('/login', { identifier: $('xpLoginId').value, password: pw }).then(function (res) {
+            btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+            if (!res.ok) {
+                err.querySelector('b').textContent = res.error.code === 'INVALID_CREDENTIALS' ? 'รหัสผ่านไม่ถูกต้อง ลองอีกครั้ง' : res.error.message;
+                err.hidden = false;
+                $('xpLoginPw').select();
+                return;
+            }
+            if (String(res.data.user.id_users) !== String(root.dataset.user)) {
+                window.location.href = Api.url('/student/exams');
+                return;
+            }
+            sessionLost = false;
+            $('xpLoginPw').value = '';
+            closeModal();
+            UI.toast('เข้าสู่ระบบแล้ว ทำข้อสอบต่อได้เลย');
+            offline(false);
+            heartbeat();
+            if (attempt && !finished) {
+                flushAll();
+            }
+        });
     });
 
     function guard(e) {
@@ -889,6 +967,7 @@
         clearInterval(locationTimer);
         clearInterval(beatTimer);
         clearTimeout(retryTimer);
+        releaseAwake();
         window.removeEventListener('beforeunload', guard);
         closeModal();
         ['pending', 'flags', 'at', 'consent'].forEach(function (k) { store(key(k), null); });
@@ -940,7 +1019,7 @@
     }
 
     document.addEventListener('click', function (e) {
-        if (openModalEl && (e.target === openModalEl || e.target.closest('[data-close]'))) {
+        if (openModalEl && !openModalEl.hasAttribute('data-locked') && (e.target === openModalEl || e.target.closest('[data-close]'))) {
             closeModal();
         }
     });
@@ -950,7 +1029,9 @@
             return;
         }
         if (e.key === 'Escape') {
-            closeModal();
+            if (!openModalEl.hasAttribute('data-locked')) {
+                closeModal();
+            }
             return;
         }
         if (e.key === 'Tab') {
