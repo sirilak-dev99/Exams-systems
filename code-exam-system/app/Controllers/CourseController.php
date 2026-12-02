@@ -278,10 +278,6 @@ final class CourseController extends Controller
             return $this->parsePositiveId($sessionUserId);
         }
 
-        if (isset($input['created_by'])) {
-            return $this->parsePositiveId($input['created_by']);
-        }
-
         return null;
     }
 

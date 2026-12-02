@@ -111,13 +111,16 @@ final class ExamVersionReleaseController extends Controller
         $this->json(201, $result, null);
     }
 
-    private function currentUserId(): int
+    private function currentUserId(): ?int
     {
         if (session_status() !== PHP_SESSION_ACTIVE) {
             @session_start();
         }
-        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? $_SESSION['user']['id_users'] ?? 2;
-        return max(1, (int)$uid);
+        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? $_SESSION['user']['id_users'] ?? null;
+        if ($uid === null || !is_numeric((string)$uid) || (int)$uid <= 0) {
+            return null;
+        }
+        return (int)$uid;
     }
 
     private function parsePositiveId(mixed $raw): ?int
