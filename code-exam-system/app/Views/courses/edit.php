@@ -44,6 +44,10 @@ $canEdit    = Security::hasPermission('course.manage');
         <?php /* ---------- 2. แนวคิด ---------- */ ?>
         <section class="ed-panel" aria-labelledby="ceCoTitle">
             <div class="ce-sec-head"><span class="form-section__num" aria-hidden="true">2</span><div><h2 id="ceCoTitle">แนวคิดหลัก และแนวคิดย่อย</h2><p class="qf-hint">ใช้ติดป้ายข้อสอบและเนื้อหา และใช้รายงานผ่าน/ไม่ผ่านตามแนวคิด · แนวคิดที่ผูกกับข้อสอบแล้วลบไม่ได้</p></div></div>
+            <div class="tree-tools ce-concepts-tools">
+                <button type="button" id="ceConceptsOpen" disabled>ขยายทั้งหมด</button>
+                <button type="button" id="ceConceptsClose" disabled>ยุบทั้งหมด</button>
+            </div>
             <div class="ce-concepts" id="ceConcepts"></div>
             <button class="qf-add ce-add" type="button" id="ceAddMain">+ เพิ่มแนวคิดหลัก</button>
         </section>

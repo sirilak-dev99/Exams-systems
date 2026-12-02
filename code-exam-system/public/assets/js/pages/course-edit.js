@@ -329,8 +329,10 @@
             box.appendChild(el('p', 'qf-hint', 'ยังไม่มีแนวคิด · กด "+ เพิ่มแนวคิดหลัก"'));
         }
         data.concepts.forEach(function (m) {
+            var key = String(m.id_main_concepts);
+            var open = !collapsedConcepts[key];
             var card = el('div', 'ce-main');
-            card.appendChild(conceptRow(m, 'main', function (v) {
+            var mainRow = conceptRow(m, 'main', function (v) {
                 return save('/main-concepts/' + encodeURIComponent(m.id_main_concepts), v);
             }, function () {
                 UI.confirm({ title: 'ลบแนวคิดหลัก ' + m.code + '?', text: m.name, ok: 'ลบ', danger: true }).then(function (yes) {
@@ -342,7 +344,24 @@
                         renderConcepts();
                     });
                 });
-            }));
+            });
+            var tog = el('button', 'tree-toggle');
+            tog.type = 'button';
+            tog.setAttribute('aria-expanded', String(open));
+            tog.setAttribute('aria-controls', 'ceSubs-' + key);
+            tog.setAttribute('aria-label', 'แสดงหรือซ่อนแนวคิดย่อยของ ' + m.code);
+            tog.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+            tog.addEventListener('click', function () {
+                var next = tog.getAttribute('aria-expanded') !== 'true';
+                collapsedConcepts[key] = !next;
+                tog.setAttribute('aria-expanded', String(next));
+                fold.classList.toggle('is-collapsed', !next);
+                updateConceptTools();
+            });
+            mainRow.insertBefore(tog, mainRow.firstChild);
+            card.appendChild(mainRow);
+            var fold = el('div', 'tree-fold' + (open ? '' : ' is-collapsed'));
+            fold.id = 'ceSubs-' + key;
             var subs = el('div', 'ce-subs');
             m.subs.forEach(function (s) {
                 subs.appendChild(conceptRow(s, 'sub', function (v) {
@@ -371,15 +390,47 @@
                     save('/main-concepts/' + encodeURIComponent(m.id_main_concepts) + '/sub-concepts', { code: code, name: name }).then(function (res) {
                         UI.toast('เพิ่มแนวคิดย่อย ' + code + ' แล้ว');
                         m.subs.push(res.data.sub_concept || { id_sub_concepts: res.data.id_sub_concepts, code: code, name: name });
+                        collapsedConcepts[key] = false;
                         renderConcepts();
                     });
                 });
             });
             subs.appendChild(add);
-            card.appendChild(subs);
+            fold.appendChild(subs);
+            card.appendChild(fold);
             box.appendChild(card);
         });
+        updateConceptTools();
     }
+
+    // ---------- ยุบ/ขยายแนวคิด ----------
+    var collapsedConcepts = {};
+
+    function updateConceptTools() {
+        var anyOpen = data.concepts.some(function (m) { return !collapsedConcepts[String(m.id_main_concepts)]; });
+        var anyClosed = data.concepts.some(function (m) { return collapsedConcepts[String(m.id_main_concepts)]; });
+        $('ceConceptsOpen').disabled = !anyClosed;
+        $('ceConceptsClose').disabled = !anyOpen;
+    }
+
+    ['ceConceptsOpen', 'ceConceptsClose'].forEach(function (id) {
+        $(id).addEventListener('click', function () {
+            var open = id === 'ceConceptsOpen';
+            data.concepts.forEach(function (m) {
+                var key = String(m.id_main_concepts);
+                collapsedConcepts[key] = !open;
+                var fold = $('ceSubs-' + key);
+                var tog = document.querySelector('[aria-controls="ceSubs-' + key + '"]');
+                if (fold) {
+                    fold.classList.toggle('is-collapsed', !open);
+                }
+                if (tog) {
+                    tog.setAttribute('aria-expanded', String(open));
+                }
+            });
+            updateConceptTools();
+        });
+    });
 
     $('ceAddMain').addEventListener('click', function () {
         var code = nextCode('MC', data.concepts, 'code');

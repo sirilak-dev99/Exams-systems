@@ -399,15 +399,23 @@
             clearEmpty(homeContents);
             var ul = el('ul', 'content-cards');
             all.slice(0, 2).forEach(function (c) {
-                var li = el('li', 'content-card');
+                var isVideo = c.content_type === 'video';
+                var li = el('li', 'content-card' + (isVideo ? ' content-card--video' : ''));
                 var img = el('div', 'content-card__img');
-                img.innerHTML = c.content_type === 'video' ? playSvg() : fileSvg();
+                var icon = el('span', 'content-card__icon');
+                icon.setAttribute('aria-hidden', 'true');
+                icon.innerHTML = (isVideo ? playSvg() : fileSvg()).replace(/width="30" height="30"/, 'width="24" height="24"');
+                img.appendChild(icon);
                 li.appendChild(img);
                 var body = el('div', 'content-card__body');
                 body.appendChild(el('span', 'tag', types[c.content_type] || 'เนื้อหา'));
-                body.appendChild(el('b', '', c.title));
+                body.appendChild(el('b', 'content-card__title', c.title));
                 body.appendChild(el('span', 'muted', c.homeRow.o.course_code + ' ' + c.homeRow.o.course_name + (c.created_at ? ' · ' + timeLabel(c.created_at) : '')));
-                var a = el('a', 'home-more home-more--end', 'ดูเนื้อหา');
+                var a = el('a', 'content-card__link', 'ดูเนื้อหา');
+                var chev = el('span', 'chev');
+                chev.setAttribute('aria-hidden', 'true');
+                chev.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+                a.appendChild(chev);
                 a.href = Api.url('/courses?offering=' + encodeURIComponent(c.homeRow.o.id_course_offerings) + '#contents');
                 body.appendChild(a);
                 li.appendChild(body);

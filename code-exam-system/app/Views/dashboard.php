@@ -233,13 +233,14 @@ $tiles = array_values(array_filter([
     <?php if ($contents): ?>
         <ul class="content-cards">
             <?php foreach ($contents as $ct): ?>
-                <li class="content-card">
-                    <div class="content-card__img"><?= ui_icon(($ct['type'] ?? '') === 'video' ? 'play' : 'file', 30) ?></div>
+                <?php $isVideo = ($ct['type'] ?? '') === 'video'; ?>
+                <li class="content-card<?= $isVideo ? ' content-card--video' : '' ?>">
+                    <div class="content-card__img"><span class="content-card__icon" aria-hidden="true"><?= ui_icon($isVideo ? 'play' : 'file', 24) ?></span></div>
                     <div class="content-card__body">
                         <span class="tag"><?= Security::escape($contentTypes[$ct['type'] ?? ''] ?? 'เนื้อหา') ?></span>
-                        <b><?= Security::escape((string)($ct['title'] ?? '')) ?></b>
+                        <b class="content-card__title"><?= Security::escape((string)($ct['title'] ?? '')) ?></b>
                         <span class="muted"><?= Security::escape((string)($ct['course'] ?? '')) ?><?= !empty($ct['date']) ? ' · ' . Security::escape(thai_date((string)$ct['date'])) : '' ?></span>
-                        <?php if (!empty($ct['href'])): ?><a class="home-more home-more--end" href="<?= Security::escape($appUrl . $ct['href']) ?>">ดูเนื้อหา<?= ui_icon('arrow', 18) ?></a><?php endif; ?>
+                        <?php if (!empty($ct['href'])): ?><a class="content-card__link" href="<?= Security::escape($appUrl . $ct['href']) ?>">ดูเนื้อหา<span class="chev" aria-hidden="true"><?= ui_icon('arrow', 16) ?></span></a><?php endif; ?>
                     </div>
                 </li>
             <?php endforeach; ?>

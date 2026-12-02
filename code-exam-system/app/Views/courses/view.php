@@ -8,21 +8,21 @@ require dirname(__DIR__) . '/includes/header.php';
 // ---------- แท็บ ----------
 $offeringId = (int)($_GET['offering'] ?? 0);
 $tabs = [
-    'overview' => 'ภาพรวม',
-    'staff'    => 'ผู้สอน',
-    'sections' => 'กลุ่มเรียน',
-    'students' => 'นิสิต',
-    'topics'   => 'บทและแนวคิด',
-    'contents' => 'เนื้อหาการเรียน',
+    'overview' => ['ภาพรวม', 'home'],
+    'staff'    => ['ผู้สอน', 'user'],
+    'sections' => ['กลุ่มเรียน', 'layers'],
+    'students' => ['นิสิต', 'users'],
+    'topics'   => ['หัวข้อหลักและหัวข้อรอง', 'list'],
+    'contents' => ['เนื้อหาการเรียน', 'file'],
 ];
 if (Security::hasPermission('question.manage')) {
-    $tabs['bank'] = 'ข้อสอบ';
+    $tabs['bank'] = ['ข้อสอบ', 'bank'];
 }
 if (Security::hasPermission('exam.manage')) {
-    $tabs['exams'] = 'ชุดสอบ';
+    $tabs['exams'] = ['ชุดสอบ', 'clip'];
 }
 ?>
-<div class="cv" id="courseView" data-offering="<?= $offeringId ?>">
+<div class="cv" id="courseView" data-offering="<?= $offeringId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
     <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/courses">← จัดการรายวิชา</a> › <span id="cvCrumb">รายละเอียดรายวิชา</span></nav>
     <div class="alert alert--danger" id="cvError" role="alert" hidden><b></b></div>
 
@@ -41,20 +41,24 @@ if (Security::hasPermission('exam.manage')) {
             <div class="ed-stats">
                 <div><b id="cvStatStudents">—</b><span>นิสิต</span></div>
                 <div><b id="cvStatSections">—</b><span>กลุ่มเรียน</span></div>
-                <div><b id="cvStatTopics">—</b><span id="cvStatTopicsLabel">แนวคิดหลัก</span></div>
+                <div><b id="cvStatTopics">—</b><span id="cvStatTopicsLabel">หัวข้อหลัก</span></div>
                 <div><b id="cvStatBank">—</b><span>ข้อสอบในคลัง</span></div>
             </div>
-            <div class="cv-tabs" role="tablist" aria-label="ข้อมูลรายวิชา">
-                <?php foreach ($tabs as $key => $label): ?>
-                    <button type="button" role="tab" id="cvTab-<?= $key ?>" aria-controls="cvPanel-<?= $key ?>" aria-selected="false" tabindex="-1" data-tab="<?= $key ?>"><?= Security::escape($label) ?></button>
-                <?php endforeach; ?>
+            <div class="cv-tabbar" id="cvTabbar">
+                <button class="cv-tabbar__nav cv-tabbar__nav--prev" type="button" data-scroll="-1" aria-label="เลื่อนแท็บไปทางซ้าย" tabindex="-1" hidden><?= ui_icon('chev', 18) ?></button>
+                <div class="cv-tabs" role="tablist" aria-label="ข้อมูลรายวิชา" id="cvTabs">
+                    <?php foreach ($tabs as $key => [$label, $icon]): ?>
+                        <button type="button" role="tab" id="cvTab-<?= $key ?>" aria-controls="cvPanel-<?= $key ?>" aria-selected="false" tabindex="-1" data-tab="<?= $key ?>"><?= ui_icon($icon, 18) ?><span><?= Security::escape($label) ?></span></button>
+                    <?php endforeach; ?>
+                </div>
+                <button class="cv-tabbar__nav cv-tabbar__nav--next" type="button" data-scroll="1" aria-label="เลื่อนแท็บไปทางขวา" tabindex="-1" hidden><?= ui_icon('chev', 18) ?></button>
             </div>
         </section>
 
         <?php /* ---------- ภาพรวม ---------- */ ?>
         <section class="ed-panel" role="tabpanel" id="cvPanel-overview" aria-labelledby="cvTab-overview" hidden>
             <dl class="cv-facts" id="cvFacts"></dl>
-            <p class="qf-hint">รหัส ชื่อ และกลุ่มวิชาแก้ได้ที่งานวิชาการ · บท แนวคิด เนื้อหา และผู้สอนแก้ได้โดยผู้มีสิทธิ์จัดการรายวิชา</p>
+            <p class="qf-hint">รหัส ชื่อ และกลุ่มวิชาแก้ได้ที่งานวิชาการ · บท หัวข้อ เนื้อหา และผู้สอนแก้ได้โดยผู้มีสิทธิ์จัดการรายวิชา</p>
         </section>
 
         <?php /* ---------- ผู้สอน ---------- */ ?>
@@ -81,18 +85,57 @@ if (Security::hasPermission('exam.manage')) {
             <div class="ex-foot"><span id="cvStuCount" aria-live="polite"></span></div>
         </section>
 
-        <?php /* ---------- บทและแนวคิด ---------- */ ?>
+        <?php /* ---------- หัวข้อหลักและหัวข้อรอง ---------- */ ?>
+        <?php $topicManager = Security::hasPermission('course.manage'); ?>
+        <?php $canTopic = $topicManager || Security::hasAnyRole(['teacher', 'instructor']); ?>
         <section class="ed-panel" role="tabpanel" id="cvPanel-topics" aria-labelledby="cvTab-topics" hidden>
             <div class="cv-two">
+                <div class="cv-topics">
+                    <div class="cv-topics__head">
+                        <div>
+                            <h2>หัวข้อหลัก และหัวข้อรอง</h2>
+                            <p class="qf-hint">ใช้ผูกกับข้อสอบและเนื้อหาการเรียน</p>
+                        </div>
+                        <?php if ($canTopic): ?>
+                            <button class="btn btn--primary btn--sm" type="button" id="cvTopicNew" data-scope="<?= $topicManager ? 'all' : 'staff' ?>"<?= $topicManager ? '' : ' hidden' ?>>+ เพิ่มหัวข้อหลัก</button>
+                        <?php endif; ?>
+                    </div>
+                    <div class="tree-tools cv-topics__tools">
+                        <button type="button" data-topic-all="open" disabled>ขยายทั้งหมด</button>
+                        <button type="button" data-topic-all="close" disabled>ยุบทั้งหมด</button>
+                    </div>
+                    <?php if ($canTopic): ?>
+                        <form class="cv-topic-form" id="cvTopicForm" novalidate hidden>
+                            <h3 id="cvTopicFormTitle">เพิ่มหัวข้อหลัก</h3>
+                            <div class="alert alert--danger" id="cvTopicError" role="alert" hidden><b></b></div>
+                            <div class="cv-topic-form__grid">
+                                <div class="field">
+                                    <label class="field__label" for="tCode">รหัสหัวข้อ</label>
+                                    <input class="input" id="tCode" maxlength="20" placeholder="เช่น M1 หรือ M1.1" autocomplete="off" aria-describedby="tCodeError">
+                                    <span class="field__error" id="tCodeError" hidden></span>
+                                </div>
+                                <div class="field">
+                                    <label class="field__label" for="tName">ชื่อหัวข้อ</label>
+                                    <input class="input" id="tName" maxlength="150" placeholder="เช่น การประเมินภาวะสุขภาพ" autocomplete="off" aria-describedby="tNameError">
+                                    <span class="field__error" id="tNameError" hidden></span>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label class="field__label" for="tDesc">คำอธิบาย <small>(ไม่บังคับ)</small></label>
+                                <input class="input" id="tDesc" autocomplete="off">
+                            </div>
+                            <div class="qf-actions">
+                                <button class="btn btn--ghost" type="button" id="cvTopicCancel">ยกเลิก</button>
+                                <button class="btn btn--primary" type="submit" id="cvTopicSave">บันทึกหัวข้อ</button>
+                            </div>
+                        </form>
+                    <?php endif; ?>
+                    <ul class="cv-tree" id="cvConcepts"></ul>
+                </div>
                 <div>
                     <h2>บทเรียน</h2>
                     <p class="qf-hint">ตัวเลขด้านขวา = จำนวนข้อสอบในคลังที่ผูกกับบทนั้น</p>
                     <ul class="cv-tree" id="cvChapters"></ul>
-                </div>
-                <div>
-                    <h2>แนวคิดหลัก และแนวคิดย่อย</h2>
-                    <p class="qf-hint">ใช้ผูกกับข้อสอบและเนื้อหาการเรียน</p>
-                    <ul class="cv-tree" id="cvConcepts"></ul>
                 </div>
             </div>
         </section>
@@ -131,13 +174,13 @@ if (Security::hasPermission('exam.manage')) {
             </div>
             <div class="qf-grid">
                 <div class="field">
-                    <label class="field__label" for="cSub">แนวคิดย่อย</label>
+                    <label class="field__label" for="cSub">หัวข้อรอง</label>
                     <select class="select" id="cSub"><option value="">ไม่ระบุ</option></select>
                 </div>
                 <div class="field">
-                    <span class="field__label">แนวคิดหลัก</span>
+                    <span class="field__label">หัวข้อหลัก</span>
                     <span class="cv-cmain" id="cMain">—</span>
-                    <span class="qf-hint">เลือกให้อัตโนมัติจากแนวคิดย่อย</span>
+                    <span class="qf-hint">เลือกให้อัตโนมัติจากหัวข้อรอง</span>
                 </div>
             </div>
             <div class="cv-review">
@@ -153,7 +196,7 @@ if (Security::hasPermission('exam.manage')) {
         <?php endif; ?>
         <section class="ed-panel ed-panel--flush">
             <div class="ed-panel__head"><div><h2 id="cvContentTitle">เนื้อหาการเรียน</h2><p>นิสิตเห็นเฉพาะที่เผยแพร่แล้ว</p></div><?php if (Security::hasPermission('course.manage')): ?><button class="btn btn--primary btn--sm" type="button" id="cvCNew">+ เพิ่มเนื้อหา</button><?php endif; ?></div>
-            <div class="table-wrap"><table class="table"><thead><tr><th scope="col">เนื้อหา</th><th scope="col">ประเภท</th><th scope="col">แนวคิด</th><th scope="col">สถานะ</th><th scope="col" class="center">จัดการ</th></tr></thead><tbody id="cvContents"></tbody></table></div>
+            <div class="table-wrap"><table class="table"><thead><tr><th scope="col">เนื้อหา</th><th scope="col">ประเภท</th><th scope="col">หัวข้อ</th><th scope="col">สถานะ</th><th scope="col" class="center">จัดการ</th></tr></thead><tbody id="cvContents"></tbody></table></div>
         </section>
         </div>
 

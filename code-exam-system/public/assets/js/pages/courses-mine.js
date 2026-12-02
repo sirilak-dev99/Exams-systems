@@ -224,7 +224,9 @@
             var o = r.offering;
             var label = o.course_code + ' ' + o.course_name;
             var tr = el('tr');
-            tr.appendChild(el('td', 'cm-code', o.course_code));
+            var code = el('td', 'cm-code');
+            code.appendChild(el('span', 'cm-code__chip', o.course_code));
+            tr.appendChild(code);
             var name = el('td', 'cm-name');
             name.appendChild(el('span', 'block', o.course_name));
             if (r.role) {
@@ -235,8 +237,17 @@
                 tr.appendChild(el('td', '', r.program || '—'));
             }
             tr.appendChild(el('td', 'nowrap', o.term_no + '/' + o.academic_year));
-            tr.appendChild(el('td', '', r.sections.map(function (s) { return s.section_no; }).join(', ')));
-            tr.appendChild(el('td', 'center', String(r.students)));
+            var secs = el('td', 'cm-secs');
+            r.sections.forEach(function (s) {
+                secs.appendChild(el('span', 'cm-sec-chip', 'กลุ่ม ' + s.section_no));
+            });
+            if (!r.sections.length) {
+                secs.textContent = '—';
+            }
+            tr.appendChild(secs);
+            var count = el('td', 'center');
+            count.appendChild(el('span', 'cm-count', String(r.students)));
+            tr.appendChild(count);
             var st = el('td');
             st.appendChild(el('span', 'badge ex-status--' + (statusClass[o.status] || 'archived'), statusLabels[o.status] || o.status));
             tr.appendChild(st);
