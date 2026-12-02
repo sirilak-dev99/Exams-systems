@@ -56,7 +56,6 @@ final class LearningContentController extends Controller
     // POST /courses/{id}/learning-contents
     public function store(int|string $id): void
     {
-        Security::requirePermission('course.manage');
         $this->verifyCsrfIfWeb();
 
         $courseId = $this->parsePositiveId($id);
@@ -64,6 +63,8 @@ final class LearningContentController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสรายวิชาต้องเป็นจำนวนเต็มบวก']);
             return;
         }
+
+        if (!$this->canManageCourseContent($courseId)) { return; }
 
         if (!$this->model->activeCourseExists($courseId)) {
             $this->json(404, null, ['code' => 'COURSE_NOT_FOUND', 'message' => 'ไม่พบรายวิชาที่ระบุ']);
@@ -148,7 +149,6 @@ final class LearningContentController extends Controller
     // POST /learning-contents/{id} (รองรับ _method=DELETE)
     public function update(int|string $id): void
     {
-        Security::requirePermission('course.manage');
         $this->verifyCsrfIfWeb();
 
         $contentId = $this->parsePositiveId($id);
@@ -169,6 +169,7 @@ final class LearningContentController extends Controller
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลเนื้อหาการเรียน']);
             return;
         }
+        if (!$this->canManageCourseContent((int)$existing['courses_id'])) { return; }
 
         $courseId    = (int)$existing['courses_id'];
         $title       = array_key_exists('title', $input) ? trim((string)$input['title']) : (string)$existing['title'];
@@ -260,7 +261,6 @@ final class LearningContentController extends Controller
     // POST /learning-contents/{id}/delete
     public function destroy(int|string $id): void
     {
-        Security::requirePermission('course.manage');
         $this->verifyCsrfIfWeb();
 
         $contentId = $this->parsePositiveId($id);
@@ -269,8 +269,13 @@ final class LearningContentController extends Controller
             return;
         }
 
-        if (!$this->model->findById($contentId)) {
+        $item = $this->model->findById($contentId);
+        if (!$item) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลเนื้อหาการเรียน']);
+            return;
+        }
+
+        if (!$this->canManageCourseContent((int)$item['courses_id'])) {
             return;
         }
 
@@ -362,5 +367,40 @@ final class LearningContentController extends Controller
             'data'  => $data,
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function currentUserIdForCourseAccess(): ?int
+    {
+        Security::startSession();
+        $user = Security::currentUser();
+        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? ($user['id_users'] ?? null);
+
+        return ($uid !== null && (int)$uid > 0) ? (int)$uid : null;
+    }
+
+    private function canManageCourseContent(int $courseId): bool
+    {
+        if (Security::hasPermission('course.manage')) {
+            return true;
+        }
+
+        $userId = $this->currentUserIdForCourseAccess();
+        if ($userId === null) {
+            $this->json(401, null, [
+                'code'    => 'UNAUTHORIZED',
+                'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน',
+            ]);
+            return false;
+        }
+
+        if ($this->model->userTeachesCourse($userId, $courseId)) {
+            return true;
+        }
+
+        $this->json(403, null, [
+            'code'    => 'FORBIDDEN',
+            'message' => 'คุณไม่มีสิทธิ์จัดการข้อมูลของรายวิชานี้',
+        ]);
+        return false;
     }
 }

@@ -28,6 +28,30 @@ final class LearningContentModel
         return (bool)$stmt->fetchColumn();
     }
 
+    // -- ตรวจสอบว่าผู้ใช้เป็นผู้สอนหลักสูตรนั้นหรือไม่ ---
+    public function userTeachesCourse(int $userId, int $courseId): bool
+    {
+        if ($userId <= 0 || $courseId <= 0) {
+            return false;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT 1
+            FROM section_staff ss
+            JOIN sections s ON s.id_sections = ss.section_id
+            JOIN course_offerings co ON co.id_course_offerings = s.course_offerings_id
+            WHERE ss.user_id = :user_id
+              AND co.courses_id = :course_id
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':user_id'   => $userId,
+            ':course_id' => $courseId,
+        ]);
+
+        return (bool)$stmt->fetchColumn();
+    }
+
     /**
      * คืนค่า null หากทุก main_concept_ids อยู่ใน courseId เดียวกัน
      * คืนค่า array ของ id ที่ไม่ตรงกับรายวิชา หากมีบางตัวไม่ถูกต้อง
