@@ -48,9 +48,16 @@ $canEdit    = Security::hasPermission('course.manage');
             <button class="qf-add ce-add" type="button" id="ceAddMain">+ เพิ่มแนวคิดหลัก</button>
         </section>
 
-        <?php /* ---------- 3. การเปิดสอน ---------- */ ?>
+        <?php /* ---------- 3. ผลการเรียนรู้ ---------- */ ?>
+        <section class="ed-panel" aria-labelledby="ceLoTitle">
+            <div class="ce-sec-head"><span class="form-section__num" aria-hidden="true">3</span><div><h2 id="ceLoTitle">ผลการเรียนรู้ที่คาดหวัง (CLO)</h2><p class="qf-hint">ผูกกับข้อสอบได้ที่หน้าข้อสอบ · ผลการเรียนรู้ที่ผูกกับข้อสอบแล้วลบไม่ได้</p></div></div>
+            <ul class="ce-list" id="ceOutcomes"></ul>
+            <button class="qf-add ce-add" type="button" id="ceAddOutcome">+ เพิ่มผลการเรียนรู้</button>
+        </section>
+
+        <?php /* ---------- 4. การเปิดสอน ---------- */ ?>
         <section class="ed-panel" aria-labelledby="ceOfTitle">
-            <div class="ce-sec-head"><span class="form-section__num" aria-hidden="true">3</span><div><h2 id="ceOfTitle">การเปิดสอนภาค</h2><p class="qf-hint">เกณฑ์ผ่านและอาจารย์ของแต่ละกลุ่มเรียน · ใช้เฉพาะภาคนี้</p></div></div>
+            <div class="ce-sec-head"><span class="form-section__num" aria-hidden="true">4</span><div><h2 id="ceOfTitle">การเปิดสอนภาค</h2><p class="qf-hint">เกณฑ์ผ่านและอาจารย์ของแต่ละกลุ่มเรียน · ใช้เฉพาะภาคนี้</p></div></div>
             <div class="ce-pass">
                 <label for="cePass">เกณฑ์ผ่านของภาคนี้</label>
                 <input class="input" id="cePass" type="number" min="0" max="100" step="1" aria-describedby="cePassError">

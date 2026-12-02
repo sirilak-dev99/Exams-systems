@@ -66,6 +66,10 @@ $questionId = (int)($_GET['view'] ?? 0);
                         <span class="qf-hint">แนวคิดหลัก / แนวคิดย่อย</span>
                         <div class="qv-tags" id="qvConcepts"></div>
                     </div>
+                    <div>
+                        <span class="qf-hint qv-lo-head">ผลการเรียนรู้ (CLO)<?php if (Security::hasPermission('question.manage')): ?> <button class="btn btn--ghost btn--sm" type="button" id="qvLoEdit" hidden>แก้ไข</button><?php endif; ?></span>
+                        <div class="qv-tags" id="qvOutcomes"></div>
+                    </div>
                 </section>
 
                 <?php /* ---------- คุณภาพ ---------- */ ?>
@@ -87,5 +91,24 @@ $questionId = (int)($_GET['view'] ?? 0);
             </aside>
         </div>
     </div>
+</div>
+
+<?php /* ---------- ผูกผลการเรียนรู้ ---------- */ ?>
+<div class="modal" id="qvLoModal" role="dialog" aria-modal="true" aria-labelledby="qvLoTitle">
+    <form class="modal__box modal__box--sm" id="qvLoForm" novalidate>
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="qvLoTitle">ผลการเรียนรู้ของข้อนี้</h2>
+                <p class="muted">ผูกกับฉบับปัจจุบันของข้อสอบ</p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="alert alert--danger" id="qvLoError" role="alert" hidden><b></b></div>
+        <div id="qvLoList"></div>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit" id="qvLoSave">บันทึก</button>
+        </div>
+    </form>
 </div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

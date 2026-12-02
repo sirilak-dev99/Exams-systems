@@ -7095,6 +7095,12 @@ a.qb-act {
   min-width: 0;
 }
 
+.ce-row--lo .ce-code {
+  flex: none;
+  width: 96px;
+  font-family: var(--font-mono, monospace);
+}
+
 .ce-count {
   flex: none;
   min-width: 52px;
@@ -7361,6 +7367,18 @@ a.qb-act {
 
 .qv-facts {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.qv-lo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#qvLoList {
+  max-height: 50vh;
+  overflow-y: auto;
 }
 
 .qv-tags {

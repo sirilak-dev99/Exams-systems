@@ -78,8 +78,12 @@
                 cid ? Api.get('/courses/' + cid + '/main-concepts') : Promise.resolve({ ok: false }),
                 detail.version ? Api.get('/questions/' + encodeURIComponent(qid) + '/versions/' + encodeURIComponent(detail.version.id_question_versions) + '/concepts') : Promise.resolve({ ok: false }),
                 q.scenario_id ? Api.get('/question-scenarios/' + encodeURIComponent(q.scenario_id)) : Promise.resolve({ ok: false }),
-                loadUsage(exams)
+                loadUsage(exams),
+                cid ? Api.get('/courses/' + cid + '/learning-outcomes') : Promise.resolve({ ok: false }),
+                detail.version ? Api.get(versionPath() + '/learning-outcomes') : Promise.resolve({ ok: false })
             ]).then(function (x) {
+                outcomes.all = x[5].ok ? x[5].data.learning_outcomes || [] : [];
+                outcomes.mine = x[6].ok ? x[6].data.learning_outcomes || [] : [];
                 var chapter = (x[0].ok ? x[0].data.chapters || [] : []).filter(function (c) { return String(c.id_chapters) === String(q.chapters_id); })[0] || null;
                 var mains = x[1].ok ? x[1].data.main_concepts || [] : [];
                 return loadSubs(mains).then(function () {
@@ -225,8 +229,75 @@
             tags.appendChild(el('span', 'muted', 'ยังไม่ได้ผูกแนวคิด'));
         }
 
+        renderOutcomes();
         renderVersions(ctx.versions, v);
         renderUsage(ctx.usage);
+    }
+
+    // ---------- ผลการเรียนรู้ ----------
+    var outcomes = { all: [], mine: [] };
+    var loModal = $('qvLoModal') ? UI.modal($('qvLoModal')) : null;
+
+    function versionPath() {
+        return '/questions/' + encodeURIComponent(qid) + '/versions/' + encodeURIComponent(detail.version.id_question_versions);
+    }
+
+    function renderOutcomes() {
+        var tags = $('qvOutcomes');
+        tags.textContent = '';
+        outcomes.mine.forEach(function (lo) {
+            var t = el('span', 'qv-tag', lo.code);
+            t.title = lo.description;
+            tags.appendChild(t);
+        });
+        if (!outcomes.mine.length) {
+            tags.appendChild(el('span', 'muted', outcomes.all.length ? 'ยังไม่ได้ผูกผลการเรียนรู้' : 'รายวิชานี้ยังไม่มีผลการเรียนรู้'));
+        }
+        if ($('qvLoEdit')) {
+            $('qvLoEdit').hidden = !detail.version || !outcomes.all.length;
+        }
+    }
+
+    if ($('qvLoEdit') && loModal) {
+        $('qvLoEdit').addEventListener('click', function () {
+            var have = outcomes.mine.map(function (lo) { return String(lo.id_learning_outcomes); });
+            var list = $('qvLoList');
+            list.textContent = '';
+            setAlert($('qvLoError'), '');
+            outcomes.all.forEach(function (lo) {
+                var label = el('label', 'check');
+                var box = el('input');
+                box.type = 'checkbox';
+                box.value = lo.id_learning_outcomes;
+                box.checked = have.indexOf(String(lo.id_learning_outcomes)) !== -1;
+                var text = el('span', '', lo.code);
+                text.appendChild(el('small', '', lo.description));
+                label.appendChild(box);
+                label.appendChild(text);
+                list.appendChild(label);
+            });
+            loModal.open(this);
+        });
+
+        $('qvLoForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var ids = Array.prototype.map.call($('qvLoList').querySelectorAll('input:checked'), function (b) { return Number(b.value); });
+            var btn = $('qvLoSave');
+            btn.disabled = true;
+            btn.setAttribute('aria-busy', 'true');
+            Api.post(versionPath() + '/learning-outcomes', { learning_outcome_ids: ids }).then(function (res) {
+                btn.disabled = false;
+                btn.removeAttribute('aria-busy');
+                if (!res.ok) {
+                    setAlert($('qvLoError'), res.error.message);
+                    return;
+                }
+                outcomes.mine = res.data.learning_outcomes || [];
+                renderOutcomes();
+                loModal.close();
+                UI.toast('บันทึกผลการเรียนรู้แล้ว');
+            });
+        });
     }
 
     function renderVersions(versions, current) {

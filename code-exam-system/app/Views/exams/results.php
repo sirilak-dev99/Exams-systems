@@ -90,5 +90,22 @@ $filters = [
             </div>
         </section>
     </div>
+
+    <?php /* ---------- คะแนนรวมรายวิชา ---------- */ ?>
+    <section class="card card--flush" id="rhCoursePanel" aria-labelledby="rhCourseTitle" hidden>
+        <div class="card__head ex-head">
+            <div class="grow">
+                <h2 id="rhCourseTitle"><?= ui_icon('school', 24) ?> คะแนนรวมทั้งรายวิชา</h2>
+                <p class="muted" id="rhCourseSub"></p>
+            </div>
+            <button class="btn btn--secondary btn--sm" type="button" id="rhCourseCsv" disabled><?= ui_icon('upload', 18) ?> ดาวน์โหลด CSV</button>
+        </div>
+        <div class="table-wrap">
+            <table class="table qb-table">
+                <thead><tr><th scope="col">รหัสนิสิต</th><th scope="col">ชื่อ-นามสกุล</th><th scope="col" class="center">สอบแล้ว</th><th scope="col" class="center">คะแนนรวม</th><th scope="col" class="center">ร้อยละ</th></tr></thead>
+                <tbody id="rhCourseRows"></tbody>
+            </table>
+        </div>
+    </section>
 </div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

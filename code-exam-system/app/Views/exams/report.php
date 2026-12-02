@@ -104,6 +104,7 @@ $tabs = ['overview' => 'ภาพรวม', 'students' => 'ผลรายค�
                     <label class="sr-only" for="erRun">รอบคำนวณที่แสดง</label>
                     <select class="select" id="erRun" hidden></select>
                     <button class="btn btn--ghost" type="button" id="erSetCurrent" hidden>ใช้เป็นรอบหลัก</button>
+                    <button class="btn btn--ghost" type="button" id="erRegrade" title="ใช้เมื่อแก้เฉลยหรือเปลี่ยนฉบับข้อสอบหลังมีคนส่งแล้ว">ตรวจปรนัยใหม่</button>
                     <button class="btn btn--secondary" type="button" id="erCalc">คำนวณสถิติ</button>
                 </div>
             </section>

@@ -1,15 +1,101 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle = 'นำเข้าข้อมูล';
+$crumbTitle  = 'นำเข้าข้อมูล';
+$pageScripts = ['/js/pages/import-courses.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
-// ---------- รูปแบบไฟล์ ----------
-$importIntro   = 'เพิ่มรายวิชาหลายรายการพร้อมกันจากไฟล์ Excel';
-$importPending = 'ตอนนี้เพิ่มรายวิชาได้ทีละรายการผ่าน POST /courses ยังไม่มี endpoint นำเข้าทั้งไฟล์';
+$canManage = Security::hasPermission('course.manage');
+
+// ---------- รูปแบบไฟล์: [คอลัมน์, ความหมาย, จำเป็น] ----------
 $importColumns = [
-    ['code',         'รหัสวิชา (ไม่ซ้ำ ไม่เกิน 20 ตัวอักษร)',  true, '100105'],
-    ['name',         'ชื่อวิชา (ไม่เกิน 150 ตัวอักษร)',        true, 'การพยาบาลพื้นฐาน'],
-    ['course_group', 'ชื่อกลุ่มวิชาที่มีอยู่ในระบบ',            true, 'วิชาชีพ'],
+    ['code',              'รหัสวิชา ไม่ซ้ำ ไม่เกิน 20 ตัวอักษร',                    true],
+    ['name',              'ชื่อวิชา ไม่เกิน 150 ตัวอักษร',                          true],
+    ['course_groups_id',  'เลขที่กลุ่มวิชาในระบบ (ใส่ช่องนี้หรือช่องถัดไป)',          false],
+    ['course_group_name', 'ชื่อกลุ่มวิชา ถ้ายังไม่มีในระบบจะสร้างกลุ่มใหม่ให้',        false],
 ];
-require dirname(__DIR__) . '/includes/import-form.php';
-require dirname(__DIR__) . '/includes/footer.php';
+?>
+<div class="iq" id="importCourses">
+    <?php /* ---------- หัวข้อ ---------- */ ?>
+    <div class="qf-head">
+        <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/import">นำเข้าข้อมูล</a> › นำเข้ารายวิชา</nav>
+        <h1>นำเข้ารายวิชาจาก Excel</h1>
+        <p class="iq-sub">เพิ่มรายวิชาหลายรายการพร้อมกัน · รหัสวิชาที่มีอยู่แล้วจะถูกข้าม ไม่ทับข้อมูลเดิม</p>
+    </div>
+
+    <?php if (!$canManage): ?>
+        <div class="alert" role="note"><?= ui_icon('lock', 22) ?><div><b>บัญชีนี้ไม่มีสิทธิ์จัดการรายวิชา</b><span>การนำเข้ารายวิชาต้องใช้สิทธิ์ "จัดการรายวิชา" กรุณาติดต่อผู้ดูแลระบบ</span></div></div>
+    <?php else: ?>
+
+    <ol class="iq-steps" aria-label="ขั้นตอน">
+        <li id="icStep1" class="is-current"><span>1</span> เลือกไฟล์</li>
+        <li id="icStep2"><span>2</span> ตรวจแล้วนำเข้า</li>
+    </ol>
+
+    <div class="alert alert--danger" id="icError" role="alert" hidden><b></b></div>
+
+    <?php /* ---------- ขั้นที่ 1 ---------- */ ?>
+    <div class="iq-layout" id="icPick">
+        <section class="ed-panel iq-main">
+            <h2>1. กลุ่มวิชาเริ่มต้น</h2>
+            <div class="field">
+                <label class="field__label" for="icGroup">ใช้กับแถวที่ไม่ได้ระบุกลุ่มวิชา</label>
+                <select class="select" id="icGroup"><option value="">ไม่กำหนด (ทุกแถวต้องระบุกลุ่มวิชาเอง)</option></select>
+            </div>
+            <hr class="iq-hr">
+            <h2>2. เลือกไฟล์รายวิชา</h2>
+            <label class="iq-drop" id="icDrop" for="icFile">
+                <?= ui_icon('upload', 36) ?>
+                <b>ลากไฟล์มาวางตรงนี้</b>
+                <span class="muted">หรือ</span>
+                <span class="btn btn--primary">เลือกไฟล์จากเครื่อง</span>
+                <span class="qf-hint">Excel (.xlsx) หรือ .csv · ใช้ชีตแรก · ไม่เกิน 5 MB</span>
+                <input type="file" id="icFile" accept=".xlsx,.csv" class="sr-only">
+            </label>
+            <p class="iq-progress" id="icProgress" aria-live="polite"></p>
+        </section>
+
+        <aside class="ed-panel iq-example" aria-labelledby="icExTitle">
+            <h2 id="icExTitle">รูปแบบคอลัมน์ในไฟล์</h2>
+            <p class="muted">แถวแรกเป็นหัวคอลัมน์ ใช้ชื่อภาษาอังกฤษตามนี้</p>
+            <div class="table-wrap">
+                <table class="table is-cols">
+                    <thead><tr><th scope="col">หัวคอลัมน์</th><th scope="col">ความหมาย</th></tr></thead>
+                    <tbody>
+                        <?php foreach ($importColumns as [$col, $label, $required]): ?>
+                            <tr>
+                                <td class="nowrap"><b class="code"><?= Security::escape($col) ?></b><?= $required ? '<span class="req">*</span>' : '' ?></td>
+                                <td><?= Security::escape($label) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+            <a class="btn btn--secondary btn--block" href="<?= Security::escape($appUrl) ?>/api/import/courses/template" download><?= ui_icon('file', 18) ?> ดาวน์โหลดไฟล์ตัวอย่าง (.csv)</a>
+        </aside>
+    </div>
+
+    <?php /* ---------- ขั้นที่ 2 ---------- */ ?>
+    <section class="ed-panel ed-panel--flush" id="icReview" hidden aria-labelledby="icReviewTitle">
+        <div class="ed-panel__head">
+            <div>
+                <h2 id="icReviewTitle">ตรวจก่อนนำเข้า</h2>
+                <p id="icReviewSub"></p>
+            </div>
+            <button class="btn btn--ghost btn--sm" type="button" id="icBack">← เลือกไฟล์ใหม่</button>
+        </div>
+        <div class="alert alert--success" id="icDone" role="status" tabindex="-1" hidden><b></b><span></span></div>
+        <div class="table-wrap">
+            <table class="table iq-table">
+                <thead><tr><th scope="col">แถว</th><th scope="col">รหัสวิชา</th><th scope="col">ชื่อวิชา</th><th scope="col">กลุ่มวิชา</th><th scope="col">ผล</th></tr></thead>
+                <tbody id="icRows"></tbody>
+            </table>
+        </div>
+        <div class="iq-save">
+            <span class="qf-hint grow" id="icSaveHint" aria-live="polite"></span>
+            <a class="btn btn--secondary" id="icToList" href="<?= Security::escape($appUrl) ?>/courses?catalog=1" hidden>ไปที่รายวิชา</a>
+            <button class="btn btn--primary" type="button" id="icSave">นำเข้า</button>
+        </div>
+    </section>
+    <?php endif; ?>
+</div>
+<?php require dirname(__DIR__) . '/includes/footer.php'; ?>

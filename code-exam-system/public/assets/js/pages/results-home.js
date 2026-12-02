@@ -309,4 +309,89 @@
             $('rhQNote').textContent = 'ค่าเฉลี่ยของ ' + items.length + ' ข้อ' + (bad.length ? ' · ต้องตรวจ ' + bad.length + ' ข้อ (r ติดลบ)' : '');
         });
     }
+
+    // ---------- คะแนนรวมรายวิชา ----------
+    var courseReport = null;
+    var courseSeq = 0;
+
+    function pct(s) {
+        return Number(s.total_max_score) > 0 ? 100 * Number(s.total_earned_score) / Number(s.total_max_score) : null;
+    }
+
+    function loadCourse() {
+        var cid = filters.course.value;
+        var panel = $('rhCoursePanel');
+        courseReport = null;
+        $('rhCourseCsv').disabled = true;
+        if (!cid) {
+            panel.hidden = true;
+            return;
+        }
+        panel.hidden = false;
+        var body = $('rhCourseRows');
+        body.textContent = '';
+        var tr = el('tr');
+        var td = el('td');
+        td.colSpan = 5;
+        td.appendChild(el('div', 'empty', 'กำลังโหลด…'));
+        tr.appendChild(td);
+        body.appendChild(tr);
+        $('rhCourseSub').textContent = '';
+        var seq = ++courseSeq;
+        Api.get('/reports/courses/' + encodeURIComponent(cid) + '/scores').then(function (res) {
+            if (seq !== courseSeq) {
+                return;
+            }
+            body.textContent = '';
+            if (!res.ok) {
+                td.textContent = res.error.message;
+                body.appendChild(tr);
+                return;
+            }
+            courseReport = res.data;
+            var done = (res.data.exams || []).filter(function (e) { return Number(e.submitted_attempts) > 0; }).length;
+            $('rhCourseSub').textContent = (res.data.course ? res.data.course.code + ' ' + res.data.course.name + ' · ' : '') + 'รวม ' + (res.data.exams || []).length + ' ชุดสอบ (มีผลแล้ว ' + done + ' ชุด) · ทุกภาคการศึกษา';
+            var students = (res.data.students || []).slice().sort(function (a, b) { return String(a.student_code).localeCompare(String(b.student_code)); });
+            if (!students.length) {
+                td.textContent = 'ยังไม่มีนิสิตที่มีผลสอบในรายวิชานี้';
+                body.appendChild(tr);
+                return;
+            }
+            students.forEach(function (s) {
+                var row = el('tr');
+                row.appendChild(el('td', 'code nowrap', s.student_code || '—'));
+                row.appendChild(el('td', '', s.display_name));
+                row.appendChild(el('td', 'center', String(s.completed_exams || 0)));
+                row.appendChild(el('td', 'center nowrap', fmt(s.total_earned_score, 2).replace(/\.00$/, '') + ' / ' + fmt(s.total_max_score, 2).replace(/\.00$/, '')));
+                row.appendChild(el('td', 'center', pct(s) === null ? '—' : fmt(pct(s), 1) + '%'));
+                body.appendChild(row);
+            });
+            $('rhCourseCsv').disabled = false;
+        });
+    }
+
+    filters.course.addEventListener('change', loadCourse);
+
+    $('rhCourseCsv').addEventListener('click', function () {
+        if (!courseReport) {
+            return;
+        }
+        var rows = [['รหัสนิสิต', 'ชื่อ-นามสกุล', 'อีเมล', 'สอบแล้ว (ชุด)', 'คะแนนรวม', 'คะแนนเต็ม', 'ร้อยละ']];
+        (courseReport.students || []).forEach(function (s) {
+            rows.push([s.student_code || '', s.display_name || '', s.email || '', s.completed_exams || 0, s.total_earned_score, s.total_max_score, pct(s) === null ? '' : pct(s).toFixed(1)]);
+        });
+        var csv = rows.map(function (r) {
+            return r.map(function (c) {
+                c = String(c === null || c === undefined ? '' : c);
+                return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
+            }).join(',');
+        }).join('\r\n');
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+        a.download = 'คะแนนรวม-' + (courseReport.course ? courseReport.course.code : 'รายวิชา') + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    });
 })();

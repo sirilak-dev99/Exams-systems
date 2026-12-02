@@ -106,8 +106,10 @@
                 loadConcepts(cid),
                 loadSections(o.id_course_offerings),
                 loadCandidates(all),
-                Api.can('question.manage') ? Api.get('/questions') : Promise.resolve({ ok: false })
+                Api.can('question.manage') ? Api.get('/questions') : Promise.resolve({ ok: false }),
+                Api.get('/courses/' + cid + '/learning-outcomes')
             ]).then(function (x) {
+                data.outcomes = x[6].ok ? x[6].data.learning_outcomes || [] : [];
                 data.course = (x[0].ok ? x[0].data.courses || [] : []).filter(function (c) { return String(c.id_courses) === String(o.courses_id); })[0] || null;
                 data.chapters = (x[1].ok ? x[1].data.chapters || [] : []).sort(function (a, b) { return a.chapters_no - b.chapters_no; });
                 data.concepts = x[2];
@@ -184,6 +186,7 @@
         }
         renderChapters();
         renderConcepts();
+        renderOutcomes();
         renderOffering();
         if (window.location.hash === '#ceGroups') {
             $('ceGroups').scrollIntoView({ block: 'start' });
@@ -378,6 +381,81 @@
             m.subs = [];
             data.concepts.push(m);
             renderConcepts();
+        });
+    });
+
+    // ---------- ผลการเรียนรู้ ----------
+    function sortOutcomes() {
+        data.outcomes.sort(function (a, b) { return String(a.code).localeCompare(String(b.code), 'th', { numeric: true }); });
+    }
+
+    function renderOutcomes() {
+        var list = $('ceOutcomes');
+        list.textContent = '';
+        sortOutcomes();
+        if (!data.outcomes.length) {
+            list.appendChild(el('li', 'qf-hint', 'ยังไม่มีผลการเรียนรู้ · กด "+ เพิ่มผลการเรียนรู้"'));
+        }
+        data.outcomes.forEach(function (lo) {
+            var li = el('li', 'ce-row ce-row--lo');
+            var codeInput = textInput(lo.code, 'รหัสผลการเรียนรู้', 'ce-code');
+            codeInput.maxLength = 20;
+            var descInput = textInput(lo.description, 'คำอธิบาย ' + lo.code);
+            function commit() {
+                var code = codeInput.value.trim().toUpperCase();
+                var desc = descInput.value.trim();
+                if (!code || !desc) {
+                    codeInput.value = codeInput.dataset.last;
+                    descInput.value = descInput.dataset.last;
+                    return;
+                }
+                save('/learning-outcomes/' + encodeURIComponent(lo.id_learning_outcomes), { code: code, description: desc }).then(function () {
+                    lo.code = code;
+                    lo.description = desc;
+                    codeInput.value = code;
+                    codeInput.dataset.last = code;
+                    descInput.dataset.last = desc;
+                }, function () {
+                    codeInput.value = codeInput.dataset.last;
+                    descInput.value = descInput.dataset.last;
+                });
+            }
+            codeInput.addEventListener('change', commit);
+            descInput.addEventListener('change', commit);
+            li.appendChild(codeInput);
+            li.appendChild(descInput);
+            var n = Number(lo.mapped_question_versions_count || 0);
+            li.appendChild(el('span', 'ce-count' + (n === 0 ? ' is-zero' : ''), n + ' ข้อ'));
+            var x = removeButton('ลบ ' + lo.code);
+            x.disabled = n > 0;
+            x.title = x.disabled ? 'ผูกกับข้อสอบแล้ว ลบไม่ได้' : 'ลบ';
+            x.addEventListener('click', function () {
+                UI.confirm({ title: 'ลบผลการเรียนรู้ ' + lo.code + '?', text: lo.description, ok: 'ลบ', danger: true }).then(function (yes) {
+                    if (!yes) {
+                        return;
+                    }
+                    save('/learning-outcomes/' + encodeURIComponent(lo.id_learning_outcomes) + '/delete', {}).then(function () {
+                        data.outcomes = data.outcomes.filter(function (o) { return o !== lo; });
+                        renderOutcomes();
+                    });
+                });
+            });
+            li.appendChild(x);
+            list.appendChild(li);
+        });
+    }
+
+    $('ceAddOutcome').addEventListener('click', function () {
+        var code = nextCode('CLO', data.outcomes, 'code');
+        var desc = window.prompt('คำอธิบาย ' + code, '');
+        if (!desc || !desc.trim()) {
+            return;
+        }
+        save('/courses/' + encodeURIComponent(data.offering.courses_id) + '/learning-outcomes', { code: code, description: desc.trim() }).then(function (res) {
+            var lo = res.data.learning_outcome || { id_learning_outcomes: res.data.id_learning_outcomes, code: code, description: desc.trim() };
+            lo.mapped_question_versions_count = lo.mapped_question_versions_count || 0;
+            data.outcomes.push(lo);
+            renderOutcomes();
         });
     });
 

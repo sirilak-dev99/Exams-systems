@@ -606,6 +606,47 @@
         });
     });
 
+    // ---------- ตรวจปรนัยใหม่ ----------
+    $('erRegrade').addEventListener('click', function () {
+        var btn = this;
+        var ids = (d.report.students || []).filter(function (s) { return s.id_attempts && s.attempt_status === 'submitted'; }).map(function (s) { return s.id_attempts; });
+        if (!ids.length) {
+            UI.toast('ยังไม่มีผู้ส่งคำตอบ', 'info');
+            return;
+        }
+        UI.confirm({ title: 'ตรวจข้อปรนัยใหม่ ' + ids.length + ' คน?', text: 'ระบบจะตรวจข้อปรนัยตามเฉลยปัจจุบันและแทนคะแนนเดิม · คะแนนข้อเขียนที่ตรวจแล้วไม่เปลี่ยน', ok: 'ตรวจใหม่' }).then(function (yes) {
+            if (!yes) {
+                return;
+            }
+            btn.disabled = true;
+            setAlert($('erError'), '');
+            var fail = 0;
+            var i = 0;
+            (function next() {
+                if (i >= ids.length) {
+                    btn.disabled = false;
+                    btn.textContent = 'ตรวจปรนัยใหม่';
+                    load().then(function () {
+                        selectTab('analysis', false);
+                        if (fail) {
+                            setAlert($('erError'), 'ตรวจไม่สำเร็จ ' + fail + ' จาก ' + ids.length + ' คน กรุณาลองใหม่');
+                        } else {
+                            UI.toast('ตรวจปรนัยใหม่ ' + ids.length + ' คนแล้ว · กดคำนวณสถิติใหม่เพื่ออัปเดตค่าวิเคราะห์');
+                        }
+                    });
+                    return;
+                }
+                btn.textContent = 'กำลังตรวจ ' + (i + 1) + '/' + ids.length + '…';
+                Api.post('/attempts/' + encodeURIComponent(ids[i++]) + '/grade-objective', {}).then(function (res) {
+                    if (!res.ok) {
+                        fail++;
+                    }
+                    next();
+                });
+            })();
+        });
+    });
+
     $('erCalc').addEventListener('click', function () {
         var btn = this;
         btn.disabled = true;
