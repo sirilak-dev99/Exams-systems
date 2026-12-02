@@ -1,74 +1,22 @@
 (function () {
     'use strict';
 
-    var page = document.getElementById('coursePage');
-    if (!window.Api || !page) {
+    var root = document.getElementById('coursePage');
+    if (!window.Api || !window.VueKit || !root) {
         return;
     }
 
     // ---------- ค่าพื้นฐาน ----------
-    var canManage = page.dataset.canManage === '1';
-    var canBind   = page.dataset.canBind === '1';
-    var months    = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-    var courses   = {};
-
+    var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    var params = new URLSearchParams(window.location.search);
+    var initial = [];
     try {
-        JSON.parse(document.getElementById('courseData').textContent || '[]').forEach(function (c) {
-            courses[c.id] = c;
-        });
+        initial = JSON.parse((document.getElementById('courseData') || {}).textContent || '[]');
     } catch (e) {
-        courses = {};
+        initial = [];
     }
 
     // ---------- ตัวช่วย ----------
-    function $(id) {
-        return document.getElementById(id);
-    }
-
-    function el(tag, className, text) {
-        var node = document.createElement(tag);
-        if (className) {
-            node.className = className;
-        }
-        if (text !== undefined && text !== null) {
-            node.textContent = text;
-        }
-        return node;
-    }
-
-    function option(value, label) {
-        var o = el('option', '', label);
-        o.value = value;
-        return o;
-    }
-
-    function setBusy(btn, busy) {
-        btn.disabled = busy;
-        if (busy) {
-            btn.setAttribute('aria-busy', 'true');
-        } else {
-            btn.removeAttribute('aria-busy');
-        }
-    }
-
-    function setFieldError(input, text) {
-        var box = $(input.id + 'Error');
-        input.setAttribute('aria-invalid', text ? 'true' : 'false');
-        if (box) {
-            box.textContent = text || '';
-            box.hidden = !text;
-        }
-    }
-
-    function setAlert(box, text) {
-        box.querySelector('b').textContent = text || '';
-        box.hidden = !text;
-    }
-
-    function clearErrors(form) {
-        form.querySelectorAll('[aria-invalid="true"]').forEach(function (n) { setFieldError(n, ''); });
-    }
-
     function thaiDateTime(value) {
         var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(value || '');
         if (!m) {
@@ -77,436 +25,287 @@
         return +m[3] + ' ' + months[+m[2] - 1] + ' ' + (+m[1] + 543) + ' ' + m[4] + ':' + m[5] + ' น.';
     }
 
-    // ---------- หน้าต่าง ----------
-    var openModalEl = null;
-    var lastTrigger = null;
-
-    function showModal(modal, trigger, focusTarget) {
-        if (openModalEl) {
-            openModalEl.classList.remove('is-open');
-        }
-        openModalEl = modal;
-        lastTrigger = trigger || lastTrigger;
-        modal.classList.add('is-open');
-        document.body.classList.add('modal-open');
-        (focusTarget || modal.querySelector('.modal__close')).focus();
+    function emptyForm() {
+        return { course: null, group: '', code: '', name: '', errs: {}, error: '', busy: false };
     }
 
-    function hideModal() {
-        if (!openModalEl || openModalEl.querySelector('[aria-busy="true"]')) {
-            return;
-        }
-        openModalEl.classList.remove('is-open');
-        document.body.classList.remove('modal-open');
-        openModalEl = null;
-        if (lastTrigger && document.contains(lastTrigger)) {
-            lastTrigger.focus();
-        }
+    function emptyBind() {
+        return { course: null, program: '', version: '', year: '', semester: '', errs: {}, error: '', busy: false };
     }
 
-    document.addEventListener('click', function (e) {
-        if (openModalEl && (e.target === openModalEl || e.target.closest('[data-modal-close]'))) {
-            hideModal();
-        }
-    });
-
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') {
-            hideModal();
-            return;
-        }
-        if (e.key === 'Tab' && openModalEl) {
-            var items = Array.prototype.filter.call(
-                openModalEl.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled])'),
-                function (n) { return n.offsetParent !== null; }
-            );
-            if (!items.length) {
-                return;
-            }
-            var first = items[0];
-            var last  = items[items.length - 1];
-            if (e.shiftKey && document.activeElement === first) {
-                e.preventDefault();
-                last.focus();
-            } else if (!e.shiftKey && document.activeElement === last) {
-                e.preventDefault();
-                first.focus();
-            }
-        }
-    });
-
-    // ---------- ตัวกรอง ----------
-    var query   = $('fQuery');
-    var group   = $('fGroup');
-    var rows    = Array.prototype.slice.call($('courseRows').querySelectorAll('tr[data-id]'));
-    var total   = rows.length;
-
-    function applyFilter() {
-        var term = query.value.trim().toLowerCase();
-        var shown = 0;
-        rows.forEach(function (tr) {
-            var c = courses[tr.dataset.id] || {};
-            var hit = (!group.value || String(c.group_id) === group.value)
-                && (term === '' || (c.code + ' ' + c.name).toLowerCase().indexOf(term) !== -1);
-            tr.hidden = !hit;
-            if (hit) {
-                shown++;
-            }
-        });
-        $('courseEmpty').hidden = shown > 0;
-        $('courseEmptyText').textContent = total ? 'ไม่พบรายวิชาตามตัวกรอง' : 'ยังไม่มีรายวิชา';
-        $('courseCount').textContent = shown === total
-            ? 'ทั้งหมด ' + total + ' รายวิชา'
-            : 'แสดง ' + shown + ' จาก ' + total + ' รายวิชา';
-    }
-
-    query.addEventListener('input', applyFilter);
-    group.addEventListener('change', applyFilter);
-    applyFilter();
-
-    // ---------- ปุ่มในตาราง ----------
-    $('courseRows').addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-act]');
-        if (!btn) {
-            return;
-        }
-        var course = courses[btn.closest('tr').dataset.id];
-        if (!course) {
-            return;
-        }
-        var act = btn.dataset.act;
-        if (act === 'view') {
-            showCourse(course, btn);
-        } else if (act === 'edit' && canManage) {
-            openForm(btn, course);
-        } else if (act === 'bind' && canBind) {
-            openBind(btn, course);
-        } else if (act === 'delete' && canManage) {
-            removeCourse(btn, course);
-        }
-    });
-
-    // ---------- หลักสูตรที่ผูกไว้ ----------
-    var programs = null;
-
-    function loadPrograms() {
-        if (programs) {
-            return Promise.resolve(programs);
-        }
-        return Api.get('/programs').then(function (res) {
-            if (!res.ok) {
-                return Promise.reject(res.error);
-            }
-            var list = res.data.programs || [];
-            return Promise.all(list.map(function (p) {
-                return Api.get('/programs/' + encodeURIComponent(p.id_programs) + '/versions').then(function (r) {
-                    p.versions = r.ok ? (r.data.versions || []) : [];
-                    return p;
-                });
-            })).then(function (all) {
-                programs = all;
-                return programs;
-            });
-        });
-    }
-
-    function loadBindings(courseId) {
-        return loadPrograms().then(function (list) {
-            var jobs = [];
-            list.forEach(function (p) {
-                p.versions.forEach(function (v) {
-                    jobs.push(Api.get('/program-versions/' + encodeURIComponent(v.id_program_versions) + '/courses').then(function (r) {
-                        var hit = r.ok ? (r.data.courses || []).filter(function (b) { return String(b.courses_id) === String(courseId); })[0] : null;
-                        return hit ? { program: p, version: v, binding: hit } : null;
-                    }));
-                });
-            });
-            return Promise.all(jobs).then(function (found) {
-                return found.filter(Boolean);
-            });
-        });
-    }
-
-    // ---------- รายละเอียด ----------
-    var viewModal = $('courseViewModal');
-    var viewCourse = null;
-
-    function showCourse(course, trigger) {
-        viewCourse = course;
-        $('courseViewTitle').textContent = course.name;
-        $('courseViewCode').textContent = course.code;
-
-        var dl = $('courseViewInfo');
-        dl.textContent = '';
-        [
-            ['กลุ่มวิชา', course.group_name],
-            ['ผู้สร้าง', course.creator || '—'],
-            ['สร้างเมื่อ', thaiDateTime(course.created_at)],
-            ['แก้ไขล่าสุด', thaiDateTime(course.updated_at)]
-        ].forEach(function (row) {
-            dl.appendChild(el('dt', '', row[0]));
-            dl.appendChild(el('dd', '', row[1]));
-        });
-
-        var box = $('courseViewBindings');
-        if (box) {
-            box.textContent = '';
-            box.appendChild(el('p', 'muted', 'กำลังโหลด…'));
-            loadBindings(course.id).then(function (found) {
-                if (viewCourse !== course) {
-                    return;
-                }
-                box.textContent = '';
-                if (!found.length) {
-                    box.appendChild(el('p', 'muted', 'ยังไม่ได้ผูกกับรุ่นหลักสูตรใด'));
-                    return;
-                }
-                var ul = el('ul', 'course-bindings');
-                found.forEach(function (f) {
-                    var li = el('li');
-                    li.appendChild(el('b', '', f.program.code + ' ' + f.program.name));
-                    var where = ['รุ่น ' + f.version.version_no];
-                    if (f.binding.year_level) {
-                        where.push('ปี ' + f.binding.year_level);
-                    }
-                    if (f.binding.semester_no) {
-                        where.push('ภาค ' + f.binding.semester_no);
-                    }
-                    li.appendChild(el('span', 'muted', where.join(' · ')));
-                    ul.appendChild(li);
-                });
-                box.appendChild(ul);
-            }, function (err) {
-                if (viewCourse !== course) {
-                    return;
-                }
-                box.textContent = '';
-                var alert = el('div', 'alert alert--danger');
-                alert.appendChild(el('b', '', (err && err.message) || 'โหลดข้อมูลหลักสูตรไม่สำเร็จ'));
-                box.appendChild(alert);
-            });
-        }
-
-        showModal(viewModal, trigger);
-    }
-
-    if ($('courseViewEdit')) {
-        $('courseViewEdit').addEventListener('click', function () {
-            if (viewCourse) {
-                openForm(lastTrigger, viewCourse);
-            }
-        });
-    }
-
-    // ---------- ฟอร์มรายวิชา ----------
-    var form     = $('courseForm');
-    var editing  = null;
-    var groupsLoaded = false;
-
-    function loadGroups() {
-        var sel = $('cGroup');
-        if (groupsLoaded) {
-            return Promise.resolve();
-        }
-        return Api.get('/course-groups').then(function (res) {
-            sel.textContent = '';
-            if (!res.ok) {
-                sel.appendChild(option('', 'โหลดกลุ่มวิชาไม่สำเร็จ'));
-                setFieldError(sel, res.error.message);
-                return;
-            }
-            var list = res.data.course_groups || [];
-            sel.appendChild(option('', list.length ? 'เลือกกลุ่มวิชา' : 'ยังไม่มีกลุ่มวิชา'));
-            list.forEach(function (g) {
-                sel.appendChild(option(g.id_course_groups, g.name));
-            });
-            groupsLoaded = true;
-        });
-    }
-
-    function openForm(trigger, course) {
-        editing = course || null;
-        form.reset();
-        clearErrors(form);
-        setAlert($('courseFormError'), '');
-        $('courseModalTitle').textContent = editing ? 'แก้ไขรายวิชา' : 'เพิ่มรายวิชา';
-        $('courseModalSub').textContent = editing ? editing.code + ' ' + editing.name : 'รหัสวิชาต้องไม่ซ้ำกับรายวิชาอื่นในระบบ';
-        if (editing) {
-            $('cCode').value = editing.code;
-            $('cName').value = editing.name;
-        }
-        loadGroups().then(function () {
-            if (editing) {
-                $('cGroup').value = String(editing.group_id);
-            }
-        });
-        showModal($('courseModal'), trigger, editing ? $('cName') : $('cGroup'));
-    }
-
-    if (form) {
-        $('courseNewBtn').addEventListener('click', function () {
-            openForm(this, null);
-        });
-
-        form.addEventListener('submit', function (e) {
-            e.preventDefault();
-            clearErrors(form);
-            setAlert($('courseFormError'), '');
-
-            var values = {
-                course_groups_id: $('cGroup').value,
-                code: $('cCode').value.trim().toUpperCase(),
-                name: $('cName').value.trim()
+    // ---------- รายวิชา (Vue) ----------
+    VueKit.mount(root, {
+        name: 'courses',
+        data: function () {
+            return {
+                canManage: root.dataset.canManage === '1',
+                canBind: root.dataset.canBind === '1',
+                courses: initial,
+                q: (params.get('q') || '').trim(),
+                group: (params.get('course_groups_id') || '').trim(),
+                removing: null,
+                view: { course: null, state: 'loading', bindings: [], error: '' },
+                groups: { state: 'idle', list: [] },
+                programs: { state: 'idle', list: [] },
+                form: emptyForm(),
+                bind: emptyBind()
             };
-
-            var invalid = [];
-            if (!values.course_groups_id) {
-                setFieldError($('cGroup'), 'กรุณาเลือกกลุ่มวิชา');
-                invalid.push($('cGroup'));
+        },
+        computed: {
+            groupOptions: function () {
+                var seen = {};
+                this.courses.forEach(function (c) { seen[c.group_id] = c.group_name; });
+                return Object.keys(seen).map(function (id) { return [String(id), seen[id]]; })
+                    .sort(function (a, b) { return String(a[1]).localeCompare(String(b[1])); });
+            },
+            shown: function () {
+                var term = this.q.trim().toLowerCase();
+                var group = this.group;
+                return this.courses.filter(function (c) {
+                    return (!group || String(c.group_id) === group)
+                        && (term === '' || (c.code + ' ' + c.name).toLowerCase().indexOf(term) !== -1);
+                });
+            },
+            bindProgram: function () {
+                var id = this.bind.program;
+                return this.programs.list.filter(function (p) { return String(p.id_programs) === id; })[0] || null;
             }
-            if (values.code === '') {
-                setFieldError($('cCode'), 'กรุณากรอกรหัสวิชา');
-                invalid.push($('cCode'));
-            } else if (!/^[A-Z0-9-]+$/.test(values.code)) {
-                setFieldError($('cCode'), 'ใช้ได้เฉพาะตัวอักษรภาษาอังกฤษ ตัวเลข และ -');
-                invalid.push($('cCode'));
-            }
-            if (values.name === '') {
-                setFieldError($('cName'), 'กรุณากรอกชื่อวิชา');
-                invalid.push($('cName'));
-            }
-            if (invalid.length) {
-                invalid[0].focus();
-                return;
-            }
-
-            var btn = form.querySelector('button[type="submit"]');
-            setBusy(btn, true);
-            var path = editing ? '/courses/' + encodeURIComponent(editing.id) : '/courses';
-            Api.post(path, values).then(function (res) {
-                if (res.ok) {
-                    window.location.reload();
-                    return;
+        },
+        methods: {
+            thaiDateTime: thaiDateTime,
+            label: function (c) {
+                return c.code + ' ' + c.name;
+            },
+            bindingText: function (f) {
+                var where = ['รุ่น ' + f.version.version_no];
+                if (f.binding.year_level) {
+                    where.push('ปี ' + f.binding.year_level);
                 }
-                setBusy(btn, false);
-                if (res.error.code === 'DUPLICATE_COURSE_CODE') {
-                    setFieldError($('cCode'), res.error.message);
-                    $('cCode').focus();
-                } else if (res.error.code === 'GROUP_NOT_FOUND') {
-                    setFieldError($('cGroup'), res.error.message);
-                    $('cGroup').focus();
-                } else {
-                    setAlert($('courseFormError'), res.error.message);
+                if (f.binding.semester_no) {
+                    where.push('ภาค ' + f.binding.semester_no);
                 }
-            });
-        });
-    }
+                return where.join(' · ');
+            },
 
-    // ---------- ลบรายวิชา ----------
-    function removeCourse(btn, course) {
-        UI.confirm({ title: 'ลบรายวิชา "' + course.code + ' ' + course.name + '"?', text: 'รายวิชาจะถูกซ่อนจากระบบ แต่ข้อมูลเดิมยังเก็บไว้', ok: 'ลบรายวิชา', danger: true }).then(function (yes) {
-            if (!yes) {
-                return;
-            }
-            btn.disabled = true;
-            Api.remove('/courses/' + encodeURIComponent(course.id)).then(function (res) {
-                if (!res.ok) {
-                    btn.disabled = false;
-                    return;
+            // ---------- หลักสูตรที่ผูกไว้ ----------
+            loadPrograms: function () {
+                var self = this;
+                if (this.programs.state === 'ready') {
+                    return Promise.resolve(this.programs.list);
                 }
-                UI.flash('ลบรายวิชา ' + course.code + ' แล้ว');
-                window.location.reload();
-            });
-        });
-    }
-
-    // ---------- ผูกกับรุ่นหลักสูตร ----------
-    var bindForm   = $('bindForm');
-    var bindCourse = null;
-
-    function fillVersions() {
-        var sel = $('bVersion');
-        var p = (programs || []).filter(function (x) { return String(x.id_programs) === $('bProgram').value; })[0];
-        sel.textContent = '';
-        setFieldError(sel, '');
-        if (!p) {
-            sel.appendChild(option('', 'เลือกหลักสูตรก่อน'));
-            sel.disabled = true;
-            return;
-        }
-        sel.disabled = false;
-        sel.appendChild(option('', p.versions.length ? 'เลือกรุ่นหลักสูตร' : 'หลักสูตรนี้ยังไม่มีรุ่น'));
-        p.versions.forEach(function (v) {
-            sel.appendChild(option(v.id_program_versions, 'รุ่น ' + v.version_no + (v.status !== 'active' ? ' (ไม่ใช้งาน)' : '')));
-        });
-        if (p.versions.length === 1) {
-            sel.value = String(p.versions[0].id_program_versions);
-        }
-    }
-
-    function openBind(trigger, course) {
-        bindCourse = course;
-        bindForm.reset();
-        clearErrors(bindForm);
-        setAlert($('bindFormError'), '');
-        $('bindModalSub').textContent = course.code + ' ' + course.name;
-        fillVersions();
-
-        var sel = $('bProgram');
-        loadPrograms().then(function (list) {
-            sel.textContent = '';
-            sel.appendChild(option('', list.length ? 'เลือกหลักสูตร' : 'ยังไม่มีหลักสูตร'));
-            list.forEach(function (p) {
-                sel.appendChild(option(p.id_programs, p.code + ' ' + p.name));
-            });
-        }, function (err) {
-            sel.textContent = '';
-            sel.appendChild(option('', 'โหลดหลักสูตรไม่สำเร็จ'));
-            setFieldError(sel, (err && err.message) || '');
-        });
-
-        showModal($('bindModal'), trigger, sel);
-    }
-
-    if (bindForm) {
-        $('bProgram').addEventListener('change', fillVersions);
-
-        bindForm.addEventListener('submit', function (e) {
-            e.preventDefault();
-            clearErrors(bindForm);
-            setAlert($('bindFormError'), '');
-
-            if (!$('bProgram').value) {
-                setFieldError($('bProgram'), 'กรุณาเลือกหลักสูตร');
-                $('bProgram').focus();
-                return;
-            }
-            if (!$('bVersion').value) {
-                setFieldError($('bVersion'), 'กรุณาเลือกรุ่นหลักสูตร');
-                $('bVersion').focus();
-                return;
-            }
-
-            var btn = bindForm.querySelector('button[type="submit"]');
-            setBusy(btn, true);
-            Api.post('/program-versions/' + encodeURIComponent($('bVersion').value) + '/courses', {
-                courses_id: bindCourse.id,
-                year_level: $('bYear').value || null,
-                semester_no: $('bSemester').value || null
-            }).then(function (res) {
-                setBusy(btn, false);
-                if (!res.ok) {
-                    if (res.error.code === 'DUPLICATE_BINDING') {
-                        setFieldError($('bVersion'), res.error.message);
-                        $('bVersion').focus();
-                    } else {
-                        setAlert($('bindFormError'), res.error.message);
+                this.programs.state = 'loading';
+                return Api.get('/programs').then(function (res) {
+                    if (!res.ok) {
+                        self.programs.state = 'error';
+                        return Promise.reject(res.error);
                     }
+                    var list = res.data.programs || [];
+                    return Promise.all(list.map(function (p) {
+                        return Api.get('/programs/' + encodeURIComponent(p.id_programs) + '/versions').then(function (r) {
+                            return Object.assign({}, p, { versions: r.ok ? (r.data.versions || []) : [] });
+                        });
+                    })).then(function (all) {
+                        self.programs = { state: 'ready', list: all };
+                        return all;
+                    });
+                });
+            },
+            loadBindings: function (courseId) {
+                return this.loadPrograms().then(function (list) {
+                    var jobs = [];
+                    list.forEach(function (p) {
+                        p.versions.forEach(function (v) {
+                            jobs.push(Api.get('/program-versions/' + encodeURIComponent(v.id_program_versions) + '/courses').then(function (r) {
+                                var hit = r.ok ? (r.data.courses || []).filter(function (b) { return String(b.courses_id) === String(courseId); })[0] : null;
+                                return hit ? { program: p, version: v, binding: hit } : null;
+                            }));
+                        });
+                    });
+                    return Promise.all(jobs).then(function (found) {
+                        return found.filter(Boolean);
+                    });
+                });
+            },
+
+            // ---------- รายละเอียด ----------
+            showCourse: function (course, trigger) {
+                var self = this;
+                this.view = { course: course, state: 'loading', bindings: [], error: '' };
+                this.lastTrigger = trigger || this.lastTrigger;
+                if (this.canBind) {
+                    this.loadBindings(course.id).then(function (found) {
+                        if (self.view.course === course) {
+                            self.view.bindings = found;
+                            self.view.state = 'ready';
+                        }
+                    }, function (err) {
+                        if (self.view.course === course) {
+                            self.view.error = (err && err.message) || 'โหลดข้อมูลหลักสูตรไม่สำเร็จ';
+                            self.view.state = 'error';
+                        }
+                    });
+                }
+                this.$nextTick(function () { self.viewDialog.open(self.lastTrigger); });
+            },
+            editFromView: function () {
+                var course = this.view.course;
+                this.viewDialog.close();
+                if (course) {
+                    this.openForm(this.lastTrigger, course);
+                }
+            },
+
+            // ---------- ฟอร์มรายวิชา ----------
+            loadGroups: function () {
+                var self = this;
+                if (this.groups.state === 'ready') {
+                    return Promise.resolve();
+                }
+                this.groups.state = 'loading';
+                return Api.get('/course-groups').then(function (res) {
+                    if (!res.ok) {
+                        self.groups.state = 'error';
+                        self.form.errs = { cGroup: res.error.message };
+                        return;
+                    }
+                    self.groups = { state: 'ready', list: res.data.course_groups || [] };
+                });
+            },
+            openForm: function (trigger, course) {
+                var self = this;
+                this.lastTrigger = trigger || this.lastTrigger;
+                this.form = Object.assign(emptyForm(), course ? { course: course, code: course.code, name: course.name } : {});
+                this.loadGroups().then(function () {
+                    if (course && self.form.course === course) {
+                        self.form.group = String(course.group_id);
+                    }
+                });
+                this.$nextTick(function () { self.formDialog.open(self.lastTrigger, course ? self.$refs.cName : self.$refs.cGroup); });
+            },
+            saveCourse: function () {
+                var self = this;
+                var f = this.form;
+                var values = { course_groups_id: f.group, code: f.code.trim().toUpperCase(), name: f.name.trim() };
+                var errs = {};
+                f.error = '';
+                if (!values.course_groups_id) {
+                    errs.cGroup = 'กรุณาเลือกกลุ่มวิชา';
+                }
+                if (values.code === '') {
+                    errs.cCode = 'กรุณากรอกรหัสวิชา';
+                } else if (!/^[A-Z0-9-]+$/.test(values.code)) {
+                    errs.cCode = 'ใช้ได้เฉพาะตัวอักษรภาษาอังกฤษ ตัวเลข และ -';
+                }
+                if (values.name === '') {
+                    errs.cName = 'กรุณากรอกชื่อวิชา';
+                }
+                f.errs = errs;
+                var first = ['cGroup', 'cCode', 'cName'].filter(function (k) { return errs[k]; })[0];
+                if (first) {
+                    this.$refs[first].focus();
                     return;
                 }
-                hideModal();
-                showCourse(bindCourse, lastTrigger);
-            });
-        });
-    }
+                f.busy = true;
+                var path = f.course ? '/courses/' + encodeURIComponent(f.course.id) : '/courses';
+                Api.post(path, values).then(function (res) {
+                    if (res.ok) {
+                        window.location.reload();
+                        return;
+                    }
+                    f.busy = false;
+                    if (res.error.code === 'DUPLICATE_COURSE_CODE') {
+                        f.errs = { cCode: res.error.message };
+                        self.$nextTick(function () { self.$refs.cCode.focus(); });
+                    } else if (res.error.code === 'GROUP_NOT_FOUND') {
+                        f.errs = { cGroup: res.error.message };
+                        self.$nextTick(function () { self.$refs.cGroup.focus(); });
+                    } else {
+                        f.error = res.error.message;
+                    }
+                });
+            },
+
+            // ---------- ลบรายวิชา ----------
+            removeCourse: function (course) {
+                var self = this;
+                UI.confirm({ title: 'ลบรายวิชา "' + course.code + ' ' + course.name + '"?', text: 'รายวิชาจะถูกซ่อนจากระบบ แต่ข้อมูลเดิมยังเก็บไว้', ok: 'ลบรายวิชา', danger: true }).then(function (yes) {
+                    if (!yes) {
+                        return;
+                    }
+                    self.removing = course.id;
+                    Api.remove('/courses/' + encodeURIComponent(course.id)).then(function (res) {
+                        if (!res.ok) {
+                            self.removing = null;
+                            UI.toast(res.error.message, 'error');
+                            return;
+                        }
+                        UI.flash('ลบรายวิชา ' + course.code + ' แล้ว');
+                        window.location.reload();
+                    });
+                });
+            },
+
+            // ---------- ผูกกับรุ่นหลักสูตร ----------
+            openBind: function (trigger, course) {
+                var self = this;
+                this.lastTrigger = trigger || this.lastTrigger;
+                this.bind = Object.assign(emptyBind(), { course: course });
+                this.loadPrograms().catch(function (err) {
+                    self.bind.errs = { bProgram: (err && err.message) || '' };
+                });
+                this.$nextTick(function () { self.bindDialog.open(self.lastTrigger, self.$refs.bProgram); });
+            },
+            pickProgram: function () {
+                var p = this.bindProgram;
+                this.bind.errs = {};
+                this.bind.version = p && p.versions.length === 1 ? String(p.versions[0].id_program_versions) : '';
+            },
+            saveBind: function () {
+                var self = this;
+                var b = this.bind;
+                b.errs = {};
+                b.error = '';
+                if (!b.program) {
+                    b.errs = { bProgram: 'กรุณาเลือกหลักสูตร' };
+                    this.$refs.bProgram.focus();
+                    return;
+                }
+                if (!b.version) {
+                    b.errs = { bVersion: 'กรุณาเลือกรุ่นหลักสูตร' };
+                    this.$refs.bVersion.focus();
+                    return;
+                }
+                b.busy = true;
+                Api.post('/program-versions/' + encodeURIComponent(b.version) + '/courses', {
+                    courses_id: b.course.id,
+                    year_level: b.year || null,
+                    semester_no: b.semester || null
+                }).then(function (res) {
+                    b.busy = false;
+                    if (!res.ok) {
+                        if (res.error.code === 'DUPLICATE_BINDING') {
+                            b.errs = { bVersion: res.error.message };
+                            self.$nextTick(function () { self.$refs.bVersion.focus(); });
+                        } else {
+                            b.error = res.error.message;
+                        }
+                        return;
+                    }
+                    self.$nextTick(function () {
+                        self.bindDialog.close();
+                        self.showCourse(b.course, self.lastTrigger);
+                    });
+                });
+            }
+        },
+        mounted: function () {
+            this.viewDialog = UI.modal(this.$refs.viewModal);
+            if (this.canManage) {
+                this.formDialog = UI.modal(this.$refs.formModal);
+            }
+            if (this.canBind) {
+                this.bindDialog = UI.modal(this.$refs.bindModal);
+            }
+        }
+    });
 })();
