@@ -39,9 +39,7 @@ final class PasswordResetModel
                 $this->db->commit();
                 return [
                     'data' => [
-                        'message'   => 'หากบัญชีผู้ใช้งานนี้มีอยู่ในระบบ ระบบได้สร้างคำขอรีเซ็ตรหัสผ่านเรียบร้อยแล้ว',
-                        'token'     => null,
-                        'expires_at' => null,
+                        'message' => 'หากบัญชีนี้อยู่ในระบบ ระบบได้ดำเนินการส่งคำแนะนำในการรีเซ็ตรหัสผ่านเรียบร้อยแล้ว',
                     ],
                 ];
             }
@@ -89,9 +87,7 @@ final class PasswordResetModel
 
             return [
                 'data' => [
-                    'message'    => 'สร้างโทเค็นรีเซ็ตรหัสผ่านเรียบร้อยแล้ว',
-                    'token'      => $plainToken,
-                    'expires_at' => $expiresAt,
+                    'message' => 'หากบัญชีนี้อยู่ในระบบ ระบบได้ดำเนินการส่งคำแนะนำในการรีเซ็ตรหัสผ่านเรียบร้อยแล้ว',
                 ],
             ];
         } catch (Throwable $e) {
