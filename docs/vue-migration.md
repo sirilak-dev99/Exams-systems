@@ -46,7 +46,7 @@
 | นิสิต · การสอบ | student-exams.js | 438 | ✅ Vue |
 | ผู้ใช้ | admin-users.js | 490 | ✅ Vue |
 | หลักสูตรและรายวิชา | courses.js | 512 | ✅ Vue |
-| นำเข้านิสิต | import-students.js | 564 | ⏳ |
+| นำเข้านิสิต | import-students.js | 564 | ✅ Vue |
 | ตรวจข้อเขียน | exam-grading.js | 573 | ⏳ |
 | แก้ไขรายวิชา | course-edit.js | 623 | ⏳ |
 | ทะเบียนหลักสูตรนิสิต | admin-registry.js | 624 | ✅ Vue (รวมเข้า admin-students.js แล้ว ไฟล์นี้ถูกลบ) |
