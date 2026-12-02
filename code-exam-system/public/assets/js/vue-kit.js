@@ -84,6 +84,34 @@
             + '<button v-if="retry" class="btn btn--secondary btn--sm" type="button" @click="$emit(\'retry\')">ลองใหม่</button></div>'
     };
 
+    var FileDrop = {
+        props: { inputId: String, accept: String, busy: Boolean },
+        emits: ['pick'],
+        data: function () {
+            return { over: false };
+        },
+        methods: {
+            focus: function () {
+                this.$refs.input.focus();
+            },
+            onChange: function (e) {
+                if (e.target.files.length) {
+                    this.$emit('pick', e.target.files[0]);
+                }
+                e.target.value = '';
+            },
+            onDrop: function (e) {
+                this.over = false;
+                if (e.dataTransfer && e.dataTransfer.files.length) {
+                    this.$emit('pick', e.dataTransfer.files[0]);
+                }
+            }
+        },
+        template: '<label class="iq-drop" :class="{ \'is-over\': over, \'is-busy\': busy }" :for="inputId"'
+            + ' @dragenter.prevent="over = true" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="onDrop">'
+            + '<slot></slot><input ref="input" type="file" :id="inputId" :accept="accept" class="sr-only" @change="onChange"></label>'
+    };
+
     // ---------- สร้างแอปของแต่ละหน้า ----------
     function mount(target, options) {
         var root = typeof target === 'string' ? document.querySelector(target) : target;
@@ -95,6 +123,7 @@
         app.component('state-loading', StateLoading);
         app.component('state-empty', StateEmpty);
         app.component('state-error', StateError);
+        app.component('file-drop', FileDrop);
         app.config.globalProperties.$url = function (path) { return window.Api ? Api.url(path) : path; };
         app.config.globalProperties.$can = function (code) { return window.Api ? Api.can(code) : false; };
         app.config.globalProperties.$stu = window.Stu || null;
