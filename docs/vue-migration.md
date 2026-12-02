@@ -28,17 +28,17 @@
 | นิสิต · โปรไฟล์ | student-profile.js | 49 | ✅ Vue |
 | นิสิต · ข่าว | student-news.js | 110 | ✅ Vue |
 | นิสิต · รายวิชาของฉัน | student-courses.js | 123 | ✅ Vue |
-| เข้าสู่ระบบ | auth.js | 116 | ⏳ |
-| นิสิต · หน้าแรก | student-home.js | 142 | ⏳ |
-| กราฟรายงาน | report-charts.js | 184 | ⏳ |
-| บันทึกการใช้งาน | admin-audit.js | 205 | ⏳ |
-| จัดการนิสิต | admin-students.js | 226 | ⏳ |
-| นิสิต · ผลสอบ | student-results.js | 231 | ⏳ |
-| นำเข้ารายวิชา | import-courses.js | 238 | ⏳ |
-| บทบาทและสิทธิ์ | admin-roles.js | 244 | ⏳ |
-| รหัสเข้าสอบ | exam-codes.js | 244 | ⏳ |
-| นำเข้าข้อสอบ | import-questions.js | 338 | ⏳ |
-| ข่าว (แอดมิน) | admin-news.js | 360 | ⏳ |
+| เข้าสู่ระบบ | auth.js | 116 | ✅ Vue |
+| นิสิต · หน้าแรก | student-home.js | 142 | ✅ Vue |
+| กราฟรายงาน | report-charts.js | 184 | 🔜 แปลงพร้อมหน้ารายงาน (เป็นไลบรารีกราฟที่หน้าอื่นเรียกใช้) |
+| บันทึกการใช้งาน | admin-audit.js | 205 | ✅ Vue |
+| จัดการนิสิต | admin-students.js | 226 | ✅ Vue |
+| นิสิต · ผลสอบ | student-results.js | 231 | ✅ Vue |
+| นำเข้ารายวิชา | import-courses.js | 238 | ✅ Vue |
+| บทบาทและสิทธิ์ | admin-roles.js | 244 | ✅ Vue |
+| รหัสเข้าสอบ | exam-codes.js | 244 | 🔜 แปลงพร้อมหน้ารายละเอียดชุดสอบ (เป็นแผงในหน้านั้น) |
+| นำเข้าข้อสอบ | import-questions.js | 338 | ✅ Vue |
+| ข่าว (แอดมิน) | admin-news.js | 360 | ✅ Vue |
 | ดูข้อสอบ | question-view.js | 395 | ⏳ |
 | ผลสอบ (หน้ารวม) | results-home.js | 397 | ⏳ |
 | จัดการรายวิชา | courses-mine.js | 399 | ⏳ |
@@ -49,7 +49,7 @@
 | นำเข้านิสิต | import-students.js | 564 | ⏳ |
 | ตรวจข้อเขียน | exam-grading.js | 573 | ⏳ |
 | แก้ไขรายวิชา | course-edit.js | 623 | ⏳ |
-| ทะเบียนหลักสูตรนิสิต | admin-registry.js | 624 | ⏳ |
+| ทะเบียนหลักสูตรนิสิต | admin-registry.js | 624 | ✅ Vue (รวมเข้า admin-students.js แล้ว ไฟล์นี้ถูกลบ) |
 | เปิดสอนและกลุ่มเรียน | course-offerings.js | 738 | ⏳ |
 | รายงานผลสอบ | exam-report.js | 761 | ⏳ |
 | คลังข้อสอบ | questions.js | 796 | ⏳ |
