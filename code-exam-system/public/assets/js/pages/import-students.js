@@ -2,7 +2,7 @@
     'use strict';
 
     var root = document.getElementById('importStudents');
-    if (!window.Api || !root || !document.getElementById('isFile')) {
+    if (!window.Api || !window.VueKit || !root || !document.getElementById('isApp')) {
         return;
     }
 
@@ -18,81 +18,23 @@
         admission_year: ['admission_year', 'ปีที่เข้าศึกษา', 'ปีเข้า'],
         year_level: ['year_level', 'ชั้นปี', 'ชั้นปีปัจจุบัน']
     };
+    var stateBadge = {
+        ready: ['badge badge--draft', 'พร้อมนำเข้า'],
+        bad: ['badge badge--closed', 'ข้อมูลไม่ถูกต้อง'],
+        busy: ['badge badge--upcoming', 'กำลังนำเข้า…'],
+        done: ['badge badge--active', 'นำเข้าแล้ว'],
+        skip: ['badge badge--draft', 'มีบัญชีอยู่แล้ว · ข้าม'],
+        fail: ['badge badge--closed', 'ไม่สำเร็จ'],
+        partial: ['badge badge--upcoming', 'สร้างบัญชีแล้ว · ยังไม่ลงหลักสูตร']
+    };
 
     // ---------- ตัวช่วย ----------
-    function $(id) {
-        return document.getElementById(id);
-    }
-
-    function el(tag, className, text) {
-        var node = document.createElement(tag);
-        if (className) {
-            node.className = className;
-        }
-        if (text !== undefined && text !== null) {
-            node.textContent = text;
-        }
-        return node;
-    }
-
-    function setAlert(text) {
-        var box = $('isError');
-        box.querySelector('b').textContent = text || '';
-        box.hidden = !text;
-        if (text) {
-            box.scrollIntoView({ block: 'nearest' });
-        }
-    }
-
     function norm(s) {
         return String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
     }
 
     function key(s) {
         return norm(s).toLowerCase().replace(/\s/g, '');
-    }
-
-    // ---------- หลักสูตรในระบบ ----------
-    var versions = {};
-    var programsReady = Api.get('/programs').then(function (res) {
-        var list = res.ok ? res.data.programs || [] : [];
-        return Promise.all(list.map(function (p) {
-            return Api.get('/programs/' + encodeURIComponent(p.id_programs) + '/versions').then(function (v) {
-                (v.ok ? v.data.versions || [] : []).forEach(function (ver) {
-                    versions[key(p.code) + '#' + ver.version_no] = { id: ver.id_program_versions, label: p.code + ' ฉบับที่ ' + ver.version_no, status: ver.status, name: p.name };
-                });
-            });
-        })).then(function () {
-            var hint = $('isPrograms');
-            var codes = list.filter(function (p) { return Number(p.versions_count) > 0; }).map(function (p) { return p.code; });
-            hint.textContent = res.ok ? (codes.length ? 'รหัสหลักสูตรที่ใช้ได้: ' + codes.join(', ') : 'ยังไม่มีหลักสูตรที่มีฉบับหลักสูตร') : 'โหลดรายการหลักสูตรไม่สำเร็จ';
-        });
-    });
-
-    // ---------- รหัสผ่านเริ่มต้น ----------
-    function passMode() {
-        return document.querySelector('input[name="isPassMode"]:checked').value;
-    }
-
-    Array.prototype.forEach.call(document.querySelectorAll('input[name="isPassMode"]'), function (r) {
-        r.addEventListener('change', function () {
-            $('isPassField').hidden = passMode() !== 'fixed';
-            if (passMode() === 'fixed') {
-                $('isPass').focus();
-            }
-        });
-    });
-
-    function checkPass() {
-        var err = $('isPassError');
-        var ok = passMode() !== 'fixed' || $('isPass').value.length >= 6;
-        err.textContent = ok ? '' : 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร';
-        err.hidden = ok;
-        $('isPass').setAttribute('aria-invalid', ok ? 'false' : 'true');
-        if (!ok) {
-            $('isPass').focus();
-        }
-        return ok;
     }
 
     // ---------- อ่าน CSV ----------
@@ -234,70 +176,11 @@
         });
     }
 
-    // ---------- เลือกไฟล์ ----------
-    var drop = $('isDrop');
-    $('isFile').addEventListener('change', function () {
-        if (this.files.length) {
-            readFile(this.files[0]);
-        }
-        this.value = '';
-    });
-
-    ['dragenter', 'dragover'].forEach(function (t) {
-        drop.addEventListener(t, function (e) {
-            e.preventDefault();
-            drop.classList.add('is-over');
-        });
-    });
-    ['dragleave', 'drop'].forEach(function (t) {
-        drop.addEventListener(t, function () { drop.classList.remove('is-over'); });
-    });
-    drop.addEventListener('drop', function (e) {
-        e.preventDefault();
-        if (e.dataTransfer.files.length) {
-            readFile(e.dataTransfer.files[0]);
-        }
-    });
-
-    function readFile(file) {
-        setAlert('');
-        if (!checkPass()) {
-            return;
-        }
-        var isXlsx = /\.xlsx$/i.test(file.name);
-        if (!isXlsx && !/\.csv$/i.test(file.name)) {
-            setAlert('รองรับเฉพาะไฟล์ .xlsx หรือ .csv (ถ้าเป็น .xls ให้บันทึกเป็น .xlsx ก่อน)');
-            return;
-        }
-        if (file.size > 5 * 1024 * 1024) {
-            setAlert('ไฟล์ต้องมีขนาดไม่เกิน 5 MB');
-            return;
-        }
-        $('isProgress').textContent = 'กำลังอ่าน ' + file.name + '…';
-        drop.classList.add('is-busy');
-        file.arrayBuffer().then(function (buf) {
-            return isXlsx ? parseXlsx(buf) : parseCsv(decodeText(buf));
-        }).then(function (rows) {
-            return programsReady.then(function () { return rows; });
-        }).then(function (rows) {
-            drop.classList.remove('is-busy');
-            $('isProgress').textContent = '';
-            build(rows, file.name);
-        }).catch(function () {
-            drop.classList.remove('is-busy');
-            $('isProgress').textContent = '';
-            setAlert('อ่านไฟล์ไม่ได้ กรุณาตรวจว่าเป็นไฟล์ Excel (.xlsx) หรือ .csv ที่ถูกต้อง');
-        });
-    }
-
     // ---------- ตรวจข้อมูล ----------
-    var items = [];
-
-    function build(rows, fileName) {
+    function buildItems(rows, versions) {
         rows = rows.filter(function (r) { return r.some(function (c) { return norm(c) !== ''; }); });
         if (rows.length < 2) {
-            setAlert('ไม่พบข้อมูลในไฟล์ แถวแรกต้องเป็นหัวคอลัมน์ และมีรายชื่อตั้งแต่แถวที่ 2');
-            return;
+            return { error: 'ไม่พบข้อมูลในไฟล์ แถวแรกต้องเป็นหัวคอลัมน์ และมีรายชื่อตั้งแต่แถวที่ 2' };
         }
         var head = rows[0].map(key);
         var idx = {};
@@ -314,177 +197,85 @@
             }
         });
         if (missing.length) {
-            setAlert('ไม่พบคอลัมน์: ' + missing.join(', ') + ' · ดูรูปแบบคอลัมน์ด้านขวา หรือดาวน์โหลดไฟล์ตัวอย่าง');
-            return;
+            return { error: 'ไม่พบคอลัมน์: ' + missing.join(', ') + ' · ดูรูปแบบคอลัมน์ด้านขวา หรือดาวน์โหลดไฟล์ตัวอย่าง' };
         }
         var body = rows.slice(1);
         if (body.length > MAX_ROWS) {
-            setAlert('ไฟล์มี ' + body.length.toLocaleString('th-TH') + ' แถว นำเข้าได้ครั้งละไม่เกิน ' + MAX_ROWS.toLocaleString('th-TH') + ' แถว กรุณาแบ่งไฟล์');
-            return;
+            return { error: 'ไฟล์มี ' + body.length.toLocaleString('th-TH') + ' แถว นำเข้าได้ครั้งละไม่เกิน ' + MAX_ROWS.toLocaleString('th-TH') + ' แถว กรุณาแบ่งไฟล์' };
         }
         var seenCode = {};
         var seenMail = {};
-        items = body.map(function (r, i) {
-            var get = function (k) { return idx[k] === -1 ? '' : norm(r[idx[k]]); };
-            var it = {
-                line: i + 2,
-                code: get('student_code').replace(/\.0+$/, ''),
-                name: get('display_name'),
-                email: get('email').toLowerCase(),
-                program: get('program_code'),
-                version: get('version_no').replace(/\.0+$/, ''),
-                year: get('admission_year').replace(/\.0+$/, ''),
-                level: get('year_level').replace(/\.0+$/, '') || '1',
-                errors: [],
-                state: 'ready'
-            };
-            if (!/^\d{8}$/.test(it.code)) {
-                it.errors.push('รหัสนิสิตต้องเป็นตัวเลข 8 หลัก');
-            } else if (seenCode[it.code]) {
-                it.errors.push('รหัสนิสิตซ้ำกับแถว ' + seenCode[it.code]);
-            }
-            if (!it.name || it.name.length > 100) {
-                it.errors.push('ชื่อต้องมี 1–100 ตัวอักษร');
-            }
-            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(it.email)) {
-                it.errors.push('อีเมลไม่ถูกต้อง');
-            } else if (seenMail[it.email]) {
-                it.errors.push('อีเมลซ้ำกับแถว ' + seenMail[it.email]);
-            }
-            it.pv = versions[key(it.program) + '#' + it.version] || null;
-            if (!it.pv) {
-                it.errors.push('ไม่พบหลักสูตร ' + (it.program || '—') + ' ฉบับที่ ' + (it.version || '—'));
-            }
-            if (!/^\d{4}$/.test(it.year) || +it.year < 2500) {
-                it.errors.push('ปีที่เข้าศึกษาต้องเป็นปี พ.ศ. 4 หลัก');
-            }
-            if (!/^[1-8]$/.test(it.level)) {
-                it.errors.push('ชั้นปีต้องเป็น 1–8');
-            }
-            seenCode[it.code] = seenCode[it.code] || it.line;
-            seenMail[it.email] = seenMail[it.email] || it.line;
-            if (it.errors.length) {
-                it.state = 'bad';
-            }
-            return it;
+        return {
+            items: body.map(function (r, i) {
+                var get = function (k) { return idx[k] === -1 ? '' : norm(r[idx[k]]); };
+                var it = {
+                    line: i + 2,
+                    code: get('student_code').replace(/\.0+$/, ''),
+                    name: get('display_name'),
+                    email: get('email').toLowerCase(),
+                    program: get('program_code'),
+                    version: get('version_no').replace(/\.0+$/, ''),
+                    year: get('admission_year').replace(/\.0+$/, ''),
+                    level: get('year_level').replace(/\.0+$/, '') || '1',
+                    errors: [],
+                    state: 'ready'
+                };
+                if (!/^\d{8}$/.test(it.code)) {
+                    it.errors.push('รหัสนิสิตต้องเป็นตัวเลข 8 หลัก');
+                } else if (seenCode[it.code]) {
+                    it.errors.push('รหัสนิสิตซ้ำกับแถว ' + seenCode[it.code]);
+                }
+                if (!it.name || it.name.length > 100) {
+                    it.errors.push('ชื่อต้องมี 1–100 ตัวอักษร');
+                }
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(it.email)) {
+                    it.errors.push('อีเมลไม่ถูกต้อง');
+                } else if (seenMail[it.email]) {
+                    it.errors.push('อีเมลซ้ำกับแถว ' + seenMail[it.email]);
+                }
+                it.pv = versions[key(it.program) + '#' + it.version] || null;
+                if (!it.pv) {
+                    it.errors.push('ไม่พบหลักสูตร ' + (it.program || '—') + ' ฉบับที่ ' + (it.version || '—'));
+                }
+                if (!/^\d{4}$/.test(it.year) || +it.year < 2500) {
+                    it.errors.push('ปีที่เข้าศึกษาต้องเป็นปี พ.ศ. 4 หลัก');
+                }
+                if (!/^[1-8]$/.test(it.level)) {
+                    it.errors.push('ชั้นปีต้องเป็น 1–8');
+                }
+                seenCode[it.code] = seenCode[it.code] || it.line;
+                seenMail[it.email] = seenMail[it.email] || it.line;
+                if (it.errors.length) {
+                    it.state = 'bad';
+                }
+                return it;
+            })
+        };
+    }
+
+    // ---------- หลักสูตรและบทบาท ----------
+    var versions = {};
+    var programsReady = Api.get('/programs').then(function (res) {
+        var list = res.ok ? res.data.programs || [] : [];
+        return Promise.all(list.map(function (p) {
+            return Api.get('/programs/' + encodeURIComponent(p.id_programs) + '/versions').then(function (v) {
+                (v.ok ? v.data.versions || [] : []).forEach(function (ver) {
+                    versions[key(p.code) + '#' + ver.version_no] = { id: ver.id_program_versions, label: p.code + ' ฉบับที่ ' + ver.version_no, status: ver.status, name: p.name };
+                });
+            });
+        })).then(function () {
+            var codes = list.filter(function (p) { return Number(p.versions_count) > 0; }).map(function (p) { return p.code; });
+            return res.ok ? (codes.length ? 'รหัสหลักสูตรที่ใช้ได้: ' + codes.join(', ') : 'ยังไม่มีหลักสูตรที่มีฉบับหลักสูตร') : 'โหลดรายการหลักสูตรไม่สำเร็จ';
         });
-        showReview(fileName);
-    }
-
-    // ---------- ขั้นที่ 2 ----------
-    function showReview(fileName) {
-        $('isPick').hidden = true;
-        $('isReview').hidden = false;
-        $('isDone').hidden = true;
-        $('isToList').hidden = true;
-        $('isSave').hidden = false;
-        $('isSave').disabled = false;
-        $('isBack').disabled = false;
-        $('isStep1').className = 'is-done';
-        $('isStep2').className = 'is-current';
-        var good = items.filter(function (it) { return it.state === 'ready'; }).length;
-        var bad = items.length - good;
-        $('isReviewSub').textContent = fileName + ' · ' + items.length.toLocaleString('th-TH') + ' คน · พร้อมนำเข้า ' + good.toLocaleString('th-TH') + (bad ? ' · มีปัญหา ' + bad.toLocaleString('th-TH') + ' (จะไม่นำเข้า)' : '');
-        $('isSave').textContent = 'นำเข้า ' + good.toLocaleString('th-TH') + ' คน';
-        $('isSave').disabled = good === 0;
-        $('isSaveHint').textContent = good ? 'รหัสผ่านเริ่มต้น: ' + (passMode() === 'fixed' ? 'รหัสที่กำหนด' : 'รหัสนิสิตของแต่ละคน') + ' · แนะนำให้นิสิตเปลี่ยนหลังเข้าสู่ระบบครั้งแรก' : 'แก้ไขไฟล์แล้วเลือกไฟล์ใหม่';
-        renderRows();
-        $('isReview').scrollIntoView({ block: 'start' });
-    }
-
-    var stateBadge = {
-        ready: ['badge badge--draft', 'พร้อมนำเข้า'],
-        bad: ['badge badge--closed', 'ข้อมูลไม่ถูกต้อง'],
-        busy: ['badge badge--upcoming', 'กำลังนำเข้า…'],
-        done: ['badge badge--active', 'นำเข้าแล้ว'],
-        skip: ['badge badge--draft', 'มีบัญชีอยู่แล้ว · ข้าม'],
-        fail: ['badge badge--closed', 'ไม่สำเร็จ'],
-        partial: ['badge badge--upcoming', 'สร้างบัญชีแล้ว · ยังไม่ลงหลักสูตร']
-    };
-
-    function renderRows() {
-        var body = $('isRows');
-        body.textContent = '';
-        items.forEach(function (it) {
-            var tr = el('tr', it.errors.length ? 'is-bad' : '');
-            tr.appendChild(el('td', '', String(it.line)));
-            tr.appendChild(el('td', 'code nowrap', it.code || '—'));
-            var who = el('td');
-            who.appendChild(el('b', 'block', it.name || '—'));
-            who.appendChild(el('small', 'muted', it.email || ''));
-            tr.appendChild(who);
-            tr.appendChild(el('td', 'nowrap', it.pv ? it.pv.label : (it.program || '—') + ' / ' + (it.version || '—')));
-            tr.appendChild(el('td', 'nowrap', (it.year || '—') + ' · ปี ' + (it.level || '—')));
-            var st = el('td');
-            st.id = 'isState' + it.line;
-            tr.appendChild(st);
-            body.appendChild(tr);
-            paintState(it);
-        });
-    }
-
-    function paintState(it) {
-        var td = $('isState' + it.line);
-        if (!td) {
-            return;
-        }
-        td.textContent = '';
-        var b = stateBadge[it.state];
-        td.appendChild(el('span', b[0], b[1]));
-        it.errors.forEach(function (m) { td.appendChild(el('small', 'block is-msg', m)); });
-    }
-
-    $('isBack').addEventListener('click', function () {
-        $('isReview').hidden = true;
-        $('isPick').hidden = false;
-        $('isStep1').className = 'is-current';
-        $('isStep2').className = '';
-        items = [];
-        $('isFile').focus();
     });
 
-    // ---------- นำเข้า ----------
     var studentRoleId = Api.get('/api/admin/roles').then(function (res) {
         var r = (res.ok ? res.data.roles || [] : []).filter(function (x) { return x.name === 'student'; })[0];
         return r ? r.id_roles : null;
     });
 
-    $('isSave').addEventListener('click', function () {
-        var queue = items.filter(function (it) { return it.state === 'ready'; });
-        if (!queue.length || !checkPass()) {
-            return;
-        }
-        setAlert('');
-        var btn = this;
-        btn.disabled = true;
-        $('isBack').disabled = true;
-        var fixed = passMode() === 'fixed' ? $('isPass').value : null;
-        studentRoleId.then(function (roleId) {
-            if (!roleId) {
-                setAlert('ไม่พบบทบาท "นิสิต" ในระบบ กรุณาตรวจหน้าสิทธิ์และบทบาท');
-                btn.disabled = false;
-                $('isBack').disabled = false;
-                return;
-            }
-            var i = 0;
-            (function next() {
-                if (i >= queue.length) {
-                    finish();
-                    return;
-                }
-                var it = queue[i++];
-                $('isSaveHint').textContent = 'กำลังนำเข้า ' + i.toLocaleString('th-TH') + ' / ' + queue.length.toLocaleString('th-TH') + '…';
-                importOne(it, roleId, fixed).then(function () {
-                    paintState(it);
-                    next();
-                });
-            })();
-        });
-    });
-
     function importOne(it, roleId, fixed) {
         it.state = 'busy';
-        paintState(it);
         return Api.post('/api/admin/users', {
             email: it.email,
             display_name: it.name,
@@ -499,7 +290,7 @@
                 if (!dup) {
                     it.errors = [res.error ? res.error.message : 'สร้างบัญชีไม่สำเร็จ'];
                 }
-                return;
+                return null;
             }
             var user = res.data.user || {};
             return Api.post('/api/admin/students/' + encodeURIComponent(user.id_users) + '/enrollments', {
@@ -516,49 +307,200 @@
         });
     }
 
-    function finish() {
-        var n = function (s) { return items.filter(function (it) { return it.state === s; }).length; };
-        var done = n('done');
-        var parts = [];
-        if (n('skip')) {
-            parts.push('ข้าม ' + n('skip') + ' คน (มีบัญชีอยู่แล้ว)');
-        }
-        if (n('partial')) {
-            parts.push('ยังไม่ลงหลักสูตร ' + n('partial') + ' คน');
-        }
-        if (n('fail')) {
-            parts.push('ไม่สำเร็จ ' + n('fail') + ' คน');
-        }
-        if (n('bad')) {
-            parts.push('ข้อมูลไม่ถูกต้อง ' + n('bad') + ' คน');
-        }
-        var box = $('isDone');
-        box.className = 'alert ' + (done ? 'alert--success' : 'alert--danger');
-        box.querySelector('b').textContent = done ? 'นำเข้าเรียบร้อย ' + done.toLocaleString('th-TH') + ' คน' : 'ไม่มีรายชื่อที่นำเข้าได้';
-        box.querySelector('span').textContent = parts.length ? ' · ' + parts.join(' · ') : '';
-        box.hidden = false;
-        box.focus();
-        $('isSave').hidden = true;
-        $('isBack').disabled = false;
-        $('isToList').hidden = false;
-        $('isSaveHint').textContent = parts.length ? 'แถวที่มีปัญหาแสดงเหตุผลในคอลัมน์ "ผล"' : '';
-        if (done && window.UI && UI.toast) {
-            UI.toast('นำเข้านิสิต ' + done + ' คนเรียบร้อย', 'success');
-        }
-    }
+    // ---------- นำเข้านิสิต (Vue) ----------
+    VueKit.mount('#isApp', {
+        name: 'import-students',
+        data: function () {
+            return {
+                columns: columns,
+                stateBadge: stateBadge,
+                step: 1,
+                error: '',
+                passMode: 'code',
+                pass: '',
+                passError: '',
+                reading: false,
+                progress: '',
+                programsHint: 'กำลังโหลดรหัสหลักสูตร…',
+                fileName: '',
+                items: [],
+                saving: false,
+                saveHint: '',
+                reviewSub: '',
+                done: null
+            };
+        },
+        computed: {
+            goodCount: function () {
+                return this.items.filter(function (it) { return it.state === 'ready'; }).length;
+            }
+        },
+        methods: {
+            showError: function (text) {
+                var self = this;
+                this.error = text;
+                if (text) {
+                    this.$nextTick(function () {
+                        if (self.$refs.error) {
+                            self.$refs.error.scrollIntoView({ block: 'nearest' });
+                        }
+                    });
+                }
+            },
+            focusPass: function () {
+                var self = this;
+                this.$nextTick(function () {
+                    if (self.$refs.pass) {
+                        self.$refs.pass.focus();
+                    }
+                });
+            },
+            checkPass: function () {
+                var ok = this.passMode !== 'fixed' || this.pass.length >= 6;
+                this.passError = ok ? '' : 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร';
+                if (!ok) {
+                    this.focusPass();
+                }
+                return ok;
+            },
 
-    // ---------- ไฟล์ตัวอย่าง ----------
-    $('isTemplate').addEventListener('click', function () {
-        var rows = [columns.map(function (c) { return c[1]; }), columns.map(function (c) { return c[3]; })];
-        var csv = rows.map(function (r) {
-            return r.map(function (c) { return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(',');
-        }).join('\r\n');
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
-        a.download = 'แบบฟอร์มนำเข้านิสิต.csv';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+            // ---------- เลือกไฟล์ ----------
+            readFile: function (file) {
+                var self = this;
+                this.showError('');
+                if (!this.checkPass()) {
+                    return;
+                }
+                var isXlsx = /\.xlsx$/i.test(file.name);
+                if (!isXlsx && !/\.csv$/i.test(file.name)) {
+                    this.showError('รองรับเฉพาะไฟล์ .xlsx หรือ .csv (ถ้าเป็น .xls ให้บันทึกเป็น .xlsx ก่อน)');
+                    return;
+                }
+                if (file.size > 5 * 1024 * 1024) {
+                    this.showError('ไฟล์ต้องมีขนาดไม่เกิน 5 MB');
+                    return;
+                }
+                this.progress = 'กำลังอ่าน ' + file.name + '…';
+                this.reading = true;
+                file.arrayBuffer().then(function (buf) {
+                    return isXlsx ? parseXlsx(buf) : parseCsv(decodeText(buf));
+                }).then(function (rows) {
+                    return programsReady.then(function () { return rows; });
+                }).then(function (rows) {
+                    self.reading = false;
+                    self.progress = '';
+                    var built = buildItems(rows, versions);
+                    if (built.error) {
+                        self.showError(built.error);
+                        return;
+                    }
+                    self.items = built.items;
+                    self.fileName = file.name;
+                    var good = self.goodCount;
+                    var bad = built.items.length - good;
+                    self.reviewSub = file.name + ' · ' + built.items.length.toLocaleString('th-TH') + ' คน · พร้อมนำเข้า ' + good.toLocaleString('th-TH') + (bad ? ' · มีปัญหา ' + bad.toLocaleString('th-TH') + ' (จะไม่นำเข้า)' : '');
+                    self.done = null;
+                    self.step = 2;
+                    self.saveHint = self.goodCount ? 'รหัสผ่านเริ่มต้น: ' + (self.passMode === 'fixed' ? 'รหัสที่กำหนด' : 'รหัสนิสิตของแต่ละคน') + ' · แนะนำให้นิสิตเปลี่ยนหลังเข้าสู่ระบบครั้งแรก' : 'แก้ไขไฟล์แล้วเลือกไฟล์ใหม่';
+                    self.$nextTick(function () {
+                        if (self.$refs.review) {
+                            self.$refs.review.scrollIntoView({ block: 'start' });
+                        }
+                    });
+                }).catch(function () {
+                    self.reading = false;
+                    self.progress = '';
+                    self.showError('อ่านไฟล์ไม่ได้ กรุณาตรวจว่าเป็นไฟล์ Excel (.xlsx) หรือ .csv ที่ถูกต้อง');
+                });
+            },
+            back: function () {
+                var self = this;
+                this.step = 1;
+                this.items = [];
+                this.done = null;
+                this.$nextTick(function () {
+                    if (self.$refs.drop) {
+                        self.$refs.drop.focus();
+                    }
+                });
+            },
+
+            // ---------- นำเข้า ----------
+            save: function () {
+                var self = this;
+                var queue = this.items.filter(function (it) { return it.state === 'ready'; });
+                if (!queue.length || !this.checkPass()) {
+                    return;
+                }
+                this.showError('');
+                this.saving = true;
+                var fixed = this.passMode === 'fixed' ? this.pass : null;
+                studentRoleId.then(function (roleId) {
+                    if (!roleId) {
+                        self.showError('ไม่พบบทบาท "นิสิต" ในระบบ กรุณาตรวจหน้าสิทธิ์และบทบาท');
+                        self.saving = false;
+                        return;
+                    }
+                    var i = 0;
+                    (function next() {
+                        if (i >= queue.length) {
+                            self.finish();
+                            return;
+                        }
+                        var it = queue[i++];
+                        self.saveHint = 'กำลังนำเข้า ' + i.toLocaleString('th-TH') + ' / ' + queue.length.toLocaleString('th-TH') + '…';
+                        importOne(it, roleId, fixed).then(next);
+                    })();
+                });
+            },
+            finish: function () {
+                var self = this;
+                var n = function (s) { return self.items.filter(function (it) { return it.state === s; }).length; };
+                var parts = [];
+                if (n('skip')) {
+                    parts.push('ข้าม ' + n('skip') + ' คน (มีบัญชีอยู่แล้ว)');
+                }
+                if (n('partial')) {
+                    parts.push('ยังไม่ลงหลักสูตร ' + n('partial') + ' คน');
+                }
+                if (n('fail')) {
+                    parts.push('ไม่สำเร็จ ' + n('fail') + ' คน');
+                }
+                if (n('bad')) {
+                    parts.push('ข้อมูลไม่ถูกต้อง ' + n('bad') + ' คน');
+                }
+                var count = n('done');
+                this.done = { count: count, parts: parts };
+                this.saving = false;
+                this.saveHint = parts.length ? 'แถวที่มีปัญหาแสดงเหตุผลในคอลัมน์ "ผล"' : '';
+                this.$nextTick(function () {
+                    if (self.$refs.done) {
+                        self.$refs.done.focus();
+                    }
+                });
+                if (count && window.UI && UI.toast) {
+                    UI.toast('นำเข้านิสิต ' + count + ' คนเรียบร้อย', 'success');
+                }
+            },
+
+            // ---------- ไฟล์ตัวอย่าง ----------
+            downloadTemplate: function () {
+                var rows = [columns.map(function (c) { return c[1]; }), columns.map(function (c) { return c[3]; })];
+                var csv = rows.map(function (r) {
+                    return r.map(function (c) { return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(',');
+                }).join('\r\n');
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+                a.download = 'แบบฟอร์มนำเข้านิสิต.csv';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+            }
+        },
+        mounted: function () {
+            var self = this;
+            programsReady.then(function (hint) { self.programsHint = hint; });
+        }
     });
 })();

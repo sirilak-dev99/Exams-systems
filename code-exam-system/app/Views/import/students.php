@@ -17,7 +17,7 @@ $importColumns = [
     ['year_level',     'ชั้นปี',         'ชั้นปีปัจจุบัน 1–8 (เว้นว่าง = 1)',     false, '1'],
 ];
 ?>
-<div class="iq" id="importStudents" data-columns='<?= Security::escape(json_encode(array_map(static fn (array $c): array => [$c[0], $c[1], $c[3], $c[4]], $importColumns), JSON_UNESCAPED_UNICODE)) ?>'>
+<div class="iq" id="importStudents" data-columns='<?= Security::escape(json_encode(array_map(static fn (array $c): array => [$c[0], $c[1], $c[3], $c[4], $c[2]], $importColumns), JSON_UNESCAPED_UNICODE)) ?>'>
     <?php /* ---------- หัวข้อ ---------- */ ?>
     <div class="qf-head">
         <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/admin/students">จัดการนิสิต</a> › นำเข้ารายชื่อนิสิต</nav>
@@ -28,38 +28,37 @@ $importColumns = [
     <?php if (!$canManage): ?>
         <div class="alert" role="note"><?= ui_icon('lock', 22) ?><div><b>บัญชีนี้ไม่มีสิทธิ์จัดการผู้ใช้</b><span>การนำเข้านิสิตต้องใช้สิทธิ์ "จัดการผู้ใช้" กรุณาติดต่อผู้ดูแลระบบ</span></div></div>
     <?php else: ?>
-
+    <div class="vue-page" id="isApp" v-cloak>
     <ol class="iq-steps" aria-label="ขั้นตอน">
-        <li id="isStep1" class="is-current"><span>1</span> เลือกไฟล์</li>
-        <li id="isStep2"><span>2</span> ตรวจแล้วนำเข้า</li>
+        <li :class="step === 1 ? 'is-current' : 'is-done'"><span>1</span> เลือกไฟล์</li>
+        <li :class="{ 'is-current': step === 2 }"><span>2</span> ตรวจแล้วนำเข้า</li>
     </ol>
 
-    <div class="alert alert--danger" id="isError" role="alert" hidden><b></b></div>
+    <div v-if="error" class="alert alert--danger" role="alert" ref="error"><b>{{ error }}</b></div>
 
     <?php /* ---------- ขั้นที่ 1 ---------- */ ?>
-    <div class="iq-layout" id="isPick">
+    <div v-if="step === 1" class="iq-layout">
         <section class="ed-panel iq-main">
             <h2>1. รหัสผ่านเริ่มต้นของบัญชีใหม่</h2>
             <div class="is-pass" role="radiogroup" aria-label="รหัสผ่านเริ่มต้น">
-                <label class="is-radio"><input type="radio" name="isPassMode" value="code" checked> ใช้รหัสนิสิตเป็นรหัสผ่าน</label>
-                <label class="is-radio"><input type="radio" name="isPassMode" value="fixed"> กำหนดรหัสเดียวกันทุกคน</label>
-                <div class="field" id="isPassField" hidden>
+                <label class="is-radio"><input type="radio" name="isPassMode" value="code" v-model="passMode"> ใช้รหัสนิสิตเป็นรหัสผ่าน</label>
+                <label class="is-radio"><input type="radio" name="isPassMode" value="fixed" v-model="passMode" @change="focusPass"> กำหนดรหัสเดียวกันทุกคน</label>
+                <div v-if="passMode === 'fixed'" class="field">
                     <label class="field__label" for="isPass">รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)</label>
-                    <input class="input" type="text" id="isPass" minlength="6" autocomplete="off" aria-describedby="isPassError">
-                    <span class="field__error" id="isPassError" hidden></span>
+                    <input class="input" type="text" id="isPass" ref="pass" v-model="pass" minlength="6" autocomplete="off" aria-describedby="isPassError" :aria-invalid="passError ? 'true' : 'false'">
+                    <span v-if="passError" class="field__error" id="isPassError">{{ passError }}</span>
                 </div>
             </div>
             <hr class="iq-hr">
             <h2>2. เลือกไฟล์รายชื่อ</h2>
-            <label class="iq-drop" id="isDrop" for="isFile">
+            <file-drop ref="drop" input-id="isFile" accept=".xlsx,.csv" :busy="reading" @pick="readFile">
                 <?= ui_icon('upload', 36) ?>
                 <b>ลากไฟล์มาวางตรงนี้</b>
                 <span class="muted">หรือ</span>
                 <span class="btn btn--primary">เลือกไฟล์จากเครื่อง</span>
                 <span class="qf-hint">Excel (.xlsx) หรือ .csv · ใช้ชีตแรก · ครั้งละไม่เกิน 1,000 คน</span>
-                <input type="file" id="isFile" accept=".xlsx,.csv" class="sr-only">
-            </label>
-            <p class="iq-progress" id="isProgress" aria-live="polite"></p>
+            </file-drop>
+            <p class="iq-progress" aria-live="polite">{{ progress }}</p>
         </section>
 
         <aside class="ed-panel iq-example" aria-labelledby="isExTitle">
@@ -69,42 +68,50 @@ $importColumns = [
                 <table class="table is-cols">
                     <thead><tr><th scope="col">หัวคอลัมน์</th><th scope="col">ความหมาย</th></tr></thead>
                     <tbody>
-                        <?php foreach ($importColumns as [$col, $th, $label, $required]): ?>
-                            <tr>
-                                <td class="nowrap"><b><?= Security::escape($th) ?></b><?= $required ? '<span class="req">*</span>' : '' ?><small class="block muted code"><?= Security::escape($col) ?></small></td>
-                                <td><?= Security::escape($label) ?></td>
-                            </tr>
-                        <?php endforeach; ?>
+                        <tr v-for="c in columns" :key="c[0]">
+                            <td class="nowrap"><b>{{ c[1] }}</b><span v-if="c[2]" class="req">*</span><small class="block muted code">{{ c[0] }}</small></td>
+                            <td>{{ c[4] }}</td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
-            <p class="qf-hint" id="isPrograms" aria-live="polite">กำลังโหลดรหัสหลักสูตร…</p>
-            <button class="btn btn--secondary btn--block" type="button" id="isTemplate"><?= ui_icon('file', 18) ?> ดาวน์โหลดไฟล์ตัวอย่าง (.csv)</button>
+            <p class="qf-hint" aria-live="polite">{{ programsHint }}</p>
+            <button class="btn btn--secondary btn--block" type="button" @click="downloadTemplate"><?= ui_icon('file', 18) ?> ดาวน์โหลดไฟล์ตัวอย่าง (.csv)</button>
         </aside>
     </div>
 
     <?php /* ---------- ขั้นที่ 2 ---------- */ ?>
-    <section class="ed-panel ed-panel--flush" id="isReview" hidden aria-labelledby="isReviewTitle">
+    <section v-else class="ed-panel ed-panel--flush" ref="review" aria-labelledby="isReviewTitle">
         <div class="ed-panel__head">
             <div>
                 <h2 id="isReviewTitle">ตรวจก่อนนำเข้า</h2>
-                <p id="isReviewSub"></p>
+                <p>{{ reviewSub }}</p>
             </div>
-            <button class="btn btn--ghost btn--sm" type="button" id="isBack">← เลือกไฟล์ใหม่</button>
+            <button class="btn btn--ghost btn--sm" type="button" :disabled="saving" @click="back">← เลือกไฟล์ใหม่</button>
         </div>
-        <div class="alert alert--success" id="isDone" role="status" tabindex="-1" hidden><b></b><span></span></div>
+        <div v-if="done" class="alert" :class="done.count ? 'alert--success' : 'alert--danger'" role="status" tabindex="-1" ref="done"><b>{{ done.count ? 'นำเข้าเรียบร้อย ' + done.count.toLocaleString('th-TH') + ' คน' : 'ไม่มีรายชื่อที่นำเข้าได้' }}</b><span>{{ done.parts.length ? ' · ' + done.parts.join(' · ') : '' }}</span></div>
         <div class="table-wrap">
             <table class="table iq-table">
                 <thead><tr><th scope="col">แถว</th><th scope="col">รหัสนิสิต</th><th scope="col">ชื่อ-นามสกุล / อีเมล</th><th scope="col">หลักสูตร</th><th scope="col">ปีเข้า · ชั้นปี</th><th scope="col">ผล</th></tr></thead>
-                <tbody id="isRows"></tbody>
+                <tbody>
+                    <tr v-for="it in items" :key="it.line" :class="{ 'is-bad': it.errors.length }">
+                        <td>{{ it.line }}</td>
+                        <td class="code nowrap">{{ it.code || '—' }}</td>
+                        <td><b class="block">{{ it.name || '—' }}</b><small class="muted">{{ it.email }}</small></td>
+                        <td class="nowrap">{{ it.pv ? it.pv.label : (it.program || '—') + ' / ' + (it.version || '—') }}</td>
+                        <td class="nowrap">{{ it.year || '—' }} · ปี {{ it.level || '—' }}</td>
+                        <td><span :class="stateBadge[it.state][0]">{{ stateBadge[it.state][1] }}</span><small v-for="(m, i) in it.errors" :key="i" class="block is-msg">{{ m }}</small></td>
+                    </tr>
+                </tbody>
             </table>
         </div>
         <div class="iq-save">
-            <span class="qf-hint grow" id="isSaveHint" aria-live="polite"></span>
-            <a class="btn btn--secondary" id="isToList" href="<?= Security::escape($appUrl) ?>/admin/students" hidden>ไปที่ทะเบียนนิสิต</a>
-            <button class="btn btn--primary" type="button" id="isSave">นำเข้า</button>
+            <span class="qf-hint grow" aria-live="polite">{{ saveHint }}</span>
+            <a v-if="done" class="btn btn--secondary" :href="$url('/admin/students')">ไปที่ทะเบียนนิสิต</a>
+            <button v-else class="btn btn--primary" type="button" :disabled="saving || !goodCount" @click="save">นำเข้า {{ goodCount.toLocaleString('th-TH') }} คน</button>
         </div>
     </section>
+    </div>
     <?php endif; ?>
 </div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>
