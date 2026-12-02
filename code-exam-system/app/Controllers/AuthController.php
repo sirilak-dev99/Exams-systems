@@ -45,11 +45,12 @@ final class AuthController extends Controller
         $users = new UserModel();
         $ip    = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45) ?: null;
 
-        if ($users->countRecentFailedAttempts($identifier, $ip, 15) >= 5) {
-            $users->logLoginAttempt(null, $identifier, false, 'rate_limited');
-            $this->respondLoginError($isJson, 429, 'TOO_MANY_ATTEMPTS', 'ลองเข้าสู่ระบบผิดหลายครั้งเกินกำหนด กรุณารอ 15 นาทีแล้วลองใหม่', $identifier);
-            return;
-        }
+        // ปิดไว้ก่อน
+        // if ($users->countRecentFailedAttempts($identifier, $ip, 15) >= 5) {
+        //     $users->logLoginAttempt(null, $identifier, false, 'rate_limited');
+        //     $this->respondLoginError($isJson, 429, 'TOO_MANY_ATTEMPTS', 'ลองเข้าสู่ระบบผิดหลายครั้งเกินกำหนด กรุณารอ 15 นาทีแล้วลองใหม่', $identifier);
+        //     return;
+        // }
 
         $user = $users->findByIdentifier($identifier);
 
