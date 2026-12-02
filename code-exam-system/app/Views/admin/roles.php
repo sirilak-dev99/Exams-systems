@@ -36,7 +36,7 @@ $permissionGroups = [
     ],
 ];
 ?>
-<div id="adminRoles" data-roles='<?= Security::escape(json_encode($roles, JSON_UNESCAPED_UNICODE)) ?>' data-groups='<?= Security::escape(json_encode($permissionGroups, JSON_UNESCAPED_UNICODE)) ?>'>
+<div id="adminRoles" data-roles='<?= Security::escape(json_encode($roles, JSON_UNESCAPED_UNICODE)) ?>' data-groups='<?= Security::escape(json_encode($permissionGroups, JSON_UNESCAPED_UNICODE)) ?>' v-cloak>
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
     <section class="greet hub-hero stu-hero" aria-labelledby="arTitle">
         <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
@@ -53,10 +53,19 @@ $permissionGroups = [
         <a href="<?= Security::escape($appUrl) ?>/admin/roles" aria-current="page">บทบาทและสิทธิ์</a>
     </nav>
 
-    <div class="alert alert--danger" id="arError" role="alert" hidden><b></b></div>
+    <div v-if="error" class="alert alert--danger" role="alert"><b>{{ error }}</b></div>
 
     <?php /* ---------- บทบาท ---------- */ ?>
-    <section class="ar-roles" id="arRoles" aria-label="บทบาทในระบบ"></section>
+    <section class="ar-roles" aria-label="บทบาทในระบบ">
+        <article v-for="role in roles" :key="role.id_roles" class="card ar-role" :class="'ar-role--' + role.name">
+            <div class="ar-role__head"><h3>{{ label(role.name) }}</h3><span class="code">{{ role.name }}</span></div>
+            <p class="muted">{{ roleInfo[role.name] ? roleInfo[role.name][1] : '' }}</p>
+            <div class="ar-role__foot">
+                <span class="ar-role__count"><b>{{ role.user_count || 0 }}</b> ผู้ใช้ · {{ (saved[role.id_roles] || []).length }} สิทธิ์</span>
+                <a class="home-more" :href="$url('/admin/users?role=' + encodeURIComponent(role.name))">ดูผู้ใช้</a>
+            </div>
+        </article>
+    </section>
 
     <?php /* ---------- สิทธิ์ ---------- */ ?>
     <section class="card card--flush" aria-labelledby="arMatrixTitle">
@@ -67,12 +76,25 @@ $permissionGroups = [
             </div>
         </div>
         <div class="table-wrap">
-            <table class="table ar-matrix" id="arMatrix" aria-describedby="arMatrixTitle"></table>
+            <table class="table ar-matrix" aria-describedby="arMatrixTitle">
+                <thead v-if="roles.length">
+                    <tr><th scope="col">สิทธิ์</th><th v-for="role in roles" :key="role.id_roles" scope="col" class="center">{{ label(role.name) }}</th></tr>
+                </thead>
+                <tbody v-for="g in matrix" :key="g.name">
+                    <tr class="table__group"><th scope="rowgroup" :colspan="roles.length + 1">{{ g.name }}</th></tr>
+                    <tr v-for="p in g.perms" :key="p.id_permissions">
+                        <th scope="row" class="ar-perm"><b class="block">{{ p._label }}</b><small class="code">{{ p.code }}</small></th>
+                        <td v-for="role in roles" :key="role.id_roles" class="center" :class="{ 'is-changed': isChanged(role, p) }">
+                            <input class="ar-check" type="checkbox" :checked="has(draft, role, p)" :disabled="isLocked(role, p)" :title="isLocked(role, p) ? 'ผู้ดูแลระบบต้องมีสิทธิ์นี้เสมอ' : null" :aria-label="label(role.name) + ' · ' + p.code" @change="toggle(role, p, $event.target.checked)">
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
-        <div class="ar-bar" id="arBar" hidden>
-            <span id="arDirty" aria-live="polite"></span>
-            <button class="btn btn--ghost" type="button" id="arReset">ยกเลิกการเปลี่ยนแปลง</button>
-            <button class="btn btn--primary" type="button" id="arSave">บันทึกสิทธิ์</button>
+        <div v-if="changed.length" class="ar-bar">
+            <span aria-live="polite">เปลี่ยน {{ changeCount }} จุด ใน {{ changedNames }} · ยังไม่ได้บันทึก</span>
+            <button class="btn btn--ghost" type="button" :disabled="saving" @click="reset">ยกเลิกการเปลี่ยนแปลง</button>
+            <button class="btn btn--primary" type="button" :disabled="saving" :aria-busy="saving ? 'true' : null" @click="save">บันทึกสิทธิ์</button>
         </div>
     </section>
 </div>
