@@ -10,36 +10,6 @@ $crumbTitle  = 'คลังข้อสอบ';
 $pageScripts = ['/js/pages/questions.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
-// ---------- ข้อความ ----------
-$typeLabels = [
-    'multiple_choice' => 'ปรนัย',
-    'true_false'      => 'ถูก/ผิด',
-    'short_answer'    => 'ตอบสั้น',
-    'essay'           => 'อัตนัย',
-    'matching'        => 'จับคู่',
-];
-$bloomLevels = [
-    'remember'   => 'จำ',
-    'understand' => 'เข้าใจ',
-    'apply'      => 'นำไปใช้',
-    'analyze'    => 'วิเคราะห์',
-    'evaluate'   => 'ประเมินค่า',
-    'create'     => 'สร้างสรรค์',
-];
-$statusLabels = ['draft' => 'ฉบับร่าง', 'published' => 'เผยแพร่', 'archived' => 'เก็บถาวร'];
-$filters = [
-    ['qbCourse',  'school', 'รายวิชา',   []],
-    ['qbChapter', 'book',   'บท',        []],
-    ['qbType',    'list',   'ประเภท',    $typeLabels],
-    ['qbBloom',   'chart',  'ระดับ Bloom', $bloomLevels],
-    ['qbStatus',  'tag',    'สถานะ',     $statusLabels],
-];
-$stats = [
-    ['all',       'bank',    'ข้อสอบทั้งหมด', ''],
-    ['draft',     'pencil',  'ฉบับร่าง',      ''],
-    ['published', 'check',   'เผยแพร่',       'qb-stat--ok'],
-    ['archived',  'archive', 'เก็บถาวร',      ''],
-];
 ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
 <section class="greet hub-hero" aria-label="คลังข้อสอบ">
@@ -55,47 +25,44 @@ $stats = [
     </div>
 </section>
 
+<div class="vue-page" id="qbApp" v-cloak>
 <?php /* ---------- ตัวกรอง ---------- */ ?>
 <section class="card qb-filters" aria-label="ตัวกรองข้อสอบ">
-    <?php foreach ($filters as [$id, $icon, $label, $options]): ?>
-        <label class="qb-filter" for="<?= $id ?>">
-            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon($icon, 22) ?></span>
-            <span class="qb-filter__text">
-                <b><?= Security::escape($label) ?></b>
-                <select id="<?= $id ?>"<?= $id === 'qbChapter' ? ' disabled' : '' ?>>
-                    <option value="">ทั้งหมด</option>
-                    <?php foreach ($options as $value => $text): ?>
-                        <option value="<?= Security::escape($value) ?>"><?= Security::escape($text) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </span>
-        </label>
-    <?php endforeach; ?>
+    <label v-for="x in filterDefs" :key="x.key" class="qb-filter" :for="x.id">
+        <span class="qb-filter__icon" aria-hidden="true"><ui-icon :name="x.icon" :size="22"></ui-icon></span>
+        <span class="qb-filter__text">
+            <b>{{ x.label }}</b>
+            <select :id="x.id" v-model="f[x.key]" :disabled="x.key === 'chapter' && !chapterOptions.length" @change="filterChanged(x.key)">
+                <option value="">ทั้งหมด</option>
+                <option v-for="o in options[x.key]" :key="o[0]" :value="o[0]">{{ o[1] }}</option>
+            </select>
+        </span>
+    </label>
     <label class="qb-search">
         <?= ui_icon('search', 20) ?>
         <span class="sr-only">ค้นหาข้อสอบ</span>
-        <input type="search" id="qbSearch" placeholder="ค้นหาด้วยข้อความหรือรหัส" autocomplete="off">
+        <input type="search" id="qbSearch" ref="search" v-model="f.q" @input="filterChanged('q')" placeholder="ค้นหาด้วยข้อความหรือรหัส" autocomplete="off">
     </label>
-    <button class="btn btn--secondary qb-reset" type="button" id="qbReset" hidden><?= ui_icon('refresh', 18) ?> ล้างตัวกรอง</button>
+    <button v-if="filtersActive" class="btn btn--secondary qb-reset" type="button" @click="resetFilters"><?= ui_icon('refresh', 18) ?> ล้างตัวกรอง</button>
 </section>
 
 <?php /* ---------- สรุป ---------- */ ?>
 <section class="card qb-stats" aria-label="สรุปจำนวนข้อสอบ">
-    <?php foreach ($stats as [$key, $icon, $label, $mod]): ?>
-        <button class="qb-stat <?= $mod ?>" type="button" data-stat-filter="<?= $key === 'all' ? '' : $key ?>" aria-label="แสดง<?= Security::escape($label) ?>">
-            <span class="qb-stat__icon" aria-hidden="true"><?= ui_icon($icon, 24) ?></span>
-            <span><small><?= Security::escape($label) ?></small><b><span data-stat="<?= $key ?>">—</span> ข้อ</b></span>
-        </button>
-    <?php endforeach; ?>
+    <button v-for="s in statDefs" :key="s.key" class="qb-stat" :class="s.mod" type="button" :aria-pressed="String(f.status === s.filter)" :aria-label="'แสดง' + s.label" @click="f.status = s.filter; filterChanged('status')">
+        <span class="qb-stat__icon" aria-hidden="true"><ui-icon :name="s.icon" :size="24"></ui-icon></span>
+        <span><small>{{ s.label }}</small><b><span>{{ ready ? counts[s.key].toLocaleString('th-TH') : '—' }}</span> ข้อ</b></span>
+    </button>
 </section>
 
 <?php /* ---------- เลือกหลายข้อ ---------- */ ?>
-<div class="qb-bulk" id="qbBulk" role="region" aria-label="เลือกหลายข้อ" hidden>
-    <b id="qbBulkCount">เลือกแล้ว 0 ข้อ</b>
-    <button class="btn qb-bulk__btn qb-bulk__btn--solid" type="button" data-bulk="published">เผยแพร่</button>
-    <button class="btn qb-bulk__btn" type="button" data-bulk="archived">เก็บถาวร</button>
-    <button class="btn qb-bulk__btn" type="button" id="qbBulkClear">ยกเลิกการเลือก</button>
+<div v-if="selectedIds.length" class="qb-bulk" role="region" aria-label="เลือกหลายข้อ">
+    <b>เลือกแล้ว {{ selectedIds.length.toLocaleString('th-TH') }} ข้อ</b>
+    <button class="btn qb-bulk__btn qb-bulk__btn--solid" type="button" :disabled="bulkBusy" @click="bulk('published')">เผยแพร่</button>
+    <button class="btn qb-bulk__btn" type="button" :disabled="bulkBusy" @click="bulk('archived')">เก็บถาวร</button>
+    <button class="btn qb-bulk__btn" type="button" :disabled="bulkBusy" @click="selected = {}">ยกเลิกการเลือก</button>
 </div>
+
+<div v-if="alert" class="alert alert--danger qb-new-alert" role="alert"><b>{{ alert }}</b></div>
 
 <?php /* ---------- รายการ ---------- */ ?>
 <section class="card card--flush">
@@ -103,7 +70,7 @@ $stats = [
         <table class="table qb-table">
             <thead>
                 <tr>
-                    <th scope="col" class="qb-table__check"><input type="checkbox" id="qbAll" aria-label="เลือกทั้งหมดในหน้านี้"></th>
+                    <th scope="col" class="qb-table__check"><input type="checkbox" aria-label="เลือกทั้งหมดในหน้านี้" :checked="shown.length > 0 && shown.every(isSelected)" @change="selectPage($event.target.checked)"></th>
                     <th scope="col">รหัสข้อสอบ</th>
                     <th scope="col">ตัวอย่างข้อความโจทย์</th>
                     <th scope="col">รายวิชา / บท</th>
@@ -114,14 +81,41 @@ $stats = [
                     <th scope="col" class="center">จัดการ</th>
                 </tr>
             </thead>
-            <tbody id="qbRows">
-                <tr><td colspan="9"><div class="empty"><b>กำลังโหลด…</b></div></td></tr>
+            <tbody>
+                <tr v-if="loadError"><td colspan="9"><div class="alert alert--danger" role="alert"><b>{{ loadError }}</b></div></td></tr>
+                <tr v-else-if="!ready"><td colspan="9"><div class="empty"><b>กำลังโหลด…</b></div></td></tr>
+                <tr v-else-if="!filtered.length"><td colspan="9"><div class="empty"><b>{{ questions.length ? 'ไม่พบข้อสอบตามตัวกรอง' : 'ยังไม่มีข้อสอบในคลัง' }}</b></div></td></tr>
+                <tr v-for="q in shown" :key="q.id_questions" :data-id="q.id_questions" :class="{ 'is-new': String(q.id_questions) === flashId }">
+                    <td class="qb-table__check"><input type="checkbox" :checked="isSelected(q)" :aria-label="'เลือก ' + code(q.id_questions)" @change="toggleSelect(q, $event.target.checked)"></td>
+                    <td class="qb-code nowrap">{{ code(q.id_questions) }}</td>
+                    <td class="qb-table__text">
+                        <span v-if="q.scenario_id" class="qb-scenario">สถานการณ์ {{ scenarioCode(q) }} · {{ q.scenario_sort_order || '?' }}/{{ scenarioCount[q.scenario_id] }}</span>
+                        <span class="qb-clamp">{{ q.text }}</span>
+                    </td>
+                    <td class="qb-table__where">
+                        <b>{{ courses[q.courses_id] ? courses[q.courses_id].code : 'central' }}</b>
+                        <small>{{ whereText(q) }}</small>
+                    </td>
+                    <td><span class="qb-pill" :class="'qb-pill--' + q.type">{{ typeLabels[q.type] || q.type }}</span></td>
+                    <td><span class="qb-pill" :class="'qb-bloom--' + bloomKey(q.bloom_levels_code)">{{ bloomLabels[bloomKey(q.bloom_levels_code)] || q.bloom_levels_code }}</span></td>
+                    <td class="center">{{ score(q) }}</td>
+                    <td><span class="badge" :class="'ex-status--' + q.status">{{ statusLabels[q.status] || q.status }}</span></td>
+                    <td class="qb-actions">
+                        <a class="qb-act" :href="$url('/questions?view=' + encodeURIComponent(q.id_questions))" :aria-label="'ดู ' + code(q.id_questions)" title="ดูข้อสอบ"><ui-icon name="eye" :size="20"></ui-icon></a>
+                        <a class="qb-act" :href="$url('/questions/create?edit=' + encodeURIComponent(q.id_questions))" :aria-label="'แก้ไข ' + code(q.id_questions)" title="แก้ไข"><ui-icon name="pencil" :size="20"></ui-icon></a>
+                        <button class="qb-act" type="button" :aria-label="'เมนูเพิ่มเติม ' + code(q.id_questions)" aria-haspopup="menu" aria-expanded="false" @click="openMenu($event.currentTarget, q)"><ui-icon name="more" :size="20"></ui-icon></button>
+                    </td>
+                </tr>
             </tbody>
         </table>
     </div>
     <div class="ex-foot">
-        <span id="qbFoot" aria-live="polite"></span>
-        <nav class="pager" id="qbPager" aria-label="เลือกหน้า"></nav>
+        <span aria-live="polite">{{ footText }}</span>
+        <nav class="pager" aria-label="เลือกหน้า">
+            <button class="pager__btn" type="button" :disabled="page <= 1" aria-label="หน้าก่อนหน้า" @click="page--">‹</button>
+            <button v-for="i in pages" :key="i" class="pager__btn" :class="{ 'is-current': i === page }" type="button" :aria-current="i === page ? 'page' : null" :aria-label="'หน้า ' + i" @click="page = i">{{ i }}</button>
+            <button class="pager__btn" type="button" :disabled="page >= pages" aria-label="หน้าถัดไป" @click="page++">›</button>
+        </nav>
     </div>
     <div class="ex-legend">
         <b>ปุ่มในคอลัมน์จัดการ:</b>
@@ -132,29 +126,45 @@ $stats = [
 </section>
 
 <?php /* ---------- เมนูเพิ่มเติม ---------- */ ?>
-<div class="ex-menu" id="qbMenu" role="menu" hidden>
-    <button type="button" role="menuitem" data-act="copy"><?= ui_icon('copy', 18) ?> คัดลอกเป็นข้อใหม่</button>
-    <button type="button" role="menuitem" data-act="status"><?= ui_icon('check', 18) ?> <span id="qbMenuStatus">เผยแพร่</span></button>
-    <button type="button" role="menuitem" data-act="versions"><?= ui_icon('log', 18) ?> ดูประวัติฉบับ</button>
-    <button type="button" role="menuitem" data-act="delete" class="is-danger"><?= ui_icon('trash', 18) ?> ลบข้อสอบ</button>
-</div>
+<pop-menu ref="menu">
+    <template v-if="menuQ">
+        <button type="button" role="menuitem" @click="copy(menuQ)"><?= ui_icon('copy', 18) ?> คัดลอกเป็นข้อใหม่</button>
+        <button type="button" role="menuitem" @click="toggleStatus(menuQ)"><?= ui_icon('check', 18) ?> <span>{{ menuQ.status === 'published' ? 'เก็บถาวร' : 'เผยแพร่' }}</span></button>
+        <button type="button" role="menuitem" @click="showVersions(menuQ)"><?= ui_icon('log', 18) ?> ดูประวัติฉบับ</button>
+        <button type="button" role="menuitem" class="is-danger" @click="remove(menuQ)"><?= ui_icon('trash', 18) ?> ลบข้อสอบ</button>
+    </template>
+</pop-menu>
 
 <?php /* ---------- ประวัติฉบับ ---------- */ ?>
-<div class="modal" id="qbVersionModal" role="dialog" aria-modal="true" aria-labelledby="qbVersionTitle">
+<div class="modal" ref="versionModal" role="dialog" aria-modal="true" aria-labelledby="qbVersionTitle">
     <div class="modal__box">
         <div class="modal__head">
             <div class="grow">
-                <h2 id="qbVersionTitle">ประวัติฉบับ</h2>
+                <h2 id="qbVersionTitle">ประวัติฉบับ{{ ver.q ? ' · ' + code(ver.q.id_questions) : '' }}</h2>
                 <p class="muted">แก้ข้อที่เคยใช้สอบแล้ว ระบบเก็บเป็นฉบับใหม่ ชุดสอบเดิมยังใช้ฉบับเดิม</p>
             </div>
-            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+            <button class="modal__close" type="button" ref="versionClose" data-modal-close aria-label="ปิด">✕</button>
         </div>
-        <div id="qbVersionBody" aria-live="polite"></div>
+        <div aria-live="polite">
+            <p v-if="ver.state === 'loading'" class="muted">กำลังโหลด…</p>
+            <div v-else-if="ver.state === 'error'" class="alert alert--danger"><b>{{ ver.error }}</b></div>
+            <p v-else-if="!ver.list.length" class="muted">ยังไม่มีประวัติฉบับ</p>
+            <ul v-else class="qb-versions">
+                <li v-for="(v, i) in ver.list" :key="v.version_no">
+                    <div class="qb-versions__head">
+                        <b>ฉบับที่ {{ v.version_no }}</b>
+                        <span v-if="i === 0" class="badge ex-status--published">ฉบับล่าสุด</span>
+                        <span class="muted">{{ thaiDateTime(v.created_at) }}</span>
+                    </div>
+                    <span class="muted">{{ versionText(v) }}</span>
+                </li>
+            </ul>
+        </div>
         <div class="modal__foot">
-            <a class="btn btn--secondary" id="qbVersionEdit" href="#"><?= ui_icon('pencil', 18) ?> สร้างฉบับใหม่</a>
+            <a class="btn btn--secondary" :href="ver.q ? $url('/questions/create?edit=' + encodeURIComponent(ver.q.id_questions)) : '#'"><?= ui_icon('pencil', 18) ?> สร้างฉบับใหม่</a>
             <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
         </div>
     </div>
 </div>
-
+</div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>
