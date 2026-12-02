@@ -30,7 +30,7 @@
 | นิสิต · รายวิชาของฉัน | student-courses.js | 123 | ✅ Vue |
 | เข้าสู่ระบบ | auth.js | 116 | ✅ Vue |
 | นิสิต · หน้าแรก | student-home.js | 142 | ✅ Vue |
-| กราฟรายงาน | report-charts.js | 184 | 🔜 แปลงพร้อมหน้ารายงาน (เป็นไลบรารีกราฟที่หน้าอื่นเรียกใช้) |
+| กราฟรายงาน | report-charts.js | 184 | มีคอมโพเนนต์ rc-histogram / rc-line / rc-meter แล้ว · exam-report ยังใช้แบบเดิม |
 | บันทึกการใช้งาน | admin-audit.js | 205 | ✅ Vue |
 | จัดการนิสิต | admin-students.js | 226 | ✅ Vue |
 | นิสิต · ผลสอบ | student-results.js | 231 | ✅ Vue |
@@ -40,7 +40,7 @@
 | นำเข้าข้อสอบ | import-questions.js | 338 | ✅ Vue |
 | ข่าว (แอดมิน) | admin-news.js | 360 | ✅ Vue |
 | ดูข้อสอบ | question-view.js | 395 | ⏳ |
-| ผลสอบ (หน้ารวม) | results-home.js | 397 | ⏳ |
+| ผลสอบ (หน้ารวม) | results-home.js | 397 | ✅ Vue |
 | จัดการรายวิชา | courses-mine.js | 399 | ⏳ |
 | หน้าแรก | dashboard.js | 427 | ⏳ |
 | นิสิต · การสอบ | student-exams.js | 438 | ⏳ |
