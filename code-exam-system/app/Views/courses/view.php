@@ -2,7 +2,7 @@
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'จัดการรายวิชา';
 $pageTitle   = 'รายละเอียดรายวิชา';
-$pageScripts = ['/js/pages/course-view.js'];
+$pageScripts = ['/vendor/vue/vue.global.prod.js', '/js/pages/course-topics.js', '/js/pages/course-view.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- แท็บ ----------
@@ -90,47 +90,68 @@ if (Security::hasPermission('exam.manage')) {
         <?php $canTopic = $topicManager || Security::hasAnyRole(['teacher', 'instructor']); ?>
         <section class="ed-panel" role="tabpanel" id="cvPanel-topics" aria-labelledby="cvTab-topics" hidden>
             <div class="cv-two">
-                <div class="cv-topics">
+                <?php /* ---------- Vue: course-topics.js ---------- */ ?>
+                <div class="cv-topics" id="cvTopicsApp" data-scope="<?= $topicManager ? 'all' : ($canTopic ? 'staff' : 'none') ?>" v-cloak>
                     <div class="cv-topics__head">
                         <div>
                             <h2>หัวข้อหลัก และหัวข้อรอง</h2>
                             <p class="qf-hint">ใช้ผูกกับข้อสอบและเนื้อหาการเรียน</p>
                         </div>
-                        <?php if ($canTopic): ?>
-                            <button class="btn btn--primary btn--sm" type="button" id="cvTopicNew" data-scope="<?= $topicManager ? 'all' : 'staff' ?>"<?= $topicManager ? '' : ' hidden' ?>>+ เพิ่มหัวข้อหลัก</button>
-                        <?php endif; ?>
+                        <button v-if="canAdd" ref="newBtn" class="btn btn--primary btn--sm" type="button" @click="openForm(null)">+ เพิ่มหัวข้อหลัก</button>
                     </div>
+
                     <div class="tree-tools cv-topics__tools">
-                        <button type="button" data-topic-all="open" disabled>ขยายทั้งหมด</button>
-                        <button type="button" data-topic-all="close" disabled>ยุบทั้งหมด</button>
+                        <button type="button" :disabled="!anyClosed" @click="setAll(true)">ขยายทั้งหมด</button>
+                        <button type="button" :disabled="!anyOpen" @click="setAll(false)">ยุบทั้งหมด</button>
                     </div>
-                    <?php if ($canTopic): ?>
-                        <form class="cv-topic-form" id="cvTopicForm" novalidate hidden>
-                            <h3 id="cvTopicFormTitle">เพิ่มหัวข้อหลัก</h3>
-                            <div class="alert alert--danger" id="cvTopicError" role="alert" hidden><b></b></div>
-                            <div class="cv-topic-form__grid">
-                                <div class="field">
-                                    <label class="field__label" for="tCode">รหัสหัวข้อ</label>
-                                    <input class="input" id="tCode" maxlength="20" placeholder="เช่น M1 หรือ M1.1" autocomplete="off" aria-describedby="tCodeError">
-                                    <span class="field__error" id="tCodeError" hidden></span>
-                                </div>
-                                <div class="field">
-                                    <label class="field__label" for="tName">ชื่อหัวข้อ</label>
-                                    <input class="input" id="tName" maxlength="150" placeholder="เช่น การประเมินภาวะสุขภาพ" autocomplete="off" aria-describedby="tNameError">
-                                    <span class="field__error" id="tNameError" hidden></span>
-                                </div>
+
+                    <form v-if="form.open" ref="form" class="cv-topic-form" novalidate @submit.prevent="submit">
+                        <h3>{{ form.parent ? 'เพิ่มหัวข้อรองใต้ ' + form.parent.code + ' ' + form.parent.name : 'เพิ่มหัวข้อหลัก' }}</h3>
+                        <div v-if="form.alert" class="alert alert--danger" role="alert"><b>{{ form.alert }}</b></div>
+                        <div class="cv-topic-form__grid">
+                            <div class="field">
+                                <label class="field__label" for="tCode">รหัสหัวข้อ</label>
+                                <input class="input" id="tCode" ref="code" v-model.trim="form.code" maxlength="20" placeholder="เช่น M1 หรือ M1.1" autocomplete="off" aria-describedby="tCodeError" :aria-invalid="form.errors.code ? 'true' : null">
+                                <span v-if="form.errors.code" class="field__error" id="tCodeError">{{ form.errors.code }}</span>
                             </div>
                             <div class="field">
-                                <label class="field__label" for="tDesc">คำอธิบาย <small>(ไม่บังคับ)</small></label>
-                                <input class="input" id="tDesc" autocomplete="off">
+                                <label class="field__label" for="tName">ชื่อหัวข้อ</label>
+                                <input class="input" id="tName" ref="name" v-model.trim="form.name" maxlength="150" placeholder="เช่น การประเมินภาวะสุขภาพ" autocomplete="off" aria-describedby="tNameError" :aria-invalid="form.errors.name ? 'true' : null">
+                                <span v-if="form.errors.name" class="field__error" id="tNameError">{{ form.errors.name }}</span>
                             </div>
-                            <div class="qf-actions">
-                                <button class="btn btn--ghost" type="button" id="cvTopicCancel">ยกเลิก</button>
-                                <button class="btn btn--primary" type="submit" id="cvTopicSave">บันทึกหัวข้อ</button>
+                        </div>
+                        <div class="field">
+                            <label class="field__label" for="tDesc">คำอธิบาย <small>(ไม่บังคับ)</small></label>
+                            <input class="input" id="tDesc" v-model.trim="form.desc" autocomplete="off">
+                        </div>
+                        <div class="qf-actions">
+                            <button class="btn btn--ghost" type="button" @click="closeForm">ยกเลิก</button>
+                            <button class="btn btn--primary" type="submit" :disabled="form.saving">{{ form.saving ? 'กำลังบันทึก…' : 'บันทึกหัวข้อ' }}</button>
+                        </div>
+                    </form>
+
+                    <ul class="cv-tree">
+                        <li v-if="!concepts.length" class="qf-hint">ยังไม่มีหัวข้อ<template v-if="canAdd"> กด “+ เพิ่มหัวข้อหลัก” เพื่อเริ่ม</template></li>
+                        <li v-for="m in concepts" :key="m.id_main_concepts" class="cv-tree__group">
+                            <div class="cv-tree__main cv-tree__row">
+                                <button class="tree-toggle" type="button" :disabled="!m.subs.length" :aria-expanded="String(isOpen(m))" :aria-controls="'cvSubs-' + m.id_main_concepts" :aria-label="'แสดงหรือซ่อนหัวข้อรองของ ' + m.code + ' ' + m.name" @click="toggle(m)">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                                </button>
+                                <div class="cv-tree__text">
+                                    <b><span class="cv-tree__code">{{ m.code }}</span> {{ m.name }}</b>
+                                    <span class="muted">{{ m.subs.length }} หัวข้อรอง</span>
+                                </div>
+                                <button v-if="canAdd" class="btn btn--secondary btn--sm" type="button" :aria-label="'เพิ่มหัวข้อรองใต้ ' + m.code + ' ' + m.name" @click="openForm(m)">+ หัวข้อรอง</button>
                             </div>
-                        </form>
-                    <?php endif; ?>
-                    <ul class="cv-tree" id="cvConcepts"></ul>
+                            <div class="tree-fold" :class="{ 'is-collapsed': !isOpen(m) }" :id="'cvSubs-' + m.id_main_concepts">
+                                <ul class="cv-tree__subs">
+                                    <li v-for="s in m.subs" :key="s.id_sub_concepts" class="cv-tree__sub">
+                                        <span><span class="cv-tree__code cv-tree__code--sub">{{ s.code }}</span> {{ s.name }}</span>
+                                    </li>
+                                </ul>
+                            </div>
+                        </li>
+                    </ul>
                 </div>
                 <div>
                     <h2>บทเรียน</h2>

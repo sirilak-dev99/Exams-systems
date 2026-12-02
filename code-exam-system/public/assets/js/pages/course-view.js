@@ -222,9 +222,6 @@
         renderStaff();
         renderSections(manageUrl);
         renderStudents();
-        if ($('cvTopicNew')) {
-            $('cvTopicNew').hidden = !canAddTopic();
-        }
         renderTopics();
         renderContents();
         if ($('cvBank')) {
@@ -382,111 +379,16 @@
             li.appendChild(el('span', 'muted', Api.can('question.manage') ? (count[c.id_chapters] || 0) + ' ข้อ' : (c.status && c.status !== 'active' ? 'ปิดใช้งาน' : '')));
             chBox.appendChild(li);
         });
-        var cBox = $('cvConcepts');
-        cBox.textContent = '';
-        if (!data.concepts.length) {
-            cBox.appendChild(el('li', 'qf-hint', 'ยังไม่มีหัวข้อ' + (canAddTopic() ? ' กด “+ เพิ่มหัวข้อหลัก” เพื่อเริ่ม' : '')));
-        }
-        data.concepts.forEach(function (m) {
-            var key = String(m.id_main_concepts);
-            var open = !collapsedTopics[key];
-            var group = el('li', 'cv-tree__group');
-            var row = el('div', 'cv-tree__main cv-tree__row');
-            var tog = el('button', 'tree-toggle');
-            tog.type = 'button';
-            tog.dataset.topicToggle = key;
-            tog.setAttribute('aria-expanded', String(open));
-            tog.setAttribute('aria-controls', 'cvSubs-' + key);
-            tog.setAttribute('aria-label', 'แสดงหรือซ่อนหัวข้อรองของ ' + m.code + ' ' + m.name);
-            tog.disabled = !m.subs.length;
-            tog.innerHTML = chevSvg();
-            row.appendChild(tog);
-            var text = el('div', 'cv-tree__text');
-            var title = el('b');
-            title.appendChild(el('span', 'cv-tree__code', m.code));
-            title.appendChild(document.createTextNode(' ' + m.name));
-            text.appendChild(title);
-            text.appendChild(el('span', 'muted', m.subs.length + ' หัวข้อรอง'));
-            row.appendChild(text);
-            if (canAddTopic()) {
-                var add = el('button', 'btn btn--secondary btn--sm', '+ หัวข้อรอง');
-                add.type = 'button';
-                add.dataset.addSub = m.id_main_concepts;
-                add.setAttribute('aria-label', 'เพิ่มหัวข้อรองใต้ ' + m.code + ' ' + m.name);
-                row.appendChild(add);
-            }
-            group.appendChild(row);
-            var fold = el('div', 'tree-fold' + (open ? '' : ' is-collapsed'));
-            fold.id = 'cvSubs-' + key;
-            var list = el('ul', 'cv-tree__subs');
-            m.subs.forEach(function (s) {
-                var sub = el('li', 'cv-tree__sub');
-                var st = el('span');
-                st.appendChild(el('span', 'cv-tree__code cv-tree__code--sub', s.code));
-                st.appendChild(document.createTextNode(' ' + s.name));
-                sub.appendChild(st);
-                list.appendChild(sub);
+        if (window.CourseTopics) {
+            CourseTopics.set({
+                courseId: data.offering.courses_id,
+                concepts: data.concepts,
+                isStaff: isTopicStaff(),
+                reload: function () { return loadConcepts(encodeURIComponent(data.offering.courses_id)); },
+                changed: topicsChanged
             });
-            fold.appendChild(list);
-            group.appendChild(fold);
-            cBox.appendChild(group);
-        });
-        updateTopicTools();
-    }
-
-    // ---------- ยุบ/ขยายหัวข้อ ----------
-    var collapsedTopics = {};
-
-    function chevSvg() {
-        return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
-    }
-
-    function setTopicOpen(key, open) {
-        collapsedTopics[key] = !open;
-        var tog = document.querySelector('[data-topic-toggle="' + key + '"]');
-        var fold = $('cvSubs-' + key);
-        if (tog) {
-            tog.setAttribute('aria-expanded', String(open));
-        }
-        if (fold) {
-            fold.classList.toggle('is-collapsed', !open);
         }
     }
-
-    function updateTopicTools() {
-        var withSubs = data.concepts.filter(function (m) { return m.subs.length; });
-        var anyOpen = withSubs.some(function (m) { return !collapsedTopics[String(m.id_main_concepts)]; });
-        var anyClosed = withSubs.some(function (m) { return collapsedTopics[String(m.id_main_concepts)]; });
-        var openAll = document.querySelector('[data-topic-all="open"]');
-        var closeAll = document.querySelector('[data-topic-all="close"]');
-        if (openAll) {
-            openAll.disabled = !anyClosed;
-        }
-        if (closeAll) {
-            closeAll.disabled = !anyOpen;
-        }
-    }
-
-    $('cvConcepts').addEventListener('click', function (e) {
-        var tog = e.target.closest('[data-topic-toggle]');
-        if (!tog) {
-            return;
-        }
-        setTopicOpen(tog.dataset.topicToggle, tog.getAttribute('aria-expanded') !== 'true');
-        updateTopicTools();
-    });
-
-    Array.prototype.forEach.call(document.querySelectorAll('[data-topic-all]'), function (b) {
-        b.addEventListener('click', function () {
-            var open = b.dataset.topicAll === 'open';
-            data.concepts.forEach(function (m) {
-                if (m.subs.length) {
-                    setTopicOpen(String(m.id_main_concepts), open);
-                }
-            });
-            updateTopicTools();
-        });
-    });
 
     function conceptNames(item) {
         var names = [];
@@ -956,127 +858,25 @@
         });
     }
 
-    // ---------- เพิ่มหัวข้อหลักและหัวข้อรอง ----------
-    var tForm = $('cvTopicForm');
-    var tParent = null;
-
-    function canAddTopic() {
-        var btn = $('cvTopicNew');
-        if (!btn) {
-            return false;
-        }
-        if (btn.dataset.scope === 'all') {
-            return true;
-        }
+    // ---------- หัวข้อหลักและหัวข้อรอง (ส่งให้ course-topics.js) ----------
+    function isTopicStaff() {
         var me = $('courseView').dataset.user;
         return (data.sections || []).some(function (s) {
             return (s.staff || []).some(function (p) { return String(p.user_id) === me; });
         });
     }
 
-    function topicFieldError(input, box, text) {
-        box.textContent = text || '';
-        box.hidden = !text;
-        if (text) {
-            input.setAttribute('aria-invalid', 'true');
-        } else {
-            input.removeAttribute('aria-invalid');
+    function topicsChanged(list) {
+        data.concepts = list;
+        var subs = list.reduce(function (n, m) { return n + m.subs.length; }, 0);
+        $('cvStatTopics').textContent = list.length;
+        $('cvStatTopicsLabel').textContent = 'หัวข้อหลัก · ' + subs + ' หัวข้อรอง';
+        var sel = $('cSub');
+        if (sel) {
+            while (sel.children.length > 1) {
+                sel.removeChild(sel.lastChild);
+            }
         }
-    }
-
-    function openTopicForm(main) {
-        tParent = main || null;
-        $('cvTopicFormTitle').textContent = main ? 'เพิ่มหัวข้อรองใต้ ' + main.code + ' ' + main.name : 'เพิ่มหัวข้อหลัก';
-        $('tCode').value = main ? main.code + '.' + (main.subs.length + 1) : 'M' + (data.concepts.length + 1);
-        $('tName').value = '';
-        $('tDesc').value = '';
-        topicFieldError($('tCode'), $('tCodeError'), '');
-        topicFieldError($('tName'), $('tNameError'), '');
-        setAlert($('cvTopicError'), '');
-        tForm.hidden = false;
-        tForm.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
-        $('tName').focus({ preventScroll: true });
-    }
-
-    function refreshTopics() {
-        return loadConcepts(encodeURIComponent(data.offering.courses_id)).then(function (list) {
-            data.concepts = list;
-            var subs = list.reduce(function (n, m) { return n + m.subs.length; }, 0);
-            $('cvStatTopics').textContent = list.length;
-            $('cvStatTopicsLabel').textContent = 'หัวข้อหลัก · ' + subs + ' หัวข้อรอง';
-            var sel = $('cSub');
-            if (sel) {
-                while (sel.children.length > 1) {
-                    sel.removeChild(sel.lastChild);
-                }
-            }
-            renderTopics();
-        });
-    }
-
-    if (tForm) {
-        $('cvTopicNew').addEventListener('click', function () { openTopicForm(null); });
-        $('cvTopicCancel').addEventListener('click', function () {
-            tForm.hidden = true;
-            $('cvTopicNew').focus();
-        });
-        $('cvConcepts').addEventListener('click', function (e) {
-            var btn = e.target.closest('[data-add-sub]');
-            if (!btn) {
-                return;
-            }
-            var main = data.concepts.filter(function (m) { return String(m.id_main_concepts) === btn.dataset.addSub; })[0];
-            if (main) {
-                openTopicForm(main);
-            }
-        });
-        tForm.addEventListener('submit', function (e) {
-            e.preventDefault();
-            var code = $('tCode').value.trim();
-            var name = $('tName').value.trim();
-            topicFieldError($('tCode'), $('tCodeError'), code ? '' : 'กรุณาใส่รหัสหัวข้อ');
-            topicFieldError($('tName'), $('tNameError'), name ? '' : 'กรุณาใส่ชื่อหัวข้อ');
-            setAlert($('cvTopicError'), '');
-            if (!code || !name) {
-                (code ? $('tName') : $('tCode')).focus();
-                return;
-            }
-            var url = tParent
-                ? '/main-concepts/' + encodeURIComponent(tParent.id_main_concepts) + '/sub-concepts'
-                : '/courses/' + encodeURIComponent(data.offering.courses_id) + '/main-concepts';
-            var save = $('cvTopicSave');
-            save.disabled = true;
-            Api.post(url, { code: code, name: name, description: $('tDesc').value.trim() }).then(function (res) {
-                save.disabled = false;
-                if (!res.ok) {
-                    var errCode = (res.error && res.error.code) || '';
-                    var msg = (res.error && res.error.message) || 'บันทึกหัวข้อไม่สำเร็จ';
-                    if (res.status === 403) {
-                        setAlert($('cvTopicError'), 'ระบบยังไม่เปิดสิทธิ์ให้อาจารย์บันทึกหัวข้อ กรุณาแจ้งผู้ดูแลระบบ');
-                    } else if (/CODE$/.test(errCode)) {
-                        topicFieldError($('tCode'), $('tCodeError'), 'รหัสนี้ถูกใช้แล้วในรายวิชานี้');
-                        $('tCode').focus();
-                    } else if (/NAME$/.test(errCode)) {
-                        topicFieldError($('tName'), $('tNameError'), 'ชื่อนี้ซ้ำกับหัวข้อที่มีอยู่แล้ว');
-                        $('tName').focus();
-                    } else {
-                        setAlert($('cvTopicError'), msg);
-                    }
-                    return;
-                }
-                var label = tParent ? 'เพิ่มหัวข้อรองแล้ว' : 'เพิ่มหัวข้อหลักแล้ว';
-                if (tParent) {
-                    collapsedTopics[String(tParent.id_main_concepts)] = false;
-                }
-                tForm.hidden = true;
-                refreshTopics().then(function () {
-                    if (window.UI && UI.toast) {
-                        UI.toast(label);
-                    }
-                    $('cvTopicNew').focus();
-                });
-            });
-        });
     }
 
     // ---------- เริ่มต้น ----------
