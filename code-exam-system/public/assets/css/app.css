@@ -12982,10 +12982,9 @@ button {
 
 /* ==================== 58. ลืมรหัสผ่าน — forgot / reset ==================== */
 .auth__forgot { align-self: flex-end; margin-top: 6px; font-size: 15px; }
-#forgotPane, #resetPane { display: flex; flex-direction: column; gap: 14px; }
-#forgotPane[hidden], #resetPane[hidden] { display: none; }
-#forgotPane h2:focus, #resetPane h2:focus, #loginPane h2:focus { outline: none; }
-#forgotDone span, #resetDone span { display: block; margin-top: 4px; }
+.auth-pane--stack { display: flex; flex-direction: column; gap: 14px; }
+.auth-pane h2:focus { outline: none; }
+.auth-done span { display: block; margin-top: 4px; }
 
 /* ==================== 59. สั่งการระหว่างสอบ — proctor control ==================== */
 .pc-acts { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
