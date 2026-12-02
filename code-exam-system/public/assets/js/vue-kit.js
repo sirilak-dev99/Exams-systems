@@ -112,6 +112,13 @@
             + '<slot></slot><input ref="input" type="file" :id="inputId" :accept="accept" class="sr-only" @change="onChange"></label>'
     };
 
+    // ---------- คอมโพเนนต์จากไฟล์อื่น ----------
+    var extra = {};
+
+    function register(name, def) {
+        extra[name] = def;
+    }
+
     // ---------- สร้างแอปของแต่ละหน้า ----------
     function mount(target, options) {
         var root = typeof target === 'string' ? document.querySelector(target) : target;
@@ -124,6 +131,7 @@
         app.component('state-empty', StateEmpty);
         app.component('state-error', StateError);
         app.component('file-drop', FileDrop);
+        Object.keys(extra).forEach(function (name) { app.component(name, extra[name]); });
         app.config.globalProperties.$url = function (path) { return window.Api ? Api.url(path) : path; };
         app.config.globalProperties.$can = function (code) { return window.Api ? Api.can(code) : false; };
         app.config.globalProperties.$stu = window.Stu || null;
@@ -131,5 +139,5 @@
         return app.mount(root);
     }
 
-    window.VueKit = { icons: icons, svg: svg, mount: mount };
+    window.VueKit = { icons: icons, svg: svg, mount: mount, register: register };
 })();
