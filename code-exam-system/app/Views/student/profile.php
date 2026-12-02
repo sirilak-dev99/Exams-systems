@@ -39,8 +39,22 @@ $roles     = array_map(static fn ($r) => $roleNames[$r] ?? $r, (array)($user['ro
 </section>
 
 <?php /* ---------- ข้อมูลการศึกษา ---------- */ ?>
-<section class="card">
+<section class="card" id="spEdu" v-cloak>
     <div class="card__head"><h2>ข้อมูลการศึกษา</h2></div>
-    <div id="spEdu" aria-live="polite"></div>
+    <div aria-live="polite">
+        <state-loading v-if="state === 'loading'" rows="2"></state-loading>
+        <state-error v-else-if="state === 'error'" :error="error" @retry="load"></state-error>
+        <state-empty v-else-if="!edu" small icon="school" title="ยังไม่มีข้อมูลการศึกษา" text="หากข้อมูลหลักสูตรหรือชั้นปีไม่ถูกต้อง ติดต่องานทะเบียนของคณะ"></state-empty>
+        <dl v-else class="info-list">
+            <dt>หลักสูตร</dt>
+            <dd>{{ program }}</dd>
+            <dt>ชั้นปี</dt>
+            <dd>{{ edu.current_year_level ? 'ปี ' + edu.current_year_level : '—' }}</dd>
+            <dt>ปีที่เข้าศึกษา</dt>
+            <dd>{{ edu.admission_year || '—' }}</dd>
+            <dt>สถานะ</dt>
+            <dd><span class="stu-pill" :class="'stu-pill--' + statusTone">{{ statusLabels[edu.status] || edu.status || '—' }}</span></dd>
+        </dl>
+    </div>
 </section>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

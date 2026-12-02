@@ -11,7 +11,7 @@ $layout    = $authUser !== null ? 'app' : (!empty($authLayout) ? 'auth' : 'defau
 $assetsDir = dirname(__DIR__, 3) . '/public/assets';
 $assetVer  = static fn (string $path): string => is_file($assetsDir . $path) ? (string)filemtime($assetsDir . $path) : '1';
 $cssVer    = $assetVer('/css/app.css');
-$scripts   = array_merge(['/js/api.js'], (array)($pageScripts ?? []));
+$scripts   = array_merge(['/js/api.js', '/vendor/vue/vue.global.prod.js', '/js/vue-kit.js'], (array)($pageScripts ?? []));
 ?>
 <?php /* ---------- head ---------- */ ?>
 <!doctype html>

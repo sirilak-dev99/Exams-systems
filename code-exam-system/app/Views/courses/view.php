@@ -2,7 +2,7 @@
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'จัดการรายวิชา';
 $pageTitle   = 'รายละเอียดรายวิชา';
-$pageScripts = ['/vendor/vue/vue.global.prod.js', '/js/pages/course-topics.js', '/js/pages/course-view.js'];
+$pageScripts = ['/js/pages/course-topics.js', '/js/pages/course-view.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- แท็บ ----------

@@ -1,49 +1,44 @@
 (function () {
     'use strict';
 
-    var box = document.getElementById('spEdu');
-    if (!window.Stu || !box) {
+    if (!window.Stu || !window.VueKit) {
         return;
     }
     var S = window.Stu;
-    var el = S.el;
 
-    // ---------- ข้อความ ----------
-    var statusLabels = { studying: 'กำลังศึกษา', suspended: 'พักการศึกษา', resigned: 'ลาออก', graduated: 'สำเร็จการศึกษา', dismissed: 'พ้นสภาพ' };
-
-    // ---------- โหลดข้อมูล ----------
-    function load() {
-        S.loading(box, 2);
-        S.load('/me/profile').then(function (r) {
-            S.done(box);
-            if (r.state === 'error') {
-                S.failed(box, r.error, load);
-                return;
+    // ---------- ข้อมูลการศึกษา (Vue) ----------
+    VueKit.mount('#spEdu', {
+        name: 'student-profile',
+        data: function () {
+            return {
+                state: 'loading',
+                error: null,
+                edu: null,
+                statusLabels: { studying: 'กำลังศึกษา', suspended: 'พักการศึกษา', resigned: 'ลาออก', graduated: 'สำเร็จการศึกษา', dismissed: 'พ้นสภาพ' }
+            };
+        },
+        computed: {
+            program: function () {
+                var e = this.edu;
+                return [e.program_code, e.program_name].filter(Boolean).join(' · ') + (e.program_version_no ? ' (ฉบับที่ ' + e.program_version_no + ')' : '');
+            },
+            statusTone: function () {
+                return this.edu.status === 'studying' ? 'done' : this.edu.status === 'graduated' ? 'open' : 'missed';
             }
-            var e = r.data.enrollment;
-            if (!e) {
-                S.empty(box, { small: true, icon: 'school', title: 'ยังไม่มีข้อมูลการศึกษา', text: 'หากข้อมูลหลักสูตรหรือชั้นปีไม่ถูกต้อง ติดต่องานทะเบียนของคณะ' });
-                return;
+        },
+        methods: {
+            load: function () {
+                var self = this;
+                this.state = 'loading';
+                S.load('/me/profile').then(function (r) {
+                    self.error = r.error || null;
+                    self.edu = r.data.enrollment || null;
+                    self.state = r.state === 'error' ? 'error' : 'ready';
+                });
             }
-            box.textContent = '';
-            var dl = el('dl', 'info-list');
-            [
-                ['หลักสูตร', [e.program_code, e.program_name].filter(Boolean).join(' · ') + (e.program_version_no ? ' (ฉบับที่ ' + e.program_version_no + ')' : '')],
-                ['ชั้นปี', e.current_year_level ? 'ปี ' + e.current_year_level : '—'],
-                ['ปีที่เข้าศึกษา', e.admission_year ? String(e.admission_year) : '—'],
-                ['สถานะ', statusLabels[e.status] || e.status || '—']
-            ].forEach(function (f) {
-                dl.appendChild(el('dt', '', f[0]));
-                var dd = el('dd', '', f[1]);
-                if (f[0] === 'สถานะ') {
-                    dd.textContent = '';
-                    dd.appendChild(el('span', 'stu-pill stu-pill--' + (e.status === 'studying' ? 'done' : e.status === 'graduated' ? 'open' : 'missed'), f[1]));
-                }
-                dl.appendChild(dd);
-            });
-            box.appendChild(dl);
-        });
-    }
-
-    load();
+        },
+        mounted: function () {
+            this.load();
+        }
+    });
 })();

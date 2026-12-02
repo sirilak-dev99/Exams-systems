@@ -3,14 +3,15 @@
 
     // ---------- แท็บหัวข้อหลักและหัวข้อรอง (Vue 3) ----------
     var root = document.getElementById('cvTopicsApp');
-    if (!root || !window.Vue) {
+    if (!root || !window.VueKit) {
         return;
     }
 
     var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var hooks = { reload: null, changed: null };
 
-    var app = Vue.createApp({
+    var vm = VueKit.mount(root, {
+        name: 'course-topics',
         data: function () {
             return {
                 scope: root.dataset.scope || 'none',
@@ -133,8 +134,6 @@
             }
         }
     });
-
-    var vm = app.mount(root);
 
     // ---------- ใช้จาก course-view.js ----------
     window.CourseTopics = {
