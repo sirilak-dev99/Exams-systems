@@ -285,6 +285,34 @@
         modal: modal,
         confirm: confirmBox,
         prompt: promptBox,
+        countdown: function (box, ms) {
+            var s = Math.max(0, Math.floor(ms / 1000));
+            var d = Math.floor(s / 86400);
+            var h = Math.floor(s / 3600) % 24;
+            var m = Math.floor(s / 60) % 60;
+            var parts = d > 0 ? [[d, 'วัน'], [h, 'ชม.'], [m, 'นาที']]
+                : Math.floor(s / 3600) > 0 ? [[Math.floor(s / 3600), 'ชม.'], [m, 'นาที'], [s % 60, 'วินาที']]
+                : [[m, 'นาที'], [s % 60, 'วินาที']];
+            box.classList.add('cd');
+            var units = box.querySelectorAll('.cd__unit');
+            if (units.length !== parts.length || box.dataset.cdKey !== parts.map(function (p) { return p[1]; }).join()) {
+                box.textContent = '';
+                parts.forEach(function () {
+                    var u = document.createElement('span');
+                    u.className = 'cd__unit';
+                    u.appendChild(document.createElement('b'));
+                    u.appendChild(document.createElement('small'));
+                    box.appendChild(u);
+                });
+                box.dataset.cdKey = parts.map(function (p) { return p[1]; }).join();
+                units = box.querySelectorAll('.cd__unit');
+            }
+            parts.forEach(function (p, i) {
+                units[i].querySelector('b').textContent = i === 0 ? String(p[0]) : String(p[0]).padStart(2, '0');
+                units[i].querySelector('small').textContent = p[1];
+            });
+            box.setAttribute('aria-label', parts.map(function (p) { return p[0] + ' ' + p[1]; }).join(' '));
+        },
         ask: function (message, ok) {
             var parts = String(message).split('\n');
             var title = parts.shift();

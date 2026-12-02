@@ -192,8 +192,11 @@
         }
         if (st === 'upcoming') {
             var w = el('div', 'stu-exam__wait');
-            w.appendChild(el('span', '', 'เปิดให้สอบในอีก'));
-            w.appendChild(el('b', '', S.untilText(S.parseSql(x.open_at) - now)));
+            w.appendChild(el('span', 'stu-exam__wait-label', 'เปิดให้สอบในอีก'));
+            var cd = el('div', 'cd cd--soon');
+            cd.dataset.until = x.open_at;
+            UI.countdown(cd, S.parseSql(x.open_at) - now);
+            w.appendChild(cd);
             return w;
         }
         if (st === 'done') {
@@ -417,6 +420,12 @@
     }
 
     loadRequests().then(load);
+    setInterval(function () {
+        var t = Date.now() + skew;
+        Array.prototype.forEach.call(document.querySelectorAll('.cd[data-until]'), function (cd) {
+            UI.countdown(cd, S.parseSql(cd.dataset.until) - t);
+        });
+    }, 1000);
     setInterval(function () {
         if (!exams.length) {
             return;

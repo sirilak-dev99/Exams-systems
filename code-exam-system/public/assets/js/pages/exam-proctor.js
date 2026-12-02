@@ -75,6 +75,7 @@
     var codes = [];
     var filter = '';
     var lastLoad = null;
+    var lastSig = null;
     var needCode = false;
     var codesLoaded = false;
 
@@ -147,8 +148,15 @@
                 setAlert('pcError', res.error.message);
                 return;
             }
-            students = res.data.students || [];
+            var next = res.data.students || [];
+            var sig = JSON.stringify(next);
+            if (sig === lastSig) {
+                return;
+            }
+            lastSig = sig;
+            students = next;
             lastLoad = new Date();
+            $('pcUpdated').textContent = 'ข้อมูลเปลี่ยนล่าสุด ' + clock(lastLoad) + ' น. · ตรวจอัตโนมัติทุก ' + (REFRESH_MS / 1000) + ' วินาที';
             renderRows();
         });
     }
@@ -202,13 +210,17 @@
         var x = detail.exam;
         var st = statusOf();
         var labels = { live: 'ปิดรับคำตอบในอีก', before: 'เริ่มสอบในอีก', ended: 'หมดเวลาสอบแล้ว' };
-        var value = st === 'live' ? span(parseSql(x.close_at) - new Date())
-            : st === 'before' ? span(parseSql(x.open_at) - new Date())
-            : st === 'ended' ? 'ยังไม่ได้กดปิดการสอบ'
-            : st === 'draft' ? 'ยังเป็นฉบับร่าง' : 'ปิดการสอบแล้ว';
         $('pcClockBox').className = 'pc-clock pc-clock--' + st;
         $('pcClockLabel').textContent = labels[st] || 'สถานะการสอบ';
-        $('pcClock').textContent = value;
+        var clockBox = $('pcClock');
+        if (st === 'live' || st === 'before') {
+            UI.countdown(clockBox, parseSql(st === 'live' ? x.close_at : x.open_at) - new Date());
+        } else {
+            clockBox.classList.remove('cd');
+            delete clockBox.dataset.cdKey;
+            clockBox.removeAttribute('aria-label');
+            clockBox.textContent = st === 'ended' ? 'ยังไม่ได้กดปิดการสอบ' : st === 'draft' ? 'ยังเป็นฉบับร่าง' : 'ปิดการสอบแล้ว';
+        }
         var expired = false;
         Array.prototype.forEach.call($('pcCodes').querySelectorAll('[data-until]'), function (n) {
             var ms = parseSql(n.dataset.until) - new Date();
@@ -228,9 +240,10 @@
         if (expired) {
             loadCodes();
         }
-        if (lastLoad) {
-            $('pcUpdated').textContent = 'อัปเดตเมื่อ ' + Math.round((new Date() - lastLoad) / 1000) + ' วินาทีที่แล้ว';
-        }
+    }
+
+    function clock(d) {
+        return [d.getHours(), d.getMinutes(), d.getSeconds()].map(function (n) { return String(n).padStart(2, '0'); }).join(':');
     }
 
     // ---------- รหัสเข้าสอบ ----------

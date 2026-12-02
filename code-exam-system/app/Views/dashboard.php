@@ -19,11 +19,11 @@ $courses       = array_slice((array)($courses ?? []), 0, 3);
 $contents      = array_slice((array)($contents ?? []), 0, 2);
 $contentTypes  = ['video' => 'วิดีโอ', 'pdf' => 'ไฟล์ PDF', 'link' => 'ลิงก์', 'file' => 'ไฟล์'];
 
-// ---------- ทางลัด: [ไอคอน, ชื่อ, path หรือ null] ----------
+// ---------- ทางลัด: [ไอคอน, ชื่อ, คำอธิบาย, path หรือ null] ----------
 $quick = [
-    ['file-plus', 'เพิ่มข้อสอบในคลัง', Security::hasPermission('question.manage') ? '/questions/create' : null],
-    ['clip',      'สร้างชุดสอบ',      Security::hasPermission('exam.manage') ? '/exams/create' : null],
-    ['chart',     'ดูผลสอบ',          Security::hasPermission('exam.manage') ? '/exams?view=results' : null],
+    ['file-plus', 'เพิ่มข้อสอบในคลัง', 'เขียนข้อใหม่ หรือนำเข้าจากไฟล์',      Security::hasPermission('question.manage') ? '/questions/create' : null],
+    ['clip',      'สร้างชุดสอบ',      'เลือกข้อ ตั้งเวลา และเปิดให้นิสิตสอบ', Security::hasPermission('exam.manage') ? '/exams/create' : null],
+    ['chart',     'ดูผลสอบ',          'คะแนน กราฟ และคุณภาพข้อสอบ',     Security::hasPermission('exam.manage') ? '/exams?view=results' : null],
 ];
 
 // ---------- ส่วนประกอบ ----------
@@ -188,15 +188,18 @@ $tiles = array_values(array_filter([
             <ul class="course-cards">
                 <?php foreach ($courses as $c): ?>
                     <li class="course-card">
-                        <div class="course-card__img"><?= ui_icon('book', 30) ?></div>
+                        <div class="course-card__img">
+                            <span class="course-card__icon" aria-hidden="true"><?= ui_icon('book', 22) ?></span>
+                            <span class="course-card__code"><?= Security::escape((string)($c['code'] ?? '')) ?></span>
+                        </div>
                         <div class="course-card__body">
-                            <b><?= Security::escape((string)($c['code'] ?? '')) ?><br><?= Security::escape((string)($c['name'] ?? '')) ?></b>
+                            <b class="course-card__name"><?= Security::escape((string)($c['name'] ?? '')) ?></b>
                             <div class="course-card__tags">
                                 <?php if (!empty($c['sections'])): ?><span class="tag">กลุ่ม <?= Security::escape((string)$c['sections']) ?></span><?php endif; ?>
                                 <?php if (!empty($c['is_current'])): ?><span class="tag tag--warm">ภาคเรียนปัจจุบัน</span><?php endif; ?>
                             </div>
                             <?php if (!empty($c['href'])): ?>
-                                <a class="home-more home-more--center" href="<?= Security::escape($appUrl . $c['href']) ?>">เข้าสู่รายวิชา<?= ui_icon('arrow', 18) ?></a>
+                                <a class="course-card__link" href="<?= Security::escape($appUrl . $c['href']) ?>">เข้าสู่รายวิชา<span class="chev" aria-hidden="true"><?= ui_icon('arrow', 16) ?></span></a>
                             <?php endif; ?>
                         </div>
                     </li>
@@ -209,14 +212,14 @@ $tiles = array_values(array_filter([
 
     <?php /* ---------- ทางลัด ---------- */ ?>
     <section class="card shortcuts shortcuts--big" aria-label="ทางลัด">
-        <div class="shortcuts__head"><?= ui_icon('bolt') ?><h2>ทางลัด</h2></div>
+        <div class="shortcuts__head"><span class="shortcuts__badge" aria-hidden="true"><?= ui_icon('bolt') ?></span><div><h2>ทางลัด</h2><small>งานที่ใช้บ่อย</small></div></div>
         <ul>
-            <?php foreach ($quick as [$icon, $label, $href]): ?>
+            <?php foreach ($quick as [$icon, $label, $desc, $href]): ?>
                 <li>
                     <?php if ($href !== null): ?>
-                        <a href="<?= Security::escape($appUrl . $href) ?>"><span class="quick__icon"><?= ui_icon($icon) ?></span><?= Security::escape($label) ?><span class="chev"><?= ui_icon('chev', 20) ?></span></a>
+                        <a href="<?= Security::escape($appUrl . $href) ?>"><span class="quick__icon"><?= ui_icon($icon) ?></span><span class="quick__text"><b><?= Security::escape($label) ?></b><small><?= Security::escape($desc) ?></small></span><span class="chev"><?= ui_icon('chev', 18) ?></span></a>
                     <?php else: ?>
-                        <span class="is-soon" title="เร็วๆ นี้"><span class="quick__icon"><?= ui_icon($icon) ?></span><?= Security::escape($label) ?><span class="sr-only"> (เร็วๆ นี้)</span><span class="chev"><?= ui_icon('chev', 20) ?></span></span>
+                        <span class="is-soon" title="เร็วๆ นี้"><span class="quick__icon"><?= ui_icon($icon) ?></span><span class="quick__text"><b><?= Security::escape($label) ?></b><small>เร็วๆ นี้</small></span><span class="chev"><?= ui_icon('chev', 18) ?></span></span>
                     <?php endif; ?>
                 </li>
             <?php endforeach; ?>

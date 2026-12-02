@@ -1837,45 +1837,179 @@ a.dash-tile:hover {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
 }
 
 .course-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--c-line);
-  border-radius: var(--radius-lg);
+  border-radius: 18px;
   overflow: hidden;
-  background: #fff;
+  background: #FFF;
+  box-shadow: 0 2px 6px rgba(47, 95, 150, .06);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+
+.course-card:hover,
+.course-card:focus-within {
+  transform: translateY(-3px);
+  border-color: var(--c-primary-line);
+  box-shadow: 0 12px 26px rgba(47, 95, 150, .14);
 }
 
 .course-card__img {
+  position: relative;
   display: flex;
   align-items: center;
+  gap: 10px;
+  min-height: 84px;
+  padding: 18px 16px;
+  background: linear-gradient(115deg, #2F5F96 0%, #3A7BBF 60%, #5B9BD5 100%);
+  color: #FFF;
+  overflow: hidden;
+}
+
+.course-card__img::after {
+  content: "";
+  position: absolute;
+  right: -26px;
+  top: -30px;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background: rgba(255, 224, 138, .22);
+  pointer-events: none;
+}
+
+.course-card:nth-child(3n+2) .course-card__img {
+  background: linear-gradient(115deg, #244C7A 0%, #2F6FA8 60%, #4F8FCB 100%);
+}
+
+.course-card:nth-child(3n+3) .course-card__img {
+  background: linear-gradient(115deg, #1F3A5F 0%, #2F5F96 60%, #7FA8D6 100%);
+}
+
+.course-card__icon {
+  position: relative;
+  z-index: 1;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  height: 90px;
-  background: linear-gradient(180deg, #FFF9E6, #EEF4FB);
-  color: var(--c-primary);
+  background: #FFE08A;
+  color: #1F3A5F;
+  box-shadow: 0 4px 10px rgba(15, 30, 55, .18);
+}
+
+.course-card__code {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: #FFF;
+  overflow-wrap: anywhere;
 }
 
 .course-card__body {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px 16px;
+  gap: 12px;
+  padding: 14px 16px 16px;
 }
 
-.course-card__body > b {
+.course-card__name {
   color: var(--c-ink);
-  line-height: 1.4;
+  font-size: 16px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .course-card__tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.course-card__tags .tag {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 13px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary-dark);
+}
+
+.course-card__tags .tag--warm {
+  background: var(--c-accent-soft);
+  color: var(--c-accent-ink);
+  box-shadow: inset 0 0 0 1px var(--c-sun);
+}
+
+.course-card__link {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 6px 0 14px;
+  border-radius: 12px;
+  background: var(--c-line-2);
+  color: var(--c-primary-dark);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color .18s ease, color .18s ease;
+}
+
+.course-card__link .chev {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #FFF;
+  color: var(--c-primary);
+  transition: transform .18s ease, background-color .18s ease, color .18s ease;
+}
+
+.course-card__link:hover,
+.course-card__link:focus-visible {
+  background: var(--c-primary);
+  color: #FFF;
+}
+
+.course-card__link:hover .chev,
+.course-card__link:focus-visible .chev {
+  transform: translateX(3px);
+  background: #FFE08A;
+  color: #1F3A5F;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-card,
+  .course-card__link .chev {
+    transition: none;
+  }
+
+  .course-card:hover,
+  .course-card:focus-within {
+    transform: none;
+  }
 }
 
 /* ทางลัดแบบปุ่มใหญ่ */
@@ -13250,4 +13384,473 @@ input[type="radio"] {
   flex-direction: column;
   gap: 20px;
   min-width: 0;
+}
+
+/* ==================== 68. สีกราฟชุดฟ้า-ส้ม ==================== */
+:root {
+  --chart-pass: #3A9AD0;
+  --chart-low: #F59A2E;
+  --chart-mistral: #A3DFF1;
+  --chart-mistral-soft: #EAF7FC;
+  --chart-zephir: #FEE4B8;
+  --chart-zephir-soft: #FFF6E6;
+  --chart-low-ink: #9A4E00;
+}
+
+.rc-fill-pass,
+.rc-dot {
+  fill: var(--chart-pass);
+}
+
+.rc-fill-low {
+  fill: var(--chart-low);
+}
+
+.rc-line {
+  stroke: var(--chart-pass);
+}
+
+.rc-grid {
+  stroke: #E6F1F7;
+}
+
+.rc-axis {
+  stroke: #C6DCE8;
+}
+
+.rc-key--pass,
+.rc-meter__fill,
+.er-stack__pass,
+.er-key--pass,
+.pc-progress__done {
+  background: var(--chart-pass);
+}
+
+.rc-key--low,
+.rc-meter__fill.is-low,
+.er-stack__fail,
+.er-key--fail,
+.pc-progress__live {
+  background: var(--chart-low);
+}
+
+.er-stack__absent,
+.er-key--absent {
+  background: #D3DEE7;
+}
+
+.rc-meter {
+  background: var(--chart-mistral-soft);
+}
+
+.stu-score__ring {
+  --c: var(--chart-pass);
+  background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--chart-mistral-soft) 0);
+}
+
+.stu-score.is-fail .stu-score__ring {
+  --c: var(--chart-low);
+}
+
+.er-bar__head b.is-low,
+.er-low {
+  color: var(--chart-low-ink) !important;
+}
+
+.er-cell-low {
+  background: var(--chart-zephir);
+  color: var(--chart-low-ink);
+}
+
+.rh-read {
+  background: var(--chart-mistral-soft);
+  border-color: #CBEAF5;
+}
+
+.rc-tip {
+  background: var(--c-ink);
+}
+
+/* ==================== 69. มาตรฐานระยะห่างและขนาดการ์ด ==================== */
+:root {
+  --space: 20px;
+  --card-pad: 24px;
+  --card-radius: 20px;
+  --bar-pad: 16px 20px;
+}
+
+/* ---------- พื้นที่เนื้อหา ---------- */
+.content {
+  max-width: 1440px;
+  margin-inline: auto;
+  gap: var(--space);
+}
+
+#adminUsers,
+#adminRoles,
+#erBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+}
+
+/* ---------- ระยะห่างระหว่างการ์ด ---------- */
+.content :is(div, section, main, aside, form, ul):has(> :is(.card, .ed-panel, .qf-form, .qf-panel, .eb-panel, .eb-card, .stu-exam, .stu-result, .stu-course, [role="tabpanel"]:not([hidden]))) {
+  gap: var(--space);
+}
+
+/* ---------- การ์ดสูงเท่ากันในแถวเดียวกัน ---------- */
+.content :is(.card, .ed-panel, .qf-panel, .eb-panel, .stu-course) {
+  align-self: stretch;
+}
+
+/* ---------- ขนาดภายในการ์ด ---------- */
+.content :is(.card, .ed-panel):not(.card--flush):not(.ed-panel--flush):not(.announce):not(.qb-filters):not(.qb-stats):not(.pc-stats):not(.pill-bar):not(.stu-filter):not(.shortcuts--big),
+.content :is(.qf-form, .qf-panel, .eb-panel, .stu-course) {
+  padding: var(--card-pad);
+}
+
+.content :is(.card, .ed-panel, .qf-form, .qf-panel, .eb-panel, .eb-card, .stu-course, .stu-exam, .stu-result) {
+  border-radius: var(--card-radius);
+}
+
+.content :is(.stu-exam, .stu-result) {
+  padding: 20px var(--card-pad);
+}
+
+/* ---------- แถบตัวกรองและตัวเลขสรุป ---------- */
+.content :is(.qb-filters, .pill-bar, .stu-filter) {
+  padding: var(--bar-pad);
+}
+
+.content :is(.qb-stats, .pc-stats) {
+  padding: 20px 12px;
+}
+
+.content :is(.qb-stats, .pc-stats) > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+#ceBody,
+#cvBody,
+#ebMain,
+#edBody,
+#pcBody,
+#qvBody {
+  gap: var(--space);
+}
+
+.content .au-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 16px;
+}
+
+.content .au-stats > :nth-child(3n + 1) {
+  border-left: 0;
+}
+
+@media (max-width: 720px) {
+  .content .au-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .content .au-stats > :nth-child(3n + 1) {
+    border-left: 1px solid var(--c-line);
+  }
+
+  .content .au-stats > :nth-child(2n + 1) {
+    border-left: 0;
+  }
+}
+
+/* ==================== 70. นับถอยหลังแบบช่องตัวเลข ==================== */
+.cd {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.cd__unit {
+  min-width: 58px;
+  padding: 8px 10px 6px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--chart-mistral-soft);
+  border: 1px solid #CBEAF5;
+}
+
+.cd__unit b {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #1F5F86;
+  font-variant-numeric: tabular-nums;
+}
+
+.cd__unit small {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-muted);
+}
+
+.cd--soon .cd__unit,
+.pc-clock--before .cd__unit {
+  background: var(--chart-zephir-soft);
+  border-color: var(--chart-zephir);
+}
+
+.cd--soon .cd__unit b,
+.pc-clock--before .cd__unit b {
+  color: var(--chart-low-ink);
+}
+
+/* ---------- การ์ดเวลาในห้องคุมสอบ ---------- */
+.content .pc-clock {
+  flex: 0 0 auto;
+  min-width: 0;
+  gap: 10px;
+  padding: 18px 20px;
+  border-radius: var(--card-radius);
+  border: 1px solid rgba(255, 255, 255, .8);
+  border-left: 1px solid rgba(255, 255, 255, .8);
+  background: rgba(255, 255, 255, .85);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 28px rgba(47, 95, 150, .14);
+}
+
+.content .pc-clock > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.content .pc-clock > span::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94A3B8;
+}
+
+.content .pc-clock--live > span::before {
+  background: #16A34A;
+  box-shadow: 0 0 0 4px rgba(22, 163, 74, .18);
+  animation: cd-pulse 1.6s ease-in-out infinite;
+}
+
+.content .pc-clock--before > span::before {
+  background: var(--chart-low);
+}
+
+.content .pc-clock > b.cd {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.content .pc-clock > b:not(.cd) {
+  font-size: 20px;
+  line-height: 1.4;
+  color: var(--c-ink);
+}
+
+.content .pc-clock > small {
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+/* ---------- การ์ดสอบที่กำลังจะเปิดของนิสิต ---------- */
+.stu-exam__wait {
+  gap: 8px;
+}
+
+.stu-exam__wait-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-text-2);
+}
+
+.stu-exam__wait .cd__unit {
+  min-width: 52px;
+  padding: 6px 8px 4px;
+}
+
+.stu-exam__wait .cd__unit b {
+  font-size: 22px;
+}
+
+@keyframes cd-pulse {
+  50% {
+    box-shadow: 0 0 0 7px rgba(22, 163, 74, .05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content .pc-clock--live > span::before {
+    animation: none;
+  }
+}
+
+/* ==================== 71. การ์ดทางลัดหน้าหลักอาจารย์ ==================== */
+.content .shortcuts--big {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.content .shortcuts--big .shortcuts__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px var(--card-pad);
+  background: linear-gradient(115deg, #2F5F96 0%, #3A7BBF 60%, #5B9BD5 100%);
+  color: #FFF;
+}
+
+.shortcuts__badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #FFE08A;
+  color: #1F3A5F;
+  flex: none;
+}
+
+.content .shortcuts--big .shortcuts__head h2 {
+  font-size: 19px;
+  color: #FFF;
+}
+
+.content .shortcuts--big .shortcuts__head small {
+  display: block;
+  font-size: 13px;
+  color: rgba(255, 255, 255, .82);
+}
+
+.content .shortcuts--big ul {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px var(--card-pad) var(--card-pad);
+}
+
+.content .shortcuts--big a,
+.content .shortcuts--big .is-soon {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 0;
+  padding: 14px 14px 14px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--c-line);
+  background: #FFF;
+  color: var(--c-ink);
+  text-decoration: none;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+
+.content .shortcuts--big a:hover,
+.content .shortcuts--big a:focus-visible {
+  transform: translateY(-2px);
+  border-color: #CBEAF5;
+  box-shadow: 0 10px 22px rgba(47, 95, 150, .12);
+  color: var(--c-ink);
+}
+
+.content .shortcuts--big .quick__icon {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #EAF7FC;
+  color: #1F5F86;
+}
+
+.content .shortcuts--big li:nth-child(2) .quick__icon {
+  background: #FFF0DA;
+  color: #9A4E00;
+}
+
+.content .shortcuts--big li:nth-child(3) .quick__icon {
+  background: #FFF6CC;
+  color: #7A5B00;
+}
+
+.quick__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+
+.quick__text b {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.quick__text small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+.content .shortcuts--big .chev {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--c-line-2);
+  color: #2F5F96;
+  transition: transform .18s ease, background-color .18s ease, color .18s ease;
+}
+
+.content .shortcuts--big a:hover .chev,
+.content .shortcuts--big a:focus-visible .chev {
+  transform: translateX(3px);
+  background: #2F5F96;
+  color: #FFF;
+}
+
+.content .shortcuts--big .is-soon {
+  opacity: .6;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content .shortcuts--big a,
+  .content .shortcuts--big .chev {
+    transition: none;
+  }
+
+  .content .shortcuts--big a:hover {
+    transform: none;
+  }
+}
+
+.layout-main:has(> .shortcuts--big) {
+  grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr);
+}
+
+@media (max-width: 1100px) {
+  .layout-main:has(> .shortcuts--big) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

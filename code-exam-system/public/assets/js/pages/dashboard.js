@@ -343,21 +343,25 @@
             rows.slice(0, 3).forEach(function (row) {
                 var li = el('li', 'course-card');
                 var img = el('div', 'course-card__img');
-                img.innerHTML = bookSvg();
+                var icon = el('span', 'course-card__icon');
+                icon.setAttribute('aria-hidden', 'true');
+                icon.innerHTML = bookSvg().replace(/width="30" height="30"/, 'width="22" height="22"');
+                img.appendChild(icon);
+                img.appendChild(el('span', 'course-card__code', row.o.course_code));
                 li.appendChild(img);
                 var body = el('div', 'course-card__body');
-                var b = el('b');
-                b.appendChild(document.createTextNode(row.o.course_code));
-                b.appendChild(el('br'));
-                b.appendChild(document.createTextNode(row.o.course_name));
-                body.appendChild(b);
+                body.appendChild(el('b', 'course-card__name', row.o.course_name));
                 var tags = el('div', 'course-card__tags');
                 tags.appendChild(el('span', 'tag', 'กลุ่ม ' + row.sections.join(', ')));
                 if (row.current) {
                     tags.appendChild(el('span', 'tag tag--warm', 'ภาคเรียนปัจจุบัน'));
                 }
                 body.appendChild(tags);
-                var a = el('a', 'home-more home-more--center', 'เข้าสู่รายวิชา');
+                var a = el('a', 'course-card__link', 'เข้าสู่รายวิชา');
+                var chev = el('span', 'chev');
+                chev.setAttribute('aria-hidden', 'true');
+                chev.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+                a.appendChild(chev);
                 a.href = Api.url('/courses?offering=' + encodeURIComponent(row.o.id_course_offerings));
                 body.appendChild(a);
                 li.appendChild(body);
