@@ -112,6 +112,83 @@
             + '<slot></slot><input ref="input" type="file" :id="inputId" :accept="accept" class="sr-only" @change="onChange"></label>'
     };
 
+    var PopMenu = {
+        data: function () {
+            return { open: false, top: 0, left: 0 };
+        },
+        methods: {
+            items: function () {
+                return Array.prototype.slice.call(this.$refs.menu.querySelectorAll('a, button:not(:disabled)'));
+            },
+            toggle: function (trigger) {
+                var same = this.open && this.trigger === trigger;
+                this.close(false);
+                if (same) {
+                    return;
+                }
+                var self = this;
+                this.trigger = trigger;
+                trigger.setAttribute('aria-expanded', 'true');
+                this.open = true;
+                this.$nextTick(function () {
+                    var menu = self.$refs.menu;
+                    var rect = trigger.getBoundingClientRect();
+                    var top = rect.bottom + window.scrollY + 6;
+                    if (rect.bottom + menu.offsetHeight + 12 > window.innerHeight) {
+                        top = rect.top + window.scrollY - menu.offsetHeight - 6;
+                    }
+                    self.top = top;
+                    self.left = Math.max(8, rect.right + window.scrollX - menu.offsetWidth);
+                    var first = self.items()[0];
+                    if (first) {
+                        first.focus();
+                    }
+                });
+            },
+            close: function (focusBack) {
+                if (!this.open) {
+                    return;
+                }
+                this.open = false;
+                if (this.trigger) {
+                    this.trigger.setAttribute('aria-expanded', 'false');
+                    if (focusBack) {
+                        this.trigger.focus();
+                    }
+                }
+            },
+            onKey: function (e) {
+                if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') {
+                    return;
+                }
+                e.preventDefault();
+                var list = this.items();
+                var i = list.indexOf(document.activeElement);
+                list[e.key === 'ArrowDown' ? (i + 1) % list.length : (i - 1 + list.length) % list.length].focus();
+            }
+        },
+        mounted: function () {
+            var self = this;
+            this.onDocClick = function (e) {
+                if (self.open && !self.$refs.menu.contains(e.target) && !(self.trigger && self.trigger.contains(e.target))) {
+                    self.close(false);
+                }
+            };
+            this.onDocKey = function (e) {
+                if (e.key === 'Escape' && self.open) {
+                    self.close(true);
+                }
+            };
+            document.addEventListener('click', this.onDocClick);
+            document.addEventListener('keydown', this.onDocKey);
+        },
+        unmounted: function () {
+            document.removeEventListener('click', this.onDocClick);
+            document.removeEventListener('keydown', this.onDocKey);
+        },
+        template: '<teleport to="body"><div class="ex-menu" role="menu" ref="menu" v-show="open" :style="{ top: top + \'px\', left: left + \'px\' }" @keydown="onKey" @click="$event.target.closest(\'a, button\') && close(false)"><slot></slot></div></teleport>'
+    };
+
     // ---------- คอมโพเนนต์จากไฟล์อื่น ----------
     var extra = {};
 
@@ -131,6 +208,7 @@
         app.component('state-empty', StateEmpty);
         app.component('state-error', StateError);
         app.component('file-drop', FileDrop);
+        app.component('pop-menu', PopMenu);
         Object.keys(extra).forEach(function (name) { app.component(name, extra[name]); });
         app.config.globalProperties.$url = function (path) { return window.Api ? Api.url(path) : path; };
         app.config.globalProperties.$can = function (code) { return window.Api ? Api.can(code) : false; };
