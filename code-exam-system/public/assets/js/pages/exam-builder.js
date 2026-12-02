@@ -62,14 +62,9 @@
         box.hidden = !text;
     }
 
-    var toastTimer = null;
 
-    function toast(text) {
-        var box = $('qToast');
-        box.textContent = text;
-        box.hidden = false;
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () { box.hidden = true; }, 3500);
+    function toast(text, kind) {
+        UI.toast(text, kind || 'info');
     }
 
     function pad(n) {
@@ -697,11 +692,11 @@
         if (publish) {
             if (!checkedSections().length) {
                 problems.push($('ebSections').querySelector('input') || offeringSel);
-                toast('เลือกกลุ่มเรียนอย่างน้อย 1 กลุ่มก่อนเปิดสอบ');
+                toast('เลือกกลุ่มเรียนอย่างน้อย 1 กลุ่มก่อนเปิดสอบ', 'danger');
             } else if (!chosenPeople().length) {
                 openCard('w');
                 problems.push($('ebPeople'));
-                toast('ยังไม่มีนิสิตที่มีสิทธิ์สอบ');
+                toast('ยังไม่มีนิสิตที่มีสิทธิ์สอบ', 'danger');
             }
             var n = radio('mode') === 'blueprint' ? wantTotal() : picked.length;
             if (lockQuestions) {
@@ -710,11 +705,11 @@
             if (!n) {
                 openCard('q');
                 problems.push($('ebQValue'));
-                toast('ยังไม่มีข้อสอบในชุด');
+                toast('ยังไม่มีข้อสอบในชุด', 'danger');
             } else if (!lockQuestions && radio('mode') === 'blueprint' && shortages().length) {
                 openCard('q');
                 problems.push($('ebFix'));
-                toast('มีช่องที่คลังมีข้อไม่พอ กด "แก้ให้อัตโนมัติ" ก่อน');
+                toast('มีช่องที่คลังมีข้อไม่พอ กด "แก้ให้อัตโนมัติ" ก่อน', 'danger');
             }
         }
         return problems;
@@ -729,6 +724,10 @@
 
     function progress(text) {
         $('ebProgress').textContent = text;
+    }
+
+    function quietPost(path, body) {
+        return Api.post(path, body, { quiet: true });
     }
 
     function step(label, promise) {
@@ -765,7 +764,7 @@
             return;
         }
 
-        step('สร้างชุดสอบ', Api.post('/exams', {
+        step('สร้างชุดสอบ', quietPost('/exams', {
             course_offerings_id: o.id_course_offerings,
             parent_exam_id: copyId,
             section_ids: secs.map(function (s) { return Number(s.id_sections); }),
@@ -796,13 +795,13 @@
                 if (!rules.length) {
                     return null;
                 }
-                return step('บันทึกตารางสุ่ม', Api.post(path + '/blueprint', { title: 'Blueprint - ' + $('ebTitle').value.trim(), rules: rules }))
-                    .then(function () { return step('สุ่มข้อสอบ', Api.post(path + '/blueprint/generate', {})); });
+                return step('บันทึกตารางสุ่ม', quietPost(path + '/blueprint', { title: 'Blueprint - ' + $('ebTitle').value.trim(), rules: rules }))
+                    .then(function () { return step('สุ่มข้อสอบ', quietPost(path + '/blueprint/generate', {})); });
             }
             if (!picked.length) {
                 return null;
             }
-            return step('ใส่ข้อสอบ', Api.post(path + '/questions', {
+            return step('ใส่ข้อสอบ', quietPost(path + '/questions', {
                 questions: picked.map(function (id, i) {
                     var q = bank.filter(function (x) { return String(x.id_questions) === id; })[0];
                     return { question_version_id: q.latest_version_id, sort_order: i + 1, score: questionScore(q) };
@@ -813,20 +812,21 @@
             var path = '/exams/' + encodeURIComponent(examId) + '/eligibilities';
             return people.reduce(function (p, person, i) {
                 return p.then(function () {
-                    return step('เพิ่มสิทธิ์สอบ ' + (i + 1) + '/' + people.length, Api.post(path, { users_id: person.user.user_id, sections_id: person.section.id_sections }));
+                    return step('เพิ่มสิทธิ์สอบ ' + (i + 1) + '/' + people.length, quietPost(path, { users_id: person.user.user_id, sections_id: person.section.id_sections }));
                 });
             }, Promise.resolve());
         }).then(function () {
             if (!publish) {
                 return null;
             }
-            return step('เปิดสอบ', Api.post('/exams/' + encodeURIComponent(examId) + '/publish', {}));
+            return step('เปิดสอบ', quietPost('/exams/' + encodeURIComponent(examId) + '/publish', {}));
         }).then(function () {
             done(publish, null);
         }, function (err) {
             buttons.forEach(function (b) { b.disabled = false; });
             progress('');
             var msg = (err && err.step ? err.step + 'ไม่สำเร็จ: ' : '') + ((err && err.message) || 'เกิดข้อผิดพลาด');
+            UI.toast(msg, 'danger');
             if (!examId) {
                 setAlert($('ebError'), msg);
                 $('ebError').scrollIntoView({ block: 'center' });
@@ -846,13 +846,13 @@
             if (!rules.length) {
                 return Promise.resolve(null);
             }
-            return step('บันทึกตารางสุ่ม', Api.post(path + '/blueprint', { title: 'Blueprint - ' + $('ebTitle').value.trim(), rules: rules }))
-                .then(function () { return step('สุ่มข้อสอบ', Api.post(path + '/blueprint/generate', {})); });
+            return step('บันทึกตารางสุ่ม', quietPost(path + '/blueprint', { title: 'Blueprint - ' + $('ebTitle').value.trim(), rules: rules }))
+                .then(function () { return step('สุ่มข้อสอบ', quietPost(path + '/blueprint/generate', {})); });
         }
         if (editId && picked.join(',') === originalOrder) {
             return Promise.resolve(null);
         }
-        return step('บันทึกรายการข้อสอบ', Api.post(path + '/questions', {
+        return step('บันทึกรายการข้อสอบ', quietPost(path + '/questions', {
             questions: picked.map(function (id, i) {
                 var q = bank.filter(function (x) { return String(x.id_questions) === id; })[0];
                 var o = editId ? originalQ[id] : null;
@@ -864,7 +864,7 @@
     // ---------- บันทึกการแก้ไข ----------
     function saveEdit(publish, buttons, secs, start, close, mode) {
         var path = '/exams/' + encodeURIComponent(editId);
-        step('บันทึกเวลาและเงื่อนไข', Api.post(path + '/schedule', {
+        step('บันทึกเวลาและเงื่อนไข', quietPost(path + '/schedule', {
             open_at: sql(start),
             close_at: sql(close),
             duration_min: Number($('ebDuration').value),
@@ -880,7 +880,7 @@
             if (lockSections || now.join(',') === originalSections.join(',')) {
                 return null;
             }
-            return step('บันทึกกลุ่มเรียน', Api.post(path + '/sections', { section_ids: now.map(Number) }));
+            return step('บันทึกกลุ่มเรียน', quietPost(path + '/sections', { section_ids: now.map(Number) }));
         }).then(function () {
             return lockQuestions ? null : saveContent(editId, mode);
         }).then(function () {
@@ -903,22 +903,24 @@
             var add = people.filter(function (p) { return !have[String(p.user.user_id)]; });
             var chain = add.reduce(function (p, person, i) {
                 return p.then(function () {
-                    return step('เพิ่มสิทธิ์สอบ ' + (i + 1) + '/' + add.length, Api.post(path + '/eligibilities', { users_id: person.user.user_id, sections_id: person.section.id_sections }));
+                    return step('เพิ่มสิทธิ์สอบ ' + (i + 1) + '/' + add.length, quietPost(path + '/eligibilities', { users_id: person.user.user_id, sections_id: person.section.id_sections }));
                 });
             }, Promise.resolve());
             return revoke.reduce(function (p, e, i) {
                 return p.then(function () {
-                    return step('ยกเลิกสิทธิ์สอบ ' + (i + 1) + '/' + revoke.length, Api.post('/eligibilities/' + encodeURIComponent(e.id_exam_eligibilities) + '/revoke', { reason: 'แก้ไขชุดสอบ: ไม่อยู่ในกลุ่มหรือรายชื่อที่สอบแล้ว' }));
+                    return step('ยกเลิกสิทธิ์สอบ ' + (i + 1) + '/' + revoke.length, quietPost('/eligibilities/' + encodeURIComponent(e.id_exam_eligibilities) + '/revoke', { reason: 'แก้ไขชุดสอบ: ไม่อยู่ในกลุ่มหรือรายชื่อที่สอบแล้ว' }));
                 });
             }, chain);
         }).then(function () {
-            return publish ? step('เปิดสอบ', Api.post(path + '/publish', {})) : null;
+            return publish ? step('เปิดสอบ', quietPost(path + '/publish', {})) : null;
         }).then(function () {
             dirty = false;
+            UI.flash('บันทึกการแก้ไขชุดสอบแล้ว');
             window.location.href = Api.url('/exams?exam=' + encodeURIComponent(editId));
         }, function (err) {
             buttons.forEach(function (b) { b.disabled = false; });
             progress('');
+            UI.toast((err && err.step ? err.step + 'ไม่สำเร็จ: ' : '') + ((err && err.message) || 'เกิดข้อผิดพลาด'), 'danger');
             setAlert($('ebError'), (err && err.step ? err.step + 'ไม่สำเร็จ: ' : '') + ((err && err.message) || 'เกิดข้อผิดพลาด') + ' · ส่วนที่บันทึกก่อนหน้านี้ถูกบันทึกแล้ว');
             $('ebError').scrollIntoView({ block: 'center' });
         });
@@ -947,20 +949,15 @@
             $('ebShareLink').value = Api.url('/student/exams?exam=' + encodeURIComponent(createdId));
             $('ebShare').hidden = false;
         }
+        if (!warning) {
+            UI.toast(published ? 'เปิดสอบเรียบร้อยแล้ว' : 'บันทึกชุดสอบเป็นร่างแล้ว');
+        }
         box.focus();
-        window.scrollTo(0, 0);
+        UI.scrollTop();
     }
 
     $('ebShareCopy').addEventListener('click', function () {
-        var input = $('ebShareLink');
-        var ok = function () { toast('คัดลอกลิงก์เข้าสอบแล้ว'); };
-        if (navigator.clipboard && window.isSecureContext) {
-            navigator.clipboard.writeText(input.value).then(ok, function () { input.select(); });
-        } else {
-            input.select();
-            document.execCommand('copy');
-            ok();
-        }
+        UI.copy($('ebShareLink').value, 'คัดลอกลิงก์เข้าสอบแล้ว ส่งให้นิสิตได้เลย');
     });
 
     // ---------- ยืนยันเปิดสอบ ----------

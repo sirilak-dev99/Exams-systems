@@ -43,7 +43,7 @@ $stats = [
 ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
 <section class="greet hub-hero" aria-label="คลังข้อสอบ">
-    <svg class="hub-hero__deco qb-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><ellipse cx="260" cy="70" rx="56" ry="18" fill="#FFFFFF" fill-opacity=".9"/><path d="M204 70v70c0 10 25 18 56 18s56-8 56-18V70c0 10-25 18-56 18s-56-8-56-18z" fill="#D8C8F4"/><path d="M204 104c0 10 25 18 56 18s56-8 56-18" stroke="#FFFFFF" stroke-width="4" fill="none"/><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#CDB9F0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#D8C8F4"/></svg>
+    <svg class="hub-hero__deco qb-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><ellipse cx="260" cy="70" rx="56" ry="18" fill="#FFFFFF" fill-opacity=".9"/><path d="M204 70v70c0 10 25 18 56 18s56-8 56-18V70c0 10-25 18-56 18s-56-8-56-18z" fill="#FFF2B2"/><path d="M204 104c0 10 25 18 56 18s56-8 56-18" stroke="#FFFFFF" stroke-width="4" fill="none"/><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
     <span class="dash-hero__icon"><?= ui_icon('bank', 64) ?></span>
     <div class="greet__text">
         <h1>คลังข้อสอบ</h1>

@@ -2,16 +2,16 @@
 // ---------- ค่าพื้นฐาน ----------
 $user        = $user ?? Security::currentUser() ?? [];
 $userRoles   = (array)($user['roles'] ?? []);
-$isStaffHome = array_intersect($userRoles, ['admin', 'academic_staff']) && !in_array('instructor', $userRoles, true);
+$isStaffHome = array_intersect($userRoles, ['admin', 'academic_staff']) && !array_intersect($userRoles, ['instructor', 'teacher']);
 $crumbTitle  = 'หน้าหลัก';
 $pageScripts = ['/js/pages/dashboard.js'];
-if (!$isStaffHome && !in_array('instructor', $userRoles, true)) {
+if (!$isStaffHome && !array_intersect($userRoles, ['instructor', 'teacher'])) {
     $pageScripts = ['/js/student.js', '/js/pages/student-home.js'];
 }
 require __DIR__ . '/includes/header.php';
 
 $name          = (string)($user['display_name'] ?? '');
-$isTeacher     = in_array('instructor', (array)($user['roles'] ?? []), true);
+$isTeacher     = (bool)array_intersect($userRoles, ['instructor', 'teacher']);
 $isStudent     = !$isStaffHome && !$isTeacher;
 $currentTerm   = $currentTerm ?? null;
 $announcements = (array)($announcements ?? []);
@@ -37,7 +37,7 @@ $canUsers    = Security::hasPermission('user.manage');
 $canSettings = Security::hasPermission('system.settings');
 $tiles = array_values(array_filter([
     $canUsers ? ['users', 'ผู้ใช้ทั้งหมด', '/admin/users'] : null,
-    $canUsers ? ['instructors', 'อาจารย์', '/admin/users?role=instructor'] : null,
+    $canUsers ? ['instructors', 'อาจารย์', '/admin/users?role=teacher'] : null,
     $canUsers ? ['students', 'นิสิต', '/admin/students'] : null,
     Security::hasPermission('program.manage') ? ['programs', 'หลักสูตร', '/programs'] : null,
     Security::hasPermission('course.view') ? ['courses', 'รายวิชา', '/courses'] : null,
@@ -53,14 +53,14 @@ $tiles = array_values(array_filter([
         <p>ภาพรวมระบบ<span data-current-term><?= $currentTerm !== null ? ' · ภาคการศึกษา ' . Security::escape((string)$currentTerm) : '' ?></span></p>
     </div>
     <svg class="dash-hero__art" viewBox="0 0 470 140" aria-hidden="true" focusable="false">
-        <path d="M104 22v20M94 32h20M410 14v28M396 28h28" stroke="#C4B0EE" stroke-width="8" stroke-linecap="round"/>
-        <path d="M20 128c-8-40 14-70 52-80-4 40-20 64-52 80z" fill="#D9CCF5"/>
-        <path d="M42 134c8-34 36-50 68-46-14 30-38 44-68 46z" fill="#C4B0EE"/>
+        <path d="M104 22v20M94 32h20M410 14v28M396 28h28" stroke="#C9DBF0" stroke-width="8" stroke-linecap="round"/>
+        <path d="M20 128c-8-40 14-70 52-80-4 40-20 64-52 80z" fill="#FFF2B2"/>
+        <path d="M42 134c8-34 36-50 68-46-14 30-38 44-68 46z" fill="#C9DBF0"/>
         <rect x="190" y="0" width="96" height="124" rx="10" fill="#FFFFFF"/>
-        <path d="M218 38l10 10 20-20M218 76l10 10 20-20" stroke="#A78BFA" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-        <rect x="310" y="94" width="20" height="30" rx="3" fill="#C4B0EE"/>
-        <rect x="338" y="68" width="20" height="56" rx="3" fill="#B79DEB"/>
-        <rect x="366" y="30" width="20" height="94" rx="3" fill="#A78BFA"/>
+        <path d="M218 38l10 10 20-20M218 76l10 10 20-20" stroke="#7FA8D6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <rect x="310" y="94" width="20" height="30" rx="3" fill="#C9DBF0"/>
+        <rect x="338" y="68" width="20" height="56" rx="3" fill="#7FA8D6"/>
+        <rect x="366" y="30" width="20" height="94" rx="3" fill="#7FA8D6"/>
     </svg>
 </section>
 
@@ -127,12 +127,12 @@ $tiles = array_values(array_filter([
         <?php endif; ?>
     </div>
     <svg class="greet__art" viewBox="0 0 390 160" aria-hidden="true" focusable="false">
-        <path d="M262 22v20M252 32h20M362 14v30M347 29h30" stroke="#C4B0EE" stroke-width="8" stroke-linecap="round"/>
-        <path d="M70 135c-12-40 8-72 46-82-4 40-18 66-46 82z" fill="#C9B5F0"/>
-        <path d="M92 140c6-34 34-52 66-48-14 30-36 46-66 48z" fill="#B79DEB"/>
+        <path d="M262 22v20M252 32h20M362 14v30M347 29h30" stroke="#C9DBF0" stroke-width="8" stroke-linecap="round"/>
+        <path d="M70 135c-12-40 8-72 46-82-4 40-18 66-46 82z" fill="#C9DBF0"/>
+        <path d="M92 140c6-34 34-52 66-48-14 30-36 46-66 48z" fill="#7FA8D6"/>
         <path d="M180 140V88c40-10 70-6 90 10 20-16 50-20 90-10v52c-40-8-70-4-90 10-20-14-50-18-90-10z" fill="#FFFFFF"/>
-        <path d="M270 98v50" stroke="#D9CCF5" stroke-width="3"/>
-        <path d="M176 142h188" stroke="#D9CCF5" stroke-width="6" stroke-linecap="round"/>
+        <path d="M270 98v50" stroke="#FFF2B2" stroke-width="3"/>
+        <path d="M176 142h188" stroke="#FFF2B2" stroke-width="6" stroke-linecap="round"/>
     </svg>
 </section>
 

@@ -1,7 +1,7 @@
 <?php
 // ---------- บทบาท ----------
 $roles     = (array)($authUser['roles'] ?? []);
-$isTeacher = in_array('instructor', $roles, true);
+$isTeacher = (bool)array_intersect($roles, ['instructor', 'teacher']);
 $isAdmin   = in_array('admin', $roles, true);
 $isStaff   = $isAdmin || in_array('academic_staff', $roles, true);
 
@@ -52,7 +52,8 @@ if ($currentPath === '/exams' && (($_GET['view'] ?? '') === 'results' || isset($
 }
 $viewsDir = dirname(__DIR__);
 ?>
-<nav class="sidebar" aria-label="เมนูหลัก">
+<button class="sidebar-backdrop" type="button" id="sideBackdrop" tabindex="-1" aria-label="ปิดเมนู"></button>
+<nav class="sidebar" id="sideNav" aria-label="เมนูหลัก">
     <?php /* ---------- โลโก้ ---------- */ ?>
     <a class="sidebar__brand" href="<?= Security::escape($appUrl) ?>/">
         <?= ui_icon('brand', 56) ?>

@@ -51,14 +51,9 @@
         box.hidden = !text;
     }
 
-    var toastTimer = null;
 
-    function toast(text) {
-        var box = $('qToast');
-        box.textContent = text;
-        box.hidden = false;
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () { box.hidden = true; }, 4000);
+    function toast(text, kind) {
+        UI.toast(text, kind || 'info');
     }
 
     function store(key, value) {
@@ -521,7 +516,7 @@
             }
         });
         if (!stem.length || opts.length < 2) {
-            toast('แยกข้อสอบไม่ได้ ต้องมีโจทย์และตัวเลือกอย่างน้อย 2 ตัวเลือก เช่น "ก. ข้อความ"');
+            toast('แยกข้อสอบไม่ได้ ต้องมีโจทย์และตัวเลือกอย่างน้อย 2 ตัวเลือก เช่น "ก. ข้อความ"', 'danger');
             return;
         }
         form.querySelector('input[name="type"][value="multiple_choice"]').checked = true;
@@ -673,9 +668,9 @@
         return Api.post('/questions/' + encodeURIComponent(qid) + '/versions/' + encodeURIComponent(vid) + '/concepts', {
             main_concept_ids: mains,
             sub_concept_ids: subs
-        }).then(function (res) {
+        }, { quiet: true }).then(function (res) {
             if (!res.ok) {
-                window.alert('บันทึกข้อสอบแล้ว แต่ผูกแนวคิดไม่สำเร็จ: ' + res.error.message);
+                UI.toast('บันทึกข้อสอบแล้ว แต่ผูกแนวคิดไม่สำเร็จ: ' + res.error.message, 'danger');
             }
         });
     }
@@ -755,7 +750,7 @@
             }
             buttons.forEach(function (b) { setBusy(b, false); });
             resetForNext(scenario);
-            toast('บันทึกข้อที่ ' + savedCount + ' แล้ว · ฟอร์มว่างพร้อมพิมพ์ข้อต่อไป (ชนิด บท และระดับเดิมคงไว้)');
+            toast('บันทึกข้อที่ ' + savedCount + ' แล้ว · ฟอร์มว่างพร้อมพิมพ์ข้อต่อไป (ชนิด บท และระดับเดิมคงไว้)', 'success');
         }, function (err) {
             buttons.forEach(function (b) { setBusy(b, false); });
             if (scenario && scenario.created) {

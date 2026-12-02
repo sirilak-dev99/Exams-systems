@@ -492,7 +492,7 @@
             student_code: it.code,
             role_ids: [roleId],
             active: true
-        }).then(function (res) {
+        }, { quiet: true }).then(function (res) {
             if (!res.ok) {
                 var dup = res.error && res.error.code === 'DUPLICATE_USER';
                 it.state = dup ? 'skip' : 'fail';
@@ -507,7 +507,7 @@
                 admission_year: +it.year,
                 current_year_level: +it.level,
                 status: 'studying'
-            }).then(function (en) {
+            }, { quiet: true }).then(function (en) {
                 it.state = en.ok ? 'done' : 'partial';
                 if (!en.ok) {
                     it.errors = [(en.error ? en.error.message : 'ลงทะเบียนหลักสูตรไม่สำเร็จ') + ' · ลงทะเบียนต่อได้ที่หน้าจัดการนิสิต'];

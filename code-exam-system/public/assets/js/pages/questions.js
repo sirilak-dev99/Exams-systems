@@ -775,19 +775,21 @@
                 });
             });
         } else if (act === 'delete') {
-            if (!window.confirm('ลบข้อสอบ ' + code(q.id_questions) + '?\nข้อสอบที่ใช้ในชุดสอบแล้วจะลบไม่ได้')) {
-                return;
-            }
-            Api.remove('/questions/' + encodeURIComponent(q.id_questions)).then(function (res) {
-                if (!res.ok) {
-                    notice(res.error.message, 'error');
+            UI.ask('ลบข้อสอบ ' + code(q.id_questions) + '?\nข้อสอบที่ใช้ในชุดสอบแล้วจะลบไม่ได้').then(function (yes) {
+                if (!yes) {
                     return;
                 }
-                delete selected[q.id_questions];
-                questions = questions.filter(function (x) { return x !== q; });
-                renderStats();
-                render();
-                notice('ลบ ' + code(q.id_questions) + ' แล้ว');
+                Api.remove('/questions/' + encodeURIComponent(q.id_questions)).then(function (res) {
+                    if (!res.ok) {
+                        notice(res.error.message, 'error');
+                        return;
+                    }
+                    delete selected[q.id_questions];
+                    questions = questions.filter(function (x) { return x !== q; });
+                    renderStats();
+                    render();
+                    notice('ลบ ' + code(q.id_questions) + ' แล้ว');
+                });
             });
         }
     });

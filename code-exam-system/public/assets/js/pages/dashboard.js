@@ -130,7 +130,7 @@
                     failTile('students');
                     return;
                 }
-                tileText('instructors', n('instructor').toLocaleString('th-TH'), 'เจ้าหน้าที่วิชาการ ' + n('academic_staff') + ' คน');
+                tileText('instructors', (n('teacher') + n('instructor')).toLocaleString('th-TH'), 'เจ้าหน้าที่วิชาการ ' + n('academic_staff') + ' คน');
                 tileText('students', n('student').toLocaleString('th-TH'), 'กำลังโหลด…');
                 Api.get('/api/admin/students?status=studying&limit=200').then(function (s) {
                     tileText('students', n('student').toLocaleString('th-TH'), s.ok ? 'กำลังศึกษา ' + count((s.data.students || []).length, 200) + ' คน' : '');

@@ -14,7 +14,7 @@ $examId = (int)($_GET['proctor'] ?? 0);
     <div id="pcBody" hidden>
         <?php /* ---------- แบนเนอร์ ---------- */ ?>
         <section class="greet pc-hero" aria-labelledby="pcTitle">
-            <svg class="pc-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#CDB9F0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#D8C8F4"/></svg>
+            <svg class="pc-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
             <span class="pc-hero__icon" aria-hidden="true"><?= ui_icon('shield', 36) ?></span>
             <div class="pc-hero__text">
                 <span class="pc-eyebrow">ห้องคุมสอบ <span class="badge" id="pcStatus"></span></span>

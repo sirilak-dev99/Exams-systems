@@ -138,12 +138,7 @@
     // ---------- ลิงก์เข้าสอบ ----------
     $('pcLink').addEventListener('click', function () {
         var link = Api.url('/student/exams?exam=' + encodeURIComponent(examId));
-        var done = function () { UI.toast('คัดลอกลิงก์เข้าสอบแล้ว ส่งให้นิสิตได้เลย'); };
-        if (navigator.clipboard && window.isSecureContext) {
-            navigator.clipboard.writeText(link).then(done, function () { window.prompt('คัดลอกลิงก์เข้าสอบ', link); });
-        } else {
-            window.prompt('คัดลอกลิงก์เข้าสอบ', link);
-        }
+        UI.copy(link, 'คัดลอกลิงก์เข้าสอบแล้ว ส่งให้นิสิตได้เลย');
     });
 
     function refresh() {
@@ -351,21 +346,23 @@
     $('pcNewCode').addEventListener('click', function () {
         var b = this;
         var current = activeCodes();
-        if (current.length && !window.confirm('สร้างรหัสใหม่?\nรหัส ' + current.map(function (c) { return c.access_code; }).join(', ') + ' จะใช้ไม่ได้ทันที')) {
-            return;
-        }
-        b.disabled = true;
-        b.setAttribute('aria-busy', 'true');
-        Api.post('/exams/' + encodeURIComponent(examId) + '/access-codes', {}).then(function (res) {
-            b.disabled = false;
-            b.removeAttribute('aria-busy');
-            if (!res.ok) {
-                setAlert('pcError', res.error.message);
+        (current.length ? UI.ask('สร้างรหัสใหม่?\nรหัส ' + current.map(function (c) { return c.access_code; }).join(', ') + ' จะใช้ไม่ได้ทันที') : Promise.resolve(true)).then(function (yes) {
+            if (!yes) {
                 return;
             }
-            setAlert('pcError', '');
-            UI.toast(current.length ? 'สร้างรหัสใหม่แล้ว · รหัสเดิมใช้ไม่ได้แล้ว' : 'สร้างรหัสเข้าสอบแล้ว');
-            loadCodes();
+            b.disabled = true;
+            b.setAttribute('aria-busy', 'true');
+            Api.post('/exams/' + encodeURIComponent(examId) + '/access-codes', {}).then(function (res) {
+                b.disabled = false;
+                b.removeAttribute('aria-busy');
+                if (!res.ok) {
+                    setAlert('pcError', res.error.message);
+                    return;
+                }
+                setAlert('pcError', '');
+                UI.toast(current.length ? 'สร้างรหัสใหม่แล้ว · รหัสเดิมใช้ไม่ได้แล้ว' : 'สร้างรหัสเข้าสอบแล้ว');
+                loadCodes();
+            });
         });
     });
 
@@ -374,20 +371,22 @@
         if (!b) {
             return;
         }
-        if (!window.confirm('ปิดรหัส ' + b.dataset.code + ' ตอนนี้เลย?\nนิสิตจะใช้รหัสนี้เริ่มสอบหรือกลับเข้าสอบไม่ได้ทันที\nนิสิตที่กำลังทำข้อสอบอยู่ทำต่อได้ตามปกติ')) {
-            return;
-        }
-        b.disabled = true;
-        Api.post('/access-codes/' + encodeURIComponent(b.dataset.revoke) + '/revoke', {}).then(function (res) {
-            if (!res.ok) {
-                b.disabled = false;
-                setAlert('pcError', res.error.message);
+        UI.ask('ปิดรหัส ' + b.dataset.code + ' ตอนนี้เลย?\nนิสิตจะใช้รหัสนี้เริ่มสอบหรือกลับเข้าสอบไม่ได้ทันที\nนิสิตที่กำลังทำข้อสอบอยู่ทำต่อได้ตามปกติ').then(function (yes) {
+            if (!yes) {
                 return;
             }
-            setAlert('pcError', '');
-            UI.toast('ปิดรหัส ' + b.dataset.code + ' แล้ว');
-            loadCodes();
-            $('pcNewCode').focus();
+            b.disabled = true;
+            Api.post('/access-codes/' + encodeURIComponent(b.dataset.revoke) + '/revoke', {}).then(function (res) {
+                if (!res.ok) {
+                    b.disabled = false;
+                    setAlert('pcError', res.error.message);
+                    return;
+                }
+                setAlert('pcError', '');
+                UI.toast('ปิดรหัส ' + b.dataset.code + ' แล้ว');
+                loadCodes();
+                $('pcNewCode').focus();
+            });
         });
     });
 
@@ -481,21 +480,23 @@
     $('pcClose').addEventListener('click', function () {
         var live = students.filter(function (s) { return s.participation_status === 'in_progress'; }).length;
         var msg = 'ปิดการสอบ "' + detail.exam.title + '"?\nนิสิตจะเริ่มหรือกลับเข้าสอบชุดนี้ไม่ได้อีก' + (live ? '\nขณะนี้ยังมีนิสิตกำลังทำอยู่ ' + live + ' คน' : '');
-        if (!window.confirm(msg)) {
-            return;
-        }
         var b = this;
-        b.disabled = true;
-        Api.post('/exams/' + encodeURIComponent(examId) + '/close', {}).then(function (res) {
-            b.disabled = false;
-            if (!res.ok) {
-                setAlert('pcError', res.error.message);
+        UI.ask(msg, 'ปิดการสอบ').then(function (yes) {
+            if (!yes) {
                 return;
             }
-            detail.exam = res.data.exam || detail.exam;
-            detail.exam.status = 'closed';
-            UI.toast('ปิดการสอบแล้ว');
-            renderHead();
+            b.disabled = true;
+            Api.post('/exams/' + encodeURIComponent(examId) + '/close', {}).then(function (res) {
+                b.disabled = false;
+                if (!res.ok) {
+                    setAlert('pcError', res.error.message);
+                    return;
+                }
+                detail.exam = res.data.exam || detail.exam;
+                detail.exam.status = 'closed';
+                UI.toast('ปิดการสอบแล้ว');
+                renderHead();
+            });
         });
     });
 
@@ -779,34 +780,36 @@
             return;
         }
         var targets = ctrlTargets();
-        if ((act === 'close_early' || act === 'force_exit') && !window.confirm(ctrlLabels[act] + ' นิสิต ' + targets.length + ' คน?\nย้อนกลับไม่ได้')) {
-            return;
-        }
-        var scope = $('pcCtrlScope').value;
-        var body = { event_type: act, reason: reason };
-        if (ctrlNeedMin[act]) {
-            body.minutes = min;
-        }
-        if (scope.indexOf('s:') === 0) {
-            body.sections_id = parseInt(scope.slice(2), 10);
-        }
-        if (scope.indexOf('a:') === 0) {
-            body.attempt_ids = [parseInt(scope.slice(2), 10)];
-        }
-        var btn = $('pcCtrlSave');
-        btn.disabled = true;
-        Api.post('/exams/' + encodeURIComponent(examId) + '/control-events', body).then(function (res) {
-            btn.disabled = false;
-            if (!res.ok) {
-                $('pcCtrlError').querySelector('b').textContent = res.error.message;
-                $('pcCtrlError').hidden = false;
+        ((act === 'close_early' || act === 'force_exit') ? UI.ask(ctrlLabels[act] + ' นิสิต ' + targets.length + ' คน?\nย้อนกลับไม่ได้') : Promise.resolve(true)).then(function (yes) {
+            if (!yes) {
                 return;
             }
-            closeCtrl();
-            var n = (res.data.affected_attempt_ids || []).length;
-            UI.toast(ctrlLabels[act] + 'แล้ว · มีผล ' + n + ' คน', 'success');
-            refresh();
-            loadEvents();
+            var scope = $('pcCtrlScope').value;
+            var body = { event_type: act, reason: reason };
+            if (ctrlNeedMin[act]) {
+                body.minutes = min;
+            }
+            if (scope.indexOf('s:') === 0) {
+                body.sections_id = parseInt(scope.slice(2), 10);
+            }
+            if (scope.indexOf('a:') === 0) {
+                body.attempt_ids = [parseInt(scope.slice(2), 10)];
+            }
+            var btn = $('pcCtrlSave');
+            btn.disabled = true;
+            Api.post('/exams/' + encodeURIComponent(examId) + '/control-events', body).then(function (res) {
+                btn.disabled = false;
+                if (!res.ok) {
+                    $('pcCtrlError').querySelector('b').textContent = res.error.message;
+                    $('pcCtrlError').hidden = false;
+                    return;
+                }
+                closeCtrl();
+                var n = (res.data.affected_attempt_ids || []).length;
+                UI.toast(ctrlLabels[act] + 'แล้ว · มีผล ' + n + ' คน', 'success');
+                refresh();
+                loadEvents();
+            });
         });
     });
 

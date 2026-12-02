@@ -545,52 +545,57 @@
         }
         if (act === 'publish') {
             if (exam.status === 'closed' && isPast(exam.close_at)) {
-                if (window.confirm('เวลาปิดรับคำตอบของ "' + exam.title + '" ผ่านไปแล้ว\nต้องตั้งวันและเวลาสอบใหม่ก่อนเปิดสอบอีกครั้ง · ไปที่หน้าแก้ไขชุดสอบ?')) {
-                    window.location.href = Api.url('/exams/create?edit=' + encodeURIComponent(exam.id_exams) + '&reopen=1');
-                }
+                UI.confirm({ title: 'เวลาปิดรับคำตอบผ่านไปแล้ว', text: 'ต้องตั้งวันและเวลาสอบของ "' + exam.title + '" ใหม่ก่อนเปิดสอบอีกครั้ง', ok: 'ไปตั้งเวลาใหม่' }).then(function (yes) {
+                    if (yes) {
+                        window.location.href = Api.url('/exams/create?edit=' + encodeURIComponent(exam.id_exams) + '&reopen=1');
+                    }
+                });
                 return;
             }
-            Api.post('/exams/' + encodeURIComponent(exam.id_exams) + '/publish', {}).then(function (res) {
+            Api.post('/exams/' + encodeURIComponent(exam.id_exams) + '/publish', {}, { quiet: 'error' }).then(function (res) {
                 if (res.ok) {
+                    UI.toast('เผยแพร่ "' + exam.title + '" แล้ว');
                     loadExams();
                     return;
                 }
                 if (res.error.code !== 'PUBLISH_PRECONDITION_FAILED') {
-                    window.alert(res.error.message);
+                    UI.toast(res.error.message, 'danger');
                     return;
                 }
                 Api.get('/exams/' + encodeURIComponent(exam.id_exams) + '/publish-checklist').then(function (c) {
                     var missing = c.ok ? (c.data.checklist.missing || []) : [];
-                    window.alert('ยังเผยแพร่ "' + exam.title + '" ไม่ได้' + (missing.length ? '\n\n• ' + missing.map(function (m) { return missingLabels[m] || m; }).join('\n• ') : '\n\n' + res.error.message));
+                    UI.toast('ยังเผยแพร่ "' + exam.title + '" ไม่ได้' + (missing.length ? ' · ขาด: ' + missing.map(function (m) { return missingLabels[m] || m; }).join(', ') : ' · ' + res.error.message), 'danger');
                 });
             });
             return;
         }
         if (act === 'close') {
-            if (!window.confirm('ปิดการสอบ "' + exam.title + '"?\nนิสิตจะเข้าสอบชุดนี้ไม่ได้อีก')) {
-                return;
-            }
-            Api.post('/exams/' + encodeURIComponent(exam.id_exams) + '/close', {}).then(function (res) {
-                if (!res.ok) {
-                    window.alert(res.error.message);
+            UI.confirm({ title: 'ปิดการสอบ "' + exam.title + '"?', text: 'นิสิตจะเข้าสอบชุดนี้ไม่ได้อีก', ok: 'ปิดการสอบ', danger: true }).then(function (yes) {
+                if (!yes) {
                     return;
                 }
-                loadExams();
+                Api.post('/exams/' + encodeURIComponent(exam.id_exams) + '/close', {}).then(function (res) {
+                    if (res.ok) {
+                        loadExams();
+                    }
+                });
             });
             return;
         }
         if (act === 'delete') {
-            if (!window.confirm('ลบชุดสอบ "' + exam.title + '"?')) {
-                return;
-            }
-            Api.post('/exams/' + encodeURIComponent(exam.id_exams), { _method: 'DELETE' }).then(function (res) {
-                if (!res.ok) {
-                    window.alert(res.error.message);
+            UI.confirm({ title: 'ลบชุดสอบ "' + exam.title + '"?', text: 'ลบแล้วกู้คืนไม่ได้', ok: 'ลบชุดสอบ', danger: true }).then(function (yes) {
+                if (!yes) {
                     return;
                 }
-                exams = exams.filter(function (x) { return x.id_exams !== exam.id_exams; });
-                renderStats();
-                render();
+                Api.post('/exams/' + encodeURIComponent(exam.id_exams), { _method: 'DELETE' }).then(function (res) {
+                    if (!res.ok) {
+                        return;
+                    }
+                    UI.toast('ลบชุดสอบ "' + exam.title + '" แล้ว');
+                    exams = exams.filter(function (x) { return x.id_exams !== exam.id_exams; });
+                    renderStats();
+                    render();
+                });
             });
         }
     });

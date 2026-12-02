@@ -30,8 +30,129 @@
 
     var unauthorized = null;
 
+    // ---------- แจ้งเตือนอัตโนมัติ ----------
+    var quietAll = [
+        /^\/login$/, /^\/logout$/, /^\/forgot-password$/, /^\/reset-password$/,
+        /^\/attempts\/\d+\/(answers|locations)$/
+    ];
+    var quietSuccess = [
+        /^\/exams\/\d+\/attempts\/start$/, /^\/attempts\/\d+\/(resume|submit)$/,
+        /^\/exams\/\d+\/location-consents$/, /^\/exams\/\d+\/blueprint\/preview$/
+    ];
+    var doneLabels = [
+        [/\/delete$/, 'ลบเรียบร้อยแล้ว'],
+        [/\/(revoke)$/, 'ยกเลิกสิทธิ์เรียบร้อยแล้ว'],
+        [/\/deactivate$/, 'ปิดใช้งานเรียบร้อยแล้ว'],
+        [/\/drop$/, 'นำออกเรียบร้อยแล้ว'],
+        [/\/toggle-active$/, 'เปลี่ยนสถานะบัญชีเรียบร้อยแล้ว'],
+        [/\/publish$/, 'เผยแพร่ชุดสอบเรียบร้อยแล้ว'],
+        [/\/close$/, 'ปิดการสอบเรียบร้อยแล้ว'],
+        [/\/cancel$/, 'ยกเลิกคำร้องเรียบร้อยแล้ว'],
+        [/\/review$/, 'บันทึกผลการพิจารณาแล้ว'],
+        [/\/access-codes$/, 'ออกรหัสเข้าสอบเรียบร้อยแล้ว'],
+        [/\/control-events$/, 'ส่งคำสั่งเรียบร้อยแล้ว'],
+        [/\/(rubric-grade|grade-objective)$/, 'บันทึกคะแนนเรียบร้อยแล้ว'],
+        [/\/statistics\/calculate$/, 'คำนวณสถิติเรียบร้อยแล้ว'],
+        [/\/blueprint\/generate$/, 'สุ่มข้อสอบเรียบร้อยแล้ว'],
+        [/\/promote$/, 'เลื่อนชั้นปีเรียบร้อยแล้ว'],
+        [/^\/api\/import\/|\/import$/, 'นำเข้าข้อมูลเรียบร้อยแล้ว'],
+        [/\/make-up-requests$/, 'ส่งคำร้องเรียบร้อยแล้ว']
+    ];
+
+    function matchAny(list, path) {
+        return list.some(function (re) { return re.test(path); });
+    }
+
+    function doneText(path) {
+        for (var i = 0; i < doneLabels.length; i++) {
+            if (doneLabels[i][0].test(path)) {
+                return doneLabels[i][1];
+            }
+        }
+        return 'บันทึกเรียบร้อยแล้ว';
+    }
+
+    function autoNotify(path, body, opts, result) {
+        var clean = path.split('?')[0];
+        if (opts.quiet === true || matchAny(quietAll, clean) || result.status === 401) {
+            return;
+        }
+        var preview = body instanceof FormData && /^(1|true|preview)$/.test(String(body.get('dry_run') || ''));
+        var note = null;
+        if (result.ok) {
+            if (opts.quiet !== 'success' && !preview && !matchAny(quietSuccess, clean)) {
+                note = { text: doneText(clean), kind: 'success' };
+            }
+        } else if (opts.quiet !== 'error') {
+            note = { text: result.error.message, kind: 'danger' };
+        }
+        if (!note) {
+            return;
+        }
+        var started = Date.now();
+        flashSave(note);
+        setTimeout(function () {
+            flashSave(null);
+            if (!window.UI || lastToastAt >= started) {
+                return;
+            }
+            UI.toast(note.text, note.kind, { auto: true });
+        }, 30);
+    }
+
+    // ---------- แจ้งเตือนข้ามหน้า ----------
+    function flashSave(note) {
+        try {
+            if (note) {
+                sessionStorage.setItem('ui-flash', JSON.stringify({ text: note.text, kind: note.kind, at: Date.now() }));
+            } else {
+                sessionStorage.removeItem('ui-flash');
+            }
+        } catch (e) {
+            return;
+        }
+    }
+
+    function flashReplace(text, kind) {
+        try {
+            if (!sessionStorage.getItem('ui-flash')) {
+                return;
+            }
+        } catch (e) {
+            return;
+        }
+        flashSave({ text: text, kind: kind });
+    }
+
+    function flashShow() {
+        var raw = null;
+        try {
+            raw = sessionStorage.getItem('ui-flash');
+            sessionStorage.removeItem('ui-flash');
+        } catch (e) {
+            return;
+        }
+        var note = raw ? JSON.parse(raw) : null;
+        if (note && Date.now() - note.at < 15000 && window.UI) {
+            UI.toast(note.text, note.kind);
+        }
+    }
+
+    var lastToastAt = 0;
+
     // ---------- ส่งคำขอ ----------
-    function request(method, path, body) {
+    function request(method, path, body, opts) {
+        opts = opts || {};
+        if (method !== 'GET') {
+            return send(method, path, body).then(function (result) {
+                autoNotify(path, body, opts, result);
+                return result;
+            });
+        }
+        return send(method, path, body);
+    }
+
+    function send(method, path, body) {
         var headers = {
             'Accept': 'application/json',
             'X-Requested-With': 'XMLHttpRequest'
@@ -86,9 +207,9 @@
         url: function (path) { return baseUrl + path; },
         can: function (code) { return permissions.indexOf(code) !== -1; },
         get: function (path) { return request('GET', path); },
-        post: function (path, body) { return request('POST', path, body || {}); },
-        upload: function (path, formData) { return request('POST', path, formData); },
-        remove: function (path) { return request('POST', path + '/delete', {}); },
+        post: function (path, body, opts) { return request('POST', path, body || {}, opts); },
+        upload: function (path, formData, opts) { return request('POST', path, formData, opts); },
+        remove: function (path, opts) { return request('POST', path + '/delete', {}, opts); },
         onUnauthorized: function (fn) { unauthorized = fn; }
     };
 
@@ -119,12 +240,23 @@
     };
 
     window.UI = {
-        toast: function (text, kind) {
+        toast: function (text, kind, opts) {
             var box = zone();
             var type = toastIcons[kind] ? kind : 'success';
             var ms = Math.min(9000, 4000 + String(text).length * 45);
             var item = document.createElement('div');
             item.className = 'toast toast--' + type;
+            if (opts && opts.auto) {
+                item.dataset.auto = String(Date.now());
+            } else {
+                lastToastAt = Date.now();
+                flashReplace(text, type);
+                Array.prototype.forEach.call(box.querySelectorAll('.toast[data-auto]'), function (old) {
+                    if (Date.now() - Number(old.dataset.auto) < 4000 && (type === 'danger') === old.classList.contains('toast--danger')) {
+                        old.remove();
+                    }
+                });
+            }
             item.innerHTML = '<span class="toast__icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">' + toastIcons[type] + '</svg></span>'
                 + '<p class="toast__text"></p>'
                 + '<button class="toast__close" type="button" aria-label="ปิดการแจ้งเตือน">✕</button>'
@@ -151,8 +283,63 @@
             box.appendChild(item);
         },
         modal: modal,
-        confirm: confirmBox
+        confirm: confirmBox,
+        prompt: promptBox,
+        ask: function (message, ok) {
+            var parts = String(message).split('\n');
+            var title = parts.shift();
+            return confirmBox({
+                title: title,
+                text: parts.join('\n').trim(),
+                ok: ok || 'ยืนยัน',
+                danger: /ลบ|ปิด|ยกเลิก|ออกจาก|เพิกถอน|บังคับ|เก็บถาวร|ใช้ไม่ได้/.test(title)
+            });
+        },
+        flash: function (text, kind) {
+            flashSave({ text: text, kind: kind || 'success' });
+        },
+        copy: function (text, message) {
+            var done = function () { UI.toast(message || 'คัดลอกเรียบร้อยแล้ว'); };
+            var fallback = function () {
+                var area = document.createElement('textarea');
+                area.value = text;
+                area.setAttribute('readonly', '');
+                area.style.position = 'fixed';
+                area.style.opacity = '0';
+                document.body.appendChild(area);
+                area.select();
+                var ok = false;
+                try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+                area.remove();
+                if (ok) {
+                    done();
+                } else {
+                    UI.toast('คัดลอกไม่สำเร็จ กรุณากดค้างที่ลิงก์แล้วเลือกคัดลอก', 'danger');
+                }
+            };
+            if (navigator.clipboard && window.isSecureContext) {
+                return navigator.clipboard.writeText(text).then(done, fallback);
+            }
+            fallback();
+            return Promise.resolve();
+        },
+        scrollTop: function () {
+            var main = document.querySelector('.main');
+            if (main) {
+                main.scrollTo({ top: 0 });
+            }
+            window.scrollTo({ top: 0 });
+        }
     };
+
+    // ---------- ปิดเมนูลอยเมื่อเลื่อนเนื้อหา ----------
+    document.addEventListener('scroll', function (e) {
+        if (e.target && e.target.classList && e.target.classList.contains('main')) {
+            if (document.querySelector('[role="menu"]:not([hidden])')) {
+                document.body.click();
+            }
+        }
+    }, true);
 
     // ---------- หน้าต่าง ----------
     var modalStack = [];
@@ -275,6 +462,118 @@
         });
     }
 
+    // ---------- กรอกข้อความ ----------
+    var promptApi = null;
+
+    function promptBox(opts) {
+        if (!promptApi) {
+            var wrap = document.createElement('div');
+            wrap.className = 'modal';
+            wrap.setAttribute('role', 'dialog');
+            wrap.setAttribute('aria-modal', 'true');
+            wrap.setAttribute('aria-labelledby', 'uiPromptTitle');
+            wrap.innerHTML = '<form class="modal__box modal__box--sm ui-prompt" novalidate>'
+                + '<h2 id="uiPromptTitle"></h2><p class="muted" id="uiPromptText"></p>'
+                + '<div class="field"><label class="field__label" for="uiPromptInput"></label><input class="input" id="uiPromptInput" autocomplete="off">'
+                + '<span class="field__error" id="uiPromptError" hidden></span></div>'
+                + '<div class="modal__foot"><button class="btn btn--ghost" type="button" data-modal-close></button><button class="btn btn--primary" type="submit" data-ok></button></div></form>';
+            document.body.appendChild(wrap);
+            promptApi = modal(wrap);
+        }
+        var el = promptApi.el;
+        var o = opts || {};
+        var input = el.querySelector('input');
+        var err = el.querySelector('#uiPromptError');
+        el.querySelector('h2').textContent = o.title || 'กรอกข้อมูล';
+        el.querySelector('#uiPromptText').textContent = o.text || '';
+        el.querySelector('#uiPromptText').hidden = !o.text;
+        el.querySelector('label').textContent = o.label || '';
+        el.querySelector('[data-modal-close]').textContent = o.cancel || 'ยกเลิก';
+        el.querySelector('[data-ok]').textContent = o.ok || 'บันทึก';
+        input.value = o.value || '';
+        input.placeholder = o.placeholder || '';
+        input.maxLength = o.maxLength || 255;
+        err.hidden = true;
+        input.removeAttribute('aria-invalid');
+        return new Promise(function (resolve) {
+            var form = el.querySelector('form');
+            var done = false;
+            var finish = function (v) {
+                if (done) {
+                    return;
+                }
+                done = true;
+                form.removeEventListener('submit', onSubmit);
+                resolve(v);
+            };
+            var onSubmit = function (e) {
+                e.preventDefault();
+                var v = input.value.trim();
+                if (o.required && !v) {
+                    err.textContent = o.requiredText || 'กรุณากรอกข้อมูล';
+                    err.hidden = false;
+                    input.setAttribute('aria-invalid', 'true');
+                    input.focus();
+                    return;
+                }
+                promptApi.onclose = null;
+                promptApi.close();
+                finish(v);
+            };
+            form.addEventListener('submit', onSubmit);
+            promptApi.onclose = function () { finish(null); };
+            promptApi.open(null, input);
+        });
+    }
+
+    // ---------- เมนูมือถือ ----------
+    function setupMenu() {
+        var btn = document.getElementById('menuToggle');
+        var nav = document.getElementById('sideNav');
+        var shade = document.getElementById('sideBackdrop');
+        if (!btn || !nav) {
+            return;
+        }
+        function toggle(open) {
+            nav.classList.toggle('is-open', open);
+            if (shade) {
+                shade.classList.toggle('is-visible', open);
+            }
+            document.body.classList.toggle('sidebar-open', open);
+            btn.setAttribute('aria-expanded', String(open));
+            btn.setAttribute('aria-label', open ? 'ปิดเมนู' : 'เปิดเมนู');
+            if (open) {
+                var first = nav.querySelector('a, button');
+                if (first) {
+                    first.focus();
+                }
+            }
+        }
+        btn.addEventListener('click', function () { toggle(!nav.classList.contains('is-open')); });
+        if (shade) {
+            shade.addEventListener('click', function () { toggle(false); });
+        }
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && nav.classList.contains('is-open')) {
+                toggle(false);
+                btn.focus();
+            }
+        });
+        window.matchMedia('(min-width: 961px)').addEventListener('change', function (m) {
+            if (m.matches) {
+                toggle(false);
+            }
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', setupMenu);
+        document.addEventListener('DOMContentLoaded', flashShow);
+    } else {
+        setupMenu();
+        flashShow();
+    }
+
     // ---------- ออกจากระบบ ----------
     document.addEventListener('submit', function (e) {
         var form = e.target.closest('form[data-logout]');
@@ -296,7 +595,7 @@
                 btn.disabled = false;
                 btn.removeAttribute('aria-busy');
             }
-            window.alert('ออกจากระบบไม่สำเร็จ: ' + res.error.message);
+            UI.toast('ออกจากระบบไม่สำเร็จ: ' + res.error.message, 'danger');
         });
     });
 })();

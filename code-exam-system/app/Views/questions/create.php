@@ -208,5 +208,4 @@ $authorName = (string)($authUser['display_name'] ?? '');
     </aside>
 </div>
 
-<div class="qf-toast" id="qToast" role="status" aria-live="polite" hidden></div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

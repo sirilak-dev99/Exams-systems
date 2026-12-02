@@ -404,17 +404,19 @@
 
     // ---------- ลบรายวิชา ----------
     function removeCourse(btn, course) {
-        if (!window.confirm('ลบรายวิชา "' + course.code + ' ' + course.name + '"?\nรายวิชาจะถูกซ่อนจากระบบ แต่ข้อมูลเดิมยังเก็บไว้')) {
-            return;
-        }
-        btn.disabled = true;
-        Api.remove('/courses/' + encodeURIComponent(course.id)).then(function (res) {
-            if (!res.ok) {
-                btn.disabled = false;
-                window.alert(res.error.message);
+        UI.confirm({ title: 'ลบรายวิชา "' + course.code + ' ' + course.name + '"?', text: 'รายวิชาจะถูกซ่อนจากระบบ แต่ข้อมูลเดิมยังเก็บไว้', ok: 'ลบรายวิชา', danger: true }).then(function (yes) {
+            if (!yes) {
                 return;
             }
-            window.location.reload();
+            btn.disabled = true;
+            Api.remove('/courses/' + encodeURIComponent(course.id)).then(function (res) {
+                if (!res.ok) {
+                    btn.disabled = false;
+                    return;
+                }
+                UI.flash('ลบรายวิชา ' + course.code + ' แล้ว');
+                window.location.reload();
+            });
         });
     }
 

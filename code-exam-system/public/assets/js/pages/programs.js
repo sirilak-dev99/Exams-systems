@@ -937,20 +937,25 @@
 
     $('courseRemoveBtn').addEventListener('click', function () {
         var b = bindings.filter(function (x) { return String(x.id_program_version_courses) === cf.binding_id.value; })[0];
-        if (!b || !window.confirm('นำ "' + b.course_code + ' ' + b.course_name + '" ออกจากฉบับหลักสูตรนี้?\nรายวิชายังอยู่ในระบบ')) {
+        if (!b) {
             return;
         }
-        var btn = $('courseRemoveBtn');
-        setBusy(btn, true);
-        Api.remove('/program-version-courses/' + encodeURIComponent(b.id_program_version_courses)).then(function (res) {
-            setBusy(btn, false);
-            if (res.ok) {
-                hideModal();
-                loadCourses();
-                fillProgramCards();
+        UI.ask('นำ "' + b.course_code + ' ' + b.course_name + '" ออกจากฉบับหลักสูตรนี้?\nรายวิชายังอยู่ในระบบ').then(function (yes) {
+            if (!yes) {
                 return;
             }
-            setAlert(courseError, res.error.message);
+            var btn = $('courseRemoveBtn');
+            setBusy(btn, true);
+            Api.remove('/program-version-courses/' + encodeURIComponent(b.id_program_version_courses)).then(function (res) {
+                setBusy(btn, false);
+                if (res.ok) {
+                    hideModal();
+                    loadCourses();
+                    fillProgramCards();
+                    return;
+                }
+                setAlert(courseError, res.error.message);
+            });
         });
     });
 
@@ -1115,20 +1120,22 @@
         var btn = $('programDeleteBtn');
         var box = $('deleteError');
         box.hidden = true;
-        if (!window.confirm('ลบหลักสูตร "' + panel.dataset.name + '"?\nลบแล้วกู้คืนไม่ได้')) {
-            return;
-        }
-        setBusy(btn, true);
-        Api.remove('/programs/' + encodeURIComponent(programId)).then(function (res) {
-            if (res.ok) {
-                window.location.href = Api.url('/programs');
+        UI.ask('ลบหลักสูตร "' + panel.dataset.name + '"?\nลบแล้วกู้คืนไม่ได้').then(function (yes) {
+            if (!yes) {
                 return;
             }
-            setBusy(btn, false);
-            box.textContent = res.error.code === 'PROGRAM_IN_USE'
-                ? 'ลบไม่ได้เพราะหลักสูตรนี้มีฉบับหลักสูตรแล้ว · ให้เปลี่ยนสถานะเป็น "ปิดใช้งาน" หรือ "จัดเก็บแล้ว" แทน'
-                : res.error.message;
-            box.hidden = false;
+            setBusy(btn, true);
+            Api.remove('/programs/' + encodeURIComponent(programId)).then(function (res) {
+                if (res.ok) {
+                    window.location.href = Api.url('/programs');
+                    return;
+                }
+                setBusy(btn, false);
+                box.textContent = res.error.code === 'PROGRAM_IN_USE'
+                    ? 'ลบไม่ได้เพราะหลักสูตรนี้มีฉบับหลักสูตรแล้ว · ให้เปลี่ยนสถานะเป็น "ปิดใช้งาน" หรือ "จัดเก็บแล้ว" แทน'
+                    : res.error.message;
+                box.hidden = false;
+            });
         });
     });
 

@@ -46,13 +46,14 @@ $scripts   = array_merge(['/js/api.js'], (array)($pageScripts ?? []));
     <div class="main">
         <?php /* ---------- แถบบน ---------- */ ?>
         <header class="topbar">
+            <button class="menu-toggle" type="button" id="menuToggle" aria-controls="sideNav" aria-expanded="false" aria-label="เปิดเมนู"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
             <a class="crumbs" href="<?= Security::escape($appUrl) ?>/"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 11h2.5v9.5h5.5v-6h3v6H19V11h2.5z" fill="currentColor"/></svg><b><?= Security::escape($crumbTitle ?? $pageTitle) ?></b></a>
             <?php /* ---------- ค้นหา ---------- */ ?>
             <?php
             $userRoles = (array)($authUser['roles'] ?? []);
-            $searchHint = array_intersect($userRoles, ['admin', 'academic_staff']) && !in_array('instructor', $userRoles, true)
+            $searchHint = array_intersect($userRoles, ['admin', 'academic_staff']) && !array_intersect($userRoles, ['instructor', 'teacher'])
                 ? 'ค้นหาผู้ใช้ รายวิชา หรือหลักสูตร...'
-                : (in_array('instructor', $userRoles, true) ? 'ค้นหารายวิชา ชุดสอบ หรือข้อสอบ...' : 'ค้นหารายวิชา การสอบ หรือเนื้อหา...');
+                : (array_intersect($userRoles, ['instructor', 'teacher']) ? 'ค้นหารายวิชา ชุดสอบ หรือข้อสอบ...' : 'ค้นหารายวิชา การสอบ หรือเนื้อหา...');
             ?>
             <label class="topbar__search" title="การค้นหาจะเปิดใช้เร็วๆ นี้">
                 <?= ui_icon('search', 22) ?>

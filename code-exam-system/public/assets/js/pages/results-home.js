@@ -243,7 +243,7 @@
             var bins = ReportCharts.histogram(dist, percents, pass);
             var passed = pass === null ? percents.length : percents.filter(function (p) { return p >= pass; }).length;
             var top = bins.slice().sort(function (a, b) { return b.count - a.count; })[0];
-            read.appendChild(el('p', '', 'อ่านกราฟนี้: แท่งแต่ละแท่ง = จำนวนนิสิตที่ได้คะแนนในช่วงนั้น · สีม่วง = ผ่านเกณฑ์' + (pass !== null ? ' ' + pass + '%' : '') + ' · สีส้ม = ต่ำกว่าเกณฑ์'));
+            read.appendChild(el('p', '', 'อ่านกราฟนี้: แท่งแต่ละแท่ง = จำนวนนิสิตที่ได้คะแนนในช่วงนั้น · สีฟ้า = ผ่านเกณฑ์' + (pass !== null ? ' ' + pass + '%' : '') + ' · สีส้ม = ต่ำกว่าเกณฑ์'));
             read.appendChild(el('p', '', 'สรุป: ผ่าน ' + passed + ' คน ไม่ผ่าน ' + (percents.length - passed) + ' คน · นิสิตส่วนใหญ่ได้ ' + top.label + '%'));
         }
         renderLine(e);

@@ -7,7 +7,8 @@ require dirname(__DIR__) . '/includes/header.php';
 // ---------- บทบาทและสิทธิ์ ----------
 $roles = [
     'student'        => ['นิสิต', 'นิสิตผู้เข้าสอบ'],
-    'instructor'     => ['อาจารย์ผู้สอน', 'ผู้สอน ผู้ออกข้อสอบ และผู้ตรวจข้อสอบ'],
+    'teacher'        => ['อาจารย์ผู้สอน', 'ผู้สอน ผู้ออกข้อสอบ และผู้ตรวจข้อสอบ'],
+    'instructor'     => ['อาจารย์ผู้สอน (เดิม)', 'บทบาทเดิม สิทธิ์เหมือนอาจารย์ผู้สอน'],
     'academic_staff' => ['เจ้าหน้าที่ฝ่ายวิชาการ', 'จัดการหลักสูตร รายวิชา และการเปิดสอน'],
     'admin'          => ['ผู้ดูแลระบบ', 'จัดการผู้ใช้ สิทธิ์ ข่าว และตั้งค่าระบบ ใช้สิทธิ์ตามที่ติ๊กไว้ด้านล่างเท่านั้น'],
 ];
@@ -38,7 +39,7 @@ $permissionGroups = [
 <div id="adminRoles" data-roles='<?= Security::escape(json_encode($roles, JSON_UNESCAPED_UNICODE)) ?>' data-groups='<?= Security::escape(json_encode($permissionGroups, JSON_UNESCAPED_UNICODE)) ?>'>
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
     <section class="greet hub-hero stu-hero" aria-labelledby="arTitle">
-        <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#CDB9F0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#D8C8F4"/></svg>
+        <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
         <span class="stu-hero__icon" aria-hidden="true"><?= ui_icon('shield', 34) ?></span>
         <div class="greet__text">
             <h1 id="arTitle">ผู้ใช้และสิทธิ์</h1>

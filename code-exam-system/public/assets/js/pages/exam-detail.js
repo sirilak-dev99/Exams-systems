@@ -320,19 +320,20 @@
         if (!btn) {
             return;
         }
-        var reason = window.prompt('เหตุผลที่เพิกถอนสิทธิ์ (ไม่บังคับ)', '');
-        if (reason === null) {
-            return;
-        }
-        btn.disabled = true;
-        Api.post('/eligibility-grants/' + encodeURIComponent(btn.dataset.revoke) + '/revoke', { reason: reason.trim() }).then(function (res) {
-            if (!res.ok) {
-                btn.disabled = false;
-                setAlert($('edError'), res.error.message);
+        UI.prompt({ title: 'เพิกถอนสิทธิ์สอบ', text: 'นิสิตคนนี้จะเข้าสอบด้วยสิทธิ์นี้ไม่ได้อีก', label: 'เหตุผล (ไม่บังคับ)', ok: 'เพิกถอนสิทธิ์' }).then(function (reason) {
+            if (reason === null) {
                 return;
             }
-            setAlert($('edError'), '');
-            load().then(function () { notice('เพิกถอนสิทธิ์แล้ว'); });
+            btn.disabled = true;
+            Api.post('/eligibility-grants/' + encodeURIComponent(btn.dataset.revoke) + '/revoke', { reason: reason }).then(function (res) {
+                if (!res.ok) {
+                    btn.disabled = false;
+                    setAlert($('edError'), res.error.message);
+                    return;
+                }
+                setAlert($('edError'), '');
+                load().then(function () { notice('เพิกถอนสิทธิ์แล้ว'); });
+            });
         });
     });
 
@@ -898,32 +899,36 @@
         var btn = this;
         var x = detail.exam;
         var act = btn.dataset.act;
-        if (act === 'close' && !window.confirm('ปิดการสอบ "' + x.title + '"?\nนิสิตจะเข้าสอบชุดนี้ไม่ได้อีก · เปิดสอบอีกครั้งได้ภายหลัง')) {
-            return;
-        }
-        var closeAt = parseSql(x.close_at);
-        if (act === 'publish' && x.status === 'closed' && closeAt && closeAt <= new Date()) {
-            if (window.confirm('เวลาปิดรับคำตอบผ่านไปแล้ว\nต้องตั้งวันและเวลาสอบใหม่ก่อนเปิดสอบอีกครั้ง · ไปที่หน้าแก้ไขชุดสอบ?')) {
-                window.location.href = Api.url('/exams/create?edit=' + encodeURIComponent(x.id_exams) + '&reopen=1');
-            }
-            return;
-        }
-        btn.disabled = true;
-        setAlert($('edError'), '');
-        Api.post('/exams/' + encodeURIComponent(x.id_exams) + '/' + act, {}).then(function (res) {
-            btn.disabled = false;
-            if (res.ok) {
-                load().then(function () { notice(act === 'publish' ? (x.status === 'closed' ? 'เปิดสอบอีกครั้งแล้ว' : 'เผยแพร่ชุดสอบแล้ว') : 'ปิดการสอบแล้ว'); });
+        (act === 'close' ? UI.ask('ปิดการสอบ "' + x.title + '"?\nนิสิตจะเข้าสอบชุดนี้ไม่ได้อีก · เปิดสอบอีกครั้งได้ภายหลัง') : Promise.resolve(true)).then(function (yes) {
+            if (!yes) {
                 return;
             }
-            if (act === 'publish' && res.error.code === 'PUBLISH_PRECONDITION_FAILED') {
-                Api.get('/exams/' + encodeURIComponent(x.id_exams) + '/publish-checklist').then(function (c) {
-                    var missing = c.ok ? c.data.checklist.missing || [] : [];
-                    setAlert($('edError'), 'ยังเผยแพร่ไม่ได้: ' + (missing.map(function (m) { return missingLabels[m] || m; }).join(' · ') || res.error.message));
+            var closeAt = parseSql(x.close_at);
+            if (act === 'publish' && x.status === 'closed' && closeAt && closeAt <= new Date()) {
+                UI.confirm({ title: 'เวลาปิดรับคำตอบผ่านไปแล้ว', text: 'ต้องตั้งวันและเวลาสอบใหม่ก่อนเปิดสอบอีกครั้ง', ok: 'ไปตั้งเวลาใหม่' }).then(function (go) {
+                    if (go) {
+                        window.location.href = Api.url('/exams/create?edit=' + encodeURIComponent(x.id_exams) + '&reopen=1');
+                    }
                 });
                 return;
             }
-            setAlert($('edError'), res.error.message);
+            btn.disabled = true;
+            setAlert($('edError'), '');
+            Api.post('/exams/' + encodeURIComponent(x.id_exams) + '/' + act, {}).then(function (res) {
+                btn.disabled = false;
+                if (res.ok) {
+                    load().then(function () { notice(act === 'publish' ? (x.status === 'closed' ? 'เปิดสอบอีกครั้งแล้ว' : 'เผยแพร่ชุดสอบแล้ว') : 'ปิดการสอบแล้ว'); });
+                    return;
+                }
+                if (act === 'publish' && res.error.code === 'PUBLISH_PRECONDITION_FAILED') {
+                    Api.get('/exams/' + encodeURIComponent(x.id_exams) + '/publish-checklist').then(function (c) {
+                        var missing = c.ok ? c.data.checklist.missing || [] : [];
+                        setAlert($('edError'), 'ยังเผยแพร่ไม่ได้: ' + (missing.map(function (m) { return missingLabels[m] || m; }).join(' · ') || res.error.message));
+                    });
+                    return;
+                }
+                setAlert($('edError'), res.error.message);
+            });
         });
     });
 

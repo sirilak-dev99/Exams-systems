@@ -373,18 +373,20 @@
     $('qvToggle').addEventListener('click', function () {
         var btn = this;
         var status = btn.dataset.status;
-        if (status === 'archived' && !window.confirm('เก็บถาวรข้อสอบ ' + code(qid) + '?\nข้อนี้จะไม่ถูกสุ่มลงชุดสอบใหม่')) {
-            return;
-        }
-        btn.disabled = true;
-        Api.post('/questions/' + encodeURIComponent(qid), { status: status }).then(function (res) {
-            btn.disabled = false;
-            if (!res.ok) {
-                setAlert($('qvError'), res.error.message);
+        (status === 'archived' ? UI.ask('เก็บถาวรข้อสอบ ' + code(qid) + '?\nข้อนี้จะไม่ถูกสุ่มลงชุดสอบใหม่') : Promise.resolve(true)).then(function (yes) {
+            if (!yes) {
                 return;
             }
-            setAlert($('qvError'), '');
-            load().then(function () { UI.toast((status === 'archived' ? 'เก็บถาวร ' : 'เผยแพร่ ') + code(qid) + ' แล้ว'); });
+            btn.disabled = true;
+            Api.post('/questions/' + encodeURIComponent(qid), { status: status }).then(function (res) {
+                btn.disabled = false;
+                if (!res.ok) {
+                    setAlert($('qvError'), res.error.message);
+                    return;
+                }
+                setAlert($('qvError'), '');
+                load().then(function () { UI.toast((status === 'archived' ? 'เก็บถาวร ' : 'เผยแพร่ ') + code(qid) + ' แล้ว'); });
+            });
         });
     });
 

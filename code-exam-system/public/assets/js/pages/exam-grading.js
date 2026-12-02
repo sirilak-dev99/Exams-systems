@@ -247,7 +247,7 @@
             renderHistory(detail ? detail.score_versions || [] : []);
         });
         if (a.ga.status === 'assigned' && String(a.ga.grader_id) === me) {
-            Api.post('/grading-assignments/' + encodeURIComponent(a.ga.id_grading_assignments) + '/status', { status: 'in_progress' }).then(function (r) {
+            Api.post('/grading-assignments/' + encodeURIComponent(a.ga.id_grading_assignments) + '/status', { status: 'in_progress' }, { quiet: true }).then(function (r) {
                 if (r.ok) {
                     a.ga.status = 'in_progress';
                 }

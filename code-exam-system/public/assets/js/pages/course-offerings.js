@@ -216,17 +216,19 @@
             x.type = 'button';
             x.setAttribute('aria-label', 'นำ ' + p.display_name + ' ออกจากกลุ่ม');
             x.addEventListener('click', function () {
-                if (!window.confirm('นำ ' + p.display_name + ' ออกจากกลุ่มเรียนนี้?')) {
-                    return;
-                }
-                setBusy(x, true);
-                Api.remove('/section-staff/' + encodeURIComponent(p.id_section_staff)).then(function (res) {
-                    if (!res.ok) {
-                        setBusy(x, false);
-                        setAlert($('groupsError'), res.error.message);
+                UI.ask('นำ ' + p.display_name + ' ออกจากกลุ่มเรียนนี้?').then(function (yes) {
+                    if (!yes) {
                         return;
                     }
-                    load();
+                    setBusy(x, true);
+                    Api.remove('/section-staff/' + encodeURIComponent(p.id_section_staff)).then(function (res) {
+                        if (!res.ok) {
+                            setBusy(x, false);
+                            setAlert($('groupsError'), res.error.message);
+                            return;
+                        }
+                        load();
+                    });
                 });
             });
             chip.appendChild(x);
@@ -383,17 +385,19 @@
     });
 
     function removeSection(btn, s) {
-        if (!window.confirm('ลบกลุ่ม ' + s.section_no + '?')) {
-            return;
-        }
-        setBusy(btn, true);
-        Api.remove('/sections/' + encodeURIComponent(s.id_sections)).then(function (res) {
-            if (!res.ok) {
-                setBusy(btn, false);
-                setAlert($('groupsError'), res.error.message);
+        UI.ask('ลบกลุ่ม ' + s.section_no + '?').then(function (yes) {
+            if (!yes) {
                 return;
             }
-            load();
+            setBusy(btn, true);
+            Api.remove('/sections/' + encodeURIComponent(s.id_sections)).then(function (res) {
+                if (!res.ok) {
+                    setBusy(btn, false);
+                    setAlert($('groupsError'), res.error.message);
+                    return;
+                }
+                load();
+            });
         });
     }
 
@@ -457,17 +461,19 @@
                 drop.type = 'button';
                 drop.setAttribute('aria-label', 'นำ ' + m.display_name + ' ออกจากกลุ่ม');
                 drop.addEventListener('click', function () {
-                    if (!window.confirm('นำ ' + m.display_name + ' ออกจากกลุ่ม ' + s.section_no + '?\nประวัติและผลสอบเดิมยังอยู่')) {
-                        return;
-                    }
-                    setBusy(drop, true);
-                    Api.post('/course-members/' + encodeURIComponent(m.id_course_members) + '/drop', {}).then(function (res) {
-                        setBusy(drop, false);
-                        if (!res.ok) {
-                            setAlert($('membersError'), res.error.message);
+                    UI.ask('นำ ' + m.display_name + ' ออกจากกลุ่ม ' + s.section_no + '?\nประวัติและผลสอบเดิมยังอยู่').then(function (yes) {
+                        if (!yes) {
                             return;
                         }
-                        load().then(function () { renderMembers(s); });
+                        setBusy(drop, true);
+                        Api.post('/course-members/' + encodeURIComponent(m.id_course_members) + '/drop', {}).then(function (res) {
+                            setBusy(drop, false);
+                            if (!res.ok) {
+                                setAlert($('membersError'), res.error.message);
+                                return;
+                            }
+                            load().then(function () { renderMembers(s); });
+                        });
                     });
                 });
                 act.appendChild(drop);

@@ -220,17 +220,22 @@
     // ---------- ยกเลิกรหัส ----------
     $('ecActive').addEventListener('click', function (e) {
         var b = e.target.closest('[data-revoke]');
-        if (!b || !window.confirm('ยกเลิกรหัสนี้? นิสิตที่ยังไม่เริ่มสอบจะใช้รหัสนี้ไม่ได้อีก')) {
+        if (!b) {
             return;
         }
-        b.disabled = true;
-        Api.post('/access-codes/' + encodeURIComponent(b.dataset.revoke) + '/revoke', {}).then(function (res) {
-            if (!res.ok) {
-                b.disabled = false;
-                setAlert(res.error.message);
+        UI.ask('ยกเลิกรหัสนี้? นิสิตที่ยังไม่เริ่มสอบจะใช้รหัสนี้ไม่ได้อีก').then(function (yes) {
+            if (!yes) {
                 return;
             }
-            load();
+            b.disabled = true;
+            Api.post('/access-codes/' + encodeURIComponent(b.dataset.revoke) + '/revoke', {}).then(function (res) {
+                if (!res.ok) {
+                    b.disabled = false;
+                    setAlert(res.error.message);
+                    return;
+                }
+                load();
+            });
         });
     });
 

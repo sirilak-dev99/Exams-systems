@@ -263,5 +263,4 @@ $editIcon = static fn (string $key, string $label): string =>
     </div>
 </div>
 
-<div class="qf-toast" id="qToast" role="status" aria-live="polite" hidden></div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

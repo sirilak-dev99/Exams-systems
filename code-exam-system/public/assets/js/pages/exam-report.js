@@ -753,7 +753,7 @@
             renderStudents();
         }
         selectTab(go.dataset.goto, true);
-        window.scrollTo({ top: 0 });
+        UI.scrollTop();
     });
 
     // ---------- เริ่มต้น ----------

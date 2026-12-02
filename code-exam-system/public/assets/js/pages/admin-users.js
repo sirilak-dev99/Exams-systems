@@ -8,14 +8,15 @@
 
     // ---------- ข้อความ ----------
     var me = root.dataset.user;
-    var roleLabels = { student: 'นิสิต', instructor: 'อาจารย์ผู้สอน', academic_staff: 'เจ้าหน้าที่วิชาการ', admin: 'ผู้ดูแลระบบ' };
+    var roleLabels = { student: 'นิสิต', teacher: 'อาจารย์ผู้สอน', instructor: 'อาจารย์ผู้สอน (เดิม)', academic_staff: 'เจ้าหน้าที่วิชาการ', admin: 'ผู้ดูแลระบบ' };
     var roleHints = {
         student: 'เข้าสอบและดูผลสอบของตัวเอง',
-        instructor: 'ออกข้อสอบ จัดชุดสอบ ตรวจ และดูรายงาน',
+        teacher: 'ออกข้อสอบ จัดชุดสอบ ตรวจ และดูรายงาน',
+        instructor: 'บทบาทเดิม สิทธิ์เหมือนอาจารย์ผู้สอน',
         academic_staff: 'จัดการหลักสูตร รายวิชา และการเปิดสอน',
         admin: 'จัดการผู้ใช้ สิทธิ์ และตั้งค่าระบบ'
     };
-    var roleIcons = { student: 'school', instructor: 'book', academic_staff: 'folder', admin: 'shield' };
+    var roleIcons = { student: 'school', teacher: 'book', instructor: 'book', academic_staff: 'folder', admin: 'shield' };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     var PAGE = 200;
     var icons = {
