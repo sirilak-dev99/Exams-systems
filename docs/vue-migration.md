@@ -42,7 +42,7 @@
 | ดูข้อสอบ | question-view.js | 395 | ⏳ |
 | ผลสอบ (หน้ารวม) | results-home.js | 397 | ✅ Vue |
 | จัดการรายวิชา | courses-mine.js | 399 | ✅ Vue |
-| หน้าแรก | dashboard.js | 427 | ⏳ |
+| หน้าแรก | dashboard.js | 427 | ✅ Vue (ผู้ดูแล + อาจารย์) |
 | นิสิต · การสอบ | student-exams.js | 438 | ⏳ |
 | ผู้ใช้ | admin-users.js | 490 | ⏳ |
 | หลักสูตรและรายวิชา | courses.js | 512 | ⏳ |
