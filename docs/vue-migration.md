@@ -48,7 +48,7 @@
 | หลักสูตรและรายวิชา | courses.js | 512 | ✅ Vue |
 | นำเข้านิสิต | import-students.js | 564 | ✅ Vue |
 | ตรวจข้อเขียน | exam-grading.js | 573 | ⏳ |
-| แก้ไขรายวิชา | course-edit.js | 623 | ⏳ |
+| แก้ไขรายวิชา | course-edit.js | 623 | ✅ Vue |
 | ทะเบียนหลักสูตรนิสิต | admin-registry.js | 624 | ✅ Vue (รวมเข้า admin-students.js แล้ว ไฟล์นี้ถูกลบ) |
 | เปิดสอนและกลุ่มเรียน | course-offerings.js | 738 | ⏳ |
 | รายงานผลสอบ | exam-report.js | 761 | ⏳ |
