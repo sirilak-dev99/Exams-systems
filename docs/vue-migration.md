@@ -53,7 +53,7 @@
 | เปิดสอนและกลุ่มเรียน | course-offerings.js | 738 | ส่วนรายการเป็น PHP ล้วน แปลงเฉพาะหน้ากลุ่มเรียน |
 | รายงานผลสอบ | exam-report.js | 761 | ⏳ |
 | คลังข้อสอบ | questions.js | 796 | ✅ Vue |
-| คุมสอบ | exam-proctor.js | 851 | ⏳ |
+| คุมสอบ | exam-proctor.js | 851 | ✅ Vue |
 | เพิ่มข้อสอบ | question-create.js | 856 | ⏳ |
 | ชุดสอบ | exams.js | 863 | ⏳ |
 | รายละเอียดรายวิชา (ส่วนที่เหลือ) | course-view.js | 884 | ⏳ |
