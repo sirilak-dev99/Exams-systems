@@ -112,6 +112,26 @@
             + '<slot></slot><input ref="input" type="file" :id="inputId" :accept="accept" class="sr-only" @change="onChange"></label>'
     };
 
+    var CountDown = {
+        props: { ms: { type: Number, default: 0 } },
+        watch: {
+            ms: function () {
+                this.draw();
+            }
+        },
+        methods: {
+            draw: function () {
+                if (window.UI && UI.countdown) {
+                    UI.countdown(this.$el, this.ms);
+                }
+            }
+        },
+        mounted: function () {
+            this.draw();
+        },
+        template: '<div class="cd"></div>'
+    };
+
     var PopMenu = {
         data: function () {
             return { open: false, top: 0, left: 0 };
@@ -209,6 +229,7 @@
         app.component('state-error', StateError);
         app.component('file-drop', FileDrop);
         app.component('pop-menu', PopMenu);
+        app.component('count-down', CountDown);
         Object.keys(extra).forEach(function (name) { app.component(name, extra[name]); });
         app.config.globalProperties.$url = function (path) { return window.Api ? Api.url(path) : path; };
         app.config.globalProperties.$can = function (code) { return window.Api ? Api.can(code) : false; };

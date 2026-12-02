@@ -176,6 +176,7 @@ require dirname(__DIR__) . '/includes/header.php';
     </form>
 </div>
 <?php else: ?>
+<div class="vue-page" id="seApp" v-cloak>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
 <section class="greet hub-hero stu-hero" aria-labelledby="seTitle">
     <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
@@ -190,23 +191,74 @@ require dirname(__DIR__) . '/includes/header.php';
     <?php /* ---------- รายการ ---------- */ ?>
     <section class="stu-layout__main" aria-labelledby="seListTitle">
         <h2 class="sr-only" id="seListTitle">รายการชุดสอบ</h2>
-        <div class="card stu-filter" id="seFilter" role="search" aria-label="ค้นหาการสอบ" hidden>
+        <div v-if="exams.length" class="card stu-filter" role="search" aria-label="ค้นหาการสอบ">
             <div class="field">
                 <label class="field__label" for="seCourse">รายวิชาที่ลงทะเบียน</label>
-                <select class="select" id="seCourse"><option value="">ทุกรายวิชา</option></select>
+                <select class="select" id="seCourse" ref="course" v-model="course"><option value="">ทุกรายวิชา</option><option v-for="o in courseOptions" :key="o.key" :value="o.key">{{ o.text }}</option></select>
             </div>
             <div class="field stu-filter__q">
                 <label class="field__label" for="seSearch">ค้นหาการสอบ</label>
-                <input class="input" type="search" id="seSearch" placeholder="ชื่อชุดสอบ รหัสวิชา หรือชื่อวิชา" autocomplete="off">
+                <input class="input" type="search" id="seSearch" v-model="q" placeholder="ชื่อชุดสอบ รหัสวิชา หรือชื่อวิชา" autocomplete="off">
             </div>
         </div>
-        <div class="stu-tabs" id="seTabs" role="group" aria-label="กรองตามสถานะ" hidden></div>
-        <div class="stu-list" id="seList" aria-live="polite"></div>
+        <div v-if="exams.length" class="stu-tabs" role="group" aria-label="กรองตามสถานะ">
+            <button v-for="t in tabs" :key="t[0]" class="stu-tab" :class="{ 'is-on': t[0] === tab }" type="button" :aria-pressed="String(t[0] === tab)" @click="tab = t[0]"><span>{{ t[1] }}</span><span class="stu-tab__n">{{ counts[t[0]] }}</span></button>
+        </div>
+        <div class="stu-list" aria-live="polite">
+            <state-loading v-if="state === 'loading'" rows="3"></state-loading>
+            <state-error v-else-if="state === 'error'" :error="error" @retry="load"></state-error>
+            <state-empty v-else-if="!exams.length" icon="clip" title="ยังไม่มีชุดสอบของคุณ" text="เมื่ออาจารย์เปิดสอบในรายวิชาที่คุณลงทะเบียน ชุดสอบจะแสดงที่นี่" href="/student/courses" link-text="ดูรายวิชาของฉัน"></state-empty>
+            <state-empty v-else-if="!shown.length" small icon="clip" :title="emptyTitle" :text="filteredOut ? 'ลองเลือกแท็บอื่น หรือล้างตัวกรอง' : ''">
+                <button v-if="filteredOut" class="btn btn--secondary btn--sm stu-empty__btn" type="button" @click="clearFilters">ล้างตัวกรอง</button>
+            </state-empty>
+            <article v-for="x in shown" :key="x.id_exams" class="stu-exam" :class="'stu-exam--' + x._state">
+                <div class="stu-exam__body">
+                    <div class="stu-exam__top">
+                        <span class="stu-pill" :class="'stu-pill--' + x._state">{{ $stu.examLabels[x._state] }}</span>
+                        <span v-if="x.kind" class="stu-pill">{{ $stu.kindLabels[x.kind] || x.kind }}</span>
+                        <span v-if="x.grant && grantLabels[x.grant.grant_type]" class="stu-pill stu-pill--grant">{{ grantLabels[x.grant.grant_type] }}</span>
+                    </div>
+                    <h3 class="stu-exam__title">{{ x.title }}</h3>
+                    <p class="stu-exam__course">{{ courseText(x) }}{{ x.section_no ? ' · กลุ่ม ' + x.section_no : '' }}</p>
+                    <ul class="stu-exam__meta">
+                        <li><ui-icon name="calendar" :size="18"></ui-icon><span>{{ $stu.rangeText(x.open_at, x.close_at) }}</span></li>
+                        <li><ui-icon name="clip" :size="18"></ui-icon><span>{{ facts(x) }}</span></li>
+                    </ul>
+                    <div v-if="Number(x.require_exam_code) === 1 || Number(x.require_location_consent) === 1" class="stu-exam__flags">
+                        <span v-if="Number(x.require_exam_code) === 1" class="stu-pill stu-pill--flag"><ui-icon name="lock" :size="14"></ui-icon>ใช้รหัสเข้าสอบจากผู้คุมสอบ</span>
+                        <span v-if="Number(x.require_location_consent) === 1" class="stu-pill stu-pill--flag">ขอใช้ตำแหน่ง GPS ระหว่างสอบ</span>
+                    </div>
+                </div>
+                <div class="stu-exam__side">
+                    <a v-if="x._state === 'in_progress' || x._state === 'open'" class="btn btn--primary" :href="$url('/student/exams?exam=' + encodeURIComponent(x.id_exams))" :aria-label="(x._state === 'in_progress' ? 'ทำข้อสอบต่อ' : 'เข้าสอบ') + ' ' + x.title">{{ x._state === 'in_progress' ? 'ทำข้อสอบต่อ' : 'เข้าสอบ' }}</a>
+                    <div v-else-if="x._state === 'upcoming'" class="stu-exam__wait">
+                        <span class="stu-exam__wait-label">เปิดให้สอบในอีก</span>
+                        <count-down class="cd--soon" :ms="$stu.parseSql(x.open_at) - clock"></count-down>
+                    </div>
+                    <a v-else-if="x._state === 'done'" class="btn btn--secondary" :href="$url('/student/results')" :aria-label="'ดูผลสอบ ' + x.title">ดูผลสอบ</a>
+                    <div v-else class="mu-side">
+                        <span class="stu-exam__note">หมดเวลาสอบแล้ว</span>
+                        <span v-if="reqFor(x) && reqFor(x).status === 'pending'" class="stu-pill stu-pill--grant">ส่งคำร้องขอสอบซ่อมแล้ว · รอพิจารณา</span>
+                        <span v-else-if="reqFor(x) && reqFor(x).status === 'approved'" class="stu-pill stu-pill--grant">อนุมัติสอบซ่อมแล้ว</span>
+                        <button v-else-if="Number(x.attempts_used) === 0" class="btn btn--secondary" type="button" :aria-label="'ขอสอบซ่อม ' + x.title" @click="openReq($event.currentTarget, x)">{{ reqFor(x) ? 'ขอสอบซ่อมอีกครั้ง' : 'ขอสอบซ่อม' }}</button>
+                    </div>
+                </div>
+            </article>
+        </div>
 
         <?php /* ---------- คำร้องขอสอบซ่อม ---------- */ ?>
-        <section class="card mu-card" id="seReqCard" aria-labelledby="seReqTitle" hidden>
+        <section v-if="requests.length" class="card mu-card" aria-labelledby="seReqTitle">
             <h2 id="seReqTitle">คำร้องขอสอบซ่อมของฉัน</h2>
-            <ul class="mu-list" id="seReqList" aria-live="polite"></ul>
+            <ul class="mu-list" aria-live="polite">
+                <li v-for="r in requests" :key="r.id_exam_make_up_requests" class="mu-item">
+                    <div class="mu-item__head"><span class="stu-pill" :class="reqStatus(r)[1] ? 'stu-pill--' + reqStatus(r)[1] : ''">{{ reqStatus(r)[0] }}</span><b>{{ r.exam_title }}</b></div>
+                    <span class="muted">{{ [r.course_code, r.course_name].filter(Boolean).join(' ') }} · ยื่นเมื่อ {{ $stu.dateText(r.created_at) }}</span>
+                    <p class="mu-item__reason">{{ r.request_reason }}</p>
+                    <p v-if="r.review_note" class="mu-item__note">อาจารย์: {{ r.review_note }}</p>
+                    <p v-if="r.status === 'approved'" class="mu-item__note">ชุดสอบซ่อมจะแสดงในแท็บ "สอบได้ตอนนี้" หรือ "กำลังจะเปิด" ตามเวลาที่อาจารย์กำหนด</p>
+                    <button v-if="r.status === 'pending'" class="link-btn link-btn--danger" type="button" :aria-label="'ยกเลิกคำร้อง ' + r.exam_title" @click="cancelReq(r)">ยกเลิกคำร้อง</button>
+                </li>
+            </ul>
         </section>
     </section>
 
@@ -222,33 +274,34 @@ require dirname(__DIR__) . '/includes/header.php';
 </div>
 
 <?php /* ---------- ยื่นคำร้องขอสอบซ่อม ---------- */ ?>
-<div class="modal" id="seReqModal" role="dialog" aria-modal="true" aria-labelledby="seReqModalTitle">
-    <form class="modal__box" id="seReqForm" novalidate>
+<div class="modal" ref="reqModal" role="dialog" aria-modal="true" aria-labelledby="seReqModalTitle">
+    <form class="modal__box" novalidate @submit.prevent="saveReq">
         <div class="modal__head">
             <div class="grow">
                 <h2 id="seReqModalTitle">ขอสอบซ่อม</h2>
-                <p class="muted" id="seReqExam"></p>
+                <p class="muted">{{ req.exam ? req.exam.title + ' · ' + courseText(req.exam) : '' }}</p>
             </div>
             <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
         </div>
-        <div class="alert alert--danger" id="seReqError" role="alert" hidden><b></b></div>
+        <div v-if="req.error" class="alert alert--danger" role="alert"><b>{{ req.error }}</b></div>
         <div class="field">
             <label class="field__label" for="seReqReason">เหตุผลที่ขาดสอบ<span class="req">*</span></label>
-            <textarea class="textarea" id="seReqReason" rows="4" maxlength="1000" placeholder="เช่น ป่วยเข้าโรงพยาบาลวันที่ 30 พ.ย." aria-describedby="seReqReasonError"></textarea>
-            <span class="field__error" id="seReqReasonError" hidden></span>
+            <textarea class="textarea" id="seReqReason" ref="reason" v-model="req.reason" rows="4" maxlength="1000" placeholder="เช่น ป่วยเข้าโรงพยาบาลวันที่ 30 พ.ย." aria-describedby="seReqReasonError" :aria-invalid="req.reasonError ? 'true' : 'false'"></textarea>
+            <span v-if="req.reasonError" class="field__error" id="seReqReasonError">{{ req.reasonError }}</span>
         </div>
         <div class="field">
             <label class="field__label" for="seReqFile">ลิงก์หลักฐาน <span class="muted">(ไม่บังคับ)</span></label>
-            <input class="input" id="seReqFile" type="url" maxlength="255" placeholder="https://… เช่น ใบรับรองแพทย์ใน Google Drive" aria-describedby="seReqFileHint seReqFileError">
+            <input class="input" id="seReqFile" ref="file" v-model="req.file" type="url" maxlength="255" placeholder="https://… เช่น ใบรับรองแพทย์ใน Google Drive" aria-describedby="seReqFileHint seReqFileError" :aria-invalid="req.fileError ? 'true' : 'false'">
             <span class="field__hint" id="seReqFileHint">แชร์ไฟล์ให้อาจารย์เปิดดูได้ก่อนส่งลิงก์</span>
-            <span class="field__error" id="seReqFileError" hidden></span>
+            <span v-if="req.fileError" class="field__error" id="seReqFileError">{{ req.fileError }}</span>
         </div>
         <p class="muted small">อาจารย์จะพิจารณาและกำหนดวันสอบซ่อมให้ ติดตามผลได้ที่หน้านี้</p>
         <div class="modal__foot">
             <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
-            <button class="btn btn--primary" type="submit" id="seReqSave">ส่งคำร้อง</button>
+            <button class="btn btn--primary" type="submit" :disabled="req.busy" :aria-busy="req.busy ? 'true' : null">ส่งคำร้อง</button>
         </div>
     </form>
+</div>
 </div>
 <?php endif; ?>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>
