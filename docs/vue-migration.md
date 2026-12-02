@@ -50,7 +50,7 @@
 | ตรวจข้อเขียน | exam-grading.js | 573 | ⏳ |
 | แก้ไขรายวิชา | course-edit.js | 623 | ✅ Vue |
 | ทะเบียนหลักสูตรนิสิต | admin-registry.js | 624 | ✅ Vue (รวมเข้า admin-students.js แล้ว ไฟล์นี้ถูกลบ) |
-| เปิดสอนและกลุ่มเรียน | course-offerings.js | 738 | ⏳ |
+| เปิดสอนและกลุ่มเรียน | course-offerings.js | 738 | ส่วนรายการเป็น PHP ล้วน แปลงเฉพาะหน้ากลุ่มเรียน |
 | รายงานผลสอบ | exam-report.js | 761 | ⏳ |
 | คลังข้อสอบ | questions.js | 796 | ⏳ |
 | คุมสอบ | exam-proctor.js | 851 | ⏳ |
