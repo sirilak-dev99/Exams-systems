@@ -9,7 +9,7 @@
 | ส่วน | ไฟล์ |
 |---|---|
 | Vue 3.5.13 (MIT, ไม่ต้อง build) | `public/assets/vendor/vue/vue.global.prod.js` |
-| พื้นฐานกลาง: `VueKit.mount()`, `<ui-icon>`, `<state-loading>`, `<state-empty>`, `<state-error>`, `$url()`, `$can()` | `public/assets/js/vue-kit.js` |
+| พื้นฐานกลาง: `VueKit.mount()`, `<ui-icon>`, `<state-loading>`, `<state-empty>`, `<state-error>`, `<file-drop>`, `<pop-menu>`, `VueKit.register()`, `$url()`, `$can()` | `public/assets/js/vue-kit.js` |
 | โหลดทุกหน้าอัตโนมัติ | `app/Views/includes/header.php` (`$scripts`) |
 | เทมเพลตของแต่ละหน้า | ใน `app/Views/**.php` ภายใน element ที่มี `id` ของแอป |
 | ตรรกะของแต่ละหน้า | `public/assets/js/pages/*.js` (ชื่อไฟล์เดิม) |
@@ -41,7 +41,7 @@
 | ข่าว (แอดมิน) | admin-news.js | 360 | ✅ Vue |
 | ดูข้อสอบ | question-view.js | 395 | ⏳ |
 | ผลสอบ (หน้ารวม) | results-home.js | 397 | ✅ Vue |
-| จัดการรายวิชา | courses-mine.js | 399 | ⏳ |
+| จัดการรายวิชา | courses-mine.js | 399 | ✅ Vue |
 | หน้าแรก | dashboard.js | 427 | ⏳ |
 | นิสิต · การสอบ | student-exams.js | 438 | ⏳ |
 | ผู้ใช้ | admin-users.js | 490 | ⏳ |
