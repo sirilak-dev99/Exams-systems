@@ -137,31 +137,71 @@ $tiles = array_values(array_filter([
 </section>
 
 <?php if ($isStudent): ?>
+<div class="vue-page" id="shApp" v-cloak>
 <?php /* ---------- ประกาศจากคณะ ---------- */ ?>
-<section class="notice-box" id="shNotice" aria-label="ประกาศจากคณะ" hidden>
+<section v-if="notice" class="notice-box" aria-label="ประกาศจากคณะ">
     <p class="notice-box__label"><?= ui_icon('news', 20) ?>ประกาศจากคณะ</p>
-    <a class="notice-box__title" id="shNoticeTitle" href="<?= Security::escape($appUrl) ?>/student/news"></a>
-    <p class="notice-box__date" id="shNoticeDate"></p>
+    <a class="notice-box__title" :href="notice.href">{{ notice.title }}</a>
+    <p class="notice-box__date">{{ notice.date }}</p>
 </section>
 
 <div class="student-home">
     <?php /* ---------- สอบได้ตอนนี้ ---------- */ ?>
     <section aria-labelledby="hOpen">
         <div class="student-home__bar"><h2 class="student-home__title" id="hOpen">สอบได้ตอนนี้</h2><?= $more('/student/exams', 'การสอบทั้งหมด') ?></div>
-        <div class="stu-list" id="shOpen" aria-live="polite"></div>
+        <div class="stu-list" aria-live="polite">
+            <state-loading v-if="exams.state === 'loading'" rows="1"></state-loading>
+            <state-error v-else-if="exams.state === 'error'" :error="exams.error" @retry="loadExams"></state-error>
+            <div v-else-if="!exams.open.length" class="card"><state-empty small icon="clip" title="ยังไม่มีชุดสอบที่เปิดให้ทำ" text="เมื่ออาจารย์เปิดสอบ ชุดสอบจะแสดงที่นี่"></state-empty></div>
+            <template v-else>
+                <article v-for="x in exams.open" :key="x.id_exams" class="stu-exam stu-exam--home" :class="'stu-exam--' + x._state">
+                    <div class="stu-exam__body">
+                        <div class="stu-exam__top">
+                            <span class="stu-pill" :class="'stu-pill--' + x._state">{{ labels[x._state] }}</span>
+                            <span v-if="Number(x.require_exam_code) === 1" class="stu-pill stu-pill--flag">ใช้รหัสเข้าสอบ</span>
+                        </div>
+                        <h3 class="stu-exam__title">{{ x.title }}</h3>
+                        <p class="stu-exam__course">{{ [x.course_code, x.course_name].filter(Boolean).join(' ') }}</p>
+                        <p v-if="x._due" class="stu-exam__due">{{ x._due }}</p>
+                    </div>
+                    <div class="stu-exam__side">
+                        <a class="btn btn--primary" :href="$url('/student/exams?exam=' + encodeURIComponent(x.id_exams))" :aria-label="x._action + ' ' + x.title">{{ x._action }}</a>
+                    </div>
+                </article>
+            </template>
+        </div>
     </section>
     <div class="student-home__side">
         <?php /* ---------- กำลังจะเปิด ---------- */ ?>
         <section aria-labelledby="hSoon">
             <h2 class="student-home__title" id="hSoon">กำลังจะเปิด</h2>
-            <div class="card card--flush"><ul class="stu-mini" id="shSoon" aria-live="polite"></ul></div>
+            <div class="card card--flush">
+                <state-loading v-if="exams.state === 'loading'" rows="2"></state-loading>
+                <ul v-else-if="exams.state === 'ready'" class="stu-mini" aria-live="polite">
+                    <li v-if="!exams.soon.length" class="stu-mini__empty">ยังไม่มีกำหนดสอบ</li>
+                    <li v-for="x in exams.soon" :key="x.id_exams" class="stu-mini__row">
+                        <span class="stu-mini__date"><b>{{ x._day }}</b><span>{{ x._month }}</span></span>
+                        <div class="stu-mini__text"><b>{{ x.title }}</b><span>{{ x._when }}</span></div>
+                    </li>
+                </ul>
+            </div>
         </section>
         <?php /* ---------- ผลสอบล่าสุด ---------- */ ?>
         <section aria-labelledby="hResult">
             <div class="student-home__bar"><h2 class="student-home__title" id="hResult">ผลสอบล่าสุด</h2><?= $more('/student/results', 'ผลทั้งหมด') ?></div>
-            <div class="card card--flush"><ul class="stu-mini" id="shResults" aria-live="polite"></ul></div>
+            <div class="card card--flush">
+                <state-loading v-if="results === null" rows="2"></state-loading>
+                <ul v-else class="stu-mini" aria-live="polite">
+                    <li v-if="!results.length" class="stu-mini__empty">ยังไม่มีผลสอบ</li>
+                    <li v-for="(x, i) in results" :key="i" class="stu-mini__row">
+                        <div class="stu-mini__text"><b>{{ x.exam_title }}</b><span>{{ x._meta }}</span></div>
+                        <span class="stu-mini__score" :class="{ 'is-wait': !x._visible }">{{ x._score }}</span>
+                    </li>
+                </ul>
+            </div>
         </section>
     </div>
+</div>
 </div>
 <?php else: ?>
 <?php /* ---------- ประกาศสำคัญ ---------- */ ?>
