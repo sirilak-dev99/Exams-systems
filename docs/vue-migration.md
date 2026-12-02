@@ -45,7 +45,7 @@
 | หน้าแรก | dashboard.js | 427 | ✅ Vue (ผู้ดูแล + อาจารย์) |
 | นิสิต · การสอบ | student-exams.js | 438 | ✅ Vue |
 | ผู้ใช้ | admin-users.js | 490 | ✅ Vue |
-| หลักสูตรและรายวิชา | courses.js | 512 | ⏳ |
+| หลักสูตรและรายวิชา | courses.js | 512 | ✅ Vue |
 | นำเข้านิสิต | import-students.js | 564 | ⏳ |
 | ตรวจข้อเขียน | exam-grading.js | 573 | ⏳ |
 | แก้ไขรายวิชา | course-edit.js | 623 | ⏳ |
