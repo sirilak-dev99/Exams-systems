@@ -52,7 +52,7 @@
 | ทะเบียนหลักสูตรนิสิต | admin-registry.js | 624 | ✅ Vue (รวมเข้า admin-students.js แล้ว ไฟล์นี้ถูกลบ) |
 | เปิดสอนและกลุ่มเรียน | course-offerings.js | 738 | ส่วนรายการเป็น PHP ล้วน แปลงเฉพาะหน้ากลุ่มเรียน |
 | รายงานผลสอบ | exam-report.js | 761 | ⏳ |
-| คลังข้อสอบ | questions.js | 796 | ⏳ |
+| คลังข้อสอบ | questions.js | 796 | ✅ Vue |
 | คุมสอบ | exam-proctor.js | 851 | ⏳ |
 | เพิ่มข้อสอบ | question-create.js | 856 | ⏳ |
 | ชุดสอบ | exams.js | 863 | ⏳ |
