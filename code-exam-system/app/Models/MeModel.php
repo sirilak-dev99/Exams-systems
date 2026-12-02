@@ -536,8 +536,89 @@ final class MeModel
 
     /**
      * 5. GET /announcements
-     * ข่าวประกาศที่ target_role เป็น student หรือ all (หรือ NULL)
+     * ข่าวประกาศที่ target_role เป็น student หรือ all (สำหรับนิสิต) และ teacher หรือ all (สำหรับอาจารย์) 
      */
+    public function getAnnouncementsForTeacher(int $limit = 20): array
+    {
+        return $this->getAnnouncementsByTargetRoles(['teacher', 'instructor', 'all'], $limit);
+    }
+
+    private function getAnnouncementsByTargetRoles(array $roles, int $limit = 20): array
+    {
+        $safeLimit = max(1, min(100, $limit));
+        $roles = array_values(array_unique(array_filter(array_map(
+            static fn(mixed $r): string => strtolower(trim((string)$r)),
+            $roles
+        ))));
+
+        if ($roles === []) {
+            $roles = ['all'];
+        }
+
+        $ph = implode(',', array_fill(0, count($roles), '?'));
+        $stmt = $this->db->prepare("
+            SELECT
+                an.id_announcements,
+                an.title,
+                an.content,
+                an.target_role,
+                an.created_at,
+                u.display_name AS author_name
+            FROM announcements an
+            LEFT JOIN users u ON u.id_users = an.created_by
+            WHERE LOWER(TRIM(COALESCE(an.target_role, 'all'))) IN ({$ph})
+            ORDER BY an.created_at DESC, an.id_announcements DESC
+            LIMIT {$safeLimit}
+        ");
+        $stmt->execute($roles);
+        $rows = $stmt->fetchAll();
+
+        if ($rows === []) {
+            return [];
+        }
+
+        $ids = array_map(static fn(array $r): int => (int)$r['id_announcements'], $rows);
+        $attPh = implode(',', array_fill(0, count($ids), '?'));
+
+        $stmtAtt = $this->db->prepare("
+            SELECT
+                id_announcement_attachments,
+                announcements_id,
+                file_name,
+                file_url
+            FROM announcement_attachments
+            WHERE announcements_id IN ({$attPh})
+            ORDER BY id_announcement_attachments ASC
+        ");
+        $stmtAtt->execute($ids);
+
+        $attMap = [];
+        foreach ($stmtAtt->fetchAll() as $att) {
+            $aid = (int)$att['announcements_id'];
+            $attMap[$aid][] = [
+                'id_announcement_attachments' => (int)$att['id_announcement_attachments'],
+                'file_name'                   => $att['file_name'],
+                'file_url'                    => $att['file_url'],
+            ];
+        }
+
+        $result = [];
+        foreach ($rows as $r) {
+            $aid = (int)$r['id_announcements'];
+            $result[] = [
+                'id_announcements' => $aid,
+                'title'            => $r['title'],
+                'content'          => $r['content'],
+                'target_role'      => $r['target_role'] ?? 'all',
+                'author_name'      => $r['author_name'],
+                'created_at'       => $r['created_at'],
+                'attachments'      => $attMap[$aid] ?? [],
+            ];
+        }
+
+        return $result;
+    }
+
     public function getAnnouncementsForStudent(int $limit = 20): array
     {
         $safeLimit = max(1, min(100, $limit));

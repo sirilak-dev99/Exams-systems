@@ -443,6 +443,8 @@ final class ReportStatisticsModel
             ]);
             $nextRunNo = (int)$stmtNextRun->fetchColumn();
 
+            $this->softDeleteStaleStatisticsRuns(35);
+
             // ปลด is_current เดิมในขอบเขตเดียวกันก่อน (เพื่อให้ผ่าน Unique Index uq_stats_current_run)
             $this->db->prepare("
                 UPDATE exam_statistics
@@ -651,6 +653,8 @@ final class ReportStatisticsModel
     {
         $this->db->beginTransaction();
         try {
+            $this->softDeleteStaleStatisticsRuns(35);
+
             $stmt = $this->db->prepare("
                 SELECT id_exam_statistics, exams_id, section_scope_key
                 FROM exam_statistics
@@ -676,21 +680,26 @@ final class ReportStatisticsModel
                 FOR UPDATE
             ")->execute([':eid' => $examId]);
 
+            // ปลด is_current เดิมของรอบอื่นในขอบเขตเดียวกัน
             $this->db->prepare("
                 UPDATE exam_statistics
                 SET is_current = 0
                 WHERE exams_id = :eid
                 AND section_scope_key = :scope_key
                 AND is_current = 1
+                AND deleted_at IS NULL
             ")->execute([
                 ':eid'       => $examId,
                 ':scope_key' => $scopeKey,
             ]);
 
+            // ตั้งรอบที่เลือกเป็น is_current = 1 และอัปเดตเวลาเคลื่อนไหว
             $this->db->prepare("
                 UPDATE exam_statistics
-                SET is_current = 1
+                SET is_current = 1,
+                    calculated_at = NOW()
                 WHERE id_exam_statistics = :id
+                AND deleted_at IS NULL
             ")->execute([':id' => $statId]);
 
             $this->db->commit();
@@ -775,6 +784,22 @@ final class ReportStatisticsModel
                 'items'  => $rows,
             ],
         ];
+    }
+
+
+    // ลบสถิติที่เก่ากว่า X วัน (default 35 วัน) โดยไม่ลบจริง แต่ตั้ง deleted_at และ is_current = 0
+    public function softDeleteStaleStatisticsRuns(int $inactiveDays = 35): int
+    {
+        $days = max(1, $inactiveDays);
+        $stmt = $this->db->prepare("
+        UPDATE exam_statistics
+        SET is_current = 0
+        WHERE is_current = 1
+        AND TIMESTAMPDIFF(DAY, COALESCE(completed_at, calculated_at, created_at), NOW()) >= :days
+    ");
+        $stmt->execute([':days' => $days]);
+
+        return $stmt->rowCount();
     }
 
     private function selectAttemptsForRun(int $examId, ?int $sectionId, string $mode): array

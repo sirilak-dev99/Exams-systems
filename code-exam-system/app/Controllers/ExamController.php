@@ -75,8 +75,14 @@ final class ExamController extends Controller
             return;
         }
 
+        if (!$this->assertCanAccessExam($detail)) {
+            return;
+        }
+
         $this->json(200, $detail, null);
     }
+
+    
 
     // POST /exams
     public function store(): void
@@ -222,6 +228,9 @@ final class ExamController extends Controller
         $detail = $this->model->findExamDetail($examId);
         if (!$detail) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return;
+        }
+        if (!$this->assertCanAccessExam($detail)) {
             return;
         }
 
@@ -410,4 +419,38 @@ final class ExamController extends Controller
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
     }
+
+    private function canAccessExam(array $examDetail): bool
+    {
+        $roles = $_SESSION['user_roles'] ?? [];
+        if (!is_array($roles) || $roles === []) {
+            $roles = isset($_SESSION['role']) ? [(string)$_SESSION['role']] : [];
+        }
+
+        // แอดมินหรือเจ้าหน้าที่บริหารระบบเข้าถึงได้ทั้งหมด
+        if (array_intersect(['admin', 'super_admin', 'academic_staff'], $roles) !== []) {
+            return true;
+        }
+
+        $currentUserId = $this->currentUserId();
+        $exam = $examDetail['exam'] ?? $examDetail;
+        $createdBy = isset($exam['created_by']) ? (int)$exam['created_by'] : 0;
+
+        return $currentUserId !== null && $createdBy > 0 && $createdBy === $currentUserId;
+    }
+
+    private function assertCanAccessExam(array $examDetail): bool
+    {
+        if (!$this->canAccessExam($examDetail)) {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'คุณไม่มีสิทธิ์เข้าถึงหรือแก้ไขชุดข้อสอบของผู้อื่น',
+            ]);
+            return false;
+        }
+
+        return true;
+    }
+
+    
 }

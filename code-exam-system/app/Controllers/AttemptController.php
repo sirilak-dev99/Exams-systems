@@ -131,6 +131,14 @@ final class AttemptController extends Controller
             }
         }
 
+        if (!$canShowGrading) {
+            foreach (['score', 'total_score', 'earned_score', 'graded_at'] as $scoreField) {
+                if (array_key_exists($scoreField, $attempt)) {
+                    $attempt[$scoreField] = null;
+                }
+            }
+        }
+
         $this->json(200, [
             'attempt'       => $attempt,
             'questions'     => $this->model->getExamQuestionsForPlayer((int)$attempt['exams_id']),
