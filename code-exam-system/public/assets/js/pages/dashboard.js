@@ -1,27 +1,17 @@
 (function () {
     'use strict';
 
-    if (!window.Api) {
+    if (!window.Api || !window.VueKit) {
         return;
     }
 
+    // ---------- ข้อความ ----------
+    var targetLabels = { all: 'ทุกคน', student: 'นิสิต', teacher: 'อาจารย์', admin: 'ผู้ดูแลระบบ' };
+    var methodLabels = { password: 'รหัสผ่าน', google: 'Google', sso: 'SSO' };
+    var contentTypes = { text: 'ข้อความ', file: 'ไฟล์', video: 'วิดีโอ', link: 'ลิงก์', mixed: 'หลายรูปแบบ', pdf: 'ไฟล์ PDF' };
+    var thMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
     // ---------- ตัวช่วย ----------
-    function q(selector) {
-        return document.querySelector(selector);
-    }
-
-    function el(tag, className, text) {
-        var node = document.createElement(tag);
-        if (className) {
-            node.className = className;
-        }
-        if (text !== undefined) {
-            node.textContent = text;
-        }
-        return node;
-    }
-
-
     function timeLabel(value) {
         var d = new Date(String(value).replace(' ', 'T'));
         if (isNaN(d)) {
@@ -39,277 +29,207 @@
         return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
     }
 
-    // ---------- ภาคการศึกษาปัจจุบัน ----------
-    var termSlot = q('[data-current-term]');
-    var termChip = q('[data-term-chip]');
-    var activeTerm = null;
-
-    var termReady = (termSlot || termChip) ? Api.get('/academic-terms').then(function (res) {
-        var terms = res.ok ? (res.data.academic_terms || []) : [];
-        activeTerm = terms.filter(function (t) { return t.status === 'active'; })[0] || null;
-        if (!activeTerm) {
-            return;
-        }
-        var label = activeTerm.term_no + '/' + activeTerm.academic_year;
-        if (termSlot && termSlot.textContent.trim() === '') {
-            termSlot.textContent = ' · ภาคการศึกษา ' + label;
-        }
-        if (termChip) {
-            q('[data-term-chip-text]').textContent = 'ภาคการศึกษา ' + label + ' (ปัจจุบัน)';
-            termChip.hidden = false;
-        }
-    }) : Promise.resolve();
-
-    initHome();
-
-    if (q('#adminTiles')) {
-        loadAdmin();
+    function thDate(v) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || '');
+        return m ? +m[3] + ' ' + thMonths[+m[2] - 1] + ' ' + (+m[1] + 543) : '';
     }
-    return;
 
-    function loadAdmin() {
-        // ---------- ตัวเลขสรุป ----------
-        var targetLabels = { all: 'ทุกคน', student: 'นิสิต', teacher: 'อาจารย์', admin: 'ผู้ดูแลระบบ' };
-        var methodLabels = { password: 'รหัสผ่าน', google: 'Google', sso: 'SSO' };
-        var thMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    function todayIso() {
+        var d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
 
-        function has(key) {
-            return !!q('[data-tile-value="' + key + '"]');
+    function count(n, max) {
+        return n >= max ? max.toLocaleString('th-TH') + '+' : n.toLocaleString('th-TH');
+    }
+
+    function th(n) {
+        return n.toLocaleString('th-TH');
+    }
+
+    function loadTerm() {
+        return Api.get('/academic-terms').then(function (res) {
+            var terms = res.ok ? (res.data.academic_terms || []) : [];
+            return terms.filter(function (t) { return t.status === 'active'; })[0] || null;
+        });
+    }
+
+    function newest(list, key) {
+        return list.slice().sort(function (a, b) { return String(b[key] || '').localeCompare(String(a[key] || '')); });
+    }
+
+    // ---------- หน้าหลักผู้ดูแล (Vue) ----------
+    var adminRoot = document.getElementById('dashAdmin');
+    if (adminRoot) {
+        var tileDefs = [];
+        try {
+            tileDefs = JSON.parse(adminRoot.dataset.tiles || '[]');
+        } catch (e) {
+            tileDefs = [];
         }
 
-        function tileText(key, text, sub) {
-            var v = q('[data-tile-value="' + key + '"]');
-            var s = q('[data-tile-sub="' + key + '"]');
-            if (v) {
-                v.textContent = text;
-            }
-            if (s) {
-                s.textContent = sub;
-            }
-        }
-
-        function count(n, max) {
-            return n >= max ? max.toLocaleString('th-TH') + '+' : n.toLocaleString('th-TH');
-        }
-
-        function thDate(v) {
-            var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || '');
-            return m ? +m[3] + ' ' + thMonths[+m[2] - 1] + ' ' + (+m[1] + 543) : '';
-        }
-
-        function today() {
-            var d = new Date();
-            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-        }
-
-        function failTile(key) {
-            tileText(key, '—', 'โหลดข้อมูลไม่สำเร็จ');
-        }
-
-        if (has('users')) {
-            Promise.all([Api.get('/api/admin/users?limit=200'), Api.get('/api/admin/users?active=0&limit=200')]).then(function (r) {
-                if (!r[0].ok) {
-                    failTile('users');
-                    return;
-                }
-                var all = (r[0].data.users || []).length;
-                var off = r[1].ok ? (r[1].data.users || []).length : 0;
-                tileText('users', count(all, 200), 'ใช้งานอยู่ ' + Math.max(0, all - off).toLocaleString('th-TH') + ' · ระงับ ' + off.toLocaleString('th-TH'));
-            });
-        }
-
-        if (has('instructors') || has('students')) {
-            Api.get('/api/admin/roles').then(function (res) {
-                var roles = res.ok ? res.data.roles || [] : [];
-                var n = function (name) {
-                    var r = roles.filter(function (x) { return x.name === name; })[0];
-                    return r ? Number(r.user_count) || 0 : 0;
+        VueKit.mount(adminRoot, {
+            name: 'dashboard-admin',
+            data: function () {
+                return {
+                    methodLabels: methodLabels,
+                    canSettings: Api.can('system.settings'),
+                    term: null,
+                    tiles: tileDefs.map(function (t) { return { key: t[0], label: t[1], href: t[2], value: '—', sub: 'กำลังโหลด…' }; }),
+                    news: { state: 'loading', items: [] },
+                    logs: { state: 'loading', items: [] },
+                    logins: { state: 'loading', items: [], total: null }
                 };
-                if (!res.ok) {
-                    failTile('instructors');
-                    failTile('students');
-                    return;
+            },
+            computed: {
+                termLabel: function () {
+                    return this.term ? this.term.term_no + '/' + this.term.academic_year : '';
                 }
-                tileText('instructors', (n('teacher') + n('instructor')).toLocaleString('th-TH'), 'เจ้าหน้าที่วิชาการ ' + n('academic_staff') + ' คน');
-                tileText('students', n('student').toLocaleString('th-TH'), 'กำลังโหลด…');
-                Api.get('/api/admin/students?status=studying&limit=200').then(function (s) {
-                    tileText('students', n('student').toLocaleString('th-TH'), s.ok ? 'กำลังศึกษา ' + count((s.data.students || []).length, 200) + ' คน' : '');
-                });
-            });
-        }
-
-        if (has('programs')) {
-            Api.get('/programs').then(function (res) {
-                if (!res.ok) {
-                    failTile('programs');
-                    return;
-                }
-                var list = res.data.programs || [];
-                var active = list.filter(function (p) { return p.status === 'active'; }).length;
-                tileText('programs', list.length.toLocaleString('th-TH'), 'ใช้งานอยู่ ' + active + ' หลักสูตร');
-            });
-        }
-
-        if (has('courses') || has('offerings')) {
-            Promise.all([Api.get('/courses'), termReady]).then(function (r) {
-                var total = r[0].ok ? (r[0].data.courses || []).length : null;
-                if (total === null) {
-                    failTile('courses');
-                }
-                if (!activeTerm) {
-                    tileText('courses', total === null ? '—' : total.toLocaleString('th-TH'), 'ยังไม่ได้ตั้งภาคการศึกษาปัจจุบัน');
-                    tileText('offerings', '—', 'ยังไม่ได้ตั้งภาคการศึกษาปัจจุบัน');
-                    return;
-                }
-                Api.get('/course-offerings?academic_terms_id=' + encodeURIComponent(activeTerm.id_academic_terms)).then(function (res) {
-                    var offers = res.ok ? res.data.course_offerings || [] : [];
-                    var ids = {};
-                    offers.forEach(function (o) { ids[o.courses_id] = true; });
-                    if (total !== null) {
-                        tileText('courses', total.toLocaleString('th-TH'), 'เปิดสอนภาคนี้ ' + Object.keys(ids).length + ' วิชา');
-                    }
-                    tileText('offerings', offers.length.toLocaleString('th-TH'), 'ภาคการศึกษา ' + activeTerm.term_no + '/' + activeTerm.academic_year);
-                });
-            });
-        }
-
-        if (has('logins')) {
-            var day = today();
-            Promise.all([Api.get('/api/admin/login-logs?date_from=' + day + '&limit=1'), Api.get('/api/admin/login-logs?date_from=' + day + '&is_success=0&limit=1')]).then(function (r) {
-                if (!r[0].ok) {
-                    failTile('logins');
-                    return;
-                }
-                var fail = r[1].ok ? Number(r[1].data.total) || 0 : 0;
-                tileText('logins', (Number(r[0].data.total) || 0).toLocaleString('th-TH'), fail ? 'ไม่สำเร็จ ' + fail + ' ครั้ง' : 'ไม่มีการเข้าสู่ระบบที่ล้มเหลว');
-            });
-        }
-
-        // ---------- ประกาศล่าสุด ----------
-        var newsList = q('#dashNewsList');
-        if (newsList) {
-            var newsPath = Api.can('system.settings') ? '/api/admin/announcements?limit=3' : '/announcements';
-            Api.get(newsPath).then(function (res) {
-                var items = res.ok ? (res.data.announcements || []).slice() : [];
-                items.sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
-                newsList.textContent = '';
-                if (!items.length) {
-                    newsList.appendChild(el('li', 'dash-list__empty', res.ok ? 'ยังไม่มีประกาศ' : 'โหลดประกาศไม่สำเร็จ'));
-                    return;
-                }
-                items.slice(0, 3).forEach(function (a) {
-                    var li = el('li');
-                    li.appendChild(el('b', '', a.title));
+            },
+            methods: {
+                timeLabel: timeLabel,
+                has: function (key) {
+                    return this.tiles.some(function (t) { return t.key === key; });
+                },
+                tile: function (key, value, sub) {
+                    this.tiles.forEach(function (t) {
+                        if (t.key === key) {
+                            t.value = value;
+                            t.sub = sub;
+                        }
+                    });
+                },
+                fail: function (key) {
+                    this.tile(key, '—', 'โหลดข้อมูลไม่สำเร็จ');
+                },
+                newsMeta: function (a) {
                     var files = (a.attachments || []).length;
-                    li.appendChild(el('span', '', ['ถึง' + (targetLabels[a.target_role] || 'ทุกคน'), thDate(a.created_at), files ? 'ไฟล์แนบ ' + files : null].filter(Boolean).join(' · ')));
-                    newsList.appendChild(li);
-                });
-            });
-        }
+                    return ['ถึง' + (targetLabels[a.target_role] || 'ทุกคน'), thDate(a.created_at), files ? 'ไฟล์แนบ ' + files : null].filter(Boolean).join(' · ');
+                },
+                logText: function (l) {
+                    return String(l.reason || l.action || '').replace(/\s*\(FR-\d+\)\s*$/, '');
+                },
 
-        // ---------- กิจกรรมล่าสุด ----------
-        var logList = q('#dashLogList');
-        if (logList) {
-            Api.get('/audit-logs?limit=5').then(function (res) {
-                var logs = res.ok ? (res.data.logs || []) : [];
-                logList.textContent = '';
-                if (!logs.length) {
-                    logList.appendChild(el('li', 'dash-list__empty', res.ok ? 'ยังไม่มีกิจกรรม' : 'โหลดกิจกรรมไม่สำเร็จ'));
-                    return;
-                }
-                logs.slice(0, 5).forEach(function (l) {
-                    var li = el('li');
-                    li.appendChild(el('span', 'dash-list__time', timeLabel(l.created_at)));
-                    var text = el('span');
-                    text.appendChild(el('b', '', l.actor_name || 'ระบบ'));
-                    text.appendChild(document.createTextNode(' ' + String(l.reason || l.action || '').replace(/\s*\(FR-\d+\)\s*$/, '')));
-                    li.appendChild(text);
-                    logList.appendChild(li);
-                });
-            });
-        }
-
-        // ---------- การเข้าสู่ระบบล่าสุด ----------
-        var loginRows = q('#dashLoginRows');
-        if (loginRows) {
-            Api.get('/api/admin/login-logs?limit=6').then(function (res) {
-                var logs = res.ok ? res.data.logs || [] : [];
-                loginRows.textContent = '';
-                if (!logs.length) {
-                    var tr0 = el('tr');
-                    var td0 = el('td', 'muted', res.ok ? 'ยังไม่มีประวัติการเข้าสู่ระบบ' : 'โหลดข้อมูลไม่สำเร็จ');
-                    td0.colSpan = 5;
-                    tr0.appendChild(td0);
-                    loginRows.appendChild(tr0);
-                    return;
-                }
-                logs.forEach(function (l) {
-                    var tr = el('tr');
-                    tr.appendChild(el('td', 'nowrap', timeLabel(l.attempted_at) + (/^\d{2}:\d{2}/.test(timeLabel(l.attempted_at)) ? ' น.' : '')));
-                    var who = el('td');
-                    who.appendChild(el('b', 'block', l.display_name || l.identifier || '—'));
-                    who.appendChild(el('small', 'muted', l.user_email || l.identifier || ''));
-                    tr.appendChild(who);
-                    tr.appendChild(el('td', '', methodLabels[l.login_method] || l.login_method || '—'));
-                    var st = el('td');
-                    st.appendChild(el('span', 'badge ' + (l.is_success ? 'badge--active' : 'badge--closed'), l.is_success ? 'สำเร็จ' : 'ไม่สำเร็จ'));
-                    if (!l.is_success && l.failure_reason) {
-                        st.appendChild(el('small', 'muted block', l.failure_reason));
+                // ---------- ตัวเลขสรุป ----------
+                loadTiles: function (termReady) {
+                    var self = this;
+                    if (this.has('users')) {
+                        Promise.all([Api.get('/api/admin/users?limit=200'), Api.get('/api/admin/users?active=0&limit=200')]).then(function (r) {
+                            if (!r[0].ok) {
+                                self.fail('users');
+                                return;
+                            }
+                            var all = (r[0].data.users || []).length;
+                            var off = r[1].ok ? (r[1].data.users || []).length : 0;
+                            self.tile('users', count(all, 200), 'ใช้งานอยู่ ' + th(Math.max(0, all - off)) + ' · ระงับ ' + th(off));
+                        });
                     }
-                    tr.appendChild(st);
-                    tr.appendChild(el('td', 'code nowrap', l.ip_address || '—'));
-                    loginRows.appendChild(tr);
+                    if (this.has('instructors') || this.has('students')) {
+                        Api.get('/api/admin/roles').then(function (res) {
+                            if (!res.ok) {
+                                self.fail('instructors');
+                                self.fail('students');
+                                return;
+                            }
+                            var roles = res.data.roles || [];
+                            var n = function (name) {
+                                var r = roles.filter(function (x) { return x.name === name; })[0];
+                                return r ? Number(r.user_count) || 0 : 0;
+                            };
+                            self.tile('instructors', th(n('teacher') + n('instructor')), 'เจ้าหน้าที่วิชาการ ' + n('academic_staff') + ' คน');
+                            self.tile('students', th(n('student')), 'กำลังโหลด…');
+                            Api.get('/api/admin/students?status=studying&limit=200').then(function (s) {
+                                self.tile('students', th(n('student')), s.ok ? 'กำลังศึกษา ' + count((s.data.students || []).length, 200) + ' คน' : '');
+                            });
+                        });
+                    }
+                    if (this.has('programs')) {
+                        Api.get('/programs').then(function (res) {
+                            if (!res.ok) {
+                                self.fail('programs');
+                                return;
+                            }
+                            var list = res.data.programs || [];
+                            var active = list.filter(function (p) { return p.status === 'active'; }).length;
+                            self.tile('programs', th(list.length), 'ใช้งานอยู่ ' + active + ' หลักสูตร');
+                        });
+                    }
+                    if (this.has('courses') || this.has('offerings')) {
+                        Promise.all([Api.get('/courses'), termReady]).then(function (r) {
+                            var total = r[0].ok ? (r[0].data.courses || []).length : null;
+                            var term = r[1];
+                            if (total === null) {
+                                self.fail('courses');
+                            }
+                            if (!term) {
+                                self.tile('courses', total === null ? '—' : th(total), 'ยังไม่ได้ตั้งภาคการศึกษาปัจจุบัน');
+                                self.tile('offerings', '—', 'ยังไม่ได้ตั้งภาคการศึกษาปัจจุบัน');
+                                return;
+                            }
+                            Api.get('/course-offerings?academic_terms_id=' + encodeURIComponent(term.id_academic_terms)).then(function (res) {
+                                var offers = res.ok ? res.data.course_offerings || [] : [];
+                                var ids = {};
+                                offers.forEach(function (o) { ids[o.courses_id] = true; });
+                                if (total !== null) {
+                                    self.tile('courses', th(total), 'เปิดสอนภาคนี้ ' + Object.keys(ids).length + ' วิชา');
+                                }
+                                self.tile('offerings', th(offers.length), 'ภาคการศึกษา ' + term.term_no + '/' + term.academic_year);
+                            });
+                        });
+                    }
+                    if (this.has('logins')) {
+                        var day = todayIso();
+                        Promise.all([Api.get('/api/admin/login-logs?date_from=' + day + '&limit=1'), Api.get('/api/admin/login-logs?date_from=' + day + '&is_success=0&limit=1')]).then(function (r) {
+                            if (!r[0].ok) {
+                                self.fail('logins');
+                                return;
+                            }
+                            var fail = r[1].ok ? Number(r[1].data.total) || 0 : 0;
+                            self.tile('logins', th(Number(r[0].data.total) || 0), fail ? 'ไม่สำเร็จ ' + fail + ' ครั้ง' : 'ไม่มีการเข้าสู่ระบบที่ล้มเหลว');
+                        });
+                    }
+                },
+
+                // ---------- รายการ ----------
+                loadLists: function () {
+                    var self = this;
+                    Api.get(this.canSettings ? '/api/admin/announcements?limit=3' : '/announcements').then(function (res) {
+                        self.news = { state: res.ok ? 'ready' : 'error', items: res.ok ? newest(res.data.announcements || [], 'created_at').slice(0, 3) : [] };
+                    });
+                    if (!this.canSettings) {
+                        return;
+                    }
+                    Api.get('/audit-logs?limit=5').then(function (res) {
+                        self.logs = { state: res.ok ? 'ready' : 'error', items: res.ok ? (res.data.logs || []).slice(0, 5) : [] };
+                    });
+                    Api.get('/api/admin/login-logs?limit=6').then(function (res) {
+                        var items = res.ok ? res.data.logs || [] : [];
+                        self.logins = { state: res.ok ? 'ready' : 'error', items: items, total: items.length ? (Number(res.data.total) || items.length) : null };
+                    });
+                }
+            },
+            mounted: function () {
+                var self = this;
+                var termReady = loadTerm().then(function (t) {
+                    self.term = t;
+                    return t;
                 });
-                q('#dashLoginSum').textContent = 'ทั้งหมด ' + (Number(res.data.total) || logs.length).toLocaleString('th-TH') + ' ครั้ง';
-            });
-        }
-
+                this.loadTiles(termReady);
+                this.loadLists();
+            }
+        });
+        return;
     }
 
-    // ---------- รายวิชาที่สอนและเนื้อหาล่าสุด ----------
-    var homeCourses = null;
-    var homeContents = null;
-    function bookSvg() {
-        return '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2z"/><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/></svg>';
+    // ---------- หน้าหลักอาจารย์ (Vue) ----------
+    var teacherRoot = document.getElementById('teacherHome');
+    if (!teacherRoot) {
+        return;
     }
-    function fileSvg() {
-        return '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>';
-    }
-    function playSvg() {
-        return '<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
-    }
-
-    function initHome() {
-        homeCourses = document.getElementById('homeCourses');
-        homeContents = document.getElementById('homeContents');
-        if (homeCourses && !homeCourses.dataset.filled && Api.can('course.view')) {
-            loadTeaching();
-        }
-    }
-
-    function homeEmpty(box, title, hint) {
-        var old = box.querySelector('.empty, ul');
-        if (old) {
-            old.remove();
-        }
-        var e = el('div', 'empty empty--sm');
-        e.appendChild(el('b', '', title));
-        if (hint) {
-            e.appendChild(el('span', '', hint));
-        }
-        box.appendChild(e);
-    }
-
-    function clearEmpty(box) {
-        var old = box.querySelector('.empty');
-        if (old) {
-            old.remove();
-        }
-    }
+    var me = teacherRoot.dataset.user;
 
     function loadTeaching() {
-        var me = homeCourses.dataset.user;
-        Promise.all([Api.get('/course-offerings'), Api.get('/academic-terms')]).then(function (r) {
+        return Promise.all([Api.get('/course-offerings'), Api.get('/academic-terms')]).then(function (r) {
             var offerings = (r[0].ok ? r[0].data.course_offerings || [] : []).filter(function (o) { return o.status === 'open'; });
             var terms = r[1].ok ? r[1].data.academic_terms || [] : [];
             var current = terms.filter(function (t) { return t.status === 'active'; })[0];
@@ -326,56 +246,18 @@
                         return nos.length ? { o: o, sections: nos, current: !!current && String(current.id_academic_terms) === String(o.academic_terms_id) } : null;
                     });
                 });
-            }));
-        }).then(function (rows) {
-            rows = (rows || []).filter(Boolean).sort(function (a, b) {
-                return (b.current ? 1 : 0) - (a.current ? 1 : 0) || String(a.o.course_code).localeCompare(String(b.o.course_code));
+            })).then(function (rows) {
+                return {
+                    term: current || null,
+                    rows: rows.filter(Boolean).sort(function (a, b) {
+                        return (b.current ? 1 : 0) - (a.current ? 1 : 0) || String(a.o.course_code).localeCompare(String(b.o.course_code));
+                    })
+                };
             });
-            if (!rows.length) {
-                homeEmpty(homeCourses, 'ยังไม่มีข้อมูลรายวิชาที่สอน', 'จะแสดงเมื่อมีการกำหนดผู้สอนในกลุ่มเรียน');
-                if (homeContents && !homeContents.dataset.filled) {
-                    homeEmpty(homeContents, 'ยังไม่มีเนื้อหาการเรียน', 'จะแสดงเมื่อเพิ่มเนื้อหาในรายวิชาที่สอน');
-                }
-                return;
-            }
-            clearEmpty(homeCourses);
-            var ul = el('ul', 'course-cards');
-            rows.slice(0, 3).forEach(function (row) {
-                var li = el('li', 'course-card');
-                var img = el('div', 'course-card__img');
-                var icon = el('span', 'course-card__icon');
-                icon.setAttribute('aria-hidden', 'true');
-                icon.innerHTML = bookSvg().replace(/width="30" height="30"/, 'width="22" height="22"');
-                img.appendChild(icon);
-                img.appendChild(el('span', 'course-card__code', row.o.course_code));
-                li.appendChild(img);
-                var body = el('div', 'course-card__body');
-                body.appendChild(el('b', 'course-card__name', row.o.course_name));
-                var tags = el('div', 'course-card__tags');
-                tags.appendChild(el('span', 'tag', 'กลุ่ม ' + row.sections.join(', ')));
-                if (row.current) {
-                    tags.appendChild(el('span', 'tag tag--warm', 'ภาคเรียนปัจจุบัน'));
-                }
-                body.appendChild(tags);
-                var a = el('a', 'course-card__link', 'เข้าสู่รายวิชา');
-                var chev = el('span', 'chev');
-                chev.setAttribute('aria-hidden', 'true');
-                chev.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
-                a.appendChild(chev);
-                a.href = Api.url('/courses?offering=' + encodeURIComponent(row.o.id_course_offerings));
-                body.appendChild(a);
-                li.appendChild(body);
-                ul.appendChild(li);
-            });
-            homeCourses.appendChild(ul);
-            if (homeContents && !homeContents.dataset.filled) {
-                loadContents(rows);
-            }
         });
     }
 
     function loadContents(rows) {
-        var types = { text: 'ข้อความ', file: 'ไฟล์', video: 'วิดีโอ', link: 'ลิงก์', mixed: 'หลายรูปแบบ' };
         var seen = {};
         var courses = rows.filter(function (row) {
             if (seen[row.o.courses_id]) {
@@ -384,44 +266,60 @@
             seen[row.o.courses_id] = true;
             return true;
         });
-        Promise.all(courses.map(function (row) {
+        return Promise.all(courses.map(function (row) {
             return Api.get('/courses/' + encodeURIComponent(row.o.courses_id) + '/learning-contents').then(function (res) {
-                return (res.ok ? res.data.learning_contents || [] : []).map(function (c) { c.homeRow = row; return c; });
+                return (res.ok ? res.data.learning_contents || [] : []).map(function (c) { return Object.assign({}, c, { row: row }); });
             });
         })).then(function (lists) {
-            var all = [].concat.apply([], lists).sort(function (a, b) {
+            return [].concat.apply([], lists).sort(function (a, b) {
                 return String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || ''));
             });
-            if (!all.length) {
-                homeEmpty(homeContents, 'ยังไม่มีเนื้อหาการเรียน', 'เพิ่มเนื้อหาได้ที่แท็บเนื้อหาในหน้ารายวิชา');
-                return;
-            }
-            clearEmpty(homeContents);
-            var ul = el('ul', 'content-cards');
-            all.slice(0, 2).forEach(function (c) {
-                var isVideo = c.content_type === 'video';
-                var li = el('li', 'content-card' + (isVideo ? ' content-card--video' : ''));
-                var img = el('div', 'content-card__img');
-                var icon = el('span', 'content-card__icon');
-                icon.setAttribute('aria-hidden', 'true');
-                icon.innerHTML = (isVideo ? playSvg() : fileSvg()).replace(/width="30" height="30"/, 'width="24" height="24"');
-                img.appendChild(icon);
-                li.appendChild(img);
-                var body = el('div', 'content-card__body');
-                body.appendChild(el('span', 'tag', types[c.content_type] || 'เนื้อหา'));
-                body.appendChild(el('b', 'content-card__title', c.title));
-                body.appendChild(el('span', 'muted', c.homeRow.o.course_code + ' ' + c.homeRow.o.course_name + (c.created_at ? ' · ' + timeLabel(c.created_at) : '')));
-                var a = el('a', 'content-card__link', 'ดูเนื้อหา');
-                var chev = el('span', 'chev');
-                chev.setAttribute('aria-hidden', 'true');
-                chev.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
-                a.appendChild(chev);
-                a.href = Api.url('/courses?offering=' + encodeURIComponent(c.homeRow.o.id_course_offerings) + '#contents');
-                body.appendChild(a);
-                li.appendChild(body);
-                ul.appendChild(li);
-            });
-            homeContents.appendChild(ul);
         });
     }
+
+    VueKit.mount(teacherRoot, {
+        name: 'dashboard-teacher',
+        data: function () {
+            return {
+                name: teacherRoot.dataset.name || '',
+                contentTypes: contentTypes,
+                term: null,
+                announce: null,
+                teaching: { state: 'loading', rows: [] },
+                contents: { state: 'loading', items: [] }
+            };
+        },
+        computed: {
+            termLabel: function () {
+                return this.term ? this.term.term_no + '/' + this.term.academic_year : '';
+            }
+        },
+        methods: {
+            timeLabel: timeLabel,
+            thDate: thDate
+        },
+        mounted: function () {
+            var self = this;
+            Api.get('/announcements').then(function (res) {
+                self.announce = res.ok ? newest(res.data.announcements || [], 'created_at')[0] || null : null;
+            });
+            if (!Api.can('course.view')) {
+                loadTerm().then(function (t) { self.term = t; });
+                this.teaching.state = 'ready';
+                this.contents.state = 'ready';
+                return;
+            }
+            loadTeaching().then(function (res) {
+                self.term = res.term;
+                self.teaching = { state: 'ready', rows: res.rows };
+                if (!res.rows.length) {
+                    self.contents = { state: 'ready', items: [] };
+                    return null;
+                }
+                return loadContents(res.rows).then(function (items) {
+                    self.contents = { state: 'ready', items: items };
+                });
+            });
+        }
+    });
 })();
