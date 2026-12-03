@@ -21,6 +21,9 @@ final class ExamControlEventController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
             return;
         }
+        if (!$this->assertCanAccessExamId($examId)) {
+            return;
+        }
 
         $sectionId = null;
         if (isset($_GET['sections_id']) && $_GET['sections_id'] !== '') {
@@ -60,6 +63,9 @@ final class ExamControlEventController extends Controller
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId($examId)) {
             return;
         }
 

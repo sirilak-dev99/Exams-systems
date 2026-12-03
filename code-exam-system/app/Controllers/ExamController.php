@@ -24,6 +24,17 @@ final class ExamController extends Controller
             : null;
 
         $exams = $this->model->listExams($courseId, $offeringId);
+        if ($courseId !== null && !$this->assertCanAccessCourse($courseId)) {
+            return;
+        }
+
+        $exams = $this->model->listExams($courseId, $offeringId);
+        if (!$this->isCourseManagerOrAdmin()) {
+            $exams = array_values(array_filter(
+                $exams,
+                fn(array $exam): bool => $this->canAccessExam($exam)
+            ));
+        }
 
         if (Security::wantsJson()) {
             $this->json(200, ['exams' => $exams], null);
@@ -44,6 +55,12 @@ final class ExamController extends Controller
         Security::requirePermission('exam.manage');
 
         $exams = $this->model->listExams();
+        if (!$this->isCourseManagerOrAdmin()) {
+            $exams = array_values(array_filter(
+                $exams,
+                fn(array $exam): bool => $this->canAccessExam($exam)
+            ));
+        }
 
         if (Security::wantsJson()) {
             $this->json(200, ['exams' => $exams], null);
@@ -104,6 +121,9 @@ final class ExamController extends Controller
         }
 
         $courseId = (int)$offering['courses_id'];
+        if (!$this->assertCanAccessCourse($courseId)) {
+            return;
+        }
         if (array_key_exists('courses_id', $input) && $input['courses_id'] !== '' && $input['courses_id'] !== null) {
             $inputCourseId = $this->parsePositiveId($input['courses_id']);
             if ($inputCourseId !== $courseId) {
@@ -373,15 +393,21 @@ final class ExamController extends Controller
 
     private function canAccessExam(array $examDetail): bool
     {
-        if (Security::hasAnyRole(['admin', 'super_admin', 'academic_staff'])) {
+        if ($this->isCourseManagerOrAdmin()) {
             return true;
         }
 
         $currentUserId = $this->currentUserId();
+        if ($currentUserId === null) {
+            return false;
+        }
+
         $exam = $examDetail['exam'] ?? $examDetail;
         $createdBy = isset($exam['created_by']) ? (int)$exam['created_by'] : 0;
+        $courseId  = isset($exam['courses_id']) ? (int)$exam['courses_id'] : 0;
 
-        return $currentUserId !== null && $createdBy > 0 && $createdBy === $currentUserId;
+        return ($createdBy > 0 && $createdBy === $currentUserId)
+            || ($courseId > 0 && $this->userTeachesCourseId($currentUserId, $courseId));
     }
 
     private function currentUserId(): ?int

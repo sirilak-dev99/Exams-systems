@@ -442,6 +442,47 @@ final class QuestionModel
         return $stmt->execute([':id' => $questionId, ':deleted_at' => $now, ':updated_at' => $now]);
     }
 
+    public function userTeachesCourse(int $userId, int $courseId): bool
+    {
+        if ($userId <= 0 || $courseId <= 0) {
+            return false;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT 1
+            FROM section_staff ss
+            JOIN sections s ON s.id_sections = ss.section_id
+            JOIN course_offerings co ON co.id_course_offerings = s.course_offerings_id
+            WHERE ss.user_id = :user_id
+              AND co.courses_id = :course_id
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':user_id'   => $userId,
+            ':course_id' => $courseId,
+        ]);
+
+        return (bool)$stmt->fetchColumn();
+    }
+
+    public function getTaughtCourseIds(int $userId): array
+    {
+        if ($userId <= 0) {
+            return [];
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT DISTINCT co.courses_id
+            FROM section_staff ss
+            JOIN sections s ON s.id_sections = ss.section_id
+            JOIN course_offerings co ON co.id_course_offerings = s.course_offerings_id
+            WHERE ss.user_id = :user_id
+        ");
+        $stmt->execute([':user_id' => $userId]);
+
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
     private function findQuestionRow(int $questionId): ?array
     {
         $stmt = $this->db->prepare("SELECT * FROM questions WHERE id_questions = :id LIMIT 1");
