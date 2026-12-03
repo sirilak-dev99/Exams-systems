@@ -281,8 +281,11 @@ $router->post('/questions/{id}/versions/{versionId}/learning-outcomes', [Learnin
 $router->post('/forgot-password', [PasswordResetController::class, 'forgotPassword']);
 $router->post('/reset-password', [PasswordResetController::class, 'resetPassword']);
 
-// กลุ่ม API นำเข้ารายวิชาและนิสิตจากไฟล์ CSV / Excel (Import API)
-$router->get('/api/import/courses/template', [ImportController::class, 'coursesTemplate']);
-$router->post('/api/import/courses', [ImportController::class, 'importCourses']);
-$router->get('/api/import/students/template', [ImportController::class, 'studentsTemplate']);
-$router->post('/api/import/students', [ImportController::class, 'importStudents']);
+// ลบชุดข้อสอบ (รองรับเรียกตรงผ่าน /exams/{id}/delete หรือส่ง _method=DELETE มาที่ /exams/{id})
+$router->post('/exams/{id}/delete', [ExamController::class, 'destroy']);
+
+// ลบสถานการณ์ข้อสอบ (รองรับเรียกตรงผ่าน /question-scenarios/{id}/delete หรือส่ง _method=DELETE มาที่ /question-scenarios/{id})
+$router->post('/question-scenarios/{id}/delete', [QuestionScenarioController::class, 'destroy']);
+
+// อัปโหลดไฟล์เนื้อหาการเรียน (ข้อ 20)
+$router->post('/learning-contents/{id}/upload', [LearningContentController::class, 'uploadFile']);

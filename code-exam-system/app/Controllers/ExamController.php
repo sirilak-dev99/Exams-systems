@@ -188,6 +188,7 @@ final class ExamController extends Controller
     }
 
     // POST /exams/{id} (รองรับ _method=DELETE)
+    // POST /exams/{id} (รองรับ _method=DELETE)
     public function update(int|string $id): void
     {
         Security::requirePermission('exam.manage');
@@ -201,6 +202,26 @@ final class ExamController extends Controller
 
         $input = $this->readInput();
         $method = strtoupper(trim((string)($input['_method'] ?? ($_SERVER['REQUEST_METHOD'] ?? 'POST'))));
+        if ($method === 'DELETE') {
+            $this->destroy($examId);
+            return;
+        }
+
+        $this->json(405, null, ['code' => 'METHOD_NOT_ALLOWED', 'message' => 'ใช้ _method=DELETE หรือ endpoint /sections และ /questions']);
+    }
+
+    // POST /exams/{id}/delete
+    public function destroy(int|string $id): void
+    {
+        Security::requirePermission('exam.manage');
+        $this->verifyCsrfIfWeb();
+
+        $examId = $this->parsePositiveId($id);
+        if ($examId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
         $detail = $this->model->findExamDetail($examId);
         if (!$detail) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
@@ -209,14 +230,9 @@ final class ExamController extends Controller
         if (!$this->assertCanAccessExam($detail)) {
             return;
         }
+
         $this->model->softDeleteExam($examId);
-
-        // ใน syncQuestions() หลังเช็ก if (!$detail)
-        if (!$this->assertCanAccessExam($detail)) {
-            return;
-        }
-
-        $this->json(405, null, ['code' => 'METHOD_NOT_ALLOWED', 'message' => 'ใช้ _method=DELETE หรือ endpoint /sections และ /questions']);
+        $this->json(200, ['deleted_id' => $examId], null);
     }
 
     // POST /exams/{id}/sections

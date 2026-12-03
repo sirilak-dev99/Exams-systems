@@ -283,6 +283,80 @@ final class LearningContentController extends Controller
         $this->json(200, ['deleted_id' => $contentId], null);
     }
 
+    // POST /learning-contents/{id}/upload
+    public function uploadFile(int|string $id): void
+    {
+        $this->verifyCsrfIfWeb();
+
+        $contentId = $this->parsePositiveId($id);
+        if ($contentId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสเนื้อหาต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $existing = $this->model->findById($contentId);
+        if (!$existing) {
+            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลเนื้อหาการเรียน']);
+            return;
+        }
+
+        if (!$this->canManageCourseContent((int)$existing['courses_id'])) {
+            return;
+        }
+
+        if (!isset($_FILES['file']) || !is_array($_FILES['file'])) {
+            $this->json(422, null, ['code' => 'FILE_REQUIRED', 'message' => 'กรุณาแนบไฟล์ในฟิลด์ file']);
+            return;
+        }
+
+        $file = $_FILES['file'];
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $this->json(422, null, ['code' => 'UPLOAD_ERROR', 'message' => 'อัปโหลดไฟล์ไม่สำเร็จ (error code: ' . ($file['error'] ?? -1) . ')']);
+            return;
+        }
+
+        $maxBytes = 50 * 1024 * 1024; // 50 MB
+        $size = (int)($file['size'] ?? 0);
+        if ($size <= 0 || $size > $maxBytes) {
+            $this->json(422, null, ['code' => 'INVALID_FILE_SIZE', 'message' => 'ขนาดไฟล์ต้องมากกว่า 0 และไม่เกิน 50 MB']);
+            return;
+        }
+
+        $originalName = basename((string)($file['name'] ?? 'upload'));
+        $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+        $allowedExt = [
+            'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx',
+            'jpg', 'jpeg', 'png', 'webp', 'gif',
+            'mp4', 'webm', 'mov',
+        ];
+        if ($ext === '' || !in_array($ext, $allowedExt, true)) {
+            $this->json(422, null, ['code' => 'INVALID_FILE_TYPE', 'message' => 'ชนิดไฟล์ไม่รองรับ']);
+            return;
+        }
+
+        $uploadDir = dirname(__DIR__, 2) . '/public/uploads/learning-contents';
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0775, true) && !is_dir($uploadDir)) {
+            $this->json(500, null, ['code' => 'UPLOAD_DIR_ERROR', 'message' => 'ไม่สามารถสร้างโฟลเดอร์เก็บไฟล์ได้']);
+            return;
+        }
+
+        $storedName = 'lc_' . $contentId . '_' . date('YmdHis') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        $targetPath = $uploadDir . '/' . $storedName;
+
+        if (!move_uploaded_file((string)$file['tmp_name'], $targetPath)) {
+            $this->json(500, null, ['code' => 'MOVE_FILE_FAILED', 'message' => 'บันทึกไฟล์ลงเซิร์ฟเวอร์ไม่สำเร็จ']);
+            return;
+        }
+
+        $fileUrl = '/uploads/learning-contents/' . $storedName;
+        $this->json(201, [
+            'file_name' => $originalName,
+            'file_url'  => $fileUrl,
+            'file_type' => $ext,
+            'size'      => $size,
+        ], null);
+    }
+
     private function isValidSourceUrl(string $url): bool
     {
         if (mb_strlen($url) > 2048) {

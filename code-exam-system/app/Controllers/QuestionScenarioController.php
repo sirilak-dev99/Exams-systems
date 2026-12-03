@@ -156,6 +156,27 @@ final class QuestionScenarioController extends Controller
         $this->json(200, ['scenario' => $this->model->findScenarioById($scenarioId)], null);
     }
 
+    // POST /question-scenarios/{id}/delete
+    public function destroy(int|string $id): void
+    {
+        Security::requirePermission('question.manage');
+        $this->verifyCsrfIfWeb();
+
+        $scenarioId = $this->parsePositiveId($id);
+        if ($scenarioId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสสถานการณ์ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        if (!$this->model->findScenarioById($scenarioId)) {
+            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลสถานการณ์']);
+            return;
+        }
+
+        $this->model->softDeleteScenario($scenarioId);
+        $this->json(200, ['deleted_id' => $scenarioId], null);
+    }
+
     // GET /questions/{id}/versions/{versionId}/concepts
     public function getVersionConcepts(int|string $id, int|string $versionId): void
     {
