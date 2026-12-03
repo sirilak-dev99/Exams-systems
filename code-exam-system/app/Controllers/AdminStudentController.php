@@ -425,13 +425,8 @@ final class AdminStudentController extends Controller
 
     private function requireStudentAdminAccess(): void
     {
-        Security::startSession();
-        $roles = $_SESSION['user_roles'] ?? [];
-        if (!is_array($roles) || $roles === []) {
-            $roles = isset($_SESSION['role']) ? [(string)$_SESSION['role']] : [];
-        }
-
-        if (array_intersect(['admin', 'super_admin', 'academic_staff'], $roles) !== []) {
+        Security::requireLogin();
+        if (Security::hasAnyRole(['admin', 'super_admin', 'academic_staff'])) {
             return;
         }
 

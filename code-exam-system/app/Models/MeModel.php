@@ -109,6 +109,162 @@ final class MeModel
 
         return array_values($grouped);
     }
+    /**
+     * 1.1 GET /me/courses/{id}/learning-contents
+     * เนื้อหาการเรียนที่เผยแพร่แล้ว (published) เฉพาะรายวิชาที่นิสิตลงทะเบียน
+     */
+    public function getMyCourseLearningContents(int $userId, int $courseId): array
+    {
+        $stmtCourse = $this->db->prepare("
+            SELECT id_courses, code, name
+            FROM courses
+            WHERE id_courses = :cid
+              AND deleted_at IS NULL
+            LIMIT 1
+        ");
+        $stmtCourse->execute([':cid' => $courseId]);
+        $course = $stmtCourse->fetch();
+
+        if (!$course) {
+            return ['error' => [404, 'COURSE_NOT_FOUND', 'ไม่พบข้อมูลรายวิชา']];
+        }
+
+        $stmtEnrolled = $this->db->prepare("
+            SELECT 1
+            FROM course_members cm
+            JOIN course_offerings co ON co.id_course_offerings = cm.course_offerings_id
+            WHERE cm.user_id = :uid
+              AND co.courses_id = :cid
+              AND cm.enrollment_status <> 'dropped'
+            LIMIT 1
+        ");
+        $stmtEnrolled->execute([
+            ':uid' => $userId,
+            ':cid' => $courseId,
+        ]);
+
+        if (!$stmtEnrolled->fetchColumn()) {
+            return ['error' => [403, 'FORBIDDEN', 'คุณไม่ได้ลงทะเบียนในรายวิชานี้']];
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT
+                id_learning_contents,
+                courses_id,
+                title,
+                content_type,
+                content_body,
+                source_url,
+                description,
+                status,
+                created_at,
+                updated_at
+            FROM learning_contents
+            WHERE courses_id = :cid
+              AND status = 'published'
+            ORDER BY id_learning_contents DESC
+        ");
+        $stmt->execute([':cid' => $courseId]);
+        $rows = $stmt->fetchAll();
+
+        if ($rows === []) {
+            return [
+                'data' => [
+                    'course' => [
+                        'id_courses' => (int)$course['id_courses'],
+                        'code'       => $course['code'],
+                        'name'       => $course['name'],
+                    ],
+                    'learning_contents' => [],
+                ],
+            ];
+        }
+
+        $contentIds = array_map(static fn(array $r): int => (int)$r['id_learning_contents'], $rows);
+        $ph = implode(',', array_fill(0, count($contentIds), '?'));
+
+        // ดึงไฟล์แนบทั้งหมดของเนื้อหาชุดนี้
+        $stmtAtt = $this->db->prepare("
+            SELECT
+                id_learning_content_attachments,
+                learning_content_id,
+                file_name,
+                file_url,
+                file_type,
+                sort_order
+            FROM learning_content_attachments
+            WHERE learning_content_id IN ({$ph})
+            ORDER BY sort_order ASC, id_learning_content_attachments ASC
+        ");
+        $stmtAtt->execute($contentIds);
+        $attMap = [];
+        foreach ($stmtAtt->fetchAll() as $a) {
+            $cid = (int)$a['learning_content_id'];
+            $attMap[$cid][] = [
+                'id_learning_content_attachments' => (int)$a['id_learning_content_attachments'],
+                'file_name'                       => $a['file_name'],
+                'file_url'                        => $a['file_url'],
+                'file_type'                       => $a['file_type'],
+                'sort_order'                      => (int)$a['sort_order'],
+            ];
+        }
+
+        // ดึงแนวคิดหลักและแนวคิดรองที่ผูกไว้
+        $stmtMain = $this->db->prepare("
+            SELECT learning_content_id, main_concepts_id
+            FROM learning_content_main_concepts
+            WHERE learning_content_id IN ({$ph})
+            ORDER BY main_concepts_id ASC
+        ");
+        $stmtMain->execute($contentIds);
+        $mainMap = [];
+        foreach ($stmtMain->fetchAll() as $m) {
+            $mainMap[(int)$m['learning_content_id']][] = (int)$m['main_concepts_id'];
+        }
+
+        $stmtSub = $this->db->prepare("
+            SELECT learning_content_id, sub_concepts_id
+            FROM learning_content_sub_concepts
+            WHERE learning_content_id IN ({$ph})
+            ORDER BY sub_concepts_id ASC
+        ");
+        $stmtSub->execute($contentIds);
+        $subMap = [];
+        foreach ($stmtSub->fetchAll() as $s) {
+            $subMap[(int)$s['learning_content_id']][] = (int)$s['sub_concepts_id'];
+        }
+
+        $items = [];
+        foreach ($rows as $r) {
+            $cid = (int)$r['id_learning_contents'];
+            $items[] = [
+                'id_learning_contents' => $cid,
+                'courses_id'           => (int)$r['courses_id'],
+                'title'                => $r['title'],
+                'content_type'         => $r['content_type'],
+                'content_body'         => $r['content_body'],
+                'source_url'           => $r['source_url'],
+                'description'          => $r['description'],
+                'status'               => $r['status'],
+                'created_at'           => $r['created_at'],
+                'updated_at'           => $r['updated_at'],
+                'attachments'          => $attMap[$cid] ?? [],
+                'main_concept_ids'     => $mainMap[$cid] ?? [],
+                'sub_concept_ids'      => $subMap[$cid] ?? [],
+            ];
+        }
+
+        return [
+            'data' => [
+                'course' => [
+                    'id_courses' => (int)$course['id_courses'],
+                    'code'       => $course['code'],
+                    'name'       => $course['name'],
+                ],
+                'learning_contents' => $items,
+            ],
+        ];
+    }
 
     /**
      * 2. GET /me/exams
@@ -291,7 +447,16 @@ final class MeModel
                 c.id_courses,
                 c.code AS course_code,
                 c.name AS course_name,
-                s.section_no
+                s.section_no,
+                (
+                    SELECT COUNT(*)
+                    FROM attempt_answers aa
+                    JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
+                    JOIN questions q ON q.id_questions = eq.questions_id
+                    WHERE aa.attempts_id = a.id_attempts
+                      AND q.type IN ('short_answer', 'essay', 'matching')
+                      AND aa.score IS NULL
+                ) AS pending_manual
             FROM attempts a
             JOIN exams e ON e.id_exams = a.exams_id
             JOIN courses c ON c.id_courses = e.courses_id
@@ -343,6 +508,7 @@ final class MeModel
                 'score'              => $scoreVal,
                 'max_score'          => $maxVal,
                 'percent'            => $percent,
+                'pending_manual'     => (int)($r['pending_manual'] ?? 0),
             ];
         }
 
