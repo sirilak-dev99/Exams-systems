@@ -22,7 +22,29 @@ require dirname(__DIR__) . '/includes/header.php';
 <div class="stu-tabs" id="scTerms" role="group" aria-label="เลือกภาคการศึกษา" hidden></div>
 
 <?php /* ---------- รายการ ---------- */ ?>
-<section aria-label="รายวิชา">
+<section aria-label="รายวิชา" id="scMain">
     <div class="stu-grid" id="scList" aria-live="polite"></div>
+</section>
+
+<?php /* ---------- เนื้อหาบทเรียน ---------- */ ?>
+<section class="stu-detail slc" id="scDetail" aria-labelledby="slcTitle" hidden>
+    <a class="stu-back" href="<?= Security::escape($appUrl) ?>/student/courses">← กลับไปรายวิชาของฉัน</a>
+    <div class="card slc__head">
+        <span class="slc__icon" aria-hidden="true"><?= ui_icon('book', 30) ?></span>
+        <div class="grow">
+            <span class="slc__code" id="slcCode"></span>
+            <h2 id="slcTitle">เนื้อหาบทเรียน</h2>
+            <p class="slc__meta" id="slcMeta"></p>
+        </div>
+        <a class="btn btn--secondary" id="slcExams" href="#">ดูการสอบของวิชานี้</a>
+    </div>
+    <div class="slc__bar" id="slcBar" hidden>
+        <div class="stu-tabs" id="slcTypes" role="group" aria-label="กรองตามประเภทเนื้อหา"></div>
+        <label class="slc__search">
+            <span class="sr-only">ค้นหาเนื้อหา</span>
+            <input class="input" type="search" id="slcSearch" placeholder="ค้นหาชื่อเนื้อหา…" autocomplete="off">
+        </label>
+    </div>
+    <div class="slc__list" id="slcList" aria-live="polite"></div>
 </section>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>
