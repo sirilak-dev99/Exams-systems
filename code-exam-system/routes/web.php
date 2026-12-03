@@ -73,7 +73,6 @@ $router->post('/section-staff/{id}/delete', [SectionMemberController::class, 'st
 $router->get('/courses/{id}/chapters', [ChapterController::class, 'index']);
 $router->post('/courses/{id}/chapters', [ChapterController::class, 'store']);
 $router->post('/chapters/{id}', [ChapterController::class, 'update']);
-$router->post('/chapters/{id}/deactivate', [ChapterController::class, 'deactivate']);
 
 // แนวคิดหลักและแนวคิดย่อย (Main Concepts & Sub Concepts)
 $router->get('/courses/{id}/main-concepts', [ConceptController::class, 'mainIndex']);

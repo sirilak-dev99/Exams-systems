@@ -287,6 +287,19 @@ final class LearningContentModel
         }
     }
 
+    public function updateSourceUrl(int $contentId, ?string $sourceUrl): bool
+    {
+        $stmt = $this->db->prepare("
+            UPDATE learning_contents
+            SET source_url = :source_url
+            WHERE id_learning_contents = :id
+        ");
+        return $stmt->execute([
+            ':id'         => $contentId,
+            ':source_url' => $sourceUrl,
+        ]);
+    }
+
     private function syncConcepts(int $contentId, int $courseId, array $mainIds, array $subIds): void
     {
         $this->db->prepare("DELETE FROM learning_content_main_concepts WHERE learning_content_id = :id")
