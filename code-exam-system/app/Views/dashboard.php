@@ -3,6 +3,26 @@
 $user        = $user ?? Security::currentUser() ?? [];
 $userRoles   = (array)($user['roles'] ?? []);
 $isStaffHome = array_intersect($userRoles, ['admin', 'academic_staff']) && !array_intersect($userRoles, ['instructor', 'teacher']);
+
+// ---------- หน้าย่อย ----------
+$homeView = (string)($_GET['view'] ?? '');
+if ($homeView === 'news' && array_intersect($userRoles, ['instructor', 'teacher'])) {
+    $pageTitle = 'ข่าวประชาสัมพันธ์';
+    require __DIR__ . '/student/news.php';
+    return;
+}
+if ($homeView === 'results' && $isStaffHome) {
+    if (isset($_GET['student'])) {
+        require __DIR__ . '/reports/student.php';
+    } elseif (($_GET['tab'] ?? '') === 'exams') {
+        $staffResults = true;
+        require __DIR__ . '/exams/results.php';
+    } else {
+        require __DIR__ . '/reports/tracking.php';
+    }
+    return;
+}
+
 $crumbTitle  = 'หน้าหลัก';
 $pageScripts = ['/js/pages/dashboard.js'];
 if (!$isStaffHome && !array_intersect($userRoles, ['instructor', 'teacher'])) {

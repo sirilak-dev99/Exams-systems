@@ -7952,6 +7952,15 @@ a.qb-act {
   cursor: pointer;
 }
 
+.cv-toggle--danger {
+  color: var(--c-danger);
+}
+
+.cv-toggle:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
 /* ==================== 40. นำเข้าข้อสอบ — question import ==================== */
 
 .iq {
@@ -15575,4 +15584,404 @@ input[type="radio"] {
 
 .ce-concepts-tools {
   margin: -4px 0 2px;
+}
+
+/* ==================== 76. ติดตามผลการสอบ — reports/tracking ==================== */
+
+.tk [hidden] {
+  display: none !important;
+}
+
+.tk-progress:empty {
+  display: none;
+}
+
+.tk-progress {
+  margin: -6px 0 0;
+}
+
+/* ---------- การ์ดสรุป ---------- */
+.tk .qb-stat .tk-sub {
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+.tk-stat--danger .qb-stat__icon {
+  background: var(--c-danger-bg);
+  color: var(--c-danger);
+}
+
+.tk-stat--danger b {
+  color: var(--c-danger);
+}
+
+.rh-stat--warn b {
+  color: #B45309;
+}
+
+/* ---------- ชั้นปี ---------- */
+.tk-years {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 22px 22px;
+}
+
+.tk-year {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 18px;
+  border: 1px solid var(--c-line);
+  border-left: 5px solid var(--c-primary-line);
+  border-radius: 14px;
+  background: #FFF;
+  font: inherit;
+  color: var(--c-text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease, background .15s ease;
+}
+
+.tk-year.is-some {
+  border-left-color: var(--c-accent);
+}
+
+.tk-year.is-high {
+  border-left-color: #F59E0B;
+}
+
+.tk-year:hover:not(:disabled) {
+  background: var(--c-cloud);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgba(47, 95, 150, .10);
+}
+
+.tk-year[aria-pressed="true"] {
+  background: var(--c-primary-soft);
+  border-color: var(--c-primary);
+  box-shadow: 0 0 0 1px var(--c-primary);
+}
+
+.tk-year:disabled {
+  cursor: default;
+  background: var(--c-line-2);
+  border-left-color: var(--c-line);
+}
+
+.tk-year__badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: #FFE08A;
+  color: #1F3A5F;
+  font-size: 20px;
+  font-weight: 700;
+  box-shadow: 0 4px 10px rgba(31, 58, 95, .12);
+}
+
+.tk-year:disabled .tk-year__badge {
+  background: #FFF;
+  color: var(--c-muted);
+  box-shadow: none;
+  border: 1px solid var(--c-line);
+}
+
+.tk-year__name {
+  flex: 0 0 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tk-year__name b {
+  color: var(--c-ink);
+}
+
+.tk-year__name small, .tk-year__num small {
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.tk-meter {
+  flex: 1;
+  height: 12px;
+  min-width: 80px;
+}
+
+.tk-year__num {
+  flex: 0 0 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.tk-year__num b {
+  font-size: 24px;
+  line-height: 1;
+  color: var(--c-ink);
+}
+
+.tk-year.is-high .tk-year__num b {
+  color: #B45309;
+}
+
+.tk-year:disabled .tk-year__num b {
+  color: var(--c-muted);
+}
+
+.tk-year__pct {
+  flex: 0 0 64px;
+  padding: 4px 0;
+  border-radius: 999px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.tk-year.is-high .tk-year__pct {
+  background: var(--c-warning-bg);
+  color: #B45309;
+}
+
+.tk-year:disabled .tk-year__pct {
+  background: transparent;
+  color: var(--c-muted);
+}
+
+@media (max-width: 720px) {
+  .tk-year {
+    flex-wrap: wrap;
+  }
+
+  .tk-meter {
+    order: 5;
+    flex-basis: 100%;
+  }
+
+  .tk-year__name {
+    flex: 1;
+  }
+}
+
+/* ---------- รายชื่อ ---------- */
+.tk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tk-chips .pill {
+  font: inherit;
+  cursor: pointer;
+}
+
+.tk-lows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tk-lows .qb-pill {
+  white-space: normal;
+  line-height: 1.35;
+  padding: 3px 12px;
+}
+
+.tk-avg {
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.tk-avg.is-low {
+  color: var(--c-danger);
+}
+
+.tk-note {
+  margin: 0;
+  padding: 14px 22px;
+  border-top: 1px solid var(--c-line);
+  background: var(--c-line-2);
+}
+
+/* ---------- นิสิตรายคน ---------- */
+.ts-avatar {
+  width: 76px;
+  height: 76px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #FFF;
+  border: 3px solid var(--c-accent);
+  box-shadow: 0 6px 16px rgba(31, 58, 95, .12);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.ts-filters .qb-filter {
+  flex: 0 1 320px;
+}
+
+.ts-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.ts-courses {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 22px 22px;
+}
+
+.ts-course {
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+  background: #FFF;
+  overflow: hidden;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.ts-course:hover {
+  border-color: var(--c-primary-line);
+  box-shadow: 0 6px 16px rgba(47, 95, 150, .08);
+}
+
+.ts-course.is-low {
+  border-left: 4px solid var(--c-danger);
+}
+
+.ts-course[open] {
+  border-color: var(--c-primary-line);
+}
+
+.ts-course__sum {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 68px;
+  padding: 12px 18px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.ts-course__sum::-webkit-details-marker {
+  display: none;
+}
+
+.ts-course__sum::before {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-right: 2.5px solid var(--c-primary);
+  border-bottom: 2.5px solid var(--c-primary);
+  transform: rotate(-45deg);
+  transition: transform .15s ease;
+}
+
+.ts-course[open] > .ts-course__sum {
+  background: var(--c-cloud);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.ts-course[open] > .ts-course__sum::before {
+  transform: rotate(45deg);
+}
+
+.ts-course__name {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ts-course__name b {
+  color: var(--c-ink);
+}
+
+.ts-course__meter {
+  flex: 0 1 220px;
+}
+
+.ts-course__pct {
+  width: 70px;
+  text-align: right;
+  font-size: 20px;
+  color: var(--c-ink);
+}
+
+.ts-course.is-low .ts-course__pct {
+  color: var(--c-danger);
+}
+
+.ts-course .table-wrap {
+  margin: 0;
+}
+
+.ts-history {
+  list-style: none;
+  margin: 0;
+  padding: 4px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ts-history li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  background: #FFF;
+}
+
+.ts-history li.muted {
+  background: var(--c-line-2);
+}
+
+.ts-history__when {
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+@media (max-width: 960px) {
+  .ts-course__sum {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tk-year, .ts-course, .ts-course__sum::before {
+    transition: none;
+  }
+}
+
+@media print {
+  .tk-noprint, .tk .hub-hero__actions {
+    display: none !important;
+  }
+
+  .ts-course, .qb-stat {
+    break-inside: avoid;
+  }
 }

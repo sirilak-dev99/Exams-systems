@@ -9,6 +9,7 @@
     var el = S.el;
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     var NEW_DAYS = 7;
+    var audience = { student: 'สำหรับนิสิต', teacher: 'สำหรับอาจารย์', instructor: 'สำหรับอาจารย์', admin: 'สำหรับผู้ดูแลระบบ' };
 
     // ---------- โหลดข้อมูล ----------
     function load() {
@@ -49,7 +50,7 @@
         if (d && now - d < NEW_DAYS * 86400000) {
             top.appendChild(el('span', 'stu-pill stu-pill--open', 'ใหม่'));
         }
-        top.appendChild(el('span', 'stu-pill', a.target_role === 'student' ? 'สำหรับนิสิต' : 'ทุกคน'));
+        top.appendChild(el('span', 'stu-pill', audience[a.target_role] || 'ทุกคน'));
         body.appendChild(top);
         body.appendChild(el('h2', 'stu-news__title', a.title));
         body.appendChild(el('p', 'stu-news__by', [a.created_by_name, S.dateText(a.created_at, { day: true })].filter(Boolean).join(' · ')));

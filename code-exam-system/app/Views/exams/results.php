@@ -1,7 +1,8 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle  = 'ผลสอบและรายงาน';
-$pageTitle   = 'ผลสอบและรายงาน';
+$staffResults = $staffResults ?? false;
+$crumbTitle  = $staffResults ? 'ติดตามผลการสอบ' : 'ผลสอบและรายงาน';
+$pageTitle   = $crumbTitle;
 $pageScripts = ['/js/pages/report-charts.js', '/js/pages/results-home.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
@@ -14,14 +15,16 @@ $filters = [
 ?>
 <div class="rh" id="resultsHome">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
-    <section class="greet hub-hero" aria-label="ผลสอบและรายงาน">
+    <section class="greet hub-hero" aria-label="<?= Security::escape($pageTitle) ?>">
         <svg class="hub-hero__deco cm-hero__deco" aria-hidden="true" width="460" height="180" viewBox="0 0 460 180"><path d="M30 150c-6-40 14-74 52-86-6 38-24 70-52 86z" fill="#FFF2B2"/><path d="M60 156c4-34 30-58 64-60-10 32-34 54-64 60z" fill="#C9DBF0"/><rect x="200" y="20" width="96" height="150" rx="10" fill="#FFFFFF" fill-opacity=".9"/><path d="M226 60l10 10 20-20M226 100l10 10 20-20" stroke="#7FA8D6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="320" y="110" width="20" height="60" rx="3" fill="#C9DBF0"/><rect x="348" y="80" width="20" height="90" rx="3" fill="#7FA8D6"/><rect x="376" y="40" width="20" height="130" rx="3" fill="#7FA8D6"/><path d="M418 14h10v12h12v10h-12v12h-10V36h-12V26h12z" fill="#C9DBF0"/></svg>
         <span class="dash-hero__icon"><svg width="72" height="72" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="4" height="9" rx="1" fill="currentColor"/><rect x="10" y="6" width="4" height="15" rx="1" fill="currentColor"/><rect x="17" y="9" width="4" height="12" rx="1" fill="currentColor"/></svg></span>
         <div class="greet__text">
-            <h1>ผลสอบและรายงาน</h1>
-            <p>ติดตามคะแนน วิเคราะห์ผลสอบ และตรวจสอบคุณภาพข้อสอบ</p>
+            <h1><?= Security::escape($pageTitle) ?></h1>
+            <p><?= $staffResults ? 'ติดตามคะแนนและคุณภาพข้อสอบของทุกรายวิชาที่เปิดสอน' : 'ติดตามคะแนน วิเคราะห์ผลสอบ และตรวจสอบคุณภาพข้อสอบ' ?></p>
         </div>
     </section>
+
+    <?php if ($staffResults): $trackTab = 'exams'; require dirname(__DIR__) . '/reports/tabs.php'; endif; ?>
 
     <?php /* ---------- ตัวกรอง ---------- */ ?>
     <section class="card qb-filters" aria-label="ตัวกรองผลสอบ">

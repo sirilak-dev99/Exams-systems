@@ -142,9 +142,11 @@ if (Security::hasPermission('exam.manage')) {
 
         <?php /* ---------- เนื้อหาการเรียน ---------- */ ?>
         <div role="tabpanel" id="cvPanel-contents" aria-labelledby="cvTab-contents" class="cv-contents" hidden>
-        <?php if (Security::hasPermission('course.manage')): ?>
+        <?php $contentManager = Security::hasPermission('course.manage'); ?>
+        <?php $canContent = $contentManager || Security::hasAnyRole(['teacher', 'instructor']); ?>
+        <?php if ($canContent): ?>
         <form class="ed-panel cv-cform" id="cvCForm" novalidate hidden>
-            <h2>เพิ่มเนื้อหาการเรียน</h2>
+            <h2 id="cvCFormTitle">เพิ่มเนื้อหาการเรียน</h2>
             <div class="alert alert--danger" id="cvCError" role="alert" hidden><b></b></div>
             <div class="field">
                 <label class="field__label" for="cTitle">ชื่อเนื้อหา</label>
@@ -195,7 +197,7 @@ if (Security::hasPermission('exam.manage')) {
         </form>
         <?php endif; ?>
         <section class="ed-panel ed-panel--flush">
-            <div class="ed-panel__head"><div><h2 id="cvContentTitle">เนื้อหาการเรียน</h2><p>นิสิตเห็นเฉพาะที่เผยแพร่แล้ว</p></div><?php if (Security::hasPermission('course.manage')): ?><button class="btn btn--primary btn--sm" type="button" id="cvCNew">+ เพิ่มเนื้อหา</button><?php endif; ?></div>
+            <div class="ed-panel__head"><div><h2 id="cvContentTitle">เนื้อหาการเรียน</h2><p>นิสิตเห็นเฉพาะที่เผยแพร่แล้ว</p></div><?php if ($canContent): ?><button class="btn btn--primary btn--sm" type="button" id="cvCNew" data-scope="<?= $contentManager ? 'all' : 'staff' ?>"<?= $contentManager ? '' : ' hidden' ?>>+ เพิ่มเนื้อหา</button><?php endif; ?></div>
             <div class="table-wrap"><table class="table"><thead><tr><th scope="col">เนื้อหา</th><th scope="col">ประเภท</th><th scope="col">หัวข้อ</th><th scope="col">สถานะ</th><th scope="col" class="center">จัดการ</th></tr></thead><tbody id="cvContents"></tbody></table></div>
         </section>
         </div>

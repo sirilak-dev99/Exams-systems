@@ -225,6 +225,9 @@
         if ($('cvTopicNew')) {
             $('cvTopicNew').hidden = !canAddTopic();
         }
+        if ($('cvCNew')) {
+            $('cvCNew').hidden = !canManageContent();
+        }
         renderTopics();
         renderContents();
         if ($('cvBank')) {
@@ -511,6 +514,7 @@
             return;
         }
         body.textContent = '';
+        var manage = canManageContent();
         data.contents.forEach(function (c) {
             var tr = el('tr');
             var t = el('td');
@@ -532,7 +536,7 @@
             btn.dataset.content = c.id_learning_contents;
             btn.setAttribute('aria-label', 'ดู ' + c.title);
             act.appendChild(btn);
-            if (Api.can('course.manage')) {
+            if (manage) {
                 var next = c.status === 'published' ? 'archived' : 'published';
                 var tg = el('button', 'cv-toggle', next === 'published' ? 'เผยแพร่' : 'เก็บถาวร');
                 tg.type = 'button';
@@ -540,6 +544,16 @@
                 tg.dataset.next = next;
                 tg.setAttribute('aria-label', tg.textContent + ' ' + c.title);
                 act.appendChild(tg);
+                var ed = el('button', 'cv-toggle', 'แก้ไข');
+                ed.type = 'button';
+                ed.dataset.editContent = c.id_learning_contents;
+                ed.setAttribute('aria-label', 'แก้ไข ' + c.title);
+                act.appendChild(ed);
+                var del = el('button', 'cv-toggle cv-toggle--danger', 'ลบ');
+                del.type = 'button';
+                del.dataset.deleteContent = c.id_learning_contents;
+                del.setAttribute('aria-label', 'ลบ ' + c.title);
+                act.appendChild(del);
             }
             tr.appendChild(act);
             body.appendChild(tr);
@@ -889,17 +903,76 @@
             reviewRow(dl, 'นิสิตเห็นเมื่อ', 'กด "เผยแพร่ให้นิสิต" = เห็นทันที · "บันทึกร่าง" = ยังไม่เห็น');
         };
 
-        $('cvCNew').addEventListener('click', function () {
+        var editing = null;
+
+        var openForm = function (c) {
+            editing = c || null;
             cForm.reset();
             setAlert($('cvCError'), '');
             fillSubs();
+            $('cvCFormTitle').textContent = c ? 'แก้ไขเนื้อหา: ' + c.title : 'เพิ่มเนื้อหาการเรียน';
+            if (c) {
+                $('cTitle').value = c.title || '';
+                var radio = cForm.querySelector('input[name="cType"][value="' + c.content_type + '"]');
+                if (radio) {
+                    radio.checked = true;
+                }
+                $('cBody').value = c.content_body || '';
+                $('cUrl').value = c.source_url || '';
+                $('cDesc').value = c.description || '';
+                $('cSub').value = (c.sub_concept_ids || []).length ? String(c.sub_concept_ids[0]) : '';
+            }
             updateForm();
             cForm.hidden = false;
-            $('cTitle').focus();
+            cForm.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
+            $('cTitle').focus({ preventScroll: true });
+        };
+
+        $('cvCNew').addEventListener('click', function () {
+            openForm(null);
         });
         $('cCancel').addEventListener('click', function () {
             cForm.hidden = true;
+            editing = null;
             $('cvCNew').focus();
+        });
+
+        $('cvContents').addEventListener('click', function (e) {
+            var ed = e.target.closest('[data-edit-content]');
+            var del = e.target.closest('[data-delete-content]');
+            var id = ed ? ed.dataset.editContent : del ? del.dataset.deleteContent : null;
+            var c = id ? data.contents.filter(function (x) { return String(x.id_learning_contents) === id; })[0] : null;
+            if (!c) {
+                return;
+            }
+            if (ed) {
+                openForm(c);
+                return;
+            }
+            UI.confirm({
+                title: 'ลบเนื้อหานี้?',
+                text: '"' + c.title + '" จะถูกลบออกจากรายวิชา และกู้คืนไม่ได้',
+                ok: 'ลบเนื้อหา',
+                danger: true
+            }).then(function (yes) {
+                if (!yes) {
+                    return;
+                }
+                del.disabled = true;
+                Api.remove('/learning-contents/' + encodeURIComponent(c.id_learning_contents)).then(function (res) {
+                    if (!res.ok) {
+                        del.disabled = false;
+                        setAlert($('cvError'), res.error.message);
+                        return;
+                    }
+                    setAlert($('cvError'), '');
+                    if (editing && String(editing.id_learning_contents) === id) {
+                        cForm.hidden = true;
+                        editing = null;
+                    }
+                    reloadContents();
+                });
+            });
         });
         cForm.addEventListener('input', updateForm);
         cForm.addEventListener('change', updateForm);
@@ -935,7 +1008,10 @@
             var main = subParent[sub];
             var buttons = cForm.querySelectorAll('button[type="submit"]');
             buttons.forEach(function (b) { b.disabled = true; });
-            Api.post('/courses/' + encodeURIComponent(data.offering.courses_id) + '/learning-contents', {
+            var path = editing
+                ? '/learning-contents/' + encodeURIComponent(editing.id_learning_contents)
+                : '/courses/' + encodeURIComponent(data.offering.courses_id) + '/learning-contents';
+            Api.post(path, {
                 title: title,
                 content_type: t,
                 content_body: $('cBodyField').hidden ? null : $('cBody').value,
@@ -951,6 +1027,7 @@
                     return;
                 }
                 cForm.hidden = true;
+                editing = null;
                 reloadContents();
             });
         });
@@ -965,13 +1042,19 @@
         if (!btn) {
             return false;
         }
-        if (btn.dataset.scope === 'all') {
-            return true;
-        }
+        return btn.dataset.scope === 'all' || teachesCourse();
+    }
+
+    function teachesCourse() {
         var me = $('courseView').dataset.user;
         return (data.sections || []).some(function (s) {
             return (s.staff || []).some(function (p) { return String(p.user_id) === me; });
         });
+    }
+
+    function canManageContent() {
+        var btn = $('cvCNew');
+        return !!btn && (btn.dataset.scope === 'all' || teachesCourse());
     }
 
     function topicFieldError(input, box, text) {
