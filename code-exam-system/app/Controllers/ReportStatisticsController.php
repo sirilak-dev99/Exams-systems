@@ -16,8 +16,7 @@ final class ReportStatisticsController extends Controller
     // GET /reports/exams/{id}/scores (Task 46)
     public function examScores(int|string $id): void
     {
-        Security::requirePermission('exam.manage');
-
+        $this->requireReportReadAccess();
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
@@ -44,7 +43,7 @@ final class ReportStatisticsController extends Controller
     // GET /reports/courses/{id}/scores (Task 46)
     public function courseScores(int|string $id): void
     {
-        Security::requirePermission('exam.manage');
+        $this->requireReportReadAccess();
 
         $courseId = $this->parsePositiveId($id);
         if ($courseId === null) {
@@ -65,7 +64,7 @@ final class ReportStatisticsController extends Controller
     // POST /exams/{id}/statistics/calculate (Task 47 + Audit Log Task 50)
     public function calculateStatistics(int|string $id): void
     {
-        Security::requirePermission('exam.manage');
+        $this->requireStatisticsManageAccess();
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -143,8 +142,7 @@ final class ReportStatisticsController extends Controller
     // GET /exams/{id}/statistics (Task 47)
     public function showStatistics(int|string $id): void
     {
-        Security::requirePermission('exam.manage');
-
+        $this->requireReportReadAccess();
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
@@ -166,7 +164,7 @@ final class ReportStatisticsController extends Controller
     // POST /exam-statistics/{id}/set-current (Task 47 + Audit Log Task 50)
     public function setCurrentRun(int|string $id): void
     {
-        Security::requirePermission('exam.manage');
+        $this->requireStatisticsManageAccess();
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -205,8 +203,7 @@ final class ReportStatisticsController extends Controller
     // GET /reports/exams/{id}/export (Task 49: ส่งออก CSV และ Excel ตามตัวกรอง)
     public function exportExamScores(int|string $id): void
     {
-        Security::requirePermission('exam.manage');
-
+        $this->requireReportReadAccess();
         $actorId = $this->requireAuthenticatedUserId();
         if ($actorId === null) {
             return;
@@ -315,8 +312,7 @@ final class ReportStatisticsController extends Controller
     // GET /reports/exams/{id}/subjective-export (FR-19: ส่งออกคำตอบอัตนัยเป็นไฟล์ Word)
     public function exportSubjectiveAnswersWord(int|string $id): void
     {
-        Security::requirePermission(['exam.grade', 'exam.manage']);
-
+        $this->requireReportReadAccess();
         $actorId = $this->requireAuthenticatedUserId();
         if ($actorId === null) {
             return;
@@ -541,5 +537,25 @@ final class ReportStatisticsController extends Controller
             'data'  => $data,
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function requireReportReadAccess(): void
+    {
+        Security::startSession();
+        $roles = $_SESSION['user_roles'] ?? [];
+        if (!is_array($roles) || $roles === []) {
+            $roles = isset($_SESSION['role']) ? [(string)$_SESSION['role']] : [];
+        }
+
+        if (array_intersect(['admin', 'super_admin', 'academic_staff'], $roles) !== []) {
+            return;
+        }
+
+        Security::requirePermission(['report.view', 'exam.manage']);
+    }
+
+    private function requireStatisticsManageAccess(): void
+    {
+        Security::requirePermission('exam.manage');
     }
 }

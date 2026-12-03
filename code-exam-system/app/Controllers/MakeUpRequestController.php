@@ -14,6 +14,9 @@ final class MakeUpRequestController extends Controller
     // GET /me/make-up-requests
     public function myIndex(): void
     {
+        if (!$this->requireStudentRole()) {
+            return;
+        }
         $userId = $this->requireAuthenticatedUserId();
         if ($userId === null) {
             return;
@@ -35,6 +38,9 @@ final class MakeUpRequestController extends Controller
     // POST /me/make-up-requests
     public function myStore(): void
     {
+        if (!$this->requireStudentRole()) {
+            return;
+        }
         $this->verifyCsrfIfWeb();
 
         $userId = $this->requireAuthenticatedUserId();
@@ -370,5 +376,22 @@ final class MakeUpRequestController extends Controller
             'data'  => $data,
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function requireStudentRole(): bool
+    {
+        Security::startSession();
+        $user = Security::currentUser();
+        $roles = is_array($user['roles'] ?? null) ? $user['roles'] : [];
+
+        if (!in_array('student', $roles, true)) {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'เฉพาะนิสิตเท่านั้นที่สามารถใช้งานคำร้องขอสอบซ่อมส่วนตัวได้',
+            ]);
+            return false;
+        }
+
+        return true;
     }
 }

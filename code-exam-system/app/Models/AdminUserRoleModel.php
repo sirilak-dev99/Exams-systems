@@ -37,11 +37,12 @@ final class AdminUserRoleModel
 
         $params = [];
 
-        if ($search !== null && $search !== '') {$sql .= " AND (u.email LIKE :q_email OR u.student_code LIKE :q_code OR u.display_name LIKE :q_name)";
-            $like = '\%' .$search . '%';
-            $params[':q_email'] =$like;
-            $params[':q_code']  =$like;
-            $params[':q_name']  =$like;
+        if ($search !== null && $search !== '') {
+            $sql .= " AND (u.email LIKE :q_email OR u.student_code LIKE :q_code OR u.display_name LIKE :q_name)";
+            $like = '%' . $search . '%';
+            $params[':q_email'] = $like;
+            $params[':q_code']  = $like;
+            $params[':q_name']  = $like;
         }
 
         if ($roleName !== null && $roleName !== '') {$sql .= " AND r.name = :role_name";

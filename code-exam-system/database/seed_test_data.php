@@ -697,6 +697,90 @@ try {
     }
 
     // =====================================================
+    // 13.5 Seed ชุดข้อสอบแบบบังคับยืนยันพิกัด (สำหรับเทสต์ FR-04 & Attempt Flow)
+    // =====================================================
+    $gpsExamTitle = '[SEED] แบบทดสอบบังคับยืนยันพิกัด (IT401)';
+    $stmtFindExam->execute([':oid' => $offeringId, ':title' => $gpsExamTitle]);
+    $gpsExamId = $stmtFindExam->fetchColumn();
+
+    if ($gpsExamId === false) {
+        $stmtInsGpsExam = $pdo->prepare("
+            INSERT INTO exams (
+                course_offerings_id, courses_id, parent_exam_id, created_by,
+                kind, title, mode, duration_min, grace_period_min, max_attempts,
+                open_at, close_at, show_answer, shuffle_questions,
+                require_exam_code, access_code_ttl_min, require_code_on_resume, require_location_consent,
+                created_at, updated_at, published_at, exam_snapshot, status, deleted_at
+            ) VALUES (
+                :oid, :cid, NULL, :by_user,
+                'quiz', :title, 'fixed', 60, 5, 5,
+                DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 30 DAY), 'after_submit', 0,
+                0, 10, 0, 1,
+                NOW(), NOW(), NOW(), '{}', 'published', NULL
+            )
+        ");
+        $stmtInsGpsExam->execute([
+            ':oid'     => $offeringId,
+            ':cid'     => $courseId,
+            ':by_user' => $teacherId,
+            ':title'   => $gpsExamTitle,
+        ]);
+        $gpsExamId = (int)$pdo->lastInsertId();
+    } else {
+        $gpsExamId = (int)$gpsExamId;
+    }
+
+    $pdo->prepare("
+        INSERT IGNORE INTO exam_sections (exams_id, sections_id, course_offerings_id)
+        VALUES (:eid, :sid, :oid)
+    ")->execute([
+        ':eid' => $gpsExamId,
+        ':sid' => $sectionId,
+        ':oid' => $offeringId,
+    ]);
+
+    foreach ($questionVersionIds as $idx => $qvItem) {
+        $stmtFindEq->execute([
+            ':eid'  => $gpsExamId,
+            ':qvid' => $qvItem['question_version_id'],
+        ]);
+        if ($stmtFindEq->fetchColumn() === false) {
+            $stmtInsEq->execute([
+                ':eid'      => $gpsExamId,
+                ':qid'      => $qvItem['questions_id'],
+                ':qvid'     => $qvItem['question_version_id'],
+                ':cid'      => $courseId,
+                ':sort_ord' => $idx + 1,
+                ':score'    => $qvItem['score'],
+            ]);
+        }
+    }
+
+    foreach ([$stu02Id, $stu99Id] as $stuId) {
+        $stmtFindElig->execute([':eid' => $gpsExamId, ':uid' => $stuId]);
+        $eligId = $stmtFindElig->fetchColumn();
+        if ($eligId === false) {
+            $stmtInsElig->execute([
+                ':eid' => $gpsExamId,
+                ':uid' => $stuId,
+                ':sid' => $sectionId,
+                ':oid' => $offeringId,
+            ]);
+            $eligId = (int)$pdo->lastInsertId();
+        } else {
+            $eligId = (int)$eligId;
+        }
+
+        $stmtFindGrant->execute([':elig_id' => $eligId]);
+        if ($stmtFindGrant->fetchColumn() === false) {
+            $stmtInsGrant->execute([
+                ':elig_id' => $eligId,
+                ':by_user' => $teacherId,
+            ]);
+        }
+    }
+
+    // =====================================================
     // 14. Seed ตัวอย่างประวัติการเข้าสู่ระบบ (Login Attempt Logs)
     // =====================================================
     $pdo->prepare("

@@ -119,10 +119,30 @@ final class AttemptController extends Controller
             return;
         }
 
+        $isFinished = ($attempt['status'] !== 'in_progress');
+        $showAnswerMode = (string)($exam['show_answer'] ?? 'never');
+        $canShowGrading = false;
+
+        if ($isFinished) {
+            if ($showAnswerMode === 'after_submit') {
+                $canShowGrading = true;
+            } elseif ($showAnswerMode === 'after_close' && !empty($exam['close_at'])) {
+                $canShowGrading = (time() >= strtotime((string)$exam['close_at']));
+            }
+        }
+
+        if (!$canShowGrading) {
+            foreach (['score', 'total_score', 'earned_score', 'graded_at'] as $scoreField) {
+                if (array_key_exists($scoreField, $attempt)) {
+                    $attempt[$scoreField] = null;
+                }
+            }
+        }
+
         $this->json(200, [
             'attempt'       => $attempt,
             'questions'     => $this->model->getExamQuestionsForPlayer((int)$attempt['exams_id']),
-            'saved_answers' => $this->model->getSavedAnswers($attemptId),
+            'saved_answers' => $this->model->getSavedAnswers($attemptId, $canShowGrading),
         ], null);
     }
 

@@ -14,7 +14,7 @@ final class AdminStudentController extends Controller
     // GET /api/admin/students
     public function index(): void
     {
-        Security::requirePermission('user.manage');
+        $this->requireStudentAdminAccess();
 
         $search = isset($_GET['q']) ? trim((string)$_GET['q']) : null;
 
@@ -56,7 +56,7 @@ final class AdminStudentController extends Controller
     // GET /api/admin/students/{id}
     public function show(int|string $id): void
     {
-        Security::requirePermission('user.manage');
+        $this->requireStudentAdminAccess();
 
         $userId = $this->parsePositiveId($id);
         if ($userId === null) {
@@ -76,7 +76,7 @@ final class AdminStudentController extends Controller
     // POST /api/admin/students/{id}/enrollments
     public function storeEnrollment(int|string $id): void
     {
-        Security::requirePermission('user.manage');
+        $this->requireStudentAdminAccess();
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -155,7 +155,7 @@ final class AdminStudentController extends Controller
     // POST /api/admin/enrollments/{id}
     public function updateEnrollment(int|string $id): void
     {
-        Security::requirePermission('user.manage');
+        $this->requireStudentAdminAccess();
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -251,7 +251,7 @@ final class AdminStudentController extends Controller
     // POST /api/admin/students/promote
     public function promoteBatch(): void
     {
-        Security::requirePermission('user.manage');
+        $this->requireStudentAdminAccess();
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -319,7 +319,7 @@ final class AdminStudentController extends Controller
     // GET /api/admin/students/promotion-batches
     public function promotionBatches(): void
     {
-        Security::requirePermission('user.manage');
+        $this->requireStudentAdminAccess();
 
         $limit = isset($_GET['limit']) && is_numeric($_GET['limit']) ? (int)$_GET['limit'] : 30;
         $batches = $this->model->listPromotionBatches($limit);
@@ -421,5 +421,20 @@ final class AdminStudentController extends Controller
             'data'  => $data,
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function requireStudentAdminAccess(): void
+    {
+        Security::startSession();
+        $roles = $_SESSION['user_roles'] ?? [];
+        if (!is_array($roles) || $roles === []) {
+            $roles = isset($_SESSION['role']) ? [(string)$_SESSION['role']] : [];
+        }
+
+        if (array_intersect(['admin', 'super_admin', 'academic_staff'], $roles) !== []) {
+            return;
+        }
+
+        Security::requirePermission('user.manage');
     }
 }

@@ -146,8 +146,10 @@ final class CourseModel
         }
 
         if (!empty($filters['q'])) {
-            $sql .= " AND (c.code LIKE :q OR c.name LIKE :q)";
-            $params[':q'] = '%' . trim((string)$filters['q']) . '%';
+            $kw = '%' . trim((string)$filters['q']) . '%';
+            $sql .= " AND (c.code LIKE :q_code OR c.name LIKE :q_name)";
+            $params[':q_code'] = $kw;
+            $params[':q_name'] = $kw;
         }
 
         $sql .= " ORDER BY c.id_courses DESC";

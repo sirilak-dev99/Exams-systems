@@ -14,7 +14,7 @@ final class AdminAnnouncementController extends Controller
     // GET /api/admin/announcements
     public function index(): void
     {
-        Security::requirePermission('system.settings');
+        $this->requireAnnouncementAdminAccess();
 
         $targetRole = null;
         if (isset($_GET['target_role']) && trim((string)$_GET['target_role']) !== '') {
@@ -40,7 +40,7 @@ final class AdminAnnouncementController extends Controller
     // GET /api/admin/announcements/{id}
     public function show(int|string $id): void
     {
-        Security::requirePermission('system.settings');
+        $this->requireAnnouncementAdminAccess();
 
         $announcementId = $this->parsePositiveId($id);
         if ($announcementId === null) {
@@ -60,7 +60,7 @@ final class AdminAnnouncementController extends Controller
     // POST /api/admin/announcements
     public function store(): void
     {
-        Security::requirePermission('system.settings');
+        $this->requireAnnouncementAdminAccess();
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -110,7 +110,7 @@ final class AdminAnnouncementController extends Controller
     // POST /api/admin/announcements/{id} (รองรับ _method=DELETE)
     public function update(int|string $id): void
     {
-        Security::requirePermission('system.settings');
+        $this->requireAnnouncementAdminAccess();
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -187,7 +187,7 @@ final class AdminAnnouncementController extends Controller
     // POST /api/admin/announcements/{id}/delete
     public function destroy(int|string $id): void
     {
-        Security::requirePermission('system.settings');
+        $this->requireAnnouncementAdminAccess();
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -330,5 +330,20 @@ final class AdminAnnouncementController extends Controller
             'data'  => $data,
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function requireAnnouncementAdminAccess(): void
+    {
+        Security::startSession();
+        $roles = $_SESSION['user_roles'] ?? [];
+        if (!is_array($roles) || $roles === []) {
+            $roles = isset($_SESSION['role']) ? [(string)$_SESSION['role']] : [];
+        }
+
+        if (array_intersect(['admin', 'super_admin', 'academic_staff'], $roles) !== []) {
+            return;
+        }
+
+        Security::requirePermission('system.settings');
     }
 }

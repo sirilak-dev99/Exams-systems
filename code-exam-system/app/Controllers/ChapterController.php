@@ -27,21 +27,22 @@ final class ChapterController extends Controller
             return;
         }
 
-        $status   = isset($_GET['status']) ? trim((string)$_GET['status']) : null;
-        $chapters = $this->model->getByCourse($courseId, $status !== '' ? $status : null);
-
+        $chapters = $this->model->getByCourse($courseId);
         $this->json(200, ['courses_id' => $courseId, 'chapters' => $chapters], null);
     }
 
     // POST /courses/{id}/chapters
     public function store(int|string $id): void
     {
-        Security::requirePermission('course.manage');
         $this->verifyCsrfIfWeb();
 
         $courseId = $this->parsePositiveId($id);
         if ($courseId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสรายวิชาต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        if (!$this->canManageCourseContent($courseId)) {
             return;
         }
 
@@ -53,20 +54,11 @@ final class ChapterController extends Controller
         $input     = $this->readInput();
         $chapterNo = $this->parsePositiveId($input['chapters_no'] ?? '');
         $name      = trim((string)($input['name'] ?? ''));
-        $status    = trim((string)($input['status'] ?? 'active'));
 
         if ($chapterNo === null || $name === '' || mb_strlen($name) > 150) {
             $this->json(422, null, [
                 'code'    => 'VALIDATION_ERROR',
                 'message' => 'กรุณาระบุ chapters_no (>= 1) และชื่อบทเรียน (1-150 ตัวอักษร)',
-            ]);
-            return;
-        }
-
-        if (!in_array($status, ChapterModel::ALLOWED_STATUSES, true)) {
-            $this->json(422, null, [
-                'code'    => 'INVALID_STATUS',
-                'message' => 'status ต้องเป็น active หรือ inactive เท่านั้น',
             ]);
             return;
         }
@@ -83,16 +75,14 @@ final class ChapterController extends Controller
             'courses_id'  => $courseId,
             'chapters_no' => $chapterNo,
             'name'        => $name,
-            'status'      => $status,
         ]);
 
         $this->json(201, ['chapter' => $this->model->findById($newId)], null);
     }
 
-    // POST /chapters/{id} (รองรับ _method=DELETE ให้ปิดใช้งานแทนการลบ)
+    // POST /chapters/{id} (รองรับ _method=DELETE)
     public function update(int|string $id): void
     {
-        Security::requirePermission('course.manage');
         $this->verifyCsrfIfWeb();
 
         $chapterId = $this->parsePositiveId($id);
@@ -104,7 +94,7 @@ final class ChapterController extends Controller
         $input  = $this->readInput();
         $method = strtoupper(trim((string)($input['_method'] ?? ($_SERVER['REQUEST_METHOD'] ?? 'POST'))));
         if ($method === 'DELETE') {
-            $this->deactivate($chapterId);
+            $this->destroy($chapterId);
             return;
         }
 
@@ -114,24 +104,19 @@ final class ChapterController extends Controller
             return;
         }
 
+        if (!$this->canManageCourseContent((int)$existing['courses_id'])) {
+            return;
+        }
+
         $chapterNo = array_key_exists('chapters_no', $input)
             ? $this->parsePositiveId($input['chapters_no'])
             : (int)$existing['chapters_no'];
-        $name   = array_key_exists('name', $input) ? trim((string)$input['name']) : (string)$existing['name'];
-        $status = trim((string)($input['status'] ?? $existing['status']));
+        $name = array_key_exists('name', $input) ? trim((string)$input['name']) : (string)$existing['name'];
 
         if ($chapterNo === null || $name === '' || mb_strlen($name) > 150) {
             $this->json(422, null, [
                 'code'    => 'VALIDATION_ERROR',
                 'message' => 'chapters_no ต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป และชื่อบทเรียนต้องมีความยาว 1-150 ตัวอักษร',
-            ]);
-            return;
-        }
-
-        if (!in_array($status, ChapterModel::ALLOWED_STATUSES, true)) {
-            $this->json(422, null, [
-                'code'    => 'INVALID_STATUS',
-                'message' => 'status ต้องเป็น active หรือ inactive เท่านั้น',
             ]);
             return;
         }
@@ -147,16 +132,14 @@ final class ChapterController extends Controller
         $this->model->update($chapterId, [
             'chapters_no' => $chapterNo,
             'name'        => $name,
-            'status'      => $status,
         ]);
 
         $this->json(200, ['chapter' => $this->model->findById($chapterId)], null);
     }
 
-    // POST /chapters/{id}/deactivate (ปิดใช้งานแทนการลบ)
-    public function deactivate(int|string $id): void
+    // POST /chapters/{id}/delete
+    public function destroy(int|string $id): void
     {
-        Security::requirePermission('course.manage');
         $this->verifyCsrfIfWeb();
 
         $chapterId = $this->parsePositiveId($id);
@@ -171,16 +154,24 @@ final class ChapterController extends Controller
             return;
         }
 
-        if ($existing['status'] === 'inactive') {
-            $this->json(409, null, ['code' => 'ALREADY_INACTIVE', 'message' => 'บทเรียนนี้ถูกปิดใช้งานไปแล้ว']);
+        if (!$this->canManageCourseContent((int)$existing['courses_id'])) {
             return;
         }
 
-        $this->model->deactivate($chapterId);
-        $this->json(200, [
-            'deactivated' => true,
-            'chapter'     => $this->model->findById($chapterId),
-        ], null);
+        try {
+            $this->model->deleteById($chapterId);
+        } catch (PDOException $e) {
+            if ($e->getCode() === '23000') {
+                $this->json(409, null, [
+                    'code'    => 'CHAPTER_IN_USE',
+                    'message' => 'ไม่สามารถลบบทเรียนได้ เนื่องจากมีข้อมูลอื่นในระบบอ้างอิงอยู่',
+                ]);
+                return;
+            }
+            throw $e;
+        }
+
+        $this->json(200, ['deleted_id' => $chapterId], null);
     }
 
     private function parsePositiveId(mixed $raw): ?int
@@ -232,5 +223,40 @@ final class ChapterController extends Controller
             'data'  => $data,
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function currentUserIdForCourseAccess(): ?int
+    {
+        Security::startSession();
+        $user = Security::currentUser();
+        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? ($user['id_users'] ?? null);
+
+        return ($uid !== null && (int)$uid > 0) ? (int)$uid : null;
+    }
+
+    private function canManageCourseContent(int $courseId): bool
+    {
+        if (Security::hasPermission('course.manage')) {
+            return true;
+        }
+
+        $userId = $this->currentUserIdForCourseAccess();
+        if ($userId === null) {
+            $this->json(401, null, [
+                'code'    => 'UNAUTHORIZED',
+                'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน',
+            ]);
+            return false;
+        }
+
+        if ($this->model->userTeachesCourse($userId, $courseId)) {
+            return true;
+        }
+
+        $this->json(403, null, [
+            'code'    => 'FORBIDDEN',
+            'message' => 'คุณไม่มีสิทธิ์จัดการข้อมูลของรายวิชานี้',
+        ]);
+        return false;
     }
 }

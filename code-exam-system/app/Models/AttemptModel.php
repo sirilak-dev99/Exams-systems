@@ -65,8 +65,9 @@ final class AttemptModel
         $stmt->execute([':eid' => $examId]);
         $questions = $stmt->fetchAll();
 
+        // ดึง is_correct มาใช้นับ multi_select ฝั่ง Server เท่านั้น (ไม่ส่งกลับไปให้ Client)
         $optStmt = $this->db->prepare("
-            SELECT id_question_options, label, text, sort_order, image
+            SELECT id_question_options, label, text, sort_order, image, is_correct
             FROM question_options
             WHERE question_versions_id = :vid
             ORDER BY sort_order ASC, id_question_options ASC
@@ -74,14 +75,51 @@ final class AttemptModel
 
         foreach ($questions as &$q) {
             $optStmt->execute([':vid' => (int)$q['question_version_id']]);
-            $q['options'] = $optStmt->fetchAll();
+            $rawOptions = $optStmt->fetchAll();
+
+            $correctCount = 0;
+            $cleanOptions = [];
+            $matchingChoices = [];
+
+            foreach ($rawOptions as $opt) {
+                if ((int)($opt['is_correct'] ?? 0) === 1) {
+                    $correctCount++;
+                }
+
+                $optionText = (string)$opt['text'];
+
+                // กันเฉลยรั่วสำหรับข้อสอบแบบจับคู่ (แยก "ซ้าย = ขวา" ออก)
+                if (($q['type'] ?? '') === 'matching' && str_contains($optionText, '=')) {
+                    [$left, $right] = array_map('trim', explode('=', $optionText, 2));
+                    $optionText = $left;
+                    $matchingChoices[] = $right;
+                }
+
+                $cleanOptions[] = [
+                    'id_question_options' => (int)$opt['id_question_options'],
+                    'label'               => $opt['label'],
+                    'text'                => $optionText,
+                    'sort_order'          => (int)$opt['sort_order'],
+                    'image'               => $opt['image'],
+                ];
+            }
+
+            $q['multi_select'] = $correctCount > 1;
+            $q['options'] = $cleanOptions;
+
+            if (!empty($matchingChoices)) {
+                shuffle($matchingChoices);
+                $q['matching_choices'] = $matchingChoices;
+            }
         }
+        unset($q);
 
         return $questions;
     }
 
-    public function getSavedAnswers(int $attemptId): array
+    public function getSavedAnswers(int $attemptId, bool $includeGrading = false): array
     {
+        $gradingCols = $includeGrading ? ", is_correct, score" : "";
         $stmt = $this->db->prepare("
             SELECT
                 id_attempt_answers,
@@ -89,9 +127,8 @@ final class AttemptModel
                 question_version_id,
                 answer_text,
                 answered_at,
-                is_correct,
-                score,
                 displayed_order
+                {$gradingCols}
             FROM attempt_answers
             WHERE attempts_id = :aid
             ORDER BY id_attempt_answers ASC
@@ -110,9 +147,11 @@ final class AttemptModel
             $optStmt->execute([':aaid' => (int)$r['id_attempt_answers']]);
             $r['selected_option_ids'] = array_map('intval', $optStmt->fetchAll(PDO::FETCH_COLUMN));
         }
+        unset($r);
 
         return $rows;
     }
+
 
     /**
      * [Task 37] เริ่มสอบใน Transaction พร้อม SELECT ... FOR UPDATE ที่ Grant

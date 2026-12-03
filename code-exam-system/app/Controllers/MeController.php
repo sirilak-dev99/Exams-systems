@@ -150,7 +150,17 @@ final class MeController extends Controller
             ? (int)$_GET['limit']
             : 20;
 
-        $items = $this->model->getAnnouncementsForStudent($limit);
+        $roles = $_SESSION['user_roles'] ?? [];
+        if (!is_array($roles) || $roles === []) {
+            $roles = isset($_SESSION['role']) ? [(string)$_SESSION['role']] : [];
+        }
+        $isTeacher = in_array('teacher', $roles, true) || in_array('instructor', $roles, true);
+
+        if ($isTeacher) {
+            $items = $this->model->getAnnouncementsForTeacher($limit);
+        } else {
+            $items = $this->model->getAnnouncementsForStudent($limit);
+        }
 
         $this->json(200, [
             'announcements' => $items,
