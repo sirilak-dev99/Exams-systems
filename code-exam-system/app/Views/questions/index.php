@@ -13,7 +13,7 @@ if (isset($_GET['scenarios'])) {
 
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'คลังข้อสอบ';
-$pageScripts = ['/js/pages/questions.js'];
+$pageScripts = ['/js/question-version.js', '/js/pages/questions.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- ข้อความ ----------

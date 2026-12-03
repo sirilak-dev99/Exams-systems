@@ -105,6 +105,8 @@
     }
     var editScenario = null;
     editId = editId && /^\d+$/.test(editId) ? editId : null;
+    var fromVersion = new URLSearchParams(window.location.search).get('from');
+    fromVersion = editId && fromVersion && /^\d+$/.test(fromVersion) ? fromVersion : null;
 
     function currentType() {
         return form.querySelector('input[name="type"]:checked').value;
@@ -796,7 +798,11 @@
         form.querySelector('[data-after="next"]').hidden = true;
         buttons.forEach(function (b) { b.disabled = true; });
 
-        Promise.all([coursesReady, Api.get('/questions/' + encodeURIComponent(editId))]).then(function (r) {
+        Promise.all([
+            coursesReady,
+            Api.get('/questions/' + encodeURIComponent(editId)),
+            fromVersion ? Api.get('/questions/' + encodeURIComponent(editId) + '/versions') : null
+        ]).then(function (r) {
             var res = r[1];
             if (!res.ok) {
                 setAlert($('questionFormError'), res.error.message);
@@ -804,6 +810,21 @@
             }
             var q = res.data.question;
             var v = res.data.version || {};
+            var options = res.data.options || [];
+            var conceptVersion = v.id_question_versions;
+
+            // กู้คืนจากฉบับเก่า
+            var src = r[2] && r[2].ok ? (r[2].data.versions || []).filter(function (x) { return String(x.id_question_versions) === fromVersion; })[0] : null;
+            if (fromVersion && !src) {
+                setAlert($('questionFormError'), 'ไม่พบฉบับที่ต้องการกู้คืน · แสดงเนื้อหาฉบับล่าสุดแทน');
+            }
+            if (src) {
+                var snap = src.content_snapshot && typeof src.content_snapshot === 'object' ? src.content_snapshot.question || {} : {};
+                q = Object.assign({}, q, snap, { bloom_levels_code: src.bloom_levels_code || snap.bloom_levels_code || q.bloom_levels_code });
+                options = src.options || [];
+                conceptVersion = src.id_question_versions;
+                $('qfDest').textContent = 'กู้คืนจากฉบับที่ ' + src.version_no + ' · ตรวจแล้วกดบันทึกเป็นฉบับใหม่ ประวัติเดิมไม่หาย';
+            }
             var statusText = { draft: 'ร่าง', published: 'เผยแพร่', archived: 'เก็บถาวร' };
             $('qfStatus').textContent = (statusText[q.status] || q.status) + ' → ตามปุ่มที่กดบันทึก';
             $('qfVersion').textContent = (Number(v.version_no || 0) + 1) + ' (ฉบับใหม่)';
@@ -811,7 +832,7 @@
             setRadio('type', q.type);
             resetOptions();
             list.textContent = '';
-            (res.data.options || []).forEach(function (o) { addOption(o.text, Number(o.is_correct) === 1); });
+            options.forEach(function (o) { addOption(o.text, Number(o.is_correct) === 1); });
             if (!list.children.length) {
                 resetOptions();
             }
@@ -837,8 +858,8 @@
                     setIfOption(scPick, editScenario.id);
                 }
                 updateScenario();
-                return v.id_question_versions
-                    ? Api.get('/questions/' + encodeURIComponent(editId) + '/versions/' + encodeURIComponent(v.id_question_versions) + '/concepts')
+                return conceptVersion
+                    ? Api.get('/questions/' + encodeURIComponent(editId) + '/versions/' + encodeURIComponent(conceptVersion) + '/concepts')
                     : null;
             }).then(function (c) {
                 if (c && c.ok) {
@@ -847,7 +868,7 @@
                 }
                 updateBloom();
                 updatePreview();
-                dirty = false;
+                dirty = !!src;
                 buttons.forEach(function (b) { b.disabled = false; });
             });
         });

@@ -48,6 +48,12 @@ final class QuestionModel
         return (bool)$stmt->fetchColumn();
     }
 
+    public function isLatestVersion(int $questionId, int $versionId): bool
+    {
+        $latest = $this->getLatestVersion($questionId);
+        return $latest !== null && (int)$latest['id_question_versions'] === $versionId;
+    }
+
     public function isVersionUsedInExam(int $questionId, int $versionId): bool
     {
         $stmt = $this->db->prepare("
@@ -455,7 +461,7 @@ final class QuestionModel
         try {
             // 1. ล็อกและยืนยันว่า versionId นี้เป็นของ questionId นี้จริง
             $stmtCheck = $this->db->prepare("
-            SELECT id_question_versions
+            SELECT id_question_versions, parent_version_id
             FROM question_versions
             WHERE id_question_versions = :vid
               AND questions_id = :qid
@@ -463,7 +469,14 @@ final class QuestionModel
             FOR UPDATE
         ");
             $stmtCheck->execute([':vid' => $versionId, ':qid' => $questionId]);
-            if (!$stmtCheck->fetchColumn()) {
+            $target = $stmtCheck->fetch();
+            if (!$target) {
+                $this->db->rollBack();
+                return false;
+            }
+
+            // ห้ามลบฉบับล่าสุด เพราะตาราง questions เก็บเนื้อหาของฉบับนี้อยู่
+            if ($this->isLatestVersion($questionId, $versionId)) {
                 $this->db->rollBack();
                 return false;
             }
@@ -473,6 +486,18 @@ final class QuestionModel
                 $this->db->rollBack();
                 return false;
             }
+
+            // ต่อสายฉบับลูกไปยังฉบับแม่ของฉบับที่ลบ (FK parent เป็น RESTRICT)
+            $this->db->prepare("
+            UPDATE question_versions
+            SET parent_version_id = :parent
+            WHERE parent_version_id = :vid
+              AND questions_id = :qid
+        ")->execute([
+                ':parent' => $target['parent_version_id'] !== null ? (int)$target['parent_version_id'] : null,
+                ':vid'    => $versionId,
+                ':qid'    => $questionId,
+            ]);
 
             $this->db->prepare("
             DELETE FROM question_options

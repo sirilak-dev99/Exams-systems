@@ -2,7 +2,7 @@
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'คลังข้อสอบ';
 $pageTitle   = 'ข้อสอบ';
-$pageScripts = ['/js/pages/question-view.js'];
+$pageScripts = ['/js/question-version.js', '/js/pages/question-view.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 $questionId = (int)($_GET['view'] ?? 0);

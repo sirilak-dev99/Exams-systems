@@ -626,7 +626,33 @@
                     head.appendChild(el('span', 'badge ex-status--published', 'ฉบับล่าสุด'));
                 }
                 head.appendChild(el('span', 'muted', thaiDateTime(v.created_at)));
+                var see = el('button', 'btn btn--ghost btn--sm', 'ดู');
+                see.type = 'button';
+                see.setAttribute('aria-label', 'ดูเนื้อหาฉบับที่ ' + v.version_no);
+                see.addEventListener('click', function () {
+                    hideModal();
+                    QVersion.open(v, {
+                        questionId: q.id_questions,
+                        type: q.type,
+                        latest: i === 0,
+                        trigger: trigger,
+                        onclose: function () { setTimeout(function () { showVersions(q, trigger); }, 0); }
+                    });
+                });
+                head.appendChild(see);
+                if (i > 0) {
+                    var del = el('button', 'ce-x qb-versions__del', '✕');
+                    del.type = 'button';
+                    del.title = 'ลบฉบับนี้';
+                    del.setAttribute('aria-label', 'ลบฉบับที่ ' + v.version_no);
+                    del.addEventListener('click', deleteVersion.bind(null, q, v, trigger));
+                    head.appendChild(del);
+                }
                 li.appendChild(head);
+                var snapText = v.content_snapshot && typeof v.content_snapshot === 'object' && v.content_snapshot.question ? v.content_snapshot.question.text || '' : '';
+                if (snapText) {
+                    li.appendChild(el('span', 'qb-versions__text', snapText.length > 90 ? snapText.slice(0, 90) + '…' : snapText));
+                }
                 var bk = bloomKey(v.bloom_levels_code);
                 var opts = v.options || [];
                 var right = opts.filter(function (o) { return Number(o.is_correct) === 1; }).map(function (o) { return o.label; });
@@ -638,6 +664,27 @@
                 ul.appendChild(li);
             });
             body.appendChild(ul);
+            if (list.length > 1) {
+                body.appendChild(el('p', 'qf-hint qb-versions__note', 'กด "ดู" เพื่อดูเนื้อหาหรือกู้คืนฉบับเก่า · ลบได้เฉพาะฉบับเก่าที่ยังไม่มีชุดสอบใช้'));
+            }
+        });
+    }
+
+    function deleteVersion(q, v, trigger) {
+        UI.confirm({
+            title: 'ลบฉบับที่ ' + v.version_no + ' ของ ' + code(q.id_questions) + '?',
+            text: 'ลบแล้วกู้คืนไม่ได้ · ฉบับล่าสุดและชุดสอบเดิมไม่เปลี่ยน',
+            ok: 'ลบฉบับ',
+            danger: true
+        }).then(function (yes) {
+            if (!yes) {
+                showVersions(q, trigger);
+                return;
+            }
+            Api.post('/questions/' + encodeURIComponent(q.id_questions) + '/versions/' + encodeURIComponent(v.id_question_versions), { _method: 'DELETE' }).then(function (res) {
+                UI.toast(res.ok ? 'ลบฉบับที่ ' + v.version_no + ' แล้ว' : res.error.message, res.ok ? 'success' : 'danger');
+                showVersions(q, trigger);
+            });
         });
     }
 

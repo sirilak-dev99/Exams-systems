@@ -230,7 +230,7 @@
         }
 
         renderOutcomes();
-        renderVersions(ctx.versions, v);
+        renderVersions(ctx.versions, v, ctx.usage);
         renderUsage(ctx.usage);
     }
 
@@ -300,18 +300,69 @@
         });
     }
 
-    function renderVersions(versions, current) {
+    var verState = { versions: [], current: {}, usage: [] };
+
+    function renderVersions(versions, current, usage) {
+        verState = { versions: versions, current: current, usage: usage || verState.usage };
         var ul = $('qvVersions');
         ul.textContent = '';
+        var canDelete = Api.can('question.manage');
         versions.slice().sort(function (a, b) { return b.version_no - a.version_no; }).forEach(function (ver, i) {
-            var li = el('li');
-            li.appendChild(el('b', '', 'ฉบับที่ ' + ver.version_no + (i === 0 ? ' (ปัจจุบัน)' : '') + (ver.parent_version_id ? ' · แก้ไขจากฉบับก่อน' : ' · สร้างข้อสอบ')));
-            li.appendChild(el('span', 'muted', thaiDate(ver.created_at) + (i === 0 ? ' · ชุดสอบใหม่ใช้ฉบับนี้' : ' · ชุดสอบเดิมยังใช้ฉบับนี้ได้')));
+            var old = i > 0 && canDelete;
+            var used = verState.usage.some(function (u) { return u.eq && String(u.eq.version_no) === String(ver.version_no); });
+            var li = el('li', 'qv-ver');
+            var text = el('div', 'qv-ver__text');
+            text.appendChild(el('b', '', 'ฉบับที่ ' + ver.version_no + (i === 0 ? ' (ปัจจุบัน)' : '') + (ver.parent_version_id ? ' · แก้ไขจากฉบับก่อน' : ' · สร้างข้อสอบ')));
+            text.appendChild(el('span', 'muted', thaiDate(ver.created_at) + (i === 0 ? ' · ชุดสอบใหม่ใช้ฉบับนี้' : used ? ' · มีชุดสอบใช้ฉบับนี้อยู่' : ' · ยังไม่มีชุดสอบใช้')));
+            li.appendChild(text);
+            var see = el('button', 'btn btn--ghost btn--sm qv-ver__see', 'ดู');
+            see.type = 'button';
+            see.setAttribute('aria-label', 'ดูเนื้อหาฉบับที่ ' + ver.version_no);
+            see.addEventListener('click', function () {
+                QVersion.open(ver, { questionId: qid, latest: i === 0, trigger: see });
+            });
+            li.appendChild(see);
+            if (old) {
+                var del = el('button', 'ce-x', '✕');
+                del.type = 'button';
+                del.disabled = used;
+                del.title = used ? 'ฉบับที่ชุดสอบใช้อยู่ลบไม่ได้' : 'ลบฉบับนี้';
+                del.setAttribute('aria-label', 'ลบฉบับที่ ' + ver.version_no);
+                del.addEventListener('click', function () { deleteVersion(ver, del); });
+                li.appendChild(del);
+            }
             ul.appendChild(li);
         });
         if (!versions.length) {
             ul.appendChild(el('li', 'muted', 'ฉบับที่ ' + (current.version_no || 1)));
         }
+    }
+
+    function deleteVersion(ver, btn) {
+        UI.confirm({
+            title: 'ลบฉบับที่ ' + ver.version_no + '?',
+            text: 'ลบแล้วกู้คืนไม่ได้ · ฉบับปัจจุบันและชุดสอบเดิมไม่เปลี่ยน',
+            ok: 'ลบฉบับ',
+            danger: true
+        }).then(function (yes) {
+            if (!yes) {
+                return;
+            }
+            btn.disabled = true;
+            Api.post('/questions/' + encodeURIComponent(qid) + '/versions/' + encodeURIComponent(ver.id_question_versions), { _method: 'DELETE' }).then(function (res) {
+                if (!res.ok) {
+                    btn.disabled = false;
+                    setAlert($('qvError'), res.error.message);
+                    return;
+                }
+                setAlert($('qvError'), '');
+                UI.toast('ลบฉบับที่ ' + ver.version_no + ' แล้ว');
+                Api.get('/questions/' + encodeURIComponent(qid) + '/versions').then(function (r) {
+                    var list = r.ok ? r.data.versions || [] : verState.versions.filter(function (x) { return x !== ver; });
+                    renderVersions(list, verState.current);
+                });
+            });
+        });
     }
 
     function renderUsage(usage) {

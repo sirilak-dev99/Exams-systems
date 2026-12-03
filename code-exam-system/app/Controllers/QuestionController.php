@@ -445,8 +445,16 @@ final class QuestionController extends Controller
             return;
         }
 
+        if ($this->model->isLatestVersion($qid, $vid)) {
+            $this->json(409, null, [
+                'code'    => 'VERSION_IS_LATEST',
+                'message' => 'ลบฉบับล่าสุดไม่ได้ เพราะเป็นฉบับที่ข้อสอบใช้อยู่ตอนนี้',
+            ]);
+            return;
+        }
+
         try {
-            $this->model->deleteUnusedVersion($qid, $vid);
+            $deleted = $this->model->deleteUnusedVersion($qid, $vid);
         } catch (PDOException $e) {
             if ($e->getCode() === '23000') {
                 $this->json(409, null, [
@@ -456,6 +464,14 @@ final class QuestionController extends Controller
                 return;
             }
             throw $e;
+        }
+
+        if (!$deleted) {
+            $this->json(409, null, [
+                'code'    => 'VERSION_IN_USE',
+                'message' => 'ลบฉบับนี้ไม่สำเร็จ เนื่องจากถูกใช้งานในชุดสอบหรือเป็นฉบับล่าสุด',
+            ]);
+            return;
         }
 
         $this->json(200, ['deleted_version_id' => $vid], null);

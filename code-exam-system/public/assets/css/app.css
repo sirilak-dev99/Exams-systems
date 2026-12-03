@@ -6252,6 +6252,17 @@ a.qb-act {
   font-size: 15px;
 }
 
+.qb-versions__del {
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+}
+
+.qb-versions__note {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
 /* ==================== 32. ชุดสอบ — exams (ตามดีไซน์) ==================== */
 
 .ex-title {
@@ -7928,6 +7939,20 @@ a.qb-act {
 
 .qv-versions span {
   font-size: 14px;
+}
+
+.qv-versions li.qv-ver {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.qv-ver__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .qv-toggle {
@@ -16248,4 +16273,59 @@ input[type="radio"] {
   .home-exam {
     flex-wrap: wrap;
   }
+}
+
+/* ==================== 79. ดูเนื้อหาฉบับข้อสอบ — question versions ==================== */
+.qver {
+  max-width: 720px;
+}
+
+.qver__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.qver__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.qver__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+}
+
+.qver__field .muted {
+  font-size: 13px;
+}
+
+.qver__h {
+  margin: 8px 0 0;
+  font-size: 16px;
+}
+
+.qver__text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.qver__options li {
+  padding: 10px 14px;
+}
+
+.qv-ver__see {
+  flex: none;
+}
+
+.qb-versions__text {
+  color: var(--c-ink);
 }
