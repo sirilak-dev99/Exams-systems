@@ -139,7 +139,7 @@
     // ---------- ลิงก์เข้าสอบ ----------
     $('pcLink').addEventListener('click', function () {
         var link = Api.url('/student/exams?exam=' + encodeURIComponent(examId));
-        UI.copy(link, 'คัดลอกลิงก์เข้าสอบแล้ว ส่งให้นิสิตได้เลย');
+        UI.copy(link, 'คัดลอกลิงก์เข้าสอบแล้ว · ส่งให้นิสิตเปิดด้วยบัญชีของตัวเอง (บัญชีอาจารย์เปิดไม่ได้)');
     });
 
     function refresh() {

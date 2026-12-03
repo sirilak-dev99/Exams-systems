@@ -237,7 +237,7 @@ $editIcon = static fn (string $key, string $label): string =>
         <p id="ebDoneText"></p>
         <div class="alert" id="ebDoneNote" hidden><b></b></div>
         <div class="eb-share" id="ebShare" hidden>
-            <span class="eb-label">ลิงก์เข้าสอบสำหรับส่งให้นิสิต</span>
+            <span class="eb-label">ลิงก์เข้าสอบสำหรับส่งให้นิสิต · นิสิตต้องเปิดด้วยบัญชีของตัวเอง (บัญชีอาจารย์เปิดไม่ได้)</span>
             <div class="eb-share__row">
                 <input class="input" id="ebShareLink" readonly aria-label="ลิงก์เข้าสอบ">
                 <button class="btn btn--secondary" type="button" id="ebShareCopy">คัดลอกลิงก์</button>

@@ -175,7 +175,52 @@
                 $('xpTitle').textContent = x.title + ' · รอบที่ ' + attempt.attempt_no;
             }
             document.title = x.title + ' · ' + document.title.split('·').slice(1).join('·').trim();
+            checkWindow(x);
         });
+    }
+
+    // ---------- ช่วงเวลาสอบ ----------
+    var windowTimer = null;
+
+    function sqlTime(value) {
+        var t = value ? new Date(String(value).replace(' ', 'T')).getTime() : NaN;
+        return isNaN(t) ? null : t;
+    }
+
+    function thaiWhen(ms) {
+        var d = new Date(ms);
+        var mon = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        return d.getDate() + ' ' + mon[d.getMonth()] + ' ' + (d.getFullYear() + 543) + ' เวลา '
+            + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' น.';
+    }
+
+    function checkWindow(x) {
+        if (attempt || resumeMode) {
+            return;
+        }
+        var now = Date.now();
+        var open = sqlTime(x.open_at);
+        var close = sqlTime(x.close_at);
+        var btn = $('xpStartBtn');
+        clearTimeout(windowTimer);
+        if (open && now < open) {
+            $('xpIntroEyebrow').textContent = 'ยังไม่ถึงเวลาสอบ';
+            btn.disabled = true;
+            setAlert('ชุดสอบนี้เปิดให้เริ่ม ' + thaiWhen(open) + ' · ปุ่มเริ่มทำข้อสอบจะกดได้เมื่อถึงเวลา');
+            if (open - now < 864e5) {
+                windowTimer = setTimeout(function () { checkWindow(x); }, open - now + 1000);
+            }
+            return;
+        }
+        if (close && now > close) {
+            $('xpIntroEyebrow').textContent = 'หมดเวลาสอบแล้ว';
+            btn.disabled = true;
+            setAlert('ชุดสอบนี้ปิดรับเมื่อ ' + thaiWhen(close) + ' · ถ้าขาดสอบด้วยเหตุจำเป็น ติดต่ออาจารย์ผู้สอน');
+            return;
+        }
+        $('xpIntroEyebrow').textContent = 'พร้อมเข้าสอบ';
+        btn.disabled = false;
+        setAlert('');
     }
 
     // ---------- เริ่มต้น ----------
