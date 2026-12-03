@@ -2,7 +2,7 @@
 // ---------- ค่าพื้นฐาน ----------
 $courseOfferings = $courseOfferings ?? [];
 $crumbTitle  = 'หลักสูตรและรายวิชา';
-$pageScripts = ['/js/pages/course-offerings.js'];
+$pageScripts = ['/js/pages/course-offerings.js', '/js/pages/offering-manage.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- รายวิชาที่เลือก ----------
@@ -31,7 +31,7 @@ foreach ($courseOfferings as $o) {
 asort($courseOptions);
 
 // ---------- ข้อความ ----------
-$statusLabels  = ['open' => 'เปิดสอน', 'completed' => 'สิ้นสุดภาค', 'closed' => 'ปิดแล้ว'];
+$statusLabels  = ['open' => 'เปิดสอน', 'completed' => 'สิ้นสุดภาค', 'closed' => 'ปิดแล้ว', 'archived' => 'จัดเก็บแล้ว'];
 $statusFilters = ['open' => 'เปิดสอน', 'closed' => 'ปิดแล้ว'];
 $percent = function ($value): string {
     if ($value === null || $value === '') {
@@ -166,7 +166,7 @@ $percent = function ($value): string {
 <?php else: ?>
 <?php $catalogTab = '/course-offerings'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
 
-<section class="card card--flush">
+<section class="card card--flush" id="offeringPage" data-can-manage="<?= $canManage ? '1' : '0' ?>">
     <?php /* ---------- ตัวกรอง ---------- */ ?>
     <form class="toolbar" method="get" action="<?= Security::escape($appUrl) ?>/course-offerings" role="search">
         <div class="field field--sm">
@@ -199,6 +199,7 @@ $percent = function ($value): string {
         <div class="btn-row">
             <button class="btn btn--primary" type="submit">ค้นหา</button>
             <?php if ($filtered): ?><a class="btn btn--ghost" href="<?= Security::escape($appUrl) ?>/course-offerings">ล้างตัวกรอง</a><?php endif; ?>
+            <?php if ($canManage): ?><button class="btn btn--primary" type="button" id="offeringNewBtn">+ เปิดสอนรายวิชา</button><?php endif; ?>
         </div>
     </form>
 
@@ -228,7 +229,14 @@ $percent = function ($value): string {
                             <td class="num"><?= Security::escape($percent($o['pass_percent'] ?? null)) ?></td>
                             <td class="num"><?= (int)$o['sections_count'] ?></td>
                             <td><span class="badge badge--offering-<?= Security::escape((string)$o['status']) ?>"><?= Security::escape($statusLabels[$o['status']] ?? (string)$o['status']) ?></span></td>
-                            <td class="nowrap"><a class="btn btn--secondary btn--sm" href="<?= Security::escape($appUrl) ?>/course-offerings?offering=<?= (int)$o['id_course_offerings'] ?>" aria-label="กลุ่มเรียนและผู้สอนของ <?= Security::escape((string)$o['course_name']) ?>">กลุ่มเรียน · ผู้สอน</a></td>
+                            <td class="nowrap co-acts">
+                                <a class="btn btn--secondary btn--sm" href="<?= Security::escape($appUrl) ?>/course-offerings?offering=<?= (int)$o['id_course_offerings'] ?>" aria-label="กลุ่มเรียนและผู้สอนของ <?= Security::escape((string)$o['course_name']) ?>">กลุ่มเรียน · ผู้สอน</a>
+                                <?php if ($canManage): ?>
+                                    <?php $coLabel = (string)$o['course_code'] . ' ภาค ' . (int)$o['term_no'] . '/' . (int)$o['academic_year']; ?>
+                                    <button class="qb-act qb-act--danger" type="button" data-offering-del="<?= (int)$o['id_course_offerings'] ?>" data-label="<?= Security::escape($coLabel) ?>" data-sections="<?= (int)$o['sections_count'] ?>"
+                                        aria-label="ลบการเปิดสอน <?= Security::escape($coLabel) ?>" title="<?= (int)$o['sections_count'] > 0 ? 'มีกลุ่มเรียนอยู่ · ลบกลุ่มเรียนก่อน' : 'ลบการเปิดสอน' ?>"><?= ui_icon('trash', 20) ?></button>
+                                <?php endif; ?>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -237,5 +245,62 @@ $percent = function ($value): string {
         <div class="table-foot">ทั้งหมด <?= count($courseOfferings) ?> รายการ</div>
     <?php endif; ?>
 </section>
+
+<?php if ($canManage): ?>
+<?php /* ---------- ฟอร์มเปิดสอน ---------- */ ?>
+<div class="modal" id="offeringModal" role="dialog" aria-modal="true" aria-labelledby="offeringModalTitle">
+    <form class="modal__box" id="offeringForm" novalidate>
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="offeringModalTitle">เปิดสอนรายวิชา</h2>
+                <p class="muted">เลือกภาคการศึกษาและรายวิชาจากหลักสูตร · เปิดแล้วค่อยเพิ่มกลุ่มเรียนและผู้สอน</p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="alert alert--danger" id="offeringFormError" role="alert" hidden><b></b></div>
+
+        <div class="field">
+            <label class="field__label" for="oTerm">ภาคการศึกษา<span class="req">*</span></label>
+            <select class="select" id="oTerm" aria-describedby="oTermError"><option value="">กำลังโหลด…</option></select>
+            <span class="field__error" id="oTermError" hidden></span>
+        </div>
+        <div class="form-grid">
+            <div class="field">
+                <label class="field__label" for="oProgram">หลักสูตร<span class="req">*</span></label>
+                <select class="select" id="oProgram"><option value="">กำลังโหลด…</option></select>
+            </div>
+            <div class="field">
+                <label class="field__label" for="oVersion">รุ่นหลักสูตร<span class="req">*</span></label>
+                <select class="select" id="oVersion" disabled><option value="">เลือกหลักสูตรก่อน</option></select>
+            </div>
+        </div>
+        <div class="field">
+            <label class="field__label" for="oCourse">รายวิชา<span class="req">*</span></label>
+            <select class="select" id="oCourse" disabled aria-describedby="oCourseError oCourseHint"><option value="">เลือกรุ่นหลักสูตรก่อน</option></select>
+            <span class="field__hint" id="oCourseHint">แสดงเฉพาะรายวิชาที่ผูกกับรุ่นหลักสูตรนี้ · วิชาที่ตรงกับภาคเรียนขึ้นก่อน</span>
+            <span class="field__error" id="oCourseError" hidden></span>
+        </div>
+        <div class="form-grid">
+            <div class="field">
+                <label class="field__label" for="oPass">เกณฑ์ผ่าน (%)</label>
+                <input class="input" id="oPass" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="เช่น 60 · เว้นว่างได้" aria-describedby="oPassError">
+                <span class="field__error" id="oPassError" hidden></span>
+            </div>
+            <div class="field">
+                <label class="field__label" for="oStatus">สถานะ</label>
+                <select class="select" id="oStatus">
+                    <option value="open">เปิดสอน</option>
+                    <option value="closed">ปิดแล้ว</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit" id="offeringSave">เปิดสอนและไปเพิ่มกลุ่มเรียน</button>
+        </div>
+    </form>
+</div>
+<?php endif; ?>
 <?php endif; ?>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

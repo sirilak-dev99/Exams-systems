@@ -16731,3 +16731,11 @@ input[type="radio"] {
   outline: 3px solid var(--c-primary-line);
   outline-offset: 2px;
 }
+
+/* ==================== 82. เปิดสอนรายวิชา — course-offerings ==================== */
+.co-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
