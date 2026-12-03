@@ -96,6 +96,10 @@ $editIcon = static fn (string $key, string $label): string =>
                             <tbody id="ebGrid"></tbody>
                         </table>
                     </div>
+                    <div class="eb-try">
+                        <button class="btn btn--secondary btn--sm" type="button" id="ebTryBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>ลองสุ่มดูตัวอย่าง</button>
+                        <span class="qf-hint" id="ebTryHint">ตรวจกับคลังจริงว่าสุ่มได้ครบ และดูว่าจะได้ข้อไหนบ้าง · ยังไม่บันทึก</span>
+                    </div>
                 </div>
                 <div id="ebPickBox" hidden>
                     <div class="eb-pick__tools">
@@ -244,6 +248,25 @@ $editIcon = static fn (string $key, string $label): string =>
             <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/exams">กลับไปหน้าชุดสอบ</a>
         </div>
     </section>
+</div>
+
+<?php /* ---------- ตัวอย่างการสุ่ม ---------- */ ?>
+<div class="modal" id="ebTry" role="dialog" aria-modal="true" aria-labelledby="ebTryTitle">
+    <div class="modal__box eb-try__box">
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="ebTryTitle">ตัวอย่างการสุ่มข้อสอบ</h2>
+                <p class="muted" id="ebTrySub">สุ่มจากคลังจริงตามตาราง · ยังไม่บันทึกลงชุดสอบ</p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="eb-try__body" id="ebTryBody" aria-live="polite"></div>
+        <div class="modal__foot">
+            <span class="qf-hint grow">ตอนบันทึก ระบบจะสุ่มใหม่อีกครั้ง ข้อที่ได้จริงอาจไม่ตรงกับตัวอย่างนี้</span>
+            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
+            <button class="btn btn--primary" type="button" id="ebTryAgain">สุ่มใหม่</button>
+        </div>
+    </div>
 </div>
 
 <?php /* ---------- ยืนยันเปิดสอบ ---------- */ ?>

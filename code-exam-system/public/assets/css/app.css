@@ -16674,3 +16674,158 @@ input[type="radio"] {
     gap: 10px;
   }
 }
+
+/* ==================== 84. ลองสุ่มตัวอย่าง — exams/builder ==================== */
+.eb-try {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.eb-try .btn svg {
+  margin-right: 6px;
+}
+
+.eb-try__box {
+  width: min(720px, 100%);
+}
+
+.eb-try__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.eb-try__loading {
+  padding: 24px 0;
+  text-align: center;
+  color: var(--c-muted);
+}
+
+.eb-try__stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.eb-try__stats > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--c-primary-soft);
+  border: 1px solid var(--c-primary-line);
+}
+
+.eb-try__stats b {
+  font-size: 1.5rem;
+  color: var(--c-primary-dark);
+}
+
+.eb-try__stats span {
+  font-size: .85rem;
+  color: var(--c-muted);
+}
+
+.eb-try__group h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 1rem;
+  color: var(--c-primary-dark);
+}
+
+.eb-try__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.eb-try__list li {
+  display: flex;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  background: var(--c-surface);
+}
+
+.eb-try__no {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: .85rem;
+  font-weight: 700;
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+}
+
+.eb-try__q {
+  flex: 1;
+  min-width: 0;
+}
+
+.eb-try__q p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.eb-try__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.eb-try__code {
+  font-family: var(--font-mono, monospace);
+  font-weight: 700;
+  color: var(--c-primary);
+}
+
+.eb-try__score {
+  margin-left: auto;
+  font-size: .85rem;
+  color: var(--c-muted);
+}
+
+.eb-try__alert {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--c-warning-bg);
+  border: 1px solid var(--c-warning-line);
+  color: var(--c-warning);
+}
+
+.eb-try__short td.is-short {
+  font-weight: 700;
+  color: var(--c-warning);
+}
+
+@media (max-width: 560px) {
+  .eb-try__stats {
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+
+  .eb-try__stats b {
+    font-size: 1.2rem;
+  }
+}

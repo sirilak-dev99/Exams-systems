@@ -186,6 +186,13 @@
                         var err = json.error
                             ? makeError(res.status, json.error.code, json.error.message, json.error.details)
                             : (res.ok ? null : makeError(res.status));
+                        if (err && json.error) {
+                            Object.keys(json.error).forEach(function (k) {
+                                if (!(k in err)) {
+                                    err[k] = json.error[k];
+                                }
+                            });
+                        }
                         return { ok: res.ok && !err, status: res.status, data: json.data, error: err };
                     }
 

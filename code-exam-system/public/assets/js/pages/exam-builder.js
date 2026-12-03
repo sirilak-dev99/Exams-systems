@@ -379,6 +379,139 @@
 
     $('ebFix').addEventListener('click', fixShortages);
 
+    function gridRules() {
+        return Object.keys(want).filter(function (k) { return want[k] > 0; }).map(function (k) {
+            var p = k.split('|');
+            return { chapters_id: p[0] === 'none' ? null : Number(p[0]), bloom_levels_code: Api.bloomCode(p[1]), question_count: want[k], score_per_question: 1 };
+        });
+    }
+
+    // ---------- ลองสุ่มตัวอย่าง ----------
+    var tryDialog = UI.modal($('ebTry'));
+
+    function ruleLabel(chapterId, bloomCode) {
+        var ch = chapters.filter(function (c) { return String(c.id_chapters) === String(chapterId); })[0];
+        var b = bloom[Api.bloomKey(bloomCode)] || bloomCode || 'ทุกระดับ';
+        return (chapterId ? (ch ? Api.chapterLabel(ch) : 'บท #' + chapterId) : 'ไม่ระบุบท') + ' · ' + b;
+    }
+
+    function updateTry() {
+        var btn = $('ebTryBtn');
+        var n = wantTotal();
+        btn.disabled = !editId || !n || lockQuestions;
+        $('ebTryHint').textContent = !editId
+            ? 'บันทึกเป็นร่างก่อน แล้วกดแก้ไขชุดสอบ จึงลองสุ่มดูตัวอย่างจากคลังจริงได้'
+            : lockQuestions ? 'มีนิสิตเข้าสอบแล้ว จึงสุ่มใหม่ไม่ได้'
+            : !n ? 'ใส่จำนวนข้อในตารางก่อน'
+            : 'ตรวจกับคลังจริงว่าสุ่มได้ครบ ' + n + ' ข้อ และดูว่าจะได้ข้อไหนบ้าง · ยังไม่บันทึก';
+    }
+
+    function tryShortages(list) {
+        var body = $('ebTryBody');
+        var head = el('div', 'eb-try__alert');
+        head.appendChild(el('b', '', 'คลังมีข้อไม่พอ ' + list.length + ' ช่อง'));
+        head.appendChild(el('span', '', 'ถ้าบันทึกตอนนี้ ระบบจะสุ่มไม่สำเร็จ · ลดจำนวนในช่องเหล่านี้ หรือกด "แก้ให้อัตโนมัติ"'));
+        body.appendChild(head);
+        var table = el('table', 'table eb-try__short');
+        table.innerHTML = '<thead><tr><th scope="col">ช่อง</th><th scope="col" class="num">ต้องการ</th><th scope="col" class="num">มีในคลัง</th><th scope="col" class="num">ขาด</th></tr></thead>';
+        var tb = el('tbody');
+        list.forEach(function (s) {
+            var tr = el('tr');
+            tr.appendChild(el('td', '', ruleLabel(s.chapters_id, s.bloom_levels_code)));
+            tr.appendChild(el('td', 'num', String(s.required)));
+            tr.appendChild(el('td', 'num', String(s.available)));
+            tr.appendChild(el('td', 'num is-short', String(s.missing)));
+            tb.appendChild(tr);
+        });
+        table.appendChild(tb);
+        body.appendChild(table);
+        $('ebTryAgain').textContent = 'แก้ให้อัตโนมัติ';
+        $('ebTryAgain').dataset.fix = '1';
+    }
+
+    function tryResult(data, rules) {
+        var body = $('ebTryBody');
+        var stats = el('div', 'eb-try__stats');
+        [[data.total_questions, 'ข้อ'], [data.total_score, 'คะแนน'], [rules.length, 'ช่องในตาราง']].forEach(function (x) {
+            var box = el('div');
+            box.appendChild(el('b', '', String(x[0])));
+            box.appendChild(el('span', '', x[1]));
+            stats.appendChild(box);
+        });
+        body.appendChild(stats);
+        var qs = data.questions || [];
+        var at = 0;
+        rules.forEach(function (r) {
+            var part = qs.slice(at, at + r.question_count);
+            at += r.question_count;
+            var sec = el('section', 'eb-try__group');
+            var h = el('h3', '', ruleLabel(r.chapters_id, r.bloom_levels_code));
+            h.appendChild(el('span', 'badge', part.length + ' ข้อ'));
+            sec.appendChild(h);
+            var ol = el('ol', 'eb-try__list');
+            part.forEach(function (q) {
+                var info = bank.filter(function (x) { return String(x.id_questions) === String(q.questions_id); })[0];
+                var li = el('li');
+                li.appendChild(el('span', 'eb-try__no', String(q.sort_order)));
+                var main = el('div', 'eb-try__q');
+                var top = el('div', 'eb-try__top');
+                var link = el('a', 'eb-try__code', code(q.questions_id));
+                link.href = Api.url('/questions/' + encodeURIComponent(q.questions_id));
+                link.target = '_blank';
+                link.rel = 'noopener';
+                link.setAttribute('aria-label', 'เปิดข้อ ' + code(q.questions_id) + ' ในแท็บใหม่');
+                top.appendChild(link);
+                if (info && info.type === 'essay') {
+                    top.appendChild(el('span', 'badge badge--closed', 'อัตนัย · คิด 1 คะแนน'));
+                }
+                top.appendChild(el('span', 'eb-try__score', q.score + ' คะแนน'));
+                main.appendChild(top);
+                var text = info ? String(info.text || '') : '';
+                main.appendChild(el('p', '', text ? (text.length > 140 ? text.slice(0, 140) + '…' : text) : 'ข้อนี้ไม่อยู่ในรายการที่โหลดไว้ · กดรหัสข้อเพื่อดู'));
+                li.appendChild(main);
+                ol.appendChild(li);
+            });
+            sec.appendChild(ol);
+            body.appendChild(sec);
+        });
+        $('ebTryAgain').textContent = 'สุ่มใหม่';
+        delete $('ebTryAgain').dataset.fix;
+    }
+
+    function runTry() {
+        var rules = gridRules();
+        var body = $('ebTryBody');
+        var again = $('ebTryAgain');
+        body.textContent = '';
+        body.appendChild(el('p', 'eb-try__loading', 'กำลังสุ่มจากคลัง…'));
+        again.disabled = true;
+        return Api.post('/exams/' + encodeURIComponent(editId) + '/blueprint/preview', { rules: rules }, { quiet: true }).then(function (res) {
+            again.disabled = false;
+            body.textContent = '';
+            if (res.ok) {
+                tryResult(res.data, rules);
+            } else if (res.error && res.error.code === 'INSUFFICIENT_QUESTION_BANK') {
+                tryShortages(res.error.shortages || []);
+            } else {
+                body.appendChild(el('p', 'eb-try__alert', (res.error && res.error.message) || 'สุ่มตัวอย่างไม่สำเร็จ ลองใหม่อีกครั้ง'));
+            }
+        });
+    }
+
+    $('ebTryBtn').addEventListener('click', function () {
+        tryDialog.open(this, $('ebTryAgain'));
+        runTry();
+    });
+
+    $('ebTryAgain').addEventListener('click', function () {
+        if (this.dataset.fix) {
+            tryDialog.close();
+            fixShortages();
+            return;
+        }
+        runTry();
+    });
+
     function renderGrid() {
         var body = $('ebGrid');
         body.textContent = '';
@@ -646,6 +779,7 @@
 
     function renderAll() {
         renderGrid();
+        updateTry();
         renderExamples();
         renderSummary();
     }
@@ -788,10 +922,7 @@
             createdId = examId;
             var path = '/exams/' + encodeURIComponent(examId);
             if (mode === 'blueprint') {
-                var rules = Object.keys(want).filter(function (k) { return want[k] > 0; }).map(function (k) {
-                    var p = k.split('|');
-                    return { chapters_id: p[0] === 'none' ? null : Number(p[0]), bloom_levels_code: Api.bloomCode(p[1]), question_count: want[k], score_per_question: 1 };
-                });
+                var rules = gridRules();
                 if (!rules.length) {
                     return null;
                 }
@@ -839,10 +970,7 @@
     function saveContent(examId, mode) {
         var path = '/exams/' + encodeURIComponent(examId);
         if (mode === 'blueprint') {
-            var rules = Object.keys(want).filter(function (k) { return want[k] > 0; }).map(function (k) {
-                var p = k.split('|');
-                return { chapters_id: p[0] === 'none' ? null : Number(p[0]), bloom_levels_code: Api.bloomCode(p[1]), question_count: want[k], score_per_question: 1 };
-            });
+            var rules = gridRules();
             if (!rules.length) {
                 return Promise.resolve(null);
             }
