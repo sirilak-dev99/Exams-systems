@@ -88,11 +88,13 @@ final class AttemptModel
 
                 $optionText = (string)$opt['text'];
 
-                // กันเฉลยรั่วสำหรับข้อสอบแบบจับคู่ (แยก "ซ้าย = ขวา" ออก)
-                if (($q['type'] ?? '') === 'matching' && str_contains($optionText, '=')) {
-                    [$left, $right] = array_map('trim', explode('=', $optionText, 2));
-                    $optionText = $left;
-                    $matchingChoices[] = $right;
+                // กันเฉลยรั่วสำหรับข้อสอบแบบจับคู่ (รองรับ JSON, =>, -> และซ้าย = ขวา)
+                if (($q['type'] ?? '') === 'matching') {
+                    $pair = $this->parseMatchingPair($optionText);
+                    if ($pair !== null) {
+                        $optionText = $pair['left'];
+                        $matchingChoices[] = $pair['right'];
+                    }
                 }
 
                 $cleanOptions[] = [
@@ -987,6 +989,7 @@ final class AttemptModel
             return ['error' => [404, 'EXAM_NOT_FOUND', 'ไม่พบข้อมูลชุดข้อสอบ']];
         }
 
+
         $stmt = $this->db->prepare("
             SELECT *
             FROM attempts
@@ -1002,6 +1005,7 @@ final class AttemptModel
         if (!$attempt) {
             return [
                 'data' => [
+                    'title'                  => (string)$exam['title'],
                     'has_active_attempt'     => false,
                     'require_code_on_resume' => false,
                     'attempt'                => null,
@@ -1013,6 +1017,7 @@ final class AttemptModel
             && ((int)$exam['require_code_on_resume'] === 1 || (int)$attempt['reentry_required'] === 1);
 
         $payload = [
+            'title'                  => (string)$exam['title'],
             'has_active_attempt'     => true,
             'require_code_on_resume' => $needCode,
             'attempt'                => $attempt,
@@ -1025,5 +1030,46 @@ final class AttemptModel
         }
 
         return ['data' => $payload];
+    }
+
+    private function parseMatchingPair(string $raw): ?array
+    {
+        $trimmed = trim($raw);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        // 1. รองรับรูปแบบ JSON เช่น {"left": "...", "right": "..."}
+        if (str_starts_with($trimmed, '{') && str_ends_with($trimmed, '}')) {
+            $decoded = json_decode($trimmed, true);
+            if (is_array($decoded) && isset($decoded['left'], $decoded['right'])) {
+                return [
+                    'left'  => trim((string)$decoded['left']),
+                    'right' => trim((string)$decoded['right']),
+                ];
+            }
+        }
+
+        // 2. รองรับตัวคั่น => หรือ ->
+        foreach (['=>', '->'] as $sep) {
+            if (str_contains($trimmed, $sep)) {
+                [$left, $right] = array_map('trim', explode($sep, $trimmed, 2));
+                if ($left !== '' && $right !== '') {
+                    return ['left' => $left, 'right' => $right];
+                }
+            }
+        }
+
+        // 3. รองรับ "ซ้าย = ขวา" โดยตัดที่ = ตัวสุดท้าย กันโจทย์ฝั่งซ้ายที่มี =
+        $lastEq = strrpos($trimmed, '=');
+        if ($lastEq !== false) {
+            $left  = trim(substr($trimmed, 0, $lastEq));
+            $right = trim(substr($trimmed, $lastEq + 1));
+            if ($left !== '' && $right !== '') {
+                return ['left' => $left, 'right' => $right];
+            }
+        }
+
+        return null;
     }
 }

@@ -128,6 +128,8 @@ final class AttemptController extends Controller
                 $canShowGrading = true;
             } elseif ($showAnswerMode === 'after_close' && !empty($exam['close_at'])) {
                 $canShowGrading = (time() >= strtotime((string)$exam['close_at']));
+            } elseif ($showAnswerMode === 'after_announce') {
+                $canShowGrading = in_array((string)($exam['status'] ?? ''), ['closed', 'archived'], true);
             }
         }
 

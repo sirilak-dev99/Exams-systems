@@ -128,6 +128,7 @@ final class MakeUpRequestController extends Controller
     // POST /me/make-up-requests/{id}/cancel
     public function myCancel(int|string $id): void
     {
+        if (!$this->requireStudentRole()) { return; }
         $this->verifyCsrfIfWeb();
 
         $userId = $this->requireAuthenticatedUserId();
