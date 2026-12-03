@@ -185,7 +185,7 @@ $tiles = array_values(array_filter([
 </div>
 <?php else: ?>
 <?php /* ---------- ประกาศสำคัญ ---------- */ ?>
-<section class="card announce" aria-label="ประกาศสำคัญ">
+<section class="card announce" aria-label="ประกาศสำคัญ" id="homeAnnounce"<?= $announcements ? ' data-filled="1"' : '' ?>>
     <span class="announce__icon"><?= ui_icon('news', 28) ?></span>
     <h2 class="announce__label">ประกาศสำคัญ</h2>
     <?php if ($announcements): $a = $announcements[0]; ?>
@@ -246,6 +246,17 @@ $tiles = array_values(array_filter([
         </ul>
     </section>
 </div>
+
+<?php /* ---------- การสอบวันนี้และที่ใกล้ถึง ---------- */ ?>
+<?php if (Security::hasPermission('exam.manage')): ?>
+<section class="card home-exams" aria-label="การสอบวันนี้และที่ใกล้ถึง" id="homeExams">
+    <div class="sec-title home-exams__head">
+        <?= ui_icon('clip') ?><h2>การสอบวันนี้และที่ใกล้ถึง</h2>
+        <a class="home-more" href="<?= Security::escape($appUrl) ?>/exams">ชุดสอบทั้งหมด<?= ui_icon('arrow', 18) ?></a>
+    </div>
+    <ul class="home-exams__list" id="homeExamList"><li class="muted">กำลังโหลด…</li></ul>
+</section>
+<?php endif; ?>
 
 <?php /* ---------- เนื้อหาการเรียนล่าสุด ---------- */ ?>
 <section class="card" aria-label="เนื้อหาการเรียนล่าสุด" id="homeContents"<?= $contents ? ' data-filled="1"' : '' ?>>

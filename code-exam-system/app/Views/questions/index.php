@@ -5,6 +5,12 @@ if (isset($_GET['view'])) {
     return;
 }
 
+// ---------- จัดการสถานการณ์ ----------
+if (isset($_GET['scenarios'])) {
+    require __DIR__ . '/scenarios.php';
+    return;
+}
+
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'คลังข้อสอบ';
 $pageScripts = ['/js/pages/questions.js'];
@@ -52,6 +58,7 @@ $stats = [
     <div class="hub-hero__actions">
         <a class="btn btn--primary" href="<?= Security::escape($appUrl) ?>/questions/create">+ เพิ่มข้อสอบ</a>
         <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import/questions"><?= ui_icon('upload', 20) ?> นำเข้าข้อสอบ</a>
+        <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/questions?scenarios=1"><?= ui_icon('file', 20) ?> จัดการสถานการณ์</a>
     </div>
 </section>
 

@@ -285,6 +285,109 @@
         if (homeCourses && !homeCourses.dataset.filled && Api.can('course.view')) {
             loadTeaching();
         }
+        var box = document.getElementById('homeAnnounce');
+        if (box && !box.dataset.filled) {
+            loadAnnounce(box);
+        }
+        var examList = document.getElementById('homeExamList');
+        if (examList) {
+            loadExams(examList);
+        }
+    }
+
+    // ---------- การสอบวันนี้และที่ใกล้ถึง ----------
+    function sqlDate(v) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(v || ''));
+        return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null;
+    }
+
+    function whenText(open, close, now) {
+        var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        function hm(d) {
+            return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+        }
+        function day(d) {
+            if (d.toDateString() === now.toDateString()) {
+                return 'วันนี้';
+            }
+            var tmr = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+            return d.toDateString() === tmr.toDateString() ? 'พรุ่งนี้' : d.getDate() + ' ' + months[d.getMonth()] + ' ' + (d.getFullYear() + 543);
+        }
+        var start = day(open) + ' ' + hm(open);
+        return start + ' – ' + (close.toDateString() === open.toDateString() ? hm(close) : day(close) + ' ' + hm(close)) + ' น.';
+    }
+
+    function loadExams(list) {
+        Api.get('/exams').then(function (res) {
+            list.textContent = '';
+            if (!res.ok) {
+                list.appendChild(el('li', 'muted', 'โหลดชุดสอบไม่สำเร็จ'));
+                return;
+            }
+            var now = new Date();
+            var limit = new Date(now.getTime() + 7 * 24 * 3600 * 1000);
+            var rows = (res.data.exams || []).map(function (e) {
+                return { e: e, open: sqlDate(e.open_at), close: sqlDate(e.close_at) };
+            }).filter(function (x) {
+                return x.e.status === 'published' && x.open && x.close && x.close > now && x.open <= limit;
+            }).sort(function (a, b) { return a.open - b.open; });
+            if (!rows.length) {
+                list.appendChild(el('li', 'muted', 'ไม่มีการสอบที่เปิดอยู่หรือจะเปิดใน 7 วันข้างหน้า'));
+                return;
+            }
+            rows.slice(0, 5).forEach(function (x) {
+                var live = x.open <= now;
+                var li = el('li', 'home-exam' + (live ? ' is-live' : ''));
+                var text = el('div', 'home-exam__text');
+                var title = el('a', 'home-exam__title', x.e.title);
+                title.href = Api.url('/exams?exam=' + encodeURIComponent(x.e.id_exams));
+                text.appendChild(title);
+                text.appendChild(el('span', '', whenText(x.open, x.close, now) + ' · ' + x.e.duration_min + ' นาที · ' + x.e.total_questions + ' ข้อ'));
+                li.appendChild(text);
+                li.appendChild(el('span', 'badge ex-status--' + (live ? 'live' : 'published'), live ? 'กำลังสอบ' : 'ใกล้ถึง'));
+                if (live) {
+                    var go = el('a', 'btn btn--primary btn--sm', 'คุมสอบ');
+                    go.href = Api.url('/exams?proctor=' + encodeURIComponent(x.e.id_exams));
+                    li.appendChild(go);
+                }
+                list.appendChild(li);
+            });
+        });
+    }
+
+    // ---------- ประกาศสำคัญ ----------
+    function loadAnnounce(box) {
+        Api.get('/announcements').then(function (res) {
+            var items = res.ok ? (res.data.announcements || []).slice() : [];
+            items.sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
+            var a = items[0];
+            var body = box.querySelector('.announce__body');
+            if (!a || !body) {
+                return;
+            }
+            body.textContent = '';
+            var link = document.createElement('a');
+            link.href = Api.url('/?view=news');
+            var title = document.createElement('b');
+            title.textContent = a.title;
+            link.appendChild(title);
+            body.appendChild(link);
+            var text = String(a.content || '').replace(/\s+/g, ' ').trim();
+            if (text) {
+                var span = document.createElement('span');
+                span.textContent = text.length > 140 ? text.slice(0, 140) + '…' : text;
+                body.appendChild(span);
+            }
+            var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(a.created_at || ''));
+            if (m) {
+                var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+                var date = document.createElement('span');
+                date.className = 'announce__date';
+                date.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>';
+                date.appendChild(document.createTextNode(Number(m[3]) + ' ' + months[Number(m[2]) - 1] + ' ' + (Number(m[1]) + 543)));
+                box.appendChild(date);
+            }
+        });
     }
 
     function homeEmpty(box, title, hint) {

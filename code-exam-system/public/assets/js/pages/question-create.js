@@ -128,7 +128,14 @@
         var last = (new URLSearchParams(window.location.search).get('course') || '').replace(/\D/g, '') || recall(COURSE_KEY);
         if (!editId && last && courseSel.querySelector('option[value="' + last.replace(/\D/g, '') + '"]')) {
             courseSel.value = last;
-            loadCourse();
+            var wantScenario = (new URLSearchParams(window.location.search).get('scenario') || '').replace(/\D/g, '');
+            loadCourse().then(function () {
+                if (wantScenario && scPick.querySelector('option[value="' + wantScenario + '"]')) {
+                    setRadio('scenarioMode', 'old');
+                    scPick.value = wantScenario;
+                    updateScenario();
+                }
+            });
         }
     });
 

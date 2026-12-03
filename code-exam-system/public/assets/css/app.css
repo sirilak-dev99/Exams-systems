@@ -1765,6 +1765,15 @@ a.dash-tile:hover {
   color: var(--c-ink);
 }
 
+.announce__body a {
+  text-decoration: none;
+}
+
+.announce__body a:hover b,
+.announce__body a:focus-visible b {
+  text-decoration: underline;
+}
+
 .announce__body span {
   color: var(--c-text-2);
   font-size: 15px;
@@ -16041,5 +16050,202 @@ input[type="radio"] {
 
   .ts-course, .qb-stat {
     break-inside: avoid;
+  }
+}
+
+/* ==================== 77. จัดการสถานการณ์ — questions?scenarios ==================== */
+
+.sc {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sc-count {
+  margin: 0;
+}
+
+.sc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-left: 5px solid var(--c-primary);
+}
+
+.sc-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sc-card__titles h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.sc-card__titles p {
+  margin: 2px 0 0;
+  font-size: 14px;
+}
+
+.sc-card__content {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #FFFDF6;
+  border: 1px solid #FCE9A6;
+  white-space: pre-line;
+  line-height: 1.7;
+}
+
+.sc-members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sc-members li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--c-line-2);
+}
+
+.sc-members__link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+  color: var(--c-text);
+  text-decoration: none;
+}
+
+.sc-members__link:hover span,
+.sc-members__link:focus-visible span {
+  text-decoration: underline;
+}
+
+.sc-members__code {
+  flex: none;
+  color: var(--c-primary);
+  font-family: var(--font-mono, monospace);
+}
+
+.sc-members__empty {
+  font-size: 14px;
+}
+
+.sc-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.sc-del:not(:disabled) {
+  color: var(--c-danger, #B91C1C);
+}
+
+.sc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sc-form .field {
+  margin: 0;
+}
+
+.sc-form__status .select {
+  max-width: 240px;
+}
+
+.sc-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .sc-members li {
+    flex-wrap: wrap;
+  }
+}
+
+/* ==================== 78. การสอบวันนี้ — หน้าหลักอาจารย์ ==================== */
+
+.home-exams__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-exams__head .home-more {
+  margin-left: auto;
+}
+
+.home-exams__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.home-exams__list > li.muted {
+  padding: 12px 0;
+}
+
+.home-exam {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--c-line-2);
+  border-left: 4px solid var(--c-line);
+}
+
+.home-exam.is-live {
+  border-left-color: var(--c-success, #15803D);
+  background: #F6FBF7;
+}
+
+.home-exam__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-exam__title {
+  font-weight: 700;
+  color: var(--c-ink);
+  text-decoration: none;
+}
+
+.home-exam__title:hover,
+.home-exam__title:focus-visible {
+  text-decoration: underline;
+}
+
+.home-exam__text span {
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+@media (max-width: 720px) {
+  .home-exam {
+    flex-wrap: wrap;
   }
 }
