@@ -7,7 +7,7 @@
 
     // ---------- ข้อความ ----------
     var kindLabels   = { quiz: 'Quiz เก็บคะแนน', midterm: 'กลางภาค', final: 'ปลายภาค', pre_post: 'Pre/Post-test' };
-    var statusLabels = { live: 'กำลังสอบ', published: 'เผยแพร่', draft: 'ฉบับร่าง', closed: 'ปิดการสอบ', archived: 'เก็บถาวร' };
+    var statusLabels = { live: 'กำลังสอบ', ended: 'หมดเวลาสอบ', published: 'เผยแพร่', draft: 'ฉบับร่าง', closed: 'ปิดการสอบ', archived: 'เก็บถาวร' };
     var modeLabels   = { fixed: 'กำหนดข้อสอบเอง', blueprint: 'สุ่มตามสัดส่วน' };
     var showLabels   = { never: 'ไม่แสดงเฉลย', after_submit: 'หลังส่งข้อสอบ', after_close: 'หลังปิดการสอบ', after_announce: 'หลังประกาศผล' };
     var missingLabels = {
@@ -134,6 +134,9 @@
             var close = parseDate(exam.close_at);
             if (open && close && now >= open && now <= close) {
                 return 'live';
+            }
+            if (close && now > close) {
+                return 'ended';
             }
         }
         return exam.status;

@@ -7,7 +7,7 @@
     }
 
     // ---------- ข้อความ ----------
-    var statusLabels = { published: 'เปิดสอบ', live: 'กำลังสอบ', closed: 'ปิดการสอบ', archived: 'เก็บถาวร' };
+    var statusLabels = { published: 'เปิดสอบ', live: 'กำลังสอบ', ended: 'หมดเวลาสอบ', closed: 'ปิดการสอบ', archived: 'เก็บถาวร' };
     var PAGE_SIZE = 10;
 
     // ---------- ตัวช่วย ----------
@@ -44,6 +44,9 @@
             var c = parseSql(e.close_at);
             if (o && c && now >= o && now <= c) {
                 return 'live';
+            }
+            if (c && now > c) {
+                return 'ended';
             }
         }
         return e.status;
@@ -156,7 +159,7 @@
         });
         Object.keys(courses).sort(function (a, b) { return courses[a].localeCompare(courses[b]); }).forEach(function (id) { filters.course.appendChild(option(id, courses[id])); });
         Object.keys(terms).sort(function (a, b) { return terms[b].sort - terms[a].sort; }).forEach(function (id) { filters.term.appendChild(option(id, terms[id].label)); });
-        ['live', 'published', 'closed', 'archived'].forEach(function (k) { filters.status.appendChild(option(k, statusLabels[k])); });
+        ['live', 'published', 'ended', 'closed', 'archived'].forEach(function (k) { filters.status.appendChild(option(k, statusLabels[k])); });
         Object.keys(sections).sort().forEach(function (s) { filters.section.appendChild(option(s, 'กลุ่ม ' + s)); });
     }
 

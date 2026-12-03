@@ -173,7 +173,7 @@
             var chapters = res.ok ? (res.data.chapters || []).filter(function (c) { return !c.status || c.status === 'active'; }) : [];
             resetSelect(chapterSel, chapters.length ? 'ไม่ระบุ' : 'รายวิชานี้ยังไม่มีบท');
             chapters.sort(function (a, b) { return a.chapters_no - b.chapters_no; }).forEach(function (c) {
-                chapterSel.appendChild(option(c.id_chapters, 'บทที่ ' + c.chapters_no + ' ' + c.name));
+                chapterSel.appendChild(option(c.id_chapters, Api.chapterLabel(c)));
             });
             chapterSel.disabled = chapters.length === 0;
         });
@@ -723,7 +723,7 @@
                 chapters_id: chapterSel.value || null,
                 scenario_id: sc ? sc.id : null,
                 scenario_sort_order: sc ? sc.order : null,
-                bloom_levels_code: form.querySelector('input[name="bloom"]:checked').value,
+                bloom_levels_code: Api.bloomCode(form.querySelector('input[name="bloom"]:checked').value),
                 type: type,
                 text: $('qText').value.trim(),
                 explanation: $('qExplain').value.trim(),
@@ -808,7 +808,7 @@
             if (!list.children.length) {
                 resetOptions();
             }
-            setRadio('bloom', String(q.bloom_levels_code || '').toLowerCase());
+            setRadio('bloom', Api.bloomKey(q.bloom_levels_code));
             $('qText').value = q.text || '';
             $('qExplain').value = q.explanation || '';
             if (q.manual_max_score !== null && q.manual_max_score !== undefined) {

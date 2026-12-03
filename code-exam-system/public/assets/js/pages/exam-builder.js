@@ -309,7 +309,7 @@
     function have(rowKey, bloomCode) {
         return bank.filter(function (q) {
             return (rowKey === 'none' ? !q.chapters_id : String(q.chapters_id) === rowKey)
-                && String(q.bloom_levels_code).toLowerCase() === bloomCode;
+                && Api.bloomKey(q.bloom_levels_code) === bloomCode;
         }).length;
     }
 
@@ -394,7 +394,7 @@
         keys.forEach(function (r) {
             var tr = el('tr');
             var ch = chapters.filter(function (c) { return String(c.id_chapters) === r; })[0];
-            tr.appendChild(el('th', '', ch ? 'บทที่ ' + ch.chapters_no + ' ' + ch.name : 'ไม่ระบุบท'));
+            tr.appendChild(el('th', '', ch ? Api.chapterLabel(ch) : 'ไม่ระบุบท'));
             var rowTotal = 0;
             bloomCodes.forEach(function (b) {
                 var k = cellKey(r, b);
@@ -471,7 +471,7 @@
             text.appendChild(el('b', '', code(q.id_questions)));
             text.appendChild(el('span', '', q.text));
             label.appendChild(text);
-            label.appendChild(el('span', 'qb-pill qb-bloom--' + String(q.bloom_levels_code).toLowerCase(), bloom[String(q.bloom_levels_code).toLowerCase()] || q.bloom_levels_code));
+            label.appendChild(el('span', 'qb-pill qb-bloom--' + Api.bloomKey(q.bloom_levels_code), bloom[Api.bloomKey(q.bloom_levels_code)] || q.bloom_levels_code));
             label.appendChild(el('span', 'eb-pick__score', questionScore(q) + ' คะแนน'));
             li.appendChild(label);
             list.appendChild(li);
@@ -790,7 +790,7 @@
             if (mode === 'blueprint') {
                 var rules = Object.keys(want).filter(function (k) { return want[k] > 0; }).map(function (k) {
                     var p = k.split('|');
-                    return { chapters_id: p[0] === 'none' ? null : Number(p[0]), bloom_levels_code: p[1], question_count: want[k], score_per_question: 1 };
+                    return { chapters_id: p[0] === 'none' ? null : Number(p[0]), bloom_levels_code: Api.bloomCode(p[1]), question_count: want[k], score_per_question: 1 };
                 });
                 if (!rules.length) {
                     return null;
@@ -841,7 +841,7 @@
         if (mode === 'blueprint') {
             var rules = Object.keys(want).filter(function (k) { return want[k] > 0; }).map(function (k) {
                 var p = k.split('|');
-                return { chapters_id: p[0] === 'none' ? null : Number(p[0]), bloom_levels_code: p[1], question_count: want[k], score_per_question: 1 };
+                return { chapters_id: p[0] === 'none' ? null : Number(p[0]), bloom_levels_code: Api.bloomCode(p[1]), question_count: want[k], score_per_question: 1 };
             });
             if (!rules.length) {
                 return Promise.resolve(null);
@@ -1151,7 +1151,7 @@
                 } else if (r[2].ok && r[2].data.rules) {
                     want = {};
                     r[2].data.rules.forEach(function (rule) {
-                        var k = cellKey(rule.chapters_id ? String(rule.chapters_id) : 'none', String(rule.bloom_levels_code || '').toLowerCase());
+                        var k = cellKey(rule.chapters_id ? String(rule.chapters_id) : 'none', Api.bloomKey(rule.bloom_levels_code));
                         want[k] = (want[k] || 0) + Number(rule.question_count);
                     });
                 }

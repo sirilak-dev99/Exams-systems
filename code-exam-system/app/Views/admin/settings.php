@@ -11,7 +11,7 @@ require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- ค่าที่ระบบใช้อยู่ ----------
 $idleMinutes = intdiv(Security::IDLE_TIMEOUT_SECONDS, 60);
-$bloomLevels = ['remember' => 'จำ', 'understand' => 'เข้าใจ', 'apply' => 'นำไปใช้', 'analyze' => 'วิเคราะห์', 'evaluate' => 'ประเมินค่า', 'create' => 'สร้างสรรค์'];
+$bloomLevels = ['REM' => 'จำ', 'UND' => 'เข้าใจ', 'APP' => 'นำไปใช้', 'ANA' => 'วิเคราะห์', 'EVA' => 'ประเมินค่า', 'CRE' => 'สร้างสรรค์'];
 ?>
 <?php /* ---------- หัวข้อ ---------- */ ?>
 <div class="page-title">

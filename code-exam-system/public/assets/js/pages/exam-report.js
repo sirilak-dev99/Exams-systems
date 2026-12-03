@@ -10,7 +10,7 @@
     var examId = root.dataset.exam;
     var bloom = JSON.parse(root.dataset.bloom || '{}');
     var bloomCodes = Object.keys(bloom);
-    var statusLabels = { draft: 'ร่าง', published: 'เปิดสอบ', live: 'กำลังสอบ', closed: 'ปิดการสอบแล้ว', archived: 'เก็บถาวร' };
+    var statusLabels = { draft: 'ร่าง', published: 'เปิดสอบ', live: 'กำลังสอบ', ended: 'หมดเวลาสอบ', closed: 'ปิดการสอบแล้ว', archived: 'เก็บถาวร' };
     var resultLabels = { pass: 'ผ่าน', fail: 'ไม่ผ่าน', progress: 'กำลังทำ', absent: 'ไม่ได้เข้าสอบ' };
     var resultClass = { pass: 'published', fail: 'closed', progress: 'live', absent: 'archived' };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -144,7 +144,7 @@
         var now = new Date();
         var open = parseSql(x.open_at);
         var close = parseSql(x.close_at);
-        var st = x.status === 'published' && open && close && now >= open && now <= close ? 'live' : x.status;
+        var st = x.status !== 'published' ? x.status : open && close && now >= open && now <= close ? 'live' : close && now > close ? 'ended' : x.status;
         document.title = 'ผลสอบ ' + x.title + ' · ' + document.title.split('·').slice(1).join('·').trim();
         $('erBody').hidden = false;
         $('erCrumb').textContent = (o ? o.course_code + ' · ' : '') + x.title;
@@ -184,7 +184,7 @@
         (d.stats.item_statistics || []).forEach(function (it) {
             var eq = (d.detail.questions || []).filter(function (q) { return String(q.id_exam_questions) === String(it.exam_question_id); })[0];
             var qi = eq ? d.qinfo[eq.questions_id] : null;
-            var k = key === 'bloom' ? String(it.bloom_levels_code || (eq && eq.bloom_levels_code) || '').toLowerCase() : String(qi && qi.chapters_id ? qi.chapters_id : 'none');
+            var k = key === 'bloom' ? Api.bloomKey(it.bloom_levels_code || (eq && eq.bloom_levels_code)) : String(qi && qi.chapters_id ? qi.chapters_id : 'none');
             groups[k] = groups[k] || { n: 0, sum: 0 };
             groups[k].n++;
             groups[k].sum += Number(it.p_value || 0);
@@ -194,7 +194,7 @@
 
     function chapterName(k) {
         var ch = d.chapters[k];
-        return ch ? 'บทที่ ' + ch.chapters_no + ' ' + ch.name : 'ไม่ระบุบท';
+        return ch ? Api.chapterLabel(ch) : 'ไม่ระบุบท';
     }
 
     function bars(box, rows) {
@@ -510,7 +510,7 @@
                 c1.appendChild(el('b', 'block', 'ข้อ ' + it.sort_order));
                 c1.appendChild(el('small', 'muted', eq ? code(eq.questions_id) : ''));
                 tr.appendChild(c1);
-                var bk = String(it.bloom_levels_code || '').toLowerCase();
+                var bk = Api.bloomKey(it.bloom_levels_code);
                 tr.appendChild(el('td', '', (qi && d.chapters[qi.chapters_id] ? 'บทที่ ' + d.chapters[qi.chapters_id].chapters_no : 'ไม่ระบุบท') + ' · ' + (bloom[bk] || bk)));
                 tr.appendChild(el('td', 'center', fmt(it.p_value, 2)));
                 tr.appendChild(el('td', 'center' + (Number(it.r_value) < 0.2 ? ' er-low' : ''), fmt(it.r_value, 2)));
@@ -539,7 +539,7 @@
             var eq = (d.detail.questions || []).filter(function (q) { return String(q.id_exam_questions) === String(it.exam_question_id); })[0];
             var qi = eq ? d.qinfo[eq.questions_id] : null;
             var ck = String(qi && qi.chapters_id ? qi.chapters_id : 'none');
-            var bk2 = String(it.bloom_levels_code || '').toLowerCase();
+            var bk2 = Api.bloomKey(it.bloom_levels_code);
             cells[ck] = cells[ck] || {};
             cells[ck][bk2] = cells[ck][bk2] || { n: 0, sum: 0 };
             cells[ck][bk2].n++;

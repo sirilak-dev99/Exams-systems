@@ -91,7 +91,7 @@
             chapterSel.textContent = '';
             chapterSel.appendChild(option('', list.length ? 'ไม่ระบุบท' : 'รายวิชานี้ยังไม่มีบท'));
             list.sort(function (a, b) { return a.chapters_no - b.chapters_no; }).forEach(function (c) {
-                chapterSel.appendChild(option(c.id_chapters, 'บทที่ ' + c.chapters_no + ' ' + c.name));
+                chapterSel.appendChild(option(c.id_chapters, Api.chapterLabel(c)));
             });
             chapterSel.disabled = !list.length;
             if (keep && chapterSel.querySelector('option[value="' + String(keep).replace(/\D/g, '') + '"]')) {
@@ -246,7 +246,7 @@
             var sel = el('select', 'select iq-level');
             sel.setAttribute('aria-label', 'ระดับ Bloom ข้อ ' + r.no);
             Object.keys(bloom).forEach(function (k) { sel.appendChild(option(k, bloom[k])); });
-            sel.value = r.bloom_levels_code;
+            sel.value = Api.bloomKey(r.bloom_levels_code);
             sel.disabled = bad;
             sel.addEventListener('change', function () {
                 preview.rows[i].bloom_levels_code = sel.value;

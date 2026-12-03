@@ -345,7 +345,7 @@
 
     function chapterName(key) {
         var ch = chapters[key];
-        return ch ? 'บทที่ ' + ch.chapters_no + ' ' + ch.name : 'ไม่ระบุบท';
+        return ch ? Api.chapterLabel(ch) : 'ไม่ระบุบท';
     }
 
     function renderBloom() {
@@ -355,7 +355,7 @@
         var colTotal = {};
         (detail.questions || []).forEach(function (q) {
             var r = chapterOf(q);
-            var b = String(q.bloom_levels_code).toLowerCase();
+            var b = Api.bloomKey(q.bloom_levels_code);
             grid[r] = grid[r] || {};
             grid[r][b] = (grid[r][b] || 0) + 1;
             colTotal[b] = (colTotal[b] || 0) + 1;
@@ -430,7 +430,7 @@
             tr.appendChild(c);
             tr.appendChild(el('td', 'ed-qtext', q.text));
             tr.appendChild(el('td', '', chapterName(chapterOf(q))));
-            tr.appendChild(el('td', 'nowrap', bloom[String(q.bloom_levels_code).toLowerCase()] || q.bloom_levels_code));
+            tr.appendChild(el('td', 'nowrap', bloom[Api.bloomKey(q.bloom_levels_code)] || q.bloom_levels_code));
             tr.appendChild(el('td', 'center', num(q.score)));
             body.appendChild(tr);
         });

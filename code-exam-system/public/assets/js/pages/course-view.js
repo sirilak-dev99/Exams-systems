@@ -381,7 +381,7 @@
         }
         data.chapters.forEach(function (c) {
             var li = el('li', 'cv-tree__main' + (c.status && c.status !== 'active' ? ' is-off' : ''));
-            li.appendChild(el('b', '', 'บทที่ ' + c.chapters_no + ' ' + c.name));
+            li.appendChild(el('b', '', Api.chapterLabel(c)));
             li.appendChild(el('span', 'muted', Api.can('question.manage') ? (count[c.id_chapters] || 0) + ' ข้อ' : (c.status && c.status !== 'active' ? 'ปิดใช้งาน' : '')));
             chBox.appendChild(li);
         });
@@ -563,7 +563,7 @@
     function renderBank() {
         var sel = $('cvBankChapter');
         if (sel.options.length === 1) {
-            data.chapters.forEach(function (c) { sel.appendChild(option(c.id_chapters, 'บทที่ ' + c.chapters_no + ' ' + c.name)); });
+            data.chapters.forEach(function (c) { sel.appendChild(option(c.id_chapters, Api.chapterLabel(c))); });
         }
         $('cvBankAll').href = Api.url('/questions?course=' + encodeURIComponent(data.offering.courses_id));
         var chMap = {};
@@ -585,7 +585,7 @@
                 cell(tr, q.text, 'ed-qtext');
                 var ch = chMap[q.chapters_id];
                 cell(tr, ch ? 'บทที่ ' + ch.chapters_no : 'ไม่ระบุบท', 'nowrap');
-                cell(tr, bloom[String(q.bloom_levels_code).toLowerCase()] || q.bloom_levels_code, 'nowrap');
+                cell(tr, bloom[Api.bloomKey(q.bloom_levels_code)] || q.bloom_levels_code, 'nowrap');
                 var st = el('td');
                 st.appendChild(badge(q.status, qStatus[q.status] || q.status));
                 tr.appendChild(st);

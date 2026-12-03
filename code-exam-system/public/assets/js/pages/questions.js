@@ -60,7 +60,7 @@
     }
 
     function bloomKey(value) {
-        return String(value || '').toLowerCase();
+        return Api.bloomKey(value);
     }
 
     function score(q) {
@@ -227,7 +227,7 @@
             var course = courses[q.courses_id];
             var chapter = chapters[q.chapters_id];
             where.appendChild(el('b', '', course ? course.code : 'central'));
-            where.appendChild(el('small', '', chapter ? 'บทที่ ' + chapter.chapters_no + ' ' + chapter.name : (course ? 'ไม่ระบุบท' : 'คลังกลาง · ใช้ได้ทุกวิชา')));
+            where.appendChild(el('small', '', chapter ? Api.chapterLabel(chapter) : (course ? 'ไม่ระบุบท' : 'คลังกลาง · ใช้ได้ทุกวิชา')));
             tr.appendChild(where);
 
             var type = el('td');
@@ -316,7 +316,7 @@
         var list = Object.keys(chapters).map(function (id) { return chapters[id]; })
             .filter(function (c) { return String(c.courses_id) === courseId; })
             .sort(function (a, b) { return a.chapters_no - b.chapters_no; });
-        list.forEach(function (c) { sel.appendChild(option(c.id_chapters, 'บทที่ ' + c.chapters_no + ' ' + c.name)); });
+        list.forEach(function (c) { sel.appendChild(option(c.id_chapters, Api.chapterLabel(c))); });
         sel.disabled = !courseId || list.length === 0;
         setIfOption(sel, keep);
     }
@@ -651,7 +651,7 @@
             return Api.post('/questions', {
                 courses_id: x.courses_id,
                 chapters_id: x.chapters_id,
-                bloom_levels_code: x.bloom_levels_code,
+                bloom_levels_code: Api.bloomCode(x.bloom_levels_code),
                 type: x.type,
                 text: x.text,
                 explanation: x.explanation || '',

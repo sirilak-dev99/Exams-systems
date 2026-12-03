@@ -202,8 +202,32 @@
             });
     }
 
+    // ---------- รหัสระดับ Bloom ----------
+    var bloomDb = { remember: 'REM', understand: 'UND', apply: 'APP', analyze: 'ANA', evaluate: 'EVA', create: 'CRE' };
+    var bloomUi = {};
+    Object.keys(bloomDb).forEach(function (k) { bloomUi[bloomDb[k]] = k; });
+
+    function bloomKey(value) {
+        var v = String(value || '').trim();
+        return bloomUi[v.toUpperCase()] || v.toLowerCase();
+    }
+
+    function bloomCode(value) {
+        var k = bloomKey(value);
+        return bloomDb[k] || String(value || '').toUpperCase();
+    }
+
+    // ---------- ชื่อบท ----------
+    function chapterLabel(ch) {
+        var name = String(ch && ch.name || '').trim();
+        return /^บทที่\s*\d/.test(name) ? name : ('บทที่ ' + (ch ? ch.chapters_no : '') + ' ' + name).trim();
+    }
+
     // ---------- ใช้งาน ----------
     window.Api = {
+        chapterLabel: chapterLabel,
+        bloomKey: bloomKey,
+        bloomCode: bloomCode,
         url: function (path) { return baseUrl + path; },
         can: function (code) { return permissions.indexOf(code) !== -1; },
         get: function (path) { return request('GET', path); },

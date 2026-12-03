@@ -5324,6 +5324,12 @@ body.layout-auth {
   border-color: var(--c-neutral-line);
 }
 
+.ex-status--ended {
+  background: var(--c-warning-bg);
+  color: #B45309;
+  border-color: #FCD34D;
+}
+
 .ex-foot {
   display: flex;
   flex-wrap: wrap;

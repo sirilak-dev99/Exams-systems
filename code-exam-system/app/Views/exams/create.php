@@ -40,6 +40,7 @@ $modeLabels = [
 $statusFilters = [
     'live'      => 'กำลังสอบ',
     'published' => 'เผยแพร่',
+    'ended'     => 'หมดเวลาสอบ',
     'draft'     => 'ฉบับร่าง',
     'closed'    => 'ปิดการสอบ',
     'archived'  => 'เก็บถาวร',
