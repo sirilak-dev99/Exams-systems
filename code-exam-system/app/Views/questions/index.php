@@ -148,18 +148,20 @@ $stats = [
 
 <?php /* ---------- ประวัติฉบับ ---------- */ ?>
 <div class="modal" id="qbVersionModal" role="dialog" aria-modal="true" aria-labelledby="qbVersionTitle">
-    <div class="modal__box">
-        <div class="modal__head">
+    <div class="modal__box qvh">
+        <div class="qver__head">
+            <span class="qver__icon" aria-hidden="true"><?= ui_icon('log', 26) ?></span>
             <div class="grow">
-                <h2 id="qbVersionTitle">ประวัติฉบับ</h2>
-                <p class="muted">แก้ข้อที่เคยใช้สอบแล้ว ระบบเก็บเป็นฉบับใหม่ ชุดสอบเดิมยังใช้ฉบับเดิม</p>
+                <div class="qver__titlerow"><h2 id="qbVersionTitle">ประวัติฉบับ</h2><span class="badge qver__badge--old" id="qbVersionCount" hidden></span></div>
+                <p class="qver__meta" id="qbVersionSub">แก้ข้อที่เคยใช้สอบแล้ว ระบบเก็บเป็นฉบับใหม่ ชุดสอบเดิมยังใช้ฉบับเดิม</p>
             </div>
             <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
         </div>
-        <div id="qbVersionBody" aria-live="polite"></div>
-        <div class="modal__foot">
-            <a class="btn btn--secondary" id="qbVersionEdit" href="#"><?= ui_icon('pencil', 18) ?> สร้างฉบับใหม่</a>
+        <div class="qvh__body" id="qbVersionBody" aria-live="polite"></div>
+        <div class="qver__foot">
+            <p class="qver__hint">ชุดสอบที่สร้างแล้วยังใช้ฉบับเดิม · ลบได้เฉพาะฉบับเก่าที่ไม่มีชุดสอบใช้</p>
             <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
+            <a class="btn btn--primary" id="qbVersionEdit" href="#"><?= ui_icon('pencil', 18) ?> สร้างฉบับใหม่</a>
         </div>
     </div>
 </div>

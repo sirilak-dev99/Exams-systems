@@ -598,10 +598,13 @@
 
     function showVersions(q, trigger) {
         var body = $('qbVersionBody');
-        $('qbVersionTitle').textContent = 'ประวัติฉบับ · ' + code(q.id_questions);
+        var count = $('qbVersionCount');
+        $('qbVersionTitle').textContent = 'ประวัติฉบับ';
+        $('qbVersionSub').textContent = code(q.id_questions) + ' · ' + (typeLabels[q.type] || q.type || '');
         $('qbVersionEdit').href = Api.url('/questions/create?edit=' + encodeURIComponent(q.id_questions));
+        count.hidden = true;
         body.textContent = '';
-        body.appendChild(el('p', 'muted', 'กำลังโหลด…'));
+        body.appendChild(el('p', 'qvh__loading', 'กำลังโหลดประวัติฉบับ…'));
         showModal(versionModal, trigger);
 
         Api.get('/questions/' + encodeURIComponent(q.id_questions) + '/versions').then(function (res) {
@@ -614,19 +617,47 @@
             }
             var list = (res.data.versions || []).slice().sort(function (a, b) { return b.version_no - a.version_no; });
             if (!list.length) {
-                body.appendChild(el('p', 'muted', 'ยังไม่มีประวัติฉบับ'));
+                body.appendChild(el('p', 'qvh__loading', 'ยังไม่มีประวัติฉบับ'));
                 return;
             }
-            var ul = el('ul', 'qb-versions');
+            count.textContent = list.length + ' ฉบับ';
+            count.hidden = false;
+
+            var ol = el('ol', 'qvh__list');
             list.forEach(function (v, i) {
-                var li = el('li');
-                var head = el('div', 'qb-versions__head');
-                head.appendChild(el('b', '', 'ฉบับที่ ' + v.version_no));
-                if (i === 0) {
-                    head.appendChild(el('span', 'badge ex-status--published', 'ฉบับล่าสุด'));
+                var latest = i === 0;
+                var snap = v.content_snapshot && typeof v.content_snapshot === 'object' ? v.content_snapshot.question || {} : {};
+                var li = el('li', 'qvh__item' + (latest ? ' is-latest' : ''));
+                li.appendChild(el('span', 'qvh__dot', String(v.version_no)));
+
+                var card = el('div', 'qvh__card');
+                var top = el('div', 'qvh__top');
+                var title = el('div', 'qvh__title');
+                title.appendChild(el('b', '', 'ฉบับที่ ' + v.version_no));
+                title.appendChild(el('span', 'badge ' + (latest ? 'ex-status--published' : 'qver__badge--old'), latest ? 'ฉบับปัจจุบัน' : 'ฉบับเก่า'));
+                top.appendChild(title);
+                top.appendChild(el('span', 'qvh__date', thaiDateTime(v.created_at)));
+                card.appendChild(top);
+
+                var text = snap.text || '';
+                card.appendChild(el('p', 'qvh__text', text ? (text.length > 120 ? text.slice(0, 120) + '…' : text) : 'ไม่มีข้อมูลโจทย์'));
+
+                var bottom = el('div', 'qvh__bottom');
+                var meta = el('div', 'qvh__meta');
+                var bk = bloomKey(v.bloom_levels_code);
+                var opts = v.options || [];
+                var right = opts.filter(function (o) { return Number(o.is_correct) === 1; }).map(function (o) { return o.label; });
+                meta.appendChild(el('span', 'qvh__tag', 'Bloom · ' + (bloomLabels[bk] || v.bloom_levels_code)));
+                if (opts.length) {
+                    meta.appendChild(el('span', 'qvh__tag', opts.length + ' ตัวเลือก'));
                 }
-                head.appendChild(el('span', 'muted', thaiDateTime(v.created_at)));
-                var see = el('button', 'btn btn--ghost btn--sm', 'ดู');
+                if (right.length && q.type !== 'matching' && q.type !== 'short_answer') {
+                    meta.appendChild(el('span', 'qvh__tag is-right', '✓ ข้อ ' + right.join(', ')));
+                }
+                bottom.appendChild(meta);
+
+                var acts = el('div', 'qvh__acts');
+                var see = el('button', 'btn btn--secondary btn--sm', latest ? 'ดูเนื้อหา' : 'ดู / กู้คืน');
                 see.type = 'button';
                 see.setAttribute('aria-label', 'ดูเนื้อหาฉบับที่ ' + v.version_no);
                 see.addEventListener('click', function () {
@@ -634,39 +665,27 @@
                     QVersion.open(v, {
                         questionId: q.id_questions,
                         type: q.type,
-                        latest: i === 0,
+                        latest: latest,
                         trigger: trigger,
                         onclose: function () { setTimeout(function () { showVersions(q, trigger); }, 0); }
                     });
                 });
-                head.appendChild(see);
-                if (i > 0) {
-                    var del = el('button', 'ce-x qb-versions__del', '✕');
+                acts.appendChild(see);
+                if (!latest) {
+                    var del = el('button', 'qvh__del', '');
                     del.type = 'button';
+                    del.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/></svg>';
                     del.title = 'ลบฉบับนี้';
                     del.setAttribute('aria-label', 'ลบฉบับที่ ' + v.version_no);
                     del.addEventListener('click', deleteVersion.bind(null, q, v, trigger));
-                    head.appendChild(del);
+                    acts.appendChild(del);
                 }
-                li.appendChild(head);
-                var snapText = v.content_snapshot && typeof v.content_snapshot === 'object' && v.content_snapshot.question ? v.content_snapshot.question.text || '' : '';
-                if (snapText) {
-                    li.appendChild(el('span', 'qb-versions__text', snapText.length > 90 ? snapText.slice(0, 90) + '…' : snapText));
-                }
-                var bk = bloomKey(v.bloom_levels_code);
-                var opts = v.options || [];
-                var right = opts.filter(function (o) { return Number(o.is_correct) === 1; }).map(function (o) { return o.label; });
-                li.appendChild(el('span', 'muted', [
-                    'ระดับ ' + (bloomLabels[bk] || v.bloom_levels_code),
-                    opts.length ? opts.length + ' ตัวเลือก' : null,
-                    right.length && q.type !== 'matching' && q.type !== 'short_answer' ? 'ข้อที่ถูก ' + right.join(', ') : null
-                ].filter(Boolean).join(' · ')));
-                ul.appendChild(li);
+                bottom.appendChild(acts);
+                card.appendChild(bottom);
+                li.appendChild(card);
+                ol.appendChild(li);
             });
-            body.appendChild(ul);
-            if (list.length > 1) {
-                body.appendChild(el('p', 'qf-hint qb-versions__note', 'กด "ดู" เพื่อดูเนื้อหาหรือกู้คืนฉบับเก่า · ลบได้เฉพาะฉบับเก่าที่ยังไม่มีชุดสอบใช้'));
-            }
+            body.appendChild(ol);
         });
     }
 

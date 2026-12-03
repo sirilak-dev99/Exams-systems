@@ -6217,52 +6217,6 @@ a.qb-act {
   color: var(--c-ink);
 }
 
-.qb-versions {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.qb-versions li {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
-  border: 1px solid var(--c-line);
-  border-radius: 12px;
-  background: #FFFDF6;
-}
-
-.qb-versions__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-
-.qb-versions__head b {
-  color: var(--c-ink);
-}
-
-.qb-versions__head .muted {
-  margin-left: auto;
-  font-size: 15px;
-}
-
-.qb-versions__del {
-  width: 34px;
-  height: 34px;
-  font-size: 14px;
-}
-
-.qb-versions__note {
-  margin: 8px 0 0;
-  font-size: 13px;
-}
-
 /* ==================== 32. ชุดสอบ — exams (ตามดีไซน์) ==================== */
 
 .ex-title {
@@ -12382,7 +12336,6 @@ a.notice-box__title:hover {
   display: none;
 }
 
-
 /* =========================================================
    26. Responsive ทุกขนาด + Off-canvas Burger Menu
    ใช้ร่วมกับ assets/js/responsive-menu.js
@@ -13867,8 +13820,6 @@ button {
   margin-top: 4px;
 }
 @media (max-width: 640px) { .mu-side { align-items: stretch; text-align: left; } }
-
-
 
 /* ==================== 62. ธีมเหลือง-ฟ้า ==================== */
 
@@ -16521,6 +16472,205 @@ input[type="radio"] {
   flex: none;
 }
 
-.qb-versions__text {
+.qvh {
+  max-width: 720px;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.qvh__body {
+  padding: 22px 28px;
+  overflow-y: auto;
+  max-height: calc(100vh - 260px);
+  background: #FFF;
+}
+
+.qvh__loading {
+  margin: 0;
+  padding: 28px 0;
+  text-align: center;
+  color: var(--c-muted);
+}
+
+.qvh__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.qvh__list::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: 17px;
+  width: 2px;
+  background: var(--c-line);
+}
+
+.qvh__item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.qvh__dot {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-top: 12px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #FFF;
+  border: 2px solid var(--c-primary-line);
+  color: var(--c-text-2);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.qvh__item.is-latest .qvh__dot {
+  background: var(--c-primary);
+  border-color: var(--c-primary);
+  color: #FFF;
+  box-shadow: 0 0 0 4px var(--c-primary-soft);
+}
+
+.qvh__card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+  background: #FFF;
+  transition: border-color .15s, box-shadow .15s;
+}
+
+.qvh__card:hover {
+  border-color: var(--c-primary-line);
+  box-shadow: 0 4px 14px rgba(31, 58, 95, .07);
+}
+
+.qvh__item.is-latest .qvh__card {
+  border-color: var(--c-primary-line);
+  background: linear-gradient(180deg, var(--c-primary-soft) 0%, #FFF 70%);
+}
+
+.qvh__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.qvh__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.qvh__title b {
+  font-size: 17px;
   color: var(--c-ink);
+}
+
+.qvh__date {
+  color: var(--c-muted);
+  font-size: 14px;
+}
+
+.qvh__text {
+  margin: 0;
+  color: var(--c-text);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.qvh__bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--c-line);
+}
+
+.qvh__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qvh__tag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--c-line-2);
+  color: var(--c-text-2);
+  font-size: 13px;
+}
+
+.qvh__tag.is-right {
+  background: var(--c-success-bg);
+  color: #15803D;
+  font-weight: 700;
+}
+
+.qvh__acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qvh__del {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--c-line);
+  background: #FFF;
+  color: var(--c-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.qvh__del:hover, .qvh__del:focus-visible {
+  border-color: var(--c-danger-line);
+  background: var(--c-danger-bg);
+  color: var(--c-danger);
+}
+
+@media (max-width: 640px) {
+  .qvh__body {
+    padding: 18px;
+  }
+
+  .qvh__list::before {
+    left: 13px;
+  }
+
+  .qvh__dot {
+    width: 28px;
+    height: 28px;
+    font-size: 13px;
+  }
+
+  .qvh__item {
+    gap: 10px;
+  }
 }
