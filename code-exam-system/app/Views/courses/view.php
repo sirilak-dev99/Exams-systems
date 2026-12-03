@@ -166,8 +166,13 @@ if (Security::hasPermission('exam.manage')) {
                 <textarea class="textarea" id="cBody" rows="5" placeholder="พิมพ์เนื้อหา"></textarea>
             </div>
             <div class="field" id="cUrlField" hidden>
+                <div class="cv-file" id="cFileWrap" hidden>
+                    <label class="field__label" for="cFile">อัปโหลดไฟล์ <small>(ไม่เกิน 50 MB · PDF, Word, PowerPoint, Excel, รูปภาพ, วิดีโอ MP4/WebM/MOV)</small></label>
+                    <input class="input cv-file__input" id="cFile" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.webp,.gif,.mp4,.webm,.mov" aria-describedby="cUrlError cFileNow">
+                    <span class="qf-hint" id="cFileNow" hidden></span>
+                </div>
                 <label class="field__label" for="cUrl" id="cUrlLabel">ลิงก์</label>
-                <input class="input" id="cUrl" type="url" placeholder="https://" aria-describedby="cUrlError">
+                <input class="input" id="cUrl" type="text" inputmode="url" placeholder="https://" aria-describedby="cUrlError">
                 <span class="field__error" id="cUrlError" hidden></span>
             </div>
             <div class="field">

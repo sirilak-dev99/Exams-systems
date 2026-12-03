@@ -7946,6 +7946,19 @@ a.qb-act {
   gap: 6px;
 }
 
+.cv-file {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cv-file__input {
+  padding: 8px;
+  border-style: dashed;
+  background: #FFFDF6;
+  cursor: pointer;
+}
+
 .cv-cmain {
   display: flex;
   align-items: center;

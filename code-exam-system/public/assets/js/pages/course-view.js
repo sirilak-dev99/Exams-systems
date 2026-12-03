@@ -804,9 +804,10 @@
         if (c.content_body) {
             body.appendChild(el('p', 'cv-content-body', c.content_body));
         }
-        if (c.source_url && /^https?:\/\//i.test(c.source_url)) {
-            var a = el('a', 'btn btn--secondary', 'เปิดลิงก์เนื้อหา');
-            a.href = c.source_url;
+        if (c.source_url && /^(https?:\/\/|\/uploads\/)/i.test(c.source_url)) {
+            var local = c.source_url.charAt(0) === '/';
+            var a = el('a', 'btn btn--secondary', local ? 'เปิดไฟล์' : 'เปิดลิงก์เนื้อหา');
+            a.href = local ? Api.url(c.source_url) : c.source_url;
             a.target = '_blank';
             a.rel = 'noopener noreferrer';
             body.appendChild(a);
@@ -863,6 +864,9 @@
         };
         var subParent = {};
         var urlLabels = { file: 'ลิงก์ไฟล์ (เช่น Google Drive)', video: 'ลิงก์วิดีโอ', link: 'ลิงก์', mixed: 'ลิงก์ประกอบ (ไม่บังคับ)' };
+        var isUpload = function (url) {
+            return /^\/uploads\//.test(url || '');
+        };
 
         var fillSubs = function () {
             var sel = $('cSub');
@@ -891,7 +895,8 @@
             var t = cType();
             $('cBodyField').hidden = t !== 'text' && t !== 'mixed';
             $('cUrlField').hidden = t === 'text';
-            $('cUrlLabel').textContent = urlLabels[t] || 'ลิงก์';
+            $('cFileWrap').hidden = t === 'text' || t === 'link';
+            $('cUrlLabel').textContent = $('cFileWrap').hidden ? (urlLabels[t] || 'ลิงก์') : 'หรือใส่' + (urlLabels[t] || 'ลิงก์');
             var m = subParent[$('cSub').value];
             $('cMain').textContent = m ? m.code + ' ' + m.name : '—';
             var dl = $('cReview');
@@ -908,6 +913,7 @@
         var openForm = function (c) {
             editing = c || null;
             cForm.reset();
+            $('cFileNow').hidden = true;
             setAlert($('cvCError'), '');
             fillSubs();
             $('cvCFormTitle').textContent = c ? 'แก้ไขเนื้อหา: ' + c.title : 'เพิ่มเนื้อหาการเรียน';
@@ -919,6 +925,8 @@
                 }
                 $('cBody').value = c.content_body || '';
                 $('cUrl').value = c.source_url || '';
+                $('cFileNow').textContent = isUpload(c.source_url) ? 'ไฟล์ปัจจุบัน: ' + c.source_url.split('/').pop() + ' · เลือกไฟล์ใหม่เพื่อแทนที่' : '';
+                $('cFileNow').hidden = !isUpload(c.source_url);
                 $('cDesc').value = c.description || '';
                 $('cSub').value = (c.sub_concept_ids || []).length ? String(c.sub_concept_ids[0]) : '';
             }
@@ -994,8 +1002,14 @@
                 $('cTitle').setAttribute('aria-invalid', 'true');
                 bad = bad || $('cTitle');
             }
-            if ((t === 'file' || t === 'video' || t === 'link') && !/^https?:\/\/\S+$/i.test(url)) {
-                $('cUrlError').textContent = 'กรุณาใส่ลิงก์ที่ขึ้นต้นด้วย http:// หรือ https://';
+            var file = $('cFileWrap').hidden ? null : $('cFile').files[0] || null;
+            var urlOk = /^https?:\/\/\S+$/i.test(url) || (t !== 'link' && isUpload(url));
+            if (file && file.size > 50 * 1024 * 1024) {
+                $('cUrlError').textContent = 'ไฟล์ใหญ่เกิน 50 MB';
+                $('cUrlError').hidden = false;
+                bad = bad || $('cFile');
+            } else if (!file && (url ? !urlOk : (t === 'file' || t === 'video' || t === 'link'))) {
+                $('cUrlError').textContent = t === 'link' ? 'กรุณาใส่ลิงก์ที่ขึ้นต้นด้วย http:// หรือ https://' : 'กรุณาเลือกไฟล์ หรือใส่ลิงก์ที่ขึ้นต้นด้วย http:// หรือ https://';
                 $('cUrlError').hidden = false;
                 $('cUrl').setAttribute('aria-invalid', 'true');
                 bad = bad || $('cUrl');
@@ -1021,9 +1035,26 @@
                 main_concept_ids: main ? [Number(main.id_main_concepts)] : [],
                 sub_concept_ids: sub ? [Number(sub)] : []
             }).then(function (res) {
+                if (!res.ok || !file) {
+                    return res;
+                }
+                var id = res.data.learning_content.id_learning_contents;
+                var fd = new FormData();
+                fd.append('file', file);
+                return Api.upload('/learning-contents/' + encodeURIComponent(id) + '/upload', fd).then(function (up) {
+                    if (!up.ok) {
+                        return { ok: false, error: { message: 'บันทึกเนื้อหาแล้ว แต่อัปโหลดไฟล์ไม่สำเร็จ: ' + up.error.message }, saved: res.data.learning_content };
+                    }
+                    return Api.post('/learning-contents/' + encodeURIComponent(id), { source_url: up.data.file_url });
+                });
+            }).then(function (res) {
                 buttons.forEach(function (b) { b.disabled = false; });
                 if (!res.ok) {
                     setAlert($('cvCError'), res.error.message);
+                    if (res.saved) {
+                        editing = res.saved;
+                        reloadContents();
+                    }
                     return;
                 }
                 cForm.hidden = true;
