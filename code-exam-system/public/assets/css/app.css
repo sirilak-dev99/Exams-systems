@@ -16739,3 +16739,9 @@ input[type="radio"] {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* ==================== 83. กลุ่มวิชา — course-groups ==================== */
+.cg-count {
+  font-weight: 700;
+  color: var(--c-primary);
+}
