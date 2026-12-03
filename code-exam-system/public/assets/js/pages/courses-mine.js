@@ -256,12 +256,12 @@
             var detailUrl = Api.url('/courses?offering=' + encodeURIComponent(o.id_course_offerings));
             actions.appendChild(actionLink('eye', 'ดูรายละเอียด ' + label, detailUrl));
             actions.appendChild(actionLink('users', 'รายชื่อนิสิต ' + label, Api.url('/courses?offering=' + encodeURIComponent(o.id_course_offerings) + '#students')));
-            if (canEdit) {
+            if (canEdit || r.role) {
                 actions.appendChild(actionLink('gear', 'แก้ไขรายวิชา ' + label, Api.url('/courses?edit=' + encodeURIComponent(o.id_course_offerings))));
             } else {
-                var gear = actionButton('gear', 'แก้ไขรายวิชา ' + label + ' (เฉพาะเจ้าหน้าที่วิชาการ)', {});
+                var gear = actionButton('gear', 'แก้ไขรายวิชา ' + label + ' (เฉพาะผู้สอนของวิชานี้)', {});
                 gear.disabled = true;
-                gear.title = 'แก้ไขรายวิชาได้เฉพาะเจ้าหน้าที่วิชาการ';
+                gear.title = 'แก้ไขได้เฉพาะผู้สอนของวิชานี้';
                 actions.appendChild(gear);
             }
             actions.appendChild(actionButton('more', 'เมนูเพิ่มเติม ' + label, { 'data-more': o.id_course_offerings, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }));

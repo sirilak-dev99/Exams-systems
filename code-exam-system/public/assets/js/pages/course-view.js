@@ -380,9 +380,9 @@
             chBox.appendChild(el('li', 'qf-hint', 'ยังไม่มีบทเรียน'));
         }
         data.chapters.forEach(function (c) {
-            var li = el('li', 'cv-tree__main' + (c.status && c.status !== 'active' ? ' is-off' : ''));
+            var li = el('li', 'cv-tree__main');
             li.appendChild(el('b', '', Api.chapterLabel(c)));
-            li.appendChild(el('span', 'muted', Api.can('question.manage') ? (count[c.id_chapters] || 0) + ' ข้อ' : (c.status && c.status !== 'active' ? 'ปิดใช้งาน' : '')));
+            li.appendChild(el('span', 'muted', Api.can('question.manage') ? (count[c.id_chapters] || 0) + ' ข้อ' : ''));
             chBox.appendChild(li);
         });
         var cBox = $('cvConcepts');

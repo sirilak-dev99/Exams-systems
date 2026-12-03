@@ -7502,9 +7502,48 @@ a.qb-act {
   gap: 12px;
 }
 
-.ce-row.is-off .input {
-  background: #F3F4F6;
-  color: var(--c-muted);
+.ce .input[readonly],
+.ce-pass .input:disabled {
+  background: #F8FAFC;
+  border-color: var(--c-line-2);
+  color: var(--c-text);
+  cursor: default;
+}
+
+.ce-pass .input:disabled {
+  font-weight: 700;
+}
+
+.ce-row.is-view {
+  padding: 10px 14px;
+  border: 1px solid var(--c-line-2);
+  border-radius: 10px;
+  background: #F8FAFC;
+}
+
+.ce-chip {
+  flex: none;
+  min-width: 72px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+  font-family: var(--font-mono, monospace);
+  font-weight: 700;
+  font-size: 14px;
+  text-align: center;
+}
+
+.ce-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ce-role--tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  border: 0;
 }
 
 .ce-row__label {

@@ -8,6 +8,9 @@
 
     // ---------- ข้อความ ----------
     var offeringId = root.dataset.offering;
+    var userId = root.dataset.user;
+    var canManage = root.dataset.manage === '1';
+    var canContent = canManage;
     var roleLabels = { coordinator: 'ผู้ประสานงานรายวิชา', teacher: 'อาจารย์ผู้สอน', assistant: 'ผู้ช่วยสอน' };
 
     // ---------- ตัวช่วย ----------
@@ -106,7 +109,7 @@
                 Api.get('/courses/' + cid + '/chapters'),
                 loadConcepts(cid),
                 loadSections(o.id_course_offerings),
-                loadCandidates(all),
+                canManage ? loadCandidates(all) : Promise.resolve([]),
                 Api.can('question.manage') ? Api.get('/questions') : Promise.resolve({ ok: false }),
                 Api.get('/courses/' + cid + '/learning-outcomes')
             ]).then(function (x) {
@@ -116,6 +119,9 @@
                 data.concepts = x[2];
                 data.sections = x[3];
                 data.candidates = x[4];
+                canContent = canManage || data.sections.some(function (s) {
+                    return s.staff.some(function (p) { return String(p.user_id) === userId; });
+                });
                 data.qCount = null;
                 if (x[5].ok) {
                     data.qCount = {};
@@ -182,8 +188,18 @@
         $('ceTitle').textContent = 'แก้ไขรายวิชา ' + title;
         $('ceMeta').textContent = [data.course ? data.course.course_group_name : null, 'ภาคการศึกษา ' + o.term_no + '/' + o.academic_year].filter(Boolean).join(' · ');
         document.title = 'แก้ไข ' + title + ' · ' + document.title.split('·').slice(1).join('·').trim();
+        if (!canContent) {
+            setAlert('ท่านไม่ได้เป็นผู้สอนของรายวิชานี้ จึงดูได้อย่างเดียว');
+        }
+        ['ceAddChapter', 'ceAddMain'].forEach(function (id) { $(id).hidden = !canContent; });
+        $('ceAddOutcome').hidden = !canManage;
+        $('cePass').disabled = !canManage;
+        if (!canManage) {
+            $('ceLoHint').textContent = 'ใช้ผูกกับข้อสอบที่หน้าข้อสอบ · เพิ่มหรือแก้ไขได้ที่งานวิชาการ';
+            $('ceOfHint').textContent = 'เกณฑ์ผ่านและอาจารย์ของแต่ละกลุ่มเรียน · กำหนดโดยงานวิชาการ';
+        }
         if (data.qCount === null) {
-            $('ceChHint').textContent = 'ข้อสอบทุกข้อต้องอยู่ในบท · ปิดใช้งานบทได้ แต่บทเดิมยังอยู่ในข้อสอบที่ผูกไว้';
+            $('ceChHint').textContent = 'ข้อสอบทุกข้อต้องอยู่ในบท · บทที่มีข้อสอบผูกอยู่จะลบไม่ได้';
         }
         renderChapters();
         renderConcepts();
@@ -202,11 +218,11 @@
             list.appendChild(el('li', 'qf-hint', 'ยังไม่มีบท · กด "+ เพิ่มบท"'));
         }
         data.chapters.forEach(function (c) {
-            var off = c.status && c.status !== 'active';
-            var li = el('li', 'ce-row' + (off ? ' is-off' : ''));
+            var li = el('li', 'ce-row');
             li.appendChild(el('b', 'ce-row__label', 'บทที่ ' + c.chapters_no));
             var input = textInput(c.name, 'ชื่อบทที่ ' + c.chapters_no);
             input.maxLength = 150;
+            input.readOnly = !canContent;
             input.addEventListener('change', function () {
                 var name = input.value.trim();
                 if (!name) {
@@ -221,28 +237,18 @@
             li.appendChild(input);
             var n = data.qCount ? data.qCount[c.id_chapters] || 0 : null;
             li.appendChild(el('span', 'ce-count' + (n === 0 ? ' is-zero' : ''), n === null ? '' : n + ' ข้อ'));
-            if (off) {
-                var on = el('button', 'btn btn--secondary btn--sm', 'เปิดใช้');
-                on.type = 'button';
-                on.setAttribute('aria-label', 'เปิดใช้บทที่ ' + c.chapters_no);
-                on.addEventListener('click', function () {
-                    save('/chapters/' + encodeURIComponent(c.id_chapters), { status: 'active' }).then(function () {
-                        c.status = 'active';
-                        renderChapters();
-                    });
-                });
-                li.appendChild(on);
-            } else {
-                var x = removeButton('ปิดใช้งานบทที่ ' + c.chapters_no);
+            if (canContent) {
+                var x = removeButton('ลบบทที่ ' + c.chapters_no);
                 x.disabled = n !== null && n > 0;
-                x.title = x.disabled ? 'บทที่มีข้อสอบแล้วปิดใช้งานไม่ได้' : 'ปิดใช้งาน';
+                x.title = x.disabled ? 'บทที่มีข้อสอบแล้วลบไม่ได้' : 'ลบบท';
                 x.addEventListener('click', function () {
-                    UI.confirm({ title: 'ปิดใช้งานบทที่ ' + c.chapters_no + '?', text: c.name, ok: 'ปิดใช้งาน', danger: true }).then(function (yes) {
+                    UI.confirm({ title: 'ลบบทที่ ' + c.chapters_no + '?', text: c.name, ok: 'ลบ', danger: true }).then(function (yes) {
                         if (!yes) {
                             return;
                         }
-                        save('/chapters/' + encodeURIComponent(c.id_chapters) + '/deactivate', {}).then(function () {
-                            c.status = 'inactive';
+                        save('/chapters/' + encodeURIComponent(c.id_chapters), { _method: 'DELETE' }).then(function () {
+                            UI.toast('ลบบทที่ ' + c.chapters_no + ' แล้ว');
+                            data.chapters = data.chapters.filter(function (y) { return y !== c; });
                             renderChapters();
                         });
                     });
@@ -259,9 +265,9 @@
             if (!name) {
                 return;
             }
-            save('/courses/' + encodeURIComponent(data.offering.courses_id) + '/chapters', { chapters_no: next, name: name, status: 'active' }).then(function (res) {
+            save('/courses/' + encodeURIComponent(data.offering.courses_id) + '/chapters', { chapters_no: next, name: name }).then(function (res) {
                 UI.toast('เพิ่มบทที่ ' + next + ' แล้ว');
-                data.chapters.push(res.data.chapter || { id_chapters: res.data.id_chapters, chapters_no: next, name: name, status: 'active' });
+                data.chapters.push(res.data.chapter || { id_chapters: res.data.id_chapters, chapters_no: next, name: name });
                 reloadChapters();
             });
         });
@@ -316,6 +322,11 @@
         nameInput.addEventListener('change', commit);
         row.appendChild(codeInput);
         row.appendChild(nameInput);
+        if (!canContent) {
+            codeInput.readOnly = true;
+            nameInput.readOnly = true;
+            return row;
+        }
         var x = removeButton('ลบ ' + item.code + ' ' + item.name);
         x.addEventListener('click', onRemove);
         row.appendChild(x);
@@ -395,7 +406,9 @@
                     });
                 });
             });
-            subs.appendChild(add);
+            if (canContent) {
+                subs.appendChild(add);
+            }
             fold.appendChild(subs);
             card.appendChild(fold);
             box.appendChild(card);
@@ -458,10 +471,19 @@
         list.textContent = '';
         sortOutcomes();
         if (!data.outcomes.length) {
-            list.appendChild(el('li', 'qf-hint', 'ยังไม่มีผลการเรียนรู้ · กด "+ เพิ่มผลการเรียนรู้"'));
+            list.appendChild(el('li', 'qf-hint', canManage ? 'ยังไม่มีผลการเรียนรู้ · กด "+ เพิ่มผลการเรียนรู้"' : 'ยังไม่มีผลการเรียนรู้'));
         }
         data.outcomes.forEach(function (lo) {
             var li = el('li', 'ce-row ce-row--lo');
+            if (!canManage) {
+                li.classList.add('is-view');
+                li.appendChild(el('span', 'ce-chip', lo.code));
+                li.appendChild(el('span', 'ce-text', lo.description));
+                var cnt = Number(lo.mapped_question_versions_count || 0);
+                li.appendChild(el('span', 'ce-count' + (cnt === 0 ? ' is-zero' : ''), cnt + ' ข้อ'));
+                list.appendChild(li);
+                return;
+            }
             var codeInput = textInput(lo.code, 'รหัสผลการเรียนรู้', 'ce-code');
             codeInput.maxLength = 20;
             var descInput = textInput(lo.description, 'คำอธิบาย ' + lo.code);
@@ -566,7 +588,12 @@
             card.appendChild(head);
             s.staff.forEach(function (p) {
                 var row = el('div', 'ce-person');
-                row.appendChild(el('span', 'ce-person__name', p.display_name));
+                row.appendChild(el('span', 'ce-person__name', p.display_name + (String(p.user_id) === userId ? ' (ท่าน)' : '')));
+                if (!canManage) {
+                    row.appendChild(el('span', 'ce-role ce-role--tag ce-role--' + p.staff_role, roleLabels[p.staff_role] || p.staff_role));
+                    card.appendChild(row);
+                    return;
+                }
                 var role = el('select', 'select ce-role ce-role--' + p.staff_role);
                 role.setAttribute('aria-label', 'บทบาทของ ' + p.display_name + ' ในกลุ่ม ' + s.section_no);
                 Object.keys(roleLabels).forEach(function (k) { role.appendChild(option(k, roleLabels[k])); });
@@ -594,6 +621,10 @@
                 row.appendChild(x);
                 card.appendChild(row);
             });
+            if (!canManage) {
+                box.appendChild(card);
+                return;
+            }
             var add = el('select', 'select ce-add-person');
             add.setAttribute('aria-label', 'เพิ่มอาจารย์หรือผู้ช่วยสอนในกลุ่ม ' + s.section_no);
             add.appendChild(option('', '+ เพิ่มอาจารย์/ผู้ช่วยสอนในกลุ่มนี้…'));

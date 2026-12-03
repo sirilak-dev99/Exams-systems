@@ -170,7 +170,7 @@
             if (courseSel.value !== id) {
                 return;
             }
-            var chapters = res.ok ? (res.data.chapters || []).filter(function (c) { return !c.status || c.status === 'active'; }) : [];
+            var chapters = res.ok ? (res.data.chapters || []) : [];
             resetSelect(chapterSel, chapters.length ? 'ไม่ระบุ' : 'รายวิชานี้ยังไม่มีบท');
             chapters.sort(function (a, b) { return a.chapters_no - b.chapters_no; }).forEach(function (c) {
                 chapterSel.appendChild(option(c.id_chapters, Api.chapterLabel(c)));

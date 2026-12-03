@@ -87,7 +87,7 @@
             if (courseSel.value !== id) {
                 return;
             }
-            var list = (res.ok ? res.data.chapters || [] : []).filter(function (c) { return !c.status || c.status === 'active'; });
+            var list = (res.ok ? res.data.chapters || [] : []);
             chapterSel.textContent = '';
             chapterSel.appendChild(option('', list.length ? 'ไม่ระบุบท' : 'รายวิชานี้ยังไม่มีบท'));
             list.sort(function (a, b) { return a.chapters_no - b.chapters_no; }).forEach(function (c) {

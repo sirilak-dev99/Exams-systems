@@ -6,9 +6,10 @@ $pageScripts = ['/js/pages/course-edit.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 $offeringId = (int)($_GET['edit'] ?? 0);
-$canEdit    = Security::hasPermission('course.manage');
+$canManage  = Security::hasPermission('course.manage');
+$canEdit    = $canManage || Security::hasPermission('course.view');
 ?>
-<div class="ce" id="courseEdit" data-offering="<?= $offeringId ?>">
+<div class="ce" id="courseEdit" data-offering="<?= $offeringId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-manage="<?= $canManage ? '1' : '0' ?>">
     <nav class="qf-trail" aria-label="ตำแหน่ง">
         <a href="<?= Security::escape($appUrl) ?>/courses">← จัดการรายวิชา</a> ›
         <a id="ceCrumbCourse" href="<?= Security::escape($appUrl) ?>/courses?offering=<?= $offeringId ?>">รายวิชา</a> › แก้ไขรายวิชา
@@ -28,7 +29,7 @@ $canEdit    = Security::hasPermission('course.manage');
                     <p id="ceMeta"></p>
                 </div>
                 <div class="ce-head__side">
-                    <span class="ce-lock"><?= ui_icon('lock', 16) ?> รหัส ชื่อวิชา และกลุ่มวิชา แก้ได้ที่งานวิชาการ</span>
+                    <span class="ce-lock"><?= ui_icon('lock', 16) ?> <?= $canManage ? 'รหัส ชื่อวิชา และกลุ่มวิชา แก้ได้ที่งานวิชาการ' : 'ผลการเรียนรู้ เกณฑ์ผ่าน และอาจารย์ในกลุ่ม แก้ได้ที่งานวิชาการ' ?></span>
                     <span class="ce-saved" id="ceSaved" role="status" aria-live="polite">✓ บันทึกอัตโนมัติ</span>
                 </div>
             </div>
@@ -36,7 +37,7 @@ $canEdit    = Security::hasPermission('course.manage');
 
         <?php /* ---------- 1. บท ---------- */ ?>
         <section class="ed-panel" aria-labelledby="ceChTitle">
-            <div class="ce-sec-head"><span class="form-section__num" aria-hidden="true">1</span><div><h2 id="ceChTitle">บท / หน่วยการเรียนรู้</h2><p class="qf-hint" id="ceChHint">ข้อสอบทุกข้อต้องอยู่ในบท · บทที่มีข้อสอบแล้วปิดใช้งานไม่ได้</p></div></div>
+            <div class="ce-sec-head"><span class="form-section__num" aria-hidden="true">1</span><div><h2 id="ceChTitle">บท / หน่วยการเรียนรู้</h2><p class="qf-hint" id="ceChHint">ข้อสอบทุกข้อต้องอยู่ในบท · บทที่มีข้อสอบแล้วลบไม่ได้</p></div></div>
             <ul class="ce-list" id="ceChapters"></ul>
             <button class="qf-add ce-add" type="button" id="ceAddChapter">+ เพิ่มบท</button>
         </section>
@@ -54,14 +55,14 @@ $canEdit    = Security::hasPermission('course.manage');
 
         <?php /* ---------- 3. ผลการเรียนรู้ ---------- */ ?>
         <section class="ed-panel" aria-labelledby="ceLoTitle">
-            <div class="ce-sec-head"><span class="form-section__num" aria-hidden="true">3</span><div><h2 id="ceLoTitle">ผลการเรียนรู้ที่คาดหวัง (CLO)</h2><p class="qf-hint">ผูกกับข้อสอบได้ที่หน้าข้อสอบ · ผลการเรียนรู้ที่ผูกกับข้อสอบแล้วลบไม่ได้</p></div></div>
+            <div class="ce-sec-head"><span class="form-section__num" aria-hidden="true">3</span><div><h2 id="ceLoTitle">ผลการเรียนรู้ที่คาดหวัง (CLO)</h2><p class="qf-hint" id="ceLoHint">ผูกกับข้อสอบได้ที่หน้าข้อสอบ · ผลการเรียนรู้ที่ผูกกับข้อสอบแล้วลบไม่ได้</p></div></div>
             <ul class="ce-list" id="ceOutcomes"></ul>
             <button class="qf-add ce-add" type="button" id="ceAddOutcome">+ เพิ่มผลการเรียนรู้</button>
         </section>
 
         <?php /* ---------- 4. การเปิดสอน ---------- */ ?>
         <section class="ed-panel" aria-labelledby="ceOfTitle">
-            <div class="ce-sec-head"><span class="form-section__num" aria-hidden="true">4</span><div><h2 id="ceOfTitle">การเปิดสอนภาค</h2><p class="qf-hint">เกณฑ์ผ่านและอาจารย์ของแต่ละกลุ่มเรียน · ใช้เฉพาะภาคนี้</p></div></div>
+            <div class="ce-sec-head"><span class="form-section__num" aria-hidden="true">4</span><div><h2 id="ceOfTitle">การเปิดสอนภาค</h2><p class="qf-hint" id="ceOfHint">เกณฑ์ผ่านและอาจารย์ของแต่ละกลุ่มเรียน · ใช้เฉพาะภาคนี้</p></div></div>
             <div class="ce-pass">
                 <label for="cePass">เกณฑ์ผ่านของภาคนี้</label>
                 <input class="input" id="cePass" type="number" min="0" max="100" step="1" aria-describedby="cePassError">

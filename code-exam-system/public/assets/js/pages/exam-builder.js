@@ -236,7 +236,7 @@
             }));
         });
         var pChapters = Api.get('/courses/' + encodeURIComponent(o.courses_id) + '/chapters').then(function (res) {
-            return res.ok ? (res.data.chapters || []).filter(function (c) { return !c.status || c.status === 'active'; }) : [];
+            return res.ok ? (res.data.chapters || []) : [];
         });
         return Promise.all([pSections, pChapters, loadQuestionsOnce()]).then(function (r) {
             if (offeringSel.value !== id) {
