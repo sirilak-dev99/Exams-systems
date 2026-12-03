@@ -280,3 +280,9 @@ $router->post('/questions/{id}/versions/{versionId}/learning-outcomes', [Learnin
 // กลุ่ม API รีเซ็ตรหัสผ่าน (Password Reset API)
 $router->post('/forgot-password', [PasswordResetController::class, 'forgotPassword']);
 $router->post('/reset-password', [PasswordResetController::class, 'resetPassword']);
+
+// กลุ่ม API นำเข้ารายวิชาและนิสิตจากไฟล์ CSV / Excel (Import API)
+$router->get('/api/import/courses/template', [ImportController::class, 'coursesTemplate']);
+$router->post('/api/import/courses', [ImportController::class, 'importCourses']);
+$router->get('/api/import/students/template', [ImportController::class, 'studentsTemplate']);
+$router->post('/api/import/students', [ImportController::class, 'importStudents']);

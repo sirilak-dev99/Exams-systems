@@ -82,7 +82,7 @@ final class ExamController extends Controller
         $this->json(200, $detail, null);
     }
 
-    
+
 
     // POST /exams
     public function store(): void
@@ -127,7 +127,8 @@ final class ExamController extends Controller
             ? trim((string)$input['show_answer'])
             : null;
 
-        if (!in_array($kind, ExamModel::ALLOWED_KINDS, true)
+        if (
+            !in_array($kind, ExamModel::ALLOWED_KINDS, true)
             || !in_array($mode, ExamModel::ALLOWED_MODES, true)
             || !in_array($status, ExamModel::ALLOWED_STATUSES, true)
             || ($showAnswer !== null && !in_array($showAnswer, ExamModel::ALLOWED_SHOW_ANSWER, true))
@@ -200,13 +201,18 @@ final class ExamController extends Controller
 
         $input = $this->readInput();
         $method = strtoupper(trim((string)($input['_method'] ?? ($_SERVER['REQUEST_METHOD'] ?? 'POST'))));
-        if ($method === 'DELETE') {
-            if (!$this->model->findExamDetail($examId)) {
-                $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
-                return;
-            }
-            $this->model->softDeleteExam($examId);
-            $this->json(200, ['deleted_id' => $examId, 'soft_deleted' => true], null);
+        $detail = $this->model->findExamDetail($examId);
+        if (!$detail) {
+            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return;
+        }
+        if (!$this->assertCanAccessExam($detail)) {
+            return;
+        }
+        $this->model->softDeleteExam($examId);
+
+        // ใน syncQuestions() หลังเช็ก if (!$detail)
+        if (!$this->assertCanAccessExam($detail)) {
             return;
         }
 
@@ -270,6 +276,14 @@ final class ExamController extends Controller
         $detail = $this->model->findExamDetail($examId);
         if (!$detail) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return;
+        }
+        $detail = $this->model->findExamDetail($examId);
+        if (!$detail) {
+            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return;
+        }
+        if (!$this->assertCanAccessExam($detail)) {
             return;
         }
 
@@ -339,6 +353,19 @@ final class ExamController extends Controller
         }
 
         $this->json(200, $this->model->findExamDetail($examId), null);
+    }
+
+    private function canAccessExam(array $examDetail): bool
+    {
+        if (Security::hasAnyRole(['admin', 'super_admin', 'academic_staff'])) {
+            return true;
+        }
+
+        $currentUserId = $this->currentUserId();
+        $exam = $examDetail['exam'] ?? $examDetail;
+        $createdBy = isset($exam['created_by']) ? (int)$exam['created_by'] : 0;
+
+        return $currentUserId !== null && $createdBy > 0 && $createdBy === $currentUserId;
     }
 
     private function currentUserId(): ?int
@@ -420,25 +447,6 @@ final class ExamController extends Controller
         ], JSON_UNESCAPED_UNICODE);
     }
 
-    private function canAccessExam(array $examDetail): bool
-    {
-        $roles = $_SESSION['user_roles'] ?? [];
-        if (!is_array($roles) || $roles === []) {
-            $roles = isset($_SESSION['role']) ? [(string)$_SESSION['role']] : [];
-        }
-
-        // แอดมินหรือเจ้าหน้าที่บริหารระบบเข้าถึงได้ทั้งหมด
-        if (array_intersect(['admin', 'super_admin', 'academic_staff'], $roles) !== []) {
-            return true;
-        }
-
-        $currentUserId = $this->currentUserId();
-        $exam = $examDetail['exam'] ?? $examDetail;
-        $createdBy = isset($exam['created_by']) ? (int)$exam['created_by'] : 0;
-
-        return $currentUserId !== null && $createdBy > 0 && $createdBy === $currentUserId;
-    }
-
     private function assertCanAccessExam(array $examDetail): bool
     {
         if (!$this->canAccessExam($examDetail)) {
@@ -451,6 +459,4 @@ final class ExamController extends Controller
 
         return true;
     }
-
-    
 }
