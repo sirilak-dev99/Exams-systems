@@ -221,6 +221,14 @@
                 setFieldError($('tYear'), 'กรอกปีการศึกษาเป็น พ.ศ. เช่น 2569');
                 bad = bad || $('tYear');
             }
+            if (!values.start_date) {
+                setFieldError($('tStart'), 'กรุณาเลือกวันเปิดภาค');
+                bad = bad || $('tStart');
+            }
+            if (!values.end_date) {
+                setFieldError($('tEnd'), 'กรุณาเลือกวันปิดภาค');
+                bad = bad || $('tEnd');
+            }
             if (values.start_date && values.end_date && values.end_date < values.start_date) {
                 setFieldError($('tEnd'), 'วันปิดภาคต้องไม่ก่อนวันเปิดภาค');
                 bad = bad || $('tEnd');

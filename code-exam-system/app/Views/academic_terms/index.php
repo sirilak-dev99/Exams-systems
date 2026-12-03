@@ -112,12 +112,12 @@ $termData = array_map(static function (array $t): array {
         </div>
         <div class="form-grid">
             <div class="field">
-                <label class="field__label" for="tStart">วันเปิดภาค</label>
+                <label class="field__label" for="tStart">วันเปิดภาค<span class="req">*</span></label>
                 <input class="input" id="tStart" type="date" aria-describedby="tStartError">
                 <span class="field__error" id="tStartError" hidden></span>
             </div>
             <div class="field">
-                <label class="field__label" for="tEnd">วันปิดภาค</label>
+                <label class="field__label" for="tEnd">วันปิดภาค<span class="req">*</span></label>
                 <input class="input" id="tEnd" type="date" aria-describedby="tEndError">
                 <span class="field__error" id="tEndError" hidden></span>
             </div>
