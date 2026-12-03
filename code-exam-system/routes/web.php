@@ -211,11 +211,13 @@ $router->post('/attempts/{id}/locations', [LocationConsentController::class, 'st
 
 // ข้อมูลส่วนตัวของนิสิตที่ล็อกอินอยู่ (Student Self-Service / Me API)
 $router->get('/me/courses', [MeController::class, 'courses']);
+$router->get('/me/courses/{id}/learning-contents', [MeController::class, 'courseLearningContents']);
 $router->get('/me/exams', [MeController::class, 'exams']);
 $router->get('/me/results', [MeController::class, 'results']);
 $router->get('/me/results/{attemptId}', [MeController::class, 'resultDetail']);
 $router->get('/announcements', [MeController::class, 'announcements']);
 $router->get('/me/profile', [MeController::class, 'profile']);
+
 
 // กลุ่ม API จัดการผู้ใช้ บทบาท และสิทธิ์ฝั่งแอดมิน (Admin Users & Roles API)
 $router->get('/api/admin/users', [AdminUserRoleController::class, 'userIndex']);

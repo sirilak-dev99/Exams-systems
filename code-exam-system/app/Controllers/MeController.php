@@ -41,6 +41,36 @@ final class MeController extends Controller
         ], null);
     }
 
+    // 1.1 GET /me/courses/{id}/learning-contents
+    public function courseLearningContents(int|string $id): void
+    {
+        $userId = $this->requireAuthenticatedUserId();
+        if ($userId === null) {
+            return;
+        }
+
+        $courseId = $this->parsePositiveId($id);
+        if ($courseId === null) {
+            $this->json(400, null, [
+                'code'    => 'INVALID_ID',
+                'message' => 'รหัสรายวิชาต้องเป็นจำนวนเต็มบวก',
+            ]);
+            return;
+        }
+
+        $result = $this->model->getMyCourseLearningContents($userId, $courseId);
+        if (isset($result['error'])) {
+            [$status, $code, $message] = $result['error'];
+            $this->json($status, null, [
+                'code'    => $code,
+                'message' => $message,
+            ]);
+            return;
+        }
+
+        $this->json(200, $result['data'], null);
+    }
+
     // 2. GET /me/exams
     public function exams(): void
     {
