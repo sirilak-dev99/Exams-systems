@@ -37,12 +37,16 @@ final class LearningOutcomeController extends Controller
     // POST /courses/{id}/learning-outcomes
     public function store(int|string $id): void
     {
-        Security::requirePermission('course.manage');
+        Security::requirePermission(['course.manage', 'course.view']);
         $this->verifyCsrfIfWeb();
 
         $courseId = $this->parsePositiveId($id);
         if ($courseId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสรายวิชาต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        if (!$this->canManageCourseContent($courseId)) {
             return;
         }
 
@@ -73,12 +77,16 @@ final class LearningOutcomeController extends Controller
     // POST /learning-outcomes/{id}
     public function update(int|string $id): void
     {
-        Security::requirePermission('course.manage');
+        Security::requirePermission(['course.manage', 'course.view']);
         $this->verifyCsrfIfWeb();
 
         $outcomeId = $this->parsePositiveId($id);
         if ($outcomeId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสผลการเรียนรู้ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        if (!$this->canManageOutcome($outcomeId)) {
             return;
         }
 
@@ -116,12 +124,16 @@ final class LearningOutcomeController extends Controller
     // POST /learning-outcomes/{id}/delete
     public function destroy(int|string $id): void
     {
-        Security::requirePermission('course.manage');
+        Security::requirePermission(['course.manage', 'course.view']);
         $this->verifyCsrfIfWeb();
 
         $outcomeId = $this->parsePositiveId($id);
         if ($outcomeId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสผลการเรียนรู้ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        if (!$this->canManageOutcome($outcomeId)) {
             return;
         }
 
@@ -258,5 +270,32 @@ final class LearningOutcomeController extends Controller
             'data'  => $data,
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
+    }
+    private function canManageOutcome(int $outcomeId): bool
+    {
+        $outcome = $this->model->findById($outcomeId);
+        if (!$outcome) {
+            $this->json(404, null, ['code' => 'LEARNING_OUTCOME_NOT_FOUND', 'message' => 'ไม่พบผลการเรียนรู้']);
+            return false;
+        }
+
+        return $this->canManageCourseContent((int)$outcome['courses_id']);
+    }
+
+    private function canManageCourseContent(int $courseId): bool
+    {
+        if (Security::hasPermission('course.manage')) {
+            return true;
+        }
+
+        Security::startSession();
+        $user   = Security::currentUser();
+        $userId = (int)($_SESSION['user_id'] ?? $_SESSION['id_users'] ?? ($user['id_users'] ?? 0));
+        if ($userId > 0 && (new ChapterModel())->userTeachesCourse($userId, $courseId)) {
+            return true;
+        }
+
+        $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'คุณไม่มีสิทธิ์จัดการข้อมูลของรายวิชานี้']);
+        return false;
     }
 }

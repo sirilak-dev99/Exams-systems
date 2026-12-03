@@ -191,11 +191,9 @@
         if (!canContent) {
             setAlert('ท่านไม่ได้เป็นผู้สอนของรายวิชานี้ จึงดูได้อย่างเดียว');
         }
-        ['ceAddChapter', 'ceAddMain'].forEach(function (id) { $(id).hidden = !canContent; });
-        $('ceAddOutcome').hidden = !canManage;
+        ['ceAddChapter', 'ceAddMain', 'ceAddOutcome'].forEach(function (id) { $(id).hidden = !canContent; });
         $('cePass').disabled = !canManage;
         if (!canManage) {
-            $('ceLoHint').textContent = 'ใช้ผูกกับข้อสอบที่หน้าข้อสอบ · เพิ่มหรือแก้ไขได้ที่งานวิชาการ';
             $('ceOfHint').textContent = 'เกณฑ์ผ่านและอาจารย์ของแต่ละกลุ่มเรียน · กำหนดโดยงานวิชาการ';
         }
         if (data.qCount === null) {
@@ -471,11 +469,11 @@
         list.textContent = '';
         sortOutcomes();
         if (!data.outcomes.length) {
-            list.appendChild(el('li', 'qf-hint', canManage ? 'ยังไม่มีผลการเรียนรู้ · กด "+ เพิ่มผลการเรียนรู้"' : 'ยังไม่มีผลการเรียนรู้'));
+            list.appendChild(el('li', 'qf-hint', canContent ? 'ยังไม่มีผลการเรียนรู้ · กด "+ เพิ่มผลการเรียนรู้"' : 'ยังไม่มีผลการเรียนรู้'));
         }
         data.outcomes.forEach(function (lo) {
             var li = el('li', 'ce-row ce-row--lo');
-            if (!canManage) {
+            if (!canContent) {
                 li.classList.add('is-view');
                 li.appendChild(el('span', 'ce-chip', lo.code));
                 li.appendChild(el('span', 'ce-text', lo.description));
