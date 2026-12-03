@@ -135,12 +135,16 @@ D:.
 |   |   .htaccess
 |   |   index.php
 |   |   
-|   \---assets
-|       +---css
-|       |       app.css
-|       |       
-|       \---js
-|               .gitkeep
+|   +---assets
+|   |   +---css
+|   |   |       app.css
+|   |   |       
+|   |   \---js
+|   |           .gitkeep
+|   |           
+|   \---uploads
+|       \---learning-contents
+|               lc_1_20261203133009_75d8a806.pdf
 |               
 \---routes
         web.php
