@@ -2612,7 +2612,8 @@ INSERT IGNORE INTO `permissions` (`code`, `description`) VALUES
 
 INSERT IGNORE INTO `role_permissions` (`roles_id`, `permissions_id`)
 SELECT r.`id_roles`, p.`id_permissions`
-FROM `roles` r CROSS JOIN `permissions` p
+FROM `roles` r JOIN `permissions` p
+    ON p.`code` IN ('user.manage', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view')
 WHERE r.`name` = 'admin';
 
 INSERT IGNORE INTO `role_permissions` (`roles_id`, `permissions_id`)
