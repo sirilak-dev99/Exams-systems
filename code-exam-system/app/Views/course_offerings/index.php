@@ -164,51 +164,73 @@ $percent = function ($value): string {
     </div>
 </div>
 <?php else: ?>
-<?php $catalogTab = '/course-offerings'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
+<?php
+$catalogTab = '/course-offerings'; $catalogPart = 'head'; require dirname(__DIR__) . '/includes/catalog-tabs.php';
+$heroTerm = $termId !== '' && isset($termOptions[(int)$termId]) ? $termOptions[(int)$termId] : null;
+if ($heroTerm === null && $courseOfferings) {
+    $latestTerm = $courseOfferings;
+    usort($latestTerm, static fn ($x, $y) => [(int)$y['academic_year'], (int)$y['term_no']] <=> [(int)$x['academic_year'], (int)$x['term_no']]);
+    $heroTerm = (int)$latestTerm[0]['term_no'] . '/' . (int)$latestTerm[0]['academic_year'];
+}
+$heroRows = array_values(array_filter($courseOfferings, static fn ($o) => $heroTerm === null || ((int)$o['term_no'] . '/' . (int)$o['academic_year']) === $heroTerm));
+$heroOpen = count(array_filter($heroRows, static fn ($o) => $o['status'] === 'open'));
+$heroSecs = array_sum(array_map(static fn ($o) => (int)$o['sections_count'], $heroRows));
+$heroNoSec = count(array_filter($heroRows, static fn ($o) => (int)$o['sections_count'] === 0));
+?>
+<div class="at-page" id="offeringPage" data-can-manage="<?= $canManage ? '1' : '0' ?>">
+    <?php /* ---------- สรุป ---------- */ ?>
+    <?php $hero = [
+        'icon'    => 'layers',
+        'eyebrow' => $heroTerm ? 'เปิดสอนในภาค' : 'เปิดสอนรายวิชา',
+        'title'   => $heroTerm ? 'ภาค ' . $heroTerm : ($filtered ? 'ไม่พบตามตัวกรอง' : 'ยังไม่มีการเปิดสอน'),
+        'sub'     => $heroTerm ? 'เปิดสอน ' . $heroOpen . ' จาก ' . count($heroRows) . ' รายวิชา · ' . $heroSecs . ' กลุ่มเรียน' : ($filtered ? 'ลองเปลี่ยนหรือล้างตัวกรอง' : 'เลือกภาคการศึกษาและรายวิชาจากหลักสูตรเพื่อเปิดสอน'),
+        'stats'   => $heroTerm ? [[$heroSecs, 'กลุ่มเรียนทั้งหมด'], [$heroNoSec, 'วิชาที่ยังไม่มีกลุ่มเรียน']] : [],
+        'add'     => $canManage ? ['offeringNewBtn', '+ เปิดสอนรายวิชา'] : null,
+    ]; require dirname(__DIR__) . '/includes/catalog-hero.php'; ?>
 
-<section class="card card--flush" id="offeringPage" data-can-manage="<?= $canManage ? '1' : '0' ?>">
+    <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
+
     <?php /* ---------- ตัวกรอง ---------- */ ?>
-    <form class="toolbar" method="get" action="<?= Security::escape($appUrl) ?>/course-offerings" role="search">
-        <div class="field field--sm">
-            <label class="field__label" for="fTerm">ภาคการศึกษา</label>
-            <select class="select" id="fTerm" name="academic_terms_id">
+    <form class="card qb-filters" method="get" action="<?= Security::escape($appUrl) ?>/course-offerings" role="search" aria-label="ตัวกรองการเปิดสอน" id="offeringFilters">
+        <label class="qb-filter" for="fTerm">
+            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('calendar', 22) ?></span>
+            <span class="qb-filter__text"><b>ภาคการศึกษา</b><select id="fTerm" name="academic_terms_id">
                 <option value="">ทุกภาค</option>
                 <?php foreach ($termOptions as $id => $label): ?>
                     <option value="<?= $id ?>"<?= $termId === (string)$id ? ' selected' : '' ?>><?= Security::escape($label) ?></option>
                 <?php endforeach; ?>
-            </select>
-        </div>
-        <div class="field">
-            <label class="field__label" for="fCourse">รายวิชา</label>
-            <select class="select" id="fCourse" name="courses_id">
+            </select></span>
+        </label>
+        <label class="qb-filter cat-filter--wide" for="fCourse">
+            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('book', 22) ?></span>
+            <span class="qb-filter__text"><b>รายวิชา</b><select id="fCourse" name="courses_id">
                 <option value="">ทุกรายวิชา</option>
                 <?php foreach ($courseOptions as $id => $label): ?>
                     <option value="<?= $id ?>"<?= $courseId === (string)$id ? ' selected' : '' ?>><?= Security::escape($label) ?></option>
                 <?php endforeach; ?>
-            </select>
-        </div>
-        <div class="field field--sm">
-            <label class="field__label" for="fStatus">สถานะ</label>
-            <select class="select" id="fStatus" name="status">
+            </select></span>
+        </label>
+        <label class="qb-filter" for="fStatus">
+            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('tag', 22) ?></span>
+            <span class="qb-filter__text"><b>สถานะ</b><select id="fStatus" name="status">
                 <option value="">ทุกสถานะ</option>
                 <?php foreach ($statusFilters as $value => $label): ?>
                     <option value="<?= Security::escape($value) ?>"<?= $status === $value ? ' selected' : '' ?>><?= Security::escape($label) ?></option>
                 <?php endforeach; ?>
-            </select>
-        </div>
-        <div class="btn-row">
-            <button class="btn btn--primary" type="submit">ค้นหา</button>
-            <?php if ($filtered): ?><a class="btn btn--ghost" href="<?= Security::escape($appUrl) ?>/course-offerings">ล้างตัวกรอง</a><?php endif; ?>
-            <?php if ($canManage): ?><button class="btn btn--primary" type="button" id="offeringNewBtn">+ เปิดสอนรายวิชา</button><?php endif; ?>
-        </div>
+            </select></span>
+        </label>
+        <noscript><button class="btn btn--primary" type="submit">ค้นหา</button></noscript>
+        <?php if ($filtered): ?><a class="btn btn--ghost" href="<?= Security::escape($appUrl) ?>/course-offerings">ล้างตัวกรอง</a><?php endif; ?>
     </form>
 
+    <section class="card card--flush" aria-labelledby="offeringListTitle">
+    <div class="card__head ex-head"><h2 id="offeringListTitle"><?= ui_icon('layers', 24) ?> รายวิชาที่เปิดสอน</h2></div>
     <?php /* ---------- ตาราง ---------- */ ?>
     <?php if (!$courseOfferings): ?>
         <div class="empty"><?= ui_icon('inbox', 40) ?><b><?= $filtered ? 'ไม่พบรายวิชาที่เปิดสอนตามเงื่อนไข' : 'ยังไม่มีรายวิชาที่เปิดสอน' ?></b></div>
     <?php else: ?>
         <div class="table-wrap">
-            <table class="table">
+            <table class="table qb-table">
                 <thead>
                     <tr>
                         <th scope="col">รหัสวิชา</th>
@@ -217,20 +239,20 @@ $percent = function ($value): string {
                         <th scope="col" class="num">เกณฑ์ผ่าน</th>
                         <th scope="col" class="num">กลุ่มเรียน</th>
                         <th scope="col">สถานะ</th>
-                        <th scope="col"><span class="sr-only">จัดการ</span></th>
+                        <th scope="col" class="center">จัดการ</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php foreach ($courseOfferings as $o): ?>
                         <tr>
-                            <td class="code nowrap"><?= Security::escape((string)$o['course_code']) ?></td>
-                            <td><?= Security::escape((string)$o['course_name']) ?></td>
+                            <td class="nowrap"><span class="cat-code"><?= Security::escape((string)$o['course_code']) ?></span></td>
+                            <td><b><?= Security::escape((string)$o['course_name']) ?></b></td>
                             <td class="nowrap"><?= (int)$o['term_no'] ?>/<?= (int)$o['academic_year'] ?></td>
                             <td class="num"><?= Security::escape($percent($o['pass_percent'] ?? null)) ?></td>
                             <td class="num"><?= (int)$o['sections_count'] ?></td>
                             <td><span class="badge badge--offering-<?= Security::escape((string)$o['status']) ?>"><?= Security::escape($statusLabels[$o['status']] ?? (string)$o['status']) ?></span></td>
-                            <td class="nowrap co-acts">
-                                <a class="btn btn--secondary btn--sm" href="<?= Security::escape($appUrl) ?>/course-offerings?offering=<?= (int)$o['id_course_offerings'] ?>" aria-label="กลุ่มเรียนและผู้สอนของ <?= Security::escape((string)$o['course_name']) ?>">กลุ่มเรียน · ผู้สอน</a>
+                            <td class="qb-actions">
+                                <a class="qb-act" href="<?= Security::escape($appUrl) ?>/course-offerings?offering=<?= (int)$o['id_course_offerings'] ?>" title="กลุ่มเรียนและผู้สอน" aria-label="กลุ่มเรียนและผู้สอนของ <?= Security::escape((string)$o['course_name']) ?>"><?= ui_icon('users', 20) ?></a>
                                 <?php if ($canManage): ?>
                                     <?php $coLabel = (string)$o['course_code'] . ' ภาค ' . (int)$o['term_no'] . '/' . (int)$o['academic_year']; ?>
                                     <button class="qb-act qb-act--danger" type="button" data-offering-del="<?= (int)$o['id_course_offerings'] ?>" data-label="<?= Security::escape($coLabel) ?>" data-sections="<?= (int)$o['sections_count'] ?>"
@@ -242,9 +264,10 @@ $percent = function ($value): string {
                 </tbody>
             </table>
         </div>
-        <div class="table-foot">ทั้งหมด <?= count($courseOfferings) ?> รายการ</div>
+        <div class="ex-foot"><span>ทั้งหมด <?= count($courseOfferings) ?> รายการ</span></div>
     <?php endif; ?>
-</section>
+    </section>
+</div>
 
 <?php if ($canManage): ?>
 <?php /* ---------- ฟอร์มเปิดสอน ---------- */ ?>

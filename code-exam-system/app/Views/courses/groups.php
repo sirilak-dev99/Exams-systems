@@ -18,43 +18,50 @@ $groupData = array_map(static function (array $g): array {
     ];
 }, $courseGroups);
 ?>
-<?php $catalogTab = '/course-groups'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
+<?php
+$catalogTab = '/course-groups'; $catalogPart = 'head'; require dirname(__DIR__) . '/includes/catalog-tabs.php';
+$courseTotal = array_sum(array_map(static fn ($g) => (int)$g['courses_count'], $courseGroups));
+$emptyGroups = count(array_filter($courseGroups, static fn ($g) => (int)$g['courses_count'] === 0));
+?>
+<div class="at-page" id="groupPage">
+    <?php /* ---------- สรุป ---------- */ ?>
+    <?php $hero = [
+        'icon'    => 'folder',
+        'eyebrow' => 'กลุ่มวิชา',
+        'title'   => count($courseGroups) . ' กลุ่มวิชา',
+        'sub'     => 'ใช้จัดหมวดรายวิชาในหลักสูตร',
+        'stats'   => [[$courseTotal, 'รายวิชาทั้งหมด', 'cgStatCourses'], [$emptyGroups, 'กลุ่มที่ยังไม่มีวิชา', 'cgStatEmpty']],
+        'add'     => ['groupNewBtn', '+ เพิ่มกลุ่มวิชา'],
+    ]; require dirname(__DIR__) . '/includes/catalog-hero.php'; ?>
 
-<section class="card card--flush" id="groupPage">
+    <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
+
     <?php /* ---------- ตัวกรอง ---------- */ ?>
-    <div class="toolbar" role="search">
-        <div class="field">
-            <label class="field__label" for="q">ค้นหา</label>
-            <div class="search"><?= ui_icon('search', 20) ?><input class="input" id="q" type="search" value="<?= Security::escape($q) ?>" placeholder="ชื่อกลุ่มวิชา" autocomplete="off"></div>
-        </div>
-        <button class="btn btn--primary" type="button" id="groupNewBtn">+ เพิ่มกลุ่มวิชา</button>
-    </div>
+    <section class="card qb-filters" role="search" aria-label="ค้นหากลุ่มวิชา">
+        <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหากลุ่มวิชา</span><input type="search" id="q" value="<?= Security::escape($q) ?>" placeholder="ค้นหาชื่อกลุ่มวิชา" autocomplete="off"></label>
+    </section>
 
     <?php /* ---------- ตาราง ---------- */ ?>
-    <div class="table-wrap">
-        <table class="table">
-            <thead>
-                <tr>
-                    <th scope="col">ชื่อกลุ่มวิชา</th>
-                    <th scope="col" class="num">จำนวนรายวิชา</th>
-                    <th scope="col">สร้างเมื่อ</th>
-                    <th scope="col" class="center">จัดการ</th>
-                </tr>
-            </thead>
-            <tbody id="groupRows">
-                <?php foreach ($courseGroups as $g): ?>
+    <section class="card card--flush" aria-labelledby="groupListTitle">
+        <div class="card__head ex-head"><h2 id="groupListTitle"><?= ui_icon('folder', 24) ?> กลุ่มวิชาทั้งหมด</h2></div>
+        <div class="table-wrap">
+            <table class="table qb-table">
+                <thead>
                     <tr>
-                        <td><?= Security::escape((string)$g['name']) ?></td>
-                        <td class="num"><?= (int)$g['courses_count'] ?></td>
-                        <td class="nowrap"><?= Security::escape(thai_date($g['created_at'] ?? null)) ?></td>
-                        <td></td>
+                        <th scope="col">ชื่อกลุ่มวิชา</th>
+                        <th scope="col" class="center">จำนวนรายวิชา</th>
+                        <th scope="col">สร้างเมื่อ</th>
+                        <th scope="col" class="center">จัดการ</th>
                     </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
-    <div class="table-foot" id="groupCount" aria-live="polite">ทั้งหมด <?= count($courseGroups) ?> กลุ่มวิชา</div>
-</section>
+                </thead>
+                <tbody id="groupRows">
+                    <tr><td colspan="4"><div class="empty"><b>กำลังโหลด…</b></div></td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="ex-foot"><span id="groupCount" aria-live="polite"></span></div>
+    </section>
+</div>
 
 <script type="application/json" id="groupData"><?= json_encode($groupData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
 

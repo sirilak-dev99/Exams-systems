@@ -25,60 +25,70 @@ $termData = array_map(static function (array $t): array {
     ];
 }, $academicTerms);
 ?>
-<?php $catalogTab = '/academic-terms'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
+<?php $catalogTab = '/academic-terms'; $catalogPart = 'head'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
 
-<section class="card card--flush" id="termPage" data-can-manage="<?= $canManage ? '1' : '0' ?>">
-    <?php /* ---------- ตัวกรอง ---------- */ ?>
-    <div class="toolbar" role="search">
-        <div class="field field--sm">
-            <label class="field__label" for="fYear">ปีการศึกษา (พ.ศ.)</label>
-            <input class="input" id="fYear" type="number" min="2500" step="1" value="<?= Security::escape($year) ?>" placeholder="เช่น 2569">
+<div class="at-page" id="termPage" data-can-manage="<?= $canManage ? '1' : '0' ?>">
+    <?php /* ---------- ภาคปัจจุบัน ---------- */ ?>
+    <section class="at-now" id="termNow" aria-labelledby="termNowTitle">
+        <span class="at-now__icon" aria-hidden="true"><?= ui_icon('calendar', 30) ?></span>
+        <div class="at-now__main">
+            <span class="at-now__eyebrow" id="termNowEyebrow">ภาคปัจจุบัน</span>
+            <h2 id="termNowTitle">—</h2>
+            <p class="at-now__dates" id="termNowDates"></p>
         </div>
-        <div class="field field--sm">
-            <label class="field__label" for="fStatus">สถานะ</label>
-            <select class="select" id="fStatus">
+        <div class="at-now__progress" id="termNowProgress" hidden>
+            <div class="at-now__row"><b id="termNowWeek"></b><span id="termNowLeft"></span></div>
+            <div class="at-bar" role="progressbar" aria-labelledby="termNowWeek" aria-valuemin="0" aria-valuemax="100" id="termNowBar"><span></span></div>
+        </div>
+        <?php if ($canManage): ?>
+            <button class="btn btn--primary at-now__add" type="button" id="termNewBtn">+ เพิ่มภาคการศึกษา</button>
+        <?php endif; ?>
+    </section>
+
+    <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
+
+    <div class="alert alert--warning" id="termWarn" role="status" hidden></div>
+
+    <?php /* ---------- ตัวกรอง ---------- */ ?>
+    <section class="card qb-filters" aria-label="ตัวกรองภาคการศึกษา">
+        <label class="qb-filter" for="fYear">
+            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('calendar', 22) ?></span>
+            <span class="qb-filter__text"><b>ปีการศึกษา</b><select id="fYear" data-value="<?= Security::escape($year) ?>"><option value="">ทุกปี</option></select></span>
+        </label>
+        <label class="qb-filter" for="fStatus">
+            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('tag', 22) ?></span>
+            <span class="qb-filter__text"><b>สถานะ</b><select id="fStatus">
                 <option value="">ทุกสถานะ</option>
                 <?php foreach ($statusLabels as $value => $label): ?>
                     <option value="<?= Security::escape($value) ?>"<?= $status === $value ? ' selected' : '' ?>><?= Security::escape($label) ?></option>
                 <?php endforeach; ?>
-            </select>
-        </div>
-        <?php if ($canManage): ?>
-            <button class="btn btn--primary" type="button" id="termNewBtn">+ เพิ่มภาคการศึกษา</button>
-        <?php endif; ?>
-    </div>
-
-    <div class="alert alert--warning at-warn" id="termWarn" role="status" hidden></div>
+            </select></span>
+        </label>
+        <div class="at-chips" id="termChips" aria-live="polite"></div>
+    </section>
 
     <?php /* ---------- ตาราง ---------- */ ?>
-    <div class="table-wrap">
-        <table class="table">
-            <thead>
-                <tr>
-                    <th scope="col">ภาค/ปีการศึกษา</th>
-                    <th scope="col">วันเปิดภาค</th>
-                    <th scope="col">วันปิดภาค</th>
-                    <th scope="col">ระยะเวลา</th>
-                    <th scope="col">สถานะ</th>
-                    <?php if ($canManage): ?><th scope="col" class="center">จัดการ</th><?php endif; ?>
-                </tr>
-            </thead>
-            <tbody id="termRows">
-                <?php foreach ($academicTerms as $t): ?>
+    <section class="card card--flush" aria-labelledby="termListTitle">
+        <div class="card__head ex-head"><h2 id="termListTitle"><?= ui_icon('list', 24) ?> ภาคการศึกษาทั้งหมด</h2></div>
+        <div class="table-wrap">
+            <table class="table qb-table at-table">
+                <thead>
                     <tr>
-                        <td class="nowrap"><b>ภาค <?= (int)$t['term_no'] ?>/<?= (int)$t['academic_year'] ?></b></td>
-                        <td class="nowrap"><?= Security::escape(thai_date($t['start_date'] ?? null)) ?></td>
-                        <td class="nowrap"><?= Security::escape(thai_date($t['end_date'] ?? null)) ?></td>
-                        <td></td>
-                        <td><span class="badge badge--<?= Security::escape((string)$t['status']) ?>"><?= Security::escape($statusLabels[$t['status']] ?? (string)$t['status']) ?></span></td>
-                        <?php if ($canManage): ?><td></td><?php endif; ?>
+                        <th scope="col">ภาคการศึกษา</th>
+                        <th scope="col">ช่วงเวลา</th>
+                        <th scope="col" class="center">ระยะเวลา</th>
+                        <th scope="col">สถานะ</th>
+                        <?php if ($canManage): ?><th scope="col" class="center">จัดการ</th><?php endif; ?>
                     </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
-    <div class="table-foot" id="termCount" aria-live="polite">ทั้งหมด <?= count($academicTerms) ?> ภาคการศึกษา</div>
-</section>
+                </thead>
+                <tbody id="termRows">
+                    <tr><td colspan="<?= $canManage ? 5 : 4 ?>"><div class="empty"><b>กำลังโหลด…</b></div></td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="ex-foot"><span id="termCount" aria-live="polite"></span></div>
+    </section>
+</div>
 
 <script type="application/json" id="termData"><?= json_encode($termData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
 

@@ -7,8 +7,10 @@ $catalogTabs = [
     ['/academic-terms',   'ภาคการศึกษา',    'calendar', Security::hasPermission('course.view')],
     ['/course-offerings', 'เปิดสอนรายวิชา', 'layers',   Security::hasPermission('course.view')],
 ];
-$catalogTab = $catalogTab ?? '';
+$catalogTab  = $catalogTab ?? '';
+$catalogPart = $catalogPart ?? 'all';
 ?>
+<?php if ($catalogPart !== 'tabs'): ?>
 <?php /* ---------- หัวข้อ ---------- */ ?>
 <div class="page-head">
     <div class="page-head__text">
@@ -16,11 +18,17 @@ $catalogTab = $catalogTab ?? '';
         <p>ทุกหลักสูตรของคณะ · เปิดภาคการศึกษา จัดรายวิชา กลุ่มเรียน และผู้สอน</p>
     </div>
 </div>
+<?php endif; ?>
 
+<?php if ($catalogPart !== 'head'): ?>
 <?php /* ---------- แท็บ ---------- */ ?>
-<nav class="tabs" aria-label="หลักสูตรและรายวิชา">
-    <?php foreach ($catalogTabs as [$href, $label, $icon, $can]): ?>
-        <?php if (!$can) { continue; } ?>
-        <a href="<?= Security::escape($appUrl . $href . ($href === '/courses' ? '?catalog=1' : '')) ?>"<?= $catalogTab === $href ? ' aria-current="page"' : '' ?>><?= ui_icon($icon, 20) ?><?= Security::escape($label) ?></a>
-    <?php endforeach; ?>
+<nav class="cv-tabbar cat-tabbar" aria-label="หลักสูตรและรายวิชา">
+    <div class="cv-tabs cat-tabs">
+        <?php foreach ($catalogTabs as [$href, $label, $icon, $can]): ?>
+            <?php if (!$can) { continue; } ?>
+            <a href="<?= Security::escape($appUrl . $href . ($href === '/courses' ? '?catalog=1' : '')) ?>"<?= $catalogTab === $href ? ' aria-current="page"' : '' ?>><?= ui_icon($icon, 18) ?><span><?= Security::escape($label) ?></span></a>
+        <?php endforeach; ?>
+    </div>
 </nav>
+<?php endif; ?>
+<?php $catalogPart = 'all'; ?>

@@ -132,6 +132,67 @@
         }
     });
 
+    // ---------- แท็บหลักสูตรและรายวิชา: แถบเลื่อนจากแท็บเดิมไปแท็บใหม่ ----------
+    var catTabs = document.querySelector('.cat-tabs');
+    if (catTabs) {
+        var tabLinks = Array.prototype.slice.call(catTabs.querySelectorAll('a'));
+        var curTab = tabLinks.filter(function (x) { return x.getAttribute('aria-current') === 'page'; })[0];
+        var curIdx = tabLinks.indexOf(curTab);
+        var fromIdx = -1;
+        try {
+            fromIdx = parseInt(sessionStorage.getItem('catTabFrom') || '-1', 10);
+            sessionStorage.removeItem('catTabFrom');
+        } catch (err) {
+            fromIdx = -1;
+        }
+        catTabs.addEventListener('click', function (e) {
+            var link = e.target.closest('a');
+            if (link && link !== curTab && curIdx >= 0) {
+                try { sessionStorage.setItem('catTabFrom', String(curIdx)); } catch (err) { }
+            }
+        });
+        if (curTab && curTab.parentNode.scrollWidth > curTab.parentNode.clientWidth) {
+            catTabs.scrollLeft = curTab.offsetLeft - (catTabs.clientWidth - curTab.offsetWidth) / 2;
+        }
+        if (curTab) {
+            var ink = document.createElement('span');
+            ink.className = 'cv-tabs__ink is-instant';
+            ink.setAttribute('aria-hidden', 'true');
+            catTabs.insertBefore(ink, catTabs.firstChild);
+            var place = function (link) {
+                ink.style.width = link.offsetWidth + 'px';
+                ink.style.transform = 'translateX(' + link.offsetLeft + 'px)';
+            };
+            var moved = fromIdx >= 0 && fromIdx !== curIdx && tabLinks[fromIdx];
+            place(moved ? tabLinks[fromIdx] : curTab);
+            void ink.offsetWidth;
+            ink.classList.add('is-ready');
+            requestAnimationFrame(function () {
+                ink.classList.remove('is-instant');
+                place(curTab);
+            });
+            window.addEventListener('resize', function () {
+                ink.classList.add('is-instant');
+                place(curTab);
+                requestAnimationFrame(function () { ink.classList.remove('is-instant'); });
+            });
+            if (moved) {
+                var dir = fromIdx < curIdx ? 'cv-enter-next' : 'cv-enter-prev';
+                var node = catTabs.closest('.cat-tabbar').nextElementSibling;
+                while (node) {
+                    if (node.tagName !== 'SCRIPT' && !node.classList.contains('modal')) {
+                        node.classList.add(dir);
+                    }
+                    node = node.nextElementSibling;
+                }
+                var hero = document.querySelector('.cat-hero, .at-now');
+                if (hero) {
+                    hero.classList.add('cat-fade');
+                }
+            }
+        }
+    }
+
     // ---------- ปิดกล่องแจ้งเตือนเมื่อคลิกข้างนอก ----------
     document.addEventListener('click', function (e) {
         document.querySelectorAll('details.top-bell[open]').forEach(function (d) {

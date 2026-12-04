@@ -48,35 +48,44 @@ $courseData = array_map(static fn (array $c): array => [
     'updated_at' => (string)($c['updated_at'] ?? ''),
 ], $courses);
 ?>
-<?php $catalogTab = '/courses'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
+<?php
+$catalogTab = '/courses'; $catalogPart = 'head'; require dirname(__DIR__) . '/includes/catalog-tabs.php';
+$latest = $courses;
+usort($latest, static fn ($x, $y) => strcmp((string)($y['created_at'] ?? ''), (string)($x['created_at'] ?? '')));
+$latest = $latest[0] ?? null;
+?>
+<div class="at-page" id="coursePage" data-can-manage="<?= $canManage ? '1' : '0' ?>" data-can-bind="<?= $canBind ? '1' : '0' ?>">
+    <?php /* ---------- สรุป ---------- */ ?>
+    <?php $hero = [
+        'icon'    => 'book',
+        'eyebrow' => 'รายวิชา',
+        'title'   => count($courses) . ' รายวิชา',
+        'sub'     => 'ผูกกับรุ่นหลักสูตรแล้วจึงเปิดสอนในแต่ละภาคได้',
+        'stats'   => [[count($groupOptions), 'กลุ่มวิชาที่ใช้', 'ccStatGroups'], [$latest ? (string)$latest['code'] : '—', 'เพิ่มล่าสุด']],
+        'add'     => $canManage ? ['courseNewBtn', '+ เพิ่มรายวิชา'] : null,
+    ]; require dirname(__DIR__) . '/includes/catalog-hero.php'; ?>
 
-<section class="card card--flush" id="coursePage" data-can-manage="<?= $canManage ? '1' : '0' ?>" data-can-bind="<?= $canBind ? '1' : '0' ?>">
+    <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
+
     <?php /* ---------- ตัวกรอง ---------- */ ?>
-    <div class="toolbar" role="search">
-        <div class="field">
-            <label class="field__label" for="fQuery">ค้นหารายวิชา</label>
-            <div class="search">
-                <?= ui_icon('search', 20) ?>
-                <input class="input" type="search" id="fQuery" value="<?= Security::escape($query) ?>" placeholder="รหัสวิชาหรือชื่อวิชา" autocomplete="off">
-            </div>
-        </div>
-        <div class="field field--sm">
-            <label class="field__label" for="fGroup">กลุ่มวิชา</label>
-            <select class="select" id="fGroup">
+    <section class="card qb-filters" role="search" aria-label="ตัวกรองรายวิชา">
+        <label class="qb-filter" for="fGroup">
+            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('folder', 22) ?></span>
+            <span class="qb-filter__text"><b>กลุ่มวิชา</b><select id="fGroup">
                 <option value="">ทุกกลุ่ม</option>
                 <?php foreach ($groupOptions as $id => $label): ?>
                     <option value="<?= $id ?>"<?= $groupId === (string)$id ? ' selected' : '' ?>><?= Security::escape($label) ?></option>
                 <?php endforeach; ?>
-            </select>
-        </div>
-        <?php if ($canManage): ?>
-            <button class="btn btn--primary" type="button" id="courseNewBtn">+ เพิ่มรายวิชา</button>
-        <?php endif; ?>
-    </div>
+            </select></span>
+        </label>
+        <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหารายวิชา</span><input type="search" id="fQuery" value="<?= Security::escape($query) ?>" placeholder="ค้นหารหัสวิชาหรือชื่อวิชา" autocomplete="off"></label>
+    </section>
 
     <?php /* ---------- ตาราง ---------- */ ?>
+    <section class="card card--flush" aria-labelledby="courseListTitle">
+    <div class="card__head ex-head"><h2 id="courseListTitle"><?= ui_icon('book', 24) ?> รายวิชาทั้งหมด</h2></div>
     <div class="table-wrap">
-        <table class="table">
+        <table class="table qb-table">
             <thead>
                 <tr>
                     <th scope="col">รหัสวิชา</th>
@@ -90,8 +99,8 @@ $courseData = array_map(static fn (array $c): array => [
                 <?php foreach ($courses as $c): ?>
                     <?php $label = (string)$c['code'] . ' ' . (string)$c['name']; ?>
                     <tr data-id="<?= (int)$c['id_courses'] ?>">
-                        <td class="code nowrap"><?= Security::escape((string)$c['code']) ?></td>
-                        <td><?= Security::escape((string)$c['name']) ?></td>
+                        <td class="nowrap"><span class="cat-code"><?= Security::escape((string)$c['code']) ?></span></td>
+                        <td><b><?= Security::escape((string)$c['name']) ?></b></td>
                         <td><?= Security::escape((string)$c['course_group_name']) ?></td>
                         <td><?= Security::escape((string)($c['created_by_name'] ?? '—')) ?></td>
                         <td class="qb-actions">
@@ -114,8 +123,9 @@ $courseData = array_map(static fn (array $c): array => [
             </tbody>
         </table>
     </div>
-    <div class="table-foot" id="courseCount" aria-live="polite">ทั้งหมด <?= count($courses) ?> รายวิชา</div>
-</section>
+    <div class="ex-foot"><span id="courseCount" aria-live="polite">ทั้งหมด <?= count($courses) ?> รายวิชา</span></div>
+    </section>
+</div>
 
 <script type="application/json" id="courseData"><?= json_encode($courseData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
 

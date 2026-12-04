@@ -67,6 +67,8 @@ $tiles = array_values(array_filter([
     Security::hasPermission('course.view') ? ['courses', 'รายวิชา', '/courses'] : null,
     $canSettings ? ['logins', 'เข้าสู่ระบบวันนี้', '/admin/settings?view=logins'] : (Security::hasPermission('course.manage') ? ['offerings', 'การเปิดสอนภาคนี้', '/course-offerings'] : null),
 ]));
+$tileIcons = ['users' => 'users', 'instructors' => 'user', 'students' => 'school', 'programs' => 'layers', 'courses' => 'book', 'logins' => 'lock', 'offerings' => 'calendar'];
+$tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'programs' => 'sun', 'courses' => 'blue', 'logins' => 'sky', 'offerings' => 'sky'];
 ?>
 <?php if ($isStaffHome): ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
@@ -92,9 +94,13 @@ $tiles = array_values(array_filter([
 <ul class="dash-tiles" id="adminTiles">
     <?php foreach ($tiles as [$key, $label, $href]): ?>
         <li data-tile="<?= Security::escape($key) ?>">
-            <a class="dash-tile" href="<?= Security::escape($appUrl . $href) ?>">
+            <a class="dash-tile dash-tile--<?= Security::escape($tileTone[$key] ?? 'blue') ?>" href="<?= Security::escape($appUrl . $href) ?>">
+                <span class="dash-tile__top">
+                    <span class="dash-tile__icon" aria-hidden="true"><?= ui_icon($tileIcons[$key] ?? 'chart', 24) ?></span>
+                    <span class="dash-tile__label"><?= Security::escape($label) ?></span>
+                    <span class="dash-tile__go" aria-hidden="true"><?= ui_icon('arrow', 18) ?></span>
+                </span>
                 <b data-tile-value="<?= Security::escape($key) ?>">—</b>
-                <span class="dash-tile__label"><?= Security::escape($label) ?></span>
                 <span class="dash-tile__sub" data-tile-sub="<?= Security::escape($key) ?>">กำลังโหลด…</span>
             </a>
         </li>

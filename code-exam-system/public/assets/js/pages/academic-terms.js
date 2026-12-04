@@ -51,18 +51,56 @@
         return m ? +m[3] + ' ' + months[+m[2] - 1] + ' ' + (+m[1] + 543) : '—';
     }
 
-    function weeks(a, b) {
-        var x = /^(\d{4})-(\d{2})-(\d{2})/.exec(a || '');
-        var y = /^(\d{4})-(\d{2})-(\d{2})/.exec(b || '');
-        if (!x || !y) {
+    function toDay(v) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || '');
+        return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : null;
+    }
+
+    function today() {
+        var n = new Date();
+        return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) / 864e5;
+    }
+
+    function span(t) {
+        var a = toDay(t.start_date);
+        var b = toDay(t.end_date);
+        return a === null || b === null ? null : b - a + 1;
+    }
+
+    function weeks(t) {
+        var days = span(t);
+        if (days === null) {
             return '—';
         }
-        var days = Math.round((Date.UTC(+y[1], +y[2] - 1, +y[3]) - Date.UTC(+x[1], +x[2] - 1, +x[3])) / 864e5) + 1;
         return days >= 14 ? Math.round(days / 7) + ' สัปดาห์' : days + ' วัน';
     }
 
+    function termName(n) {
+        return n === 3 ? 'ภาคฤดูร้อน' : 'ภาค ' + n;
+    }
+
     function label(t) {
-        return 'ภาค ' + t.term_no + '/' + t.academic_year;
+        return termName(t.term_no) + '/' + t.academic_year;
+    }
+
+    function progress(t) {
+        var a = toDay(t.start_date);
+        var b = toDay(t.end_date);
+        if (a === null || b === null) {
+            return null;
+        }
+        var now = today();
+        var total = b - a + 1;
+        var done = Math.min(total, Math.max(0, now - a + 1));
+        return {
+            before: now < a,
+            after: now > b,
+            pct: Math.round(done / total * 100),
+            week: Math.min(Math.ceil(total / 7), Math.max(1, Math.ceil(done / 7))),
+            weeks: Math.ceil(total / 7),
+            left: Math.max(0, b - now),
+            until: Math.max(0, a - now)
+        };
     }
 
     function setBusy(btn, busy) {
@@ -88,9 +126,68 @@
         box.hidden = !text;
     }
 
+    // ---------- ภาคปัจจุบัน ----------
+    function renderNow() {
+        var sorted = terms.slice().sort(function (a, b) { return b.academic_year - a.academic_year || b.term_no - a.term_no; });
+        var cur = sorted.filter(function (t) { return t.status === 'active'; })[0];
+        var next = sorted.filter(function (t) { return t.status === 'upcoming'; }).pop();
+        var t = cur || next;
+        var box = $('termNow');
+        box.classList.toggle('at-now--empty', !t);
+        $('termNowEyebrow').textContent = cur ? 'ภาคปัจจุบัน' : next ? 'ยังไม่มีภาคปัจจุบัน · ภาคถัดไป' : 'ยังไม่มีภาคปัจจุบัน';
+        $('termNowTitle').textContent = t ? label(t) : 'ยังไม่ได้ตั้งภาคการศึกษา';
+        $('termNowDates').textContent = t
+            ? thaiDate(t.start_date) + ' – ' + thaiDate(t.end_date) + ' · ' + weeks(t) + (cur && next ? ' · ภาคถัดไป ' + label(next) : '')
+            : (canManage ? 'เพิ่มภาคการศึกษาเพื่อใช้เปิดสอนรายวิชา' : 'ติดต่อเจ้าหน้าที่เพื่อเพิ่มภาคการศึกษา');
+        var p = t ? progress(t) : null;
+        $('termNowProgress').hidden = !p;
+        if (p) {
+            $('termNowWeek').textContent = p.before ? 'ยังไม่เปิดภาค' : p.after ? 'ปิดภาคแล้ว' : 'สัปดาห์ที่ ' + p.week + ' จาก ' + p.weeks;
+            $('termNowLeft').textContent = p.before ? 'เปิดภาคอีก ' + p.until + ' วัน' : p.after ? 'ควรเปลี่ยนสถานะเป็นจัดเก็บแล้ว' : 'เหลืออีก ' + p.left + ' วัน';
+            $('termNowBar').setAttribute('aria-valuenow', p.pct);
+            $('termNowBar').firstElementChild.style.width = p.pct + '%';
+        }
+    }
+
+    function fillYears() {
+        var sel = $('fYear');
+        var keep = sel.value || sel.dataset.value || '';
+        sel.dataset.value = '';
+        var years = terms.map(function (t) { return t.academic_year; }).filter(function (y, i, a) { return a.indexOf(y) === i; }).sort(function (a, b) { return b - a; });
+        while (sel.options.length > 1) {
+            sel.remove(1);
+        }
+        years.forEach(function (y) {
+            var o = el('option', '', 'ปีการศึกษา ' + y);
+            o.value = String(y);
+            sel.appendChild(o);
+        });
+        sel.value = years.indexOf(+keep) !== -1 ? keep : '';
+    }
+
+    function renderChips() {
+        var box = $('termChips');
+        box.textContent = '';
+        ['active', 'upcoming', 'archived', 'inactive'].forEach(function (st) {
+            var n = terms.filter(function (t) { return t.status === st; }).length;
+            if (!n) {
+                return;
+            }
+            var b = el('button', 'at-chip at-chip--' + st + ($('fStatus').value === st ? ' is-on' : ''));
+            b.type = 'button';
+            b.dataset.status = st;
+            b.setAttribute('aria-pressed', $('fStatus').value === st ? 'true' : 'false');
+            b.appendChild(el('b', '', String(n)));
+            b.appendChild(document.createTextNode(' ' + statusLabels[st]));
+            box.appendChild(b);
+        });
+    }
+
     // ---------- ตาราง ----------
     function render() {
-        var year = $('fYear').value.trim();
+        renderNow();
+        renderChips();
+        var year = $('fYear').value;
         var status = $('fStatus').value;
         var shown = terms.filter(function (t) {
             return (!year || String(t.academic_year) === year) && (!status || t.status === status);
@@ -100,12 +197,41 @@
         body.textContent = '';
         shown.forEach(function (t) {
             var tr = el('tr', t.status === 'active' ? 'at-row--active' : '');
-            var td = el('td', 'nowrap');
-            td.appendChild(el('b', '', label(t)));
-            tr.appendChild(td);
-            tr.appendChild(el('td', 'nowrap', thaiDate(t.start_date)));
-            tr.appendChild(el('td', 'nowrap', thaiDate(t.end_date)));
-            tr.appendChild(el('td', 'nowrap muted', weeks(t.start_date, t.end_date)));
+            var who = el('td');
+            var wrap = el('div', 'at-term');
+            var tile = el('span', 'at-term__tile at-term__tile--' + t.status);
+            tile.setAttribute('aria-hidden', 'true');
+            tile.appendChild(el('b', '', t.term_no === 3 ? 'S' : String(t.term_no)));
+            tile.appendChild(el('small', '', String(t.academic_year)));
+            wrap.appendChild(tile);
+            var txt = el('div');
+            txt.appendChild(el('b', 'block', label(t)));
+            txt.appendChild(el('small', 'muted', 'ปีการศึกษา ' + t.academic_year));
+            wrap.appendChild(txt);
+            who.appendChild(wrap);
+            tr.appendChild(who);
+
+            var when = el('td', 'nowrap');
+            when.appendChild(el('span', 'block', thaiDate(t.start_date) + ' – ' + thaiDate(t.end_date)));
+            var p = progress(t);
+            if (t.status === 'active' && p) {
+                var bar = el('div', 'at-bar at-bar--sm');
+                bar.setAttribute('role', 'progressbar');
+                bar.setAttribute('aria-valuemin', '0');
+                bar.setAttribute('aria-valuemax', '100');
+                bar.setAttribute('aria-valuenow', String(p.pct));
+                bar.setAttribute('aria-label', 'ผ่านไปแล้ว ' + p.pct + '% ของภาค');
+                var fill = el('span');
+                fill.style.width = p.pct + '%';
+                bar.appendChild(fill);
+                when.appendChild(bar);
+            } else if (t.status === 'upcoming' && p && p.before) {
+                when.appendChild(el('small', 'muted', 'เปิดภาคอีก ' + p.until + ' วัน'));
+            }
+            tr.appendChild(when);
+            var dur = el('td', 'center');
+            dur.appendChild(el('span', 'at-dur', weeks(t)));
+            tr.appendChild(dur);
             var st = el('td');
             st.appendChild(el('span', 'badge badge--' + t.status, statusLabels[t.status] || t.status));
             tr.appendChild(st);
@@ -132,7 +258,7 @@
         if (!shown.length) {
             var tr0 = el('tr');
             var td0 = el('td');
-            td0.colSpan = canManage ? 6 : 5;
+            td0.colSpan = canManage ? 5 : 4;
             var box = el('div', 'empty');
             box.appendChild(el('b', '', terms.length ? 'ไม่พบภาคการศึกษาที่ตรงกับเงื่อนไข' : 'ยังไม่มีภาคการศึกษา'));
             if (!terms.length && canManage) {
@@ -161,11 +287,19 @@
                     return Object.assign({}, t, { academic_year: +t.academic_year, term_no: +t.term_no });
                 });
             }
+            fillYears();
             render();
         });
     }
 
-    $('fYear').addEventListener('input', render);
+    $('fYear').addEventListener('change', render);
+    $('termChips').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-status]');
+        if (b) {
+            $('fStatus').value = $('fStatus').value === b.dataset.status ? '' : b.dataset.status;
+            render();
+        }
+    });
     $('fStatus').addEventListener('change', render);
 
     // ---------- ฟอร์ม ----------
@@ -334,5 +468,6 @@
         });
     }
 
+    fillYears();
     render();
 })();

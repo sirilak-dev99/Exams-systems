@@ -2,6 +2,13 @@
     'use strict';
 
     var page = document.getElementById('offeringPage');
+
+    // ---------- กรองทันทีเมื่อเลือก ----------
+    var filters = document.getElementById('offeringFilters');
+    if (filters) {
+        filters.addEventListener('change', function () { filters.submit(); });
+    }
+
     if (!window.Api || !page || page.dataset.canManage !== '1') {
         return;
     }

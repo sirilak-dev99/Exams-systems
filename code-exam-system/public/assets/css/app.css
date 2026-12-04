@@ -16900,14 +16900,6 @@ button.qb-act[aria-expanded="true"] {
 }
 
 /* ==================== 81. ภาคการศึกษา — academic-terms ==================== */
-.at-warn {
-  margin: 0 24px 12px;
-}
-
-.at-row--active td {
-  background: var(--c-primary-soft);
-}
-
 .at-terms {
   border: 0;
   margin: 0;
@@ -17415,4 +17407,583 @@ button.qb-act[aria-expanded="true"] {
 
 #adminLogins .ed-stats {
   grid-template-columns: repeat(auto-fit, minmax(min(150px, 45%), 1fr));
+}
+
+/* ==================== 91. ภาคการศึกษา — ดีไซน์ใหม่ ==================== */
+.at-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.at-page > .card,
+.at-page > .alert {
+  margin: 0;
+}
+
+/* ---------- ภาคปัจจุบัน ---------- */
+.at-now {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(220px, 320px) auto;
+  align-items: center;
+  gap: 18px 22px;
+  padding: 22px 26px;
+  border-radius: 22px;
+  background: linear-gradient(105deg, #A8C6E7 0%, #C9DBF0 45%, #FFF2B2 100%);
+  box-shadow: 0 10px 24px rgba(47, 95, 150, .14);
+  color: var(--c-ink);
+}
+
+.at-now__icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, .85);
+  color: var(--c-primary);
+}
+
+.at-now__eyebrow {
+  display: inline-block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-primary-dark);
+  opacity: .85;
+}
+
+.at-now h2 {
+  margin: 2px 0 4px;
+  font-size: 28px;
+  line-height: 1.25;
+  color: var(--c-ink);
+}
+
+.at-now__dates {
+  margin: 0;
+  color: var(--c-text-2);
+}
+
+.at-now__progress {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .8);
+}
+
+.at-now__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.at-now__row b {
+  color: var(--c-ink);
+}
+
+.at-now__add.btn {
+  background: var(--c-sun);
+  border-color: var(--c-sun);
+  color: var(--c-ink);
+  box-shadow: 0 6px 14px rgba(107, 83, 16, .18);
+}
+
+.at-now__add.btn:hover {
+  background: var(--c-accent-hover);
+  border-color: var(--c-accent-hover);
+}
+
+.at-now--empty .at-now__icon {
+  color: var(--c-muted);
+}
+
+/* ---------- แถบความคืบหน้า ---------- */
+.at-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--c-line);
+  overflow: hidden;
+}
+
+.at-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--c-primary), #5B88BE);
+}
+
+.at-bar--sm {
+  width: 160px;
+  height: 6px;
+  margin-top: 8px;
+}
+
+/* ---------- ชิปสรุปสถานะ ---------- */
+.at-chips {
+  flex: 2 1 260px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.at-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--c-line);
+  border-radius: 999px;
+  background: #FFF;
+  font: inherit;
+  font-size: 14px;
+  color: var(--c-text-2);
+  cursor: pointer;
+}
+
+.at-chip b {
+  color: var(--c-ink);
+}
+
+.at-chip:hover {
+  border-color: var(--c-primary);
+}
+
+.at-chip.is-on {
+  background: var(--c-primary);
+  border-color: var(--c-primary);
+  color: #FFF;
+}
+
+.at-chip.is-on b {
+  color: #FFF;
+}
+
+/* ---------- ตาราง ---------- */
+.at-table .at-row--active td {
+  background: #FFFDF2;
+}
+
+.at-term {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.at-term__tile {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+  background: var(--c-line-2);
+  color: var(--c-text-2);
+}
+
+.at-term__tile b {
+  font-size: 20px;
+}
+
+.at-term__tile small {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.at-term__tile--active {
+  background: var(--c-primary);
+  color: #FFF;
+}
+
+.at-term__tile--upcoming {
+  background: var(--c-cloud);
+  color: var(--c-accent-ink);
+  box-shadow: inset 0 0 0 1px var(--c-sun);
+}
+
+.at-dur {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary-dark);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .at-now {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .at-now__progress,
+  .at-now__add {
+    grid-column: 1 / -1;
+  }
+
+  .at-now__add {
+    justify-self: start;
+  }
+}
+
+@media (max-width: 600px) {
+  .at-now {
+    padding: 18px;
+    gap: 14px;
+  }
+
+  .at-now__icon {
+    width: 52px;
+    height: 52px;
+  }
+
+  .at-now h2 {
+    font-size: 22px;
+  }
+
+  .at-chips {
+    justify-content: flex-start;
+  }
+}
+
+.at-term b.block {
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .at-term > div small {
+    display: none;
+  }
+}
+
+/* ==================== 92. แท็บหลักสูตรและรายวิชา — แบบเดียวกับหน้ารายวิชาของอาจารย์ ==================== */
+.cat-tabbar {
+  margin: 0 0 18px;
+  background: #FFF;
+  box-shadow: inset 0 0 0 1px var(--c-line), 0 1px 2px rgba(31, 58, 95, .04);
+}
+
+.at-page > .cat-tabbar {
+  margin: 0;
+}
+
+.cat-tabs a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 12px;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--c-text-2);
+  text-decoration: none;
+  white-space: nowrap;
+  scroll-snap-align: start;
+  transition: background-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+
+.cat-tabs a svg {
+  flex: none;
+  color: var(--c-breeze);
+  transition: color .18s ease;
+}
+
+.cat-tabs a:hover {
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+}
+
+.cat-tabs a:hover svg {
+  color: var(--c-primary);
+}
+
+.cat-tabs a:focus-visible {
+  outline: 3px solid var(--c-dewy);
+  outline-offset: -3px;
+}
+
+.cat-tabs a[aria-current="page"] {
+  background: var(--c-primary);
+  color: #FFF;
+  box-shadow: 0 6px 14px rgba(47, 95, 150, .22);
+}
+
+.cat-tabs a[aria-current="page"] svg {
+  color: #FFF;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cat-tabs a,
+  .cat-tabs a svg {
+    transition: none;
+  }
+}
+
+/* ==================== 93. หน้าหลักสูตรและรายวิชา — แถบสรุป ตาราง และแท็บเลื่อน ==================== */
+.cat-tabs a {
+  position: relative;
+  z-index: 1;
+}
+
+.cat-tabs a[aria-current="page"] svg {
+  color: var(--c-sun);
+}
+
+.cat-tabs:has(.cv-tabs__ink.is-ready) a[aria-current="page"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+.cat-tabs:has(.cv-tabs__ink.is-ready) a {
+  transition: background-color .25s ease, color .3s ease .05s, box-shadow .25s ease;
+}
+
+.cat-hero__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.cat-hero__stats div {
+  min-width: 0;
+}
+
+.cat-hero__stats dt {
+  font-size: 13.5px;
+  color: var(--c-text-2);
+}
+
+.cat-hero__stats dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--c-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cat-tile {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.cat-code {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary-dark);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.cat-filter--wide {
+  flex: 2 1 260px;
+}
+
+.cat-fade {
+  animation: catFade .34s ease both;
+}
+
+@keyframes catFade {
+  from {
+    opacity: .4;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cat-fade {
+    animation: none;
+  }
+}
+
+/* ==================== 94. การ์ดตัวเลขหน้าหลักแอดมิน ==================== */
+#adminTiles {
+  gap: 16px;
+}
+
+#adminTiles .dash-tile {
+  position: relative;
+  overflow: hidden;
+  gap: 4px;
+  padding: 18px 20px 18px;
+  border-radius: 20px;
+  border: 1px solid var(--c-line);
+  box-shadow: 0 1px 2px rgba(31, 58, 95, .04), 0 8px 20px rgba(31, 58, 95, .06);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+
+#adminTiles .dash-tile::after {
+  content: "";
+  position: absolute;
+  right: -34px;
+  bottom: -34px;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background: var(--tile-soft);
+  opacity: .7;
+  pointer-events: none;
+}
+
+#adminTiles .dash-tile:hover,
+#adminTiles .dash-tile:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--tile-line);
+  box-shadow: 0 12px 26px rgba(31, 58, 95, .12);
+}
+
+#adminTiles .dash-tile--blue {
+  --tile-bg: var(--c-primary);
+  --tile-ink: #FFF;
+  --tile-soft: var(--c-primary-soft);
+  --tile-line: var(--c-primary);
+}
+
+#adminTiles .dash-tile--sky {
+  --tile-bg: #DCE9F7;
+  --tile-ink: var(--c-primary-dark);
+  --tile-soft: #EEF4FB;
+  --tile-line: var(--c-breeze);
+}
+
+#adminTiles .dash-tile--sun {
+  --tile-bg: var(--c-sun);
+  --tile-ink: var(--c-accent-ink);
+  --tile-soft: var(--c-cloud);
+  --tile-line: #F2C94C;
+}
+
+#adminTiles .dash-tile__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+#adminTiles .dash-tile__icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tile-bg);
+  color: var(--tile-ink);
+}
+
+#adminTiles .dash-tile__label {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+#adminTiles .dash-tile__go {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-muted);
+  background: var(--c-line-2);
+  transition: background-color .18s ease, color .18s ease, transform .18s ease;
+}
+
+#adminTiles .dash-tile:hover .dash-tile__go,
+#adminTiles .dash-tile:focus-visible .dash-tile__go {
+  background: var(--c-primary);
+  color: #FFF;
+  transform: translateX(2px);
+}
+
+#adminTiles .dash-tile b {
+  position: relative;
+  z-index: 1;
+  font-size: 34px;
+  line-height: 1.1;
+  color: var(--c-ink);
+}
+
+#adminTiles .dash-tile__sub {
+  position: relative;
+  z-index: 1;
+  font-size: 14.5px;
+  color: var(--c-text-2);
+}
+
+@media (max-width: 600px) {
+  #adminTiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  #adminTiles .dash-tile {
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  #adminTiles .dash-tile__top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  #adminTiles .dash-tile__icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+  }
+
+  #adminTiles .dash-tile__label {
+    font-size: 15px;
+  }
+
+  #adminTiles .dash-tile__go {
+    display: none;
+  }
+
+  #adminTiles .dash-tile b {
+    font-size: 26px;
+  }
+
+  #adminTiles .dash-tile__sub {
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #adminTiles .dash-tile,
+  #adminTiles .dash-tile__go {
+    transition: none;
+  }
+
+  #adminTiles .dash-tile:hover,
+  #adminTiles .dash-tile:hover .dash-tile__go {
+    transform: none;
+  }
 }

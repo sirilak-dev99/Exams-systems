@@ -89,9 +89,15 @@
         shown.forEach(function (g) {
             var tr = el('tr');
             var name = el('td');
-            name.appendChild(el('b', '', g.name));
+            var wrap = el('div', 'at-term');
+            var tile = el('span', 'at-term__tile cat-tile' + (g.courses_count ? ' at-term__tile--active' : ''));
+            tile.setAttribute('aria-hidden', 'true');
+            tile.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+            wrap.appendChild(tile);
+            wrap.appendChild(el('b', 'block', g.name));
+            name.appendChild(wrap);
             tr.appendChild(name);
-            var count = el('td', 'num');
+            var count = el('td', 'center');
             if (g.courses_count > 0) {
                 var a = el('a', 'cg-count', g.courses_count + ' วิชา');
                 a.href = Api.url('/courses?catalog=1&course_groups_id=' + encodeURIComponent(g.id_course_groups));
@@ -128,6 +134,9 @@
         var total = groups.reduce(function (n, g) { return n + g.courses_count; }, 0);
         $('groupCount').textContent = (shown.length === groups.length ? 'ทั้งหมด ' + groups.length : 'แสดง ' + shown.length + ' จาก ' + groups.length)
             + ' กลุ่มวิชา · รวม ' + total + ' รายวิชา';
+        $('catHeroTitle').textContent = groups.length + ' กลุ่มวิชา';
+        $('cgStatCourses').textContent = total;
+        $('cgStatEmpty').textContent = groups.filter(function (g) { return !g.courses_count; }).length;
     }
 
     function reload() {
