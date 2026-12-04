@@ -305,6 +305,35 @@ final class GradingController extends Controller
         $this->json(200, $detail, null);
     }
 
+    // GET /exams/{id}/essay-answers
+    public function essayAnswers(int|string $id): void
+    {
+        Security::requirePermission('exam.manage');
+
+        $examId = $this->parsePositiveId($id);
+        if ($examId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        if (!$this->model->findExamById($examId)) {
+            $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId($examId)) {
+            return;
+        }
+
+        $status = isset($_GET['status']) && trim((string)$_GET['status']) !== ''
+            ? trim((string)$_GET['status'])
+            : null;
+
+        $this->json(200, [
+            'exams_id' => $examId,
+            'answers'  => $this->model->listEssayAnswersByExam($examId, $status),
+        ], null);
+    }
+
     private function isSelf(mixed $raw): bool
     {
         return is_string($raw) && strtolower(trim($raw)) === 'self';
