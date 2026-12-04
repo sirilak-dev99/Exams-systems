@@ -16898,3 +16898,74 @@ button.qb-act[aria-expanded="true"] {
     transform: none;
   }
 }
+
+/* ==================== 81. ภาคการศึกษา — academic-terms ==================== */
+.at-warn {
+  margin: 0 24px 12px;
+}
+
+.at-row--active td {
+  background: var(--c-primary-soft);
+}
+
+.at-terms {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.at-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.at-seg label {
+  position: relative;
+  cursor: pointer;
+}
+
+.at-seg input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.at-seg span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--c-input-line);
+  border-radius: 12px;
+  background: #FFF;
+  font-weight: 700;
+  color: var(--c-text-2);
+}
+
+.at-seg input:checked + span {
+  border-color: var(--c-primary);
+  background: var(--c-primary);
+  color: #FFF;
+}
+
+.at-seg input:focus-visible + span {
+  outline: 3px solid var(--c-primary-line);
+  outline-offset: 2px;
+}
+
+/* ==================== 82. เปิดสอนรายวิชา — course-offerings ==================== */
+.co-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ==================== 83. กลุ่มวิชา — course-groups ==================== */
+.cg-count {
+  font-weight: 700;
+  color: var(--c-primary);
+}
