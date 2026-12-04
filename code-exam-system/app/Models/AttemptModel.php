@@ -112,7 +112,20 @@ final class AttemptModel
             $q['options'] = $cleanOptions;
 
             if (!empty($matchingChoices)) {
-                shuffle($matchingChoices);
+                if ($attemptId !== null) {
+                    $seedBase = $attemptId . ':' . (int)$q['id_exam_questions'];
+                    $indexed  = [];
+                    foreach ($matchingChoices as $idx => $choice) {
+                        $indexed[] = [
+                            'key'   => hash('sha256', $seedBase . ':' . $idx . ':' . $choice),
+                            'value' => $choice,
+                        ];
+                    }
+                    usort($indexed, static fn(array $a, array $b): int => strcmp($a['key'], $b['key']));
+                    $matchingChoices = array_column($indexed, 'value');
+                } else {
+                    shuffle($matchingChoices);
+                }
                 $q['matching_choices'] = $matchingChoices;
             }
         }
@@ -1071,15 +1084,20 @@ final class AttemptModel
         $needCode = ((int)$exam['require_exam_code'] === 1)
             && ((int)$exam['require_code_on_resume'] === 1 || (int)$attempt['reentry_required'] === 1);
 
-        $payload['questions'] = $this->getExamQuestionsForPlayer(
-            $examId,
-            (int)$attempt['id_attempts'],
-            (int)($exam['shuffle_questions'] ?? 0) === 1
-        );
+        $payload = [
+            'title'                  => (string)$exam['title'],
+            'has_active_attempt'     => true,
+            'require_code_on_resume' => $needCode,
+            'attempt'                => $attempt,
+        ];
 
-        // หากไม่ต้องกรอกรหัสเข้าสอบใหม่ ส่งคำถามและคำตอบล่าสุดกลับไปกู้คืนหน้าจอได้ทันที
+        // หากไม่ต้องกรอกรหัสเข้าสอบใหม่ ส่งคำถาม (ตามลำดับเดิมของ attempt) และคำตอบล่าสุดกลับไปกู้คืนหน้าจอได้ทันที
         if (!$needCode) {
-            $payload['questions']     = $this->getExamQuestionsForPlayer($examId);
+            $payload['questions'] = $this->getExamQuestionsForPlayer(
+                $examId,
+                (int)$attempt['id_attempts'],
+                (int)($exam['shuffle_questions'] ?? 0) === 1
+            );
             $payload['saved_answers'] = $this->getSavedAnswers((int)$attempt['id_attempts']);
         }
 

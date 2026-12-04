@@ -2595,7 +2595,7 @@ DELIMITER ;
 -- =====================================================
 -- ข้อมูลตั้งต้น (Lookup / Seed) รันซ้ำได้ด้วย INSERT IGNORE
 -- =====================================================
-INSERT IGNORE INTO `roles` (`name`) VALUES ('admin'), ('teacher'), ('student');
+INSERT IGNORE INTO `roles` (`name`) VALUES ('admin'), ('academic_staff'), ('teacher'), ('student');
 
 INSERT IGNORE INTO `permissions` (`code`, `description`) VALUES
     ('user.manage', 'จัดการผู้ใช้ บทบาท และสิทธิ์'),
@@ -2615,6 +2615,12 @@ SELECT r.`id_roles`, p.`id_permissions`
 FROM `roles` r JOIN `permissions` p
     ON p.`code` IN ('user.manage', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view')
 WHERE r.`name` = 'admin';
+
+INSERT IGNORE INTO `role_permissions` (`roles_id`, `permissions_id`)
+SELECT r.`id_roles`, p.`id_permissions`
+FROM `roles` r JOIN `permissions` p
+    ON p.`code` IN ('user.manage', 'program.manage', 'course.manage', 'course.view', 'report.view')
+WHERE r.`name` = 'academic_staff';
 
 INSERT IGNORE INTO `role_permissions` (`roles_id`, `permissions_id`)
 SELECT r.`id_roles`, p.`id_permissions`

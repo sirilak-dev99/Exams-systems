@@ -69,19 +69,19 @@ final class PageController extends Controller
     // --- กลุ่มหน้านำเข้า Excel ---
     public function importIndex(): void
     {
-        Security::requireRole(['admin', 'academic_staff', 'teacher', 'instructor']);
+        Security::requireRole(['admin', 'academic_staff', 'teacher']);
         $this->renderPage('import/index', 'นำเข้าข้อมูลจาก Excel');
     }
 
     public function importCourses(): void
     {
-        Security::requireRole(['admin', 'academic_staff']);
+        Security::requirePermission('course.manage');
         $this->renderPage('import/courses', 'นำเข้ารายวิชาจาก Excel');
     }
 
     public function importStudents(): void
     {
-        Security::requireRole(['admin', 'academic_staff']);
+        Security::requirePermission('user.manage');
         $this->renderPage('import/students', 'นำเข้านิสิตจาก Excel');
     }
 

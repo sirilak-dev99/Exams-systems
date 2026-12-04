@@ -184,7 +184,7 @@ final class MeController extends Controller
         if (!is_array($roles) || $roles === []) {
             $roles = isset($_SESSION['role']) ? [(string)$_SESSION['role']] : [];
         }
-        $isTeacher = Security::hasAnyRole(['teacher', 'instructor']);
+        $isTeacher = Security::hasAnyRole(['teacher']);
 
         if ($isTeacher) {
             $items = $this->model->getAnnouncementsForTeacher($limit);

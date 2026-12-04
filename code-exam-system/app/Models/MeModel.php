@@ -706,7 +706,7 @@ final class MeModel
      */
     public function getAnnouncementsForTeacher(int $limit = 20): array
     {
-        return $this->getAnnouncementsByTargetRoles(['teacher', 'instructor', 'all'], $limit);
+        return $this->getAnnouncementsByTargetRoles(['teacher', 'all'], $limit);
     }
 
     private function getAnnouncementsByTargetRoles(array $roles, int $limit = 20): array
