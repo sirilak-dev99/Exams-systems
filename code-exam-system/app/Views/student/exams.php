@@ -117,6 +117,11 @@ require dirname(__DIR__) . '/includes/header.php';
                     <li><i class="xp-key"></i>ยังไม่ตอบ</li>
                     <li><i class="xp-key xp-key--flag"></i>ทบทวนภายหลัง</li>
                 </ul>
+                <div class="xp-geo" id="xpGeo" hidden>
+                    <span class="xp-geo__dot" aria-hidden="true"></span>
+                    <span id="xpGeoText">กำลังบันทึกพิกัดระหว่างสอบ</span>
+                    <button class="xp-geo__btn" type="button" id="xpGeoStop">หยุดบันทึก</button>
+                </div>
             </aside>
         </div>
     </div>

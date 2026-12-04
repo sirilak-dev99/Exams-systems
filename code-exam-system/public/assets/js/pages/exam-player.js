@@ -439,8 +439,7 @@
             });
         }).then(function (res) {
             if (res && !res.ok && (res.error.code === 'CONSENT_INVALID_OR_REVOKED' || res.error.code === 'CONSENT_ATTEMPT_MISMATCH')) {
-                consentId = null;
-                store(key('consent'), null);
+                stopLocation();
             }
         }).catch(function () { /* ลองรอบถัดไป */ });
     }
@@ -486,7 +485,48 @@
             sendLocation();
             locationTimer = setInterval(sendLocation, LOCATION_MS);
         }
+        geoBadge();
     }
+
+    // ---------- ยกเลิกความยินยอมบันทึกพิกัด ----------
+    function geoBadge() {
+        $('xpGeo').hidden = !consentId || finished;
+    }
+
+    function stopLocation() {
+        clearInterval(locationTimer);
+        locationTimer = null;
+        consentId = null;
+        store(key('consent'), null);
+        geoBadge();
+    }
+
+    $('xpGeoStop').addEventListener('click', function () {
+        var btn = this;
+        var id = consentId;
+        if (!id) {
+            return;
+        }
+        UI.confirm({
+            title: 'หยุดบันทึกพิกัด?',
+            text: 'ระบบจะหยุดส่งตำแหน่งของคุณทันที · ทำข้อสอบต่อได้ตามปกติ แต่ระบบจะบันทึกว่าคุณยกเลิกการยินยอมระหว่างสอบ',
+            ok: 'หยุดบันทึกพิกัด'
+        }).then(function (yes) {
+            if (!yes) {
+                return;
+            }
+            btn.disabled = true;
+            Api.post('/location-consents/' + encodeURIComponent(id) + '/revoke', {}, { quiet: true }).then(function (res) {
+                btn.disabled = false;
+                if (!res.ok && res.error.code !== 'CONSENT_ALREADY_REVOKED') {
+                    UI.toast(res.error.message || 'ยกเลิกไม่สำเร็จ ลองอีกครั้ง', 'danger');
+                    return;
+                }
+                stopLocation();
+                UI.toast('หยุดบันทึกพิกัดแล้ว');
+            });
+        });
+    });
 
     // ---------- รักษาการเชื่อมต่อ ----------
     var beatTimer = null;

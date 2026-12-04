@@ -57,6 +57,27 @@ $bloomLevels = [
             </section>
         </div>
 
+        <?php /* ---------- ผู้มีสิทธิ์สอบ ---------- */ ?>
+        <section class="ed-panel ed-panel--flush" id="elPanel" aria-labelledby="elTitle" hidden>
+            <div class="ed-panel__head">
+                <div>
+                    <h2 id="elTitle">รายชื่อผู้มีสิทธิ์สอบ</h2>
+                    <p id="elSub"></p>
+                </div>
+                <div class="el-tools">
+                    <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="elSearch" placeholder="ค้นหารหัสหรือชื่อ" autocomplete="off"></label>
+                    <button class="btn btn--primary" type="button" id="elAddAll" hidden></button>
+                </div>
+            </div>
+            <div class="el-filter" role="radiogroup" aria-label="กรองตามสถานะ" id="elFilter"></div>
+            <div class="table-wrap">
+                <table class="table ed-table">
+                    <thead><tr><th scope="col">รหัสนิสิต</th><th scope="col">ชื่อ-นามสกุล</th><th scope="col">กลุ่ม</th><th scope="col">สถานะ</th><th scope="col" class="center">จัดการ</th></tr></thead>
+                    <tbody id="elRows" aria-live="polite"></tbody>
+                </table>
+            </div>
+        </section>
+
         <?php /* ---------- รหัสเข้าสอบ ---------- */ ?>
         <section class="ed-panel ec" id="ecPanel" aria-labelledby="ecTitle" hidden>
             <div class="ec-head">

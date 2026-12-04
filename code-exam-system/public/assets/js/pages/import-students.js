@@ -368,7 +368,70 @@
             }
             return it;
         });
-        showReview(fileName);
+        serverCheck(fileName);
+    }
+
+    // ---------- ตรวจกับระบบ (dry run) ----------
+    function toCsv(queue, fixed) {
+        var esc = function (v) {
+            v = String(v === null || v === undefined ? '' : v);
+            return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+        };
+        var lines = ['student_code,email,display_name,password,program_versions_id,admission_year,current_year_level'];
+        queue.forEach(function (it) {
+            lines.push([it.code, it.email, it.name, fixed || '', it.pv.id, it.year, it.level].map(esc).join(','));
+        });
+        return new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv' });
+    }
+
+    function bulk(queue, dryRun, fixed) {
+        var fd = new FormData();
+        fd.append('file', toCsv(queue, fixed), 'students.csv');
+        if (dryRun) {
+            fd.append('dry_run', '1');
+        }
+        return Api.upload('/api/import/students', fd, { quiet: true });
+    }
+
+    function applyServer(data) {
+        var byCode = {};
+        items.forEach(function (it) {
+            if (it.state === 'ready') {
+                byCode[it.code] = it;
+            }
+        });
+        (data.skipped || []).forEach(function (x) {
+            var it = byCode[x.student_code];
+            if (it) {
+                it.state = 'skip';
+                it.errors = [x.reason];
+            }
+        });
+        (data.errors || []).forEach(function (x) {
+            var it = byCode[x.student_code];
+            if (it) {
+                it.state = 'bad';
+                it.errors = x.reasons || [];
+            }
+        });
+    }
+
+    function serverCheck(fileName) {
+        var queue = items.filter(function (it) { return it.state === 'ready'; });
+        if (!queue.length) {
+            showReview(fileName);
+            return;
+        }
+        $('isProgress').textContent = 'กำลังตรวจกับข้อมูลในระบบ…';
+        bulk(queue, true, null).then(function (res) {
+            $('isProgress').textContent = '';
+            if (!res.ok) {
+                setAlert(res.error.message || 'ตรวจข้อมูลกับระบบไม่สำเร็จ');
+                return;
+            }
+            applyServer(res.data);
+            showReview(fileName);
+        });
     }
 
     // ---------- ขั้นที่ 2 ----------
@@ -383,8 +446,9 @@
         $('isStep1').className = 'is-done';
         $('isStep2').className = 'is-current';
         var good = items.filter(function (it) { return it.state === 'ready'; }).length;
-        var bad = items.length - good;
-        $('isReviewSub').textContent = fileName + ' · ' + items.length.toLocaleString('th-TH') + ' คน · พร้อมนำเข้า ' + good.toLocaleString('th-TH') + (bad ? ' · มีปัญหา ' + bad.toLocaleString('th-TH') + ' (จะไม่นำเข้า)' : '');
+        var skip = items.filter(function (it) { return it.state === 'skip'; }).length;
+        var bad = items.length - good - skip;
+        $('isReviewSub').textContent = fileName + ' · ' + items.length.toLocaleString('th-TH') + ' คน · พร้อมนำเข้า ' + good.toLocaleString('th-TH') + (skip ? ' · มีบัญชีอยู่แล้ว ' + skip.toLocaleString('th-TH') + ' (ข้าม)' : '') + (bad ? ' · มีปัญหา ' + bad.toLocaleString('th-TH') + ' (จะไม่นำเข้า)' : '');
         $('isSave').textContent = 'นำเข้า ' + good.toLocaleString('th-TH') + ' คน';
         $('isSave').disabled = good === 0;
         $('isSaveHint').textContent = good ? 'รหัสผ่านเริ่มต้น: ' + (passMode() === 'fixed' ? 'รหัสที่กำหนด' : 'รหัสนิสิตของแต่ละคน') + ' · แนะนำให้นิสิตเปลี่ยนหลังเข้าสู่ระบบครั้งแรก' : 'แก้ไขไฟล์แล้วเลือกไฟล์ใหม่';
@@ -398,15 +462,14 @@
         busy: ['badge badge--upcoming', 'กำลังนำเข้า…'],
         done: ['badge badge--active', 'นำเข้าแล้ว'],
         skip: ['badge badge--draft', 'มีบัญชีอยู่แล้ว · ข้าม'],
-        fail: ['badge badge--closed', 'ไม่สำเร็จ'],
-        partial: ['badge badge--upcoming', 'สร้างบัญชีแล้ว · ยังไม่ลงหลักสูตร']
+        fail: ['badge badge--closed', 'ไม่สำเร็จ']
     };
 
     function renderRows() {
         var body = $('isRows');
         body.textContent = '';
         items.forEach(function (it) {
-            var tr = el('tr', it.errors.length ? 'is-bad' : '');
+            var tr = el('tr', it.state === 'bad' || it.state === 'fail' ? 'is-bad' : '');
             tr.appendChild(el('td', '', String(it.line)));
             tr.appendChild(el('td', 'code nowrap', it.code || '—'));
             var who = el('td');
@@ -443,12 +506,7 @@
         $('isFile').focus();
     });
 
-    // ---------- นำเข้า ----------
-    var studentRoleId = Api.get('/api/admin/roles').then(function (res) {
-        var r = (res.ok ? res.data.roles || [] : []).filter(function (x) { return x.name === 'student'; })[0];
-        return r ? r.id_roles : null;
-    });
-
+    // ---------- นำเข้า (ครั้งเดียวทั้งไฟล์) ----------
     $('isSave').addEventListener('click', function () {
         var queue = items.filter(function (it) { return it.state === 'ready'; });
         if (!queue.length || !checkPass()) {
@@ -458,63 +516,39 @@
         var btn = this;
         btn.disabled = true;
         $('isBack').disabled = true;
-        var fixed = passMode() === 'fixed' ? $('isPass').value : null;
-        studentRoleId.then(function (roleId) {
-            if (!roleId) {
-                setAlert('ไม่พบบทบาท "นิสิต" ในระบบ กรุณาตรวจหน้าสิทธิ์และบทบาท');
+        queue.forEach(function (it) {
+            it.state = 'busy';
+            paintState(it);
+        });
+        $('isSaveHint').textContent = 'กำลังนำเข้า ' + queue.length.toLocaleString('th-TH') + ' คน…';
+        bulk(queue, false, passMode() === 'fixed' ? $('isPass').value : null).then(function (res) {
+            if (!res.ok) {
+                queue.forEach(function (it) {
+                    it.state = 'ready';
+                    paintState(it);
+                });
+                setAlert((res.error && res.error.message) || 'นำเข้าไม่สำเร็จ · ยังไม่มีบัญชีใดถูกสร้าง');
                 btn.disabled = false;
                 $('isBack').disabled = false;
+                $('isSaveHint').textContent = 'ระบบนำเข้าแบบทั้งหมดหรือไม่มีเลย จึงลองใหม่ได้ทันที';
                 return;
             }
-            var i = 0;
-            (function next() {
-                if (i >= queue.length) {
-                    finish();
-                    return;
+            var done = {};
+            (res.data.inserted || []).forEach(function (x) { done[x.student_code] = true; });
+            queue.forEach(function (it) {
+                it.state = done[it.code] ? 'done' : 'ready';
+            });
+            applyServer(res.data);
+            queue.forEach(function (it) {
+                if (it.state === 'ready') {
+                    it.state = 'fail';
+                    it.errors = ['ไม่ได้นำเข้า'];
                 }
-                var it = queue[i++];
-                $('isSaveHint').textContent = 'กำลังนำเข้า ' + i.toLocaleString('th-TH') + ' / ' + queue.length.toLocaleString('th-TH') + '…';
-                importOne(it, roleId, fixed).then(function () {
-                    paintState(it);
-                    next();
-                });
-            })();
+                paintState(it);
+            });
+            finish();
         });
     });
-
-    function importOne(it, roleId, fixed) {
-        it.state = 'busy';
-        paintState(it);
-        return Api.post('/api/admin/users', {
-            email: it.email,
-            display_name: it.name,
-            password: fixed || it.code,
-            student_code: it.code,
-            role_ids: [roleId],
-            active: true
-        }, { quiet: true }).then(function (res) {
-            if (!res.ok) {
-                var dup = res.error && res.error.code === 'DUPLICATE_USER';
-                it.state = dup ? 'skip' : 'fail';
-                if (!dup) {
-                    it.errors = [res.error ? res.error.message : 'สร้างบัญชีไม่สำเร็จ'];
-                }
-                return;
-            }
-            var user = res.data.user || {};
-            return Api.post('/api/admin/students/' + encodeURIComponent(user.id_users) + '/enrollments', {
-                program_versions_id: it.pv.id,
-                admission_year: +it.year,
-                current_year_level: +it.level,
-                status: 'studying'
-            }, { quiet: true }).then(function (en) {
-                it.state = en.ok ? 'done' : 'partial';
-                if (!en.ok) {
-                    it.errors = [(en.error ? en.error.message : 'ลงทะเบียนหลักสูตรไม่สำเร็จ') + ' · ลงทะเบียนต่อได้ที่หน้าจัดการนิสิต'];
-                }
-            });
-        });
-    }
 
     function finish() {
         var n = function (s) { return items.filter(function (it) { return it.state === s; }).length; };
@@ -522,9 +556,6 @@
         var parts = [];
         if (n('skip')) {
             parts.push('ข้าม ' + n('skip') + ' คน (มีบัญชีอยู่แล้ว)');
-        }
-        if (n('partial')) {
-            parts.push('ยังไม่ลงหลักสูตร ' + n('partial') + ' คน');
         }
         if (n('fail')) {
             parts.push('ไม่สำเร็จ ' + n('fail') + ' คน');

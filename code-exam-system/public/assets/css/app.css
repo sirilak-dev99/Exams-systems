@@ -19003,3 +19003,60 @@ button.qb-act[aria-expanded="true"] {
     border-top: 1px solid var(--c-line);
   }
 }
+
+/* ==================== 103. รายละเอียดชุดสอบ — รายชื่อผู้มีสิทธิ์สอบ ==================== */
+.el-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.el-tools [hidden] {
+  display: none;
+}
+
+.el-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 20px 14px;
+}
+
+/* ==================== 104. หน้าทำข้อสอบ — สถานะบันทึกพิกัด ==================== */
+.xp-geo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--c-primary-soft);
+  font-size: 14px;
+  color: var(--c-ink);
+}
+
+.xp-geo[hidden] {
+  display: none;
+}
+
+.xp-geo__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-success, #1E7B4A);
+  flex: none;
+}
+
+.xp-geo__btn {
+  margin-left: auto;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--c-danger);
+  text-decoration: underline;
+  cursor: pointer;
+}

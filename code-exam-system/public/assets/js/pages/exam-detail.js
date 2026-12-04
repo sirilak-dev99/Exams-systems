@@ -132,6 +132,8 @@
     var detail = null;
     var offering = null;
     var eligibilities = [];
+    var candidates = null;
+    var elView = '';
     var questionInfo = {};
     var chapters = {};
     var page = 1;
@@ -147,7 +149,8 @@
             Api.get('/course-offerings'),
             Api.get('/exams/' + encodeURIComponent(examId) + '/eligibilities'),
             Api.get('/questions'),
-            Api.get('/exams')
+            Api.get('/exams'),
+            Api.get('/exams/' + encodeURIComponent(examId) + '/eligibilities/candidates')
         ]).then(function (r) {
             if (!r[0].ok) {
                 UI.loadFailed($('edError'), r[0], { href: '/exams', label: '← กลับไปจัดการชุดสอบ' });
@@ -157,6 +160,7 @@
             var x = detail.exam;
             offering = (r[1].ok ? r[1].data.course_offerings || [] : []).filter(function (o) { return String(o.id_course_offerings) === String(x.course_offerings_id); })[0] || null;
             eligibilities = r[2].ok ? r[2].data.eligibilities || [] : [];
+            candidates = r[5].ok ? r[5].data.candidates || [] : null;
             questionInfo = {};
             (r[3].ok ? r[3].data.questions || [] : []).forEach(function (q) { questionInfo[q.id_questions] = q; });
             var parent = x.parent_exam_id ? (r[4].ok ? r[4].data.exams || [] : []).filter(function (e) { return String(e.id_exams) === String(x.parent_exam_id); })[0] : null;
@@ -207,6 +211,7 @@
         renderFacts(parent, eligible);
         renderRules(pass, total);
         renderGrants(eligible);
+        renderRoster();
         renderBloom();
         renderQuestions();
     }
@@ -256,6 +261,204 @@
         addRule(dl, 'บันทึกพิกัด', Number(x.require_location_consent) === 1 ? 'บันทึก (ขอความยินยอม)' : 'ไม่บันทึก');
         addRule(dl, 'เกณฑ์ผ่าน (จากรายวิชาภาคนี้)', pass !== null ? num(pass) + '% (' + num(Math.ceil(total * pass) / 100) + ' คะแนน)' : 'ไม่ระบุ');
     }
+
+    // ---------- รายชื่อผู้มีสิทธิ์สอบ (เทียบกับนิสิตในกลุ่มเรียน) ----------
+    function roster() {
+        var inExam = {};
+        (detail.sections || []).forEach(function (s) { inExam[String(s.sections_id)] = s.section_no; });
+        var byUser = {};
+        eligibilities.forEach(function (e) {
+            var prev = byUser[e.users_id];
+            if (!prev || e.status === 'eligible') {
+                byUser[e.users_id] = e;
+            }
+        });
+        var rows = [];
+        var seen = {};
+        (candidates || []).forEach(function (c) {
+            if (!inExam[String(c.section_id)] || seen[c.user_id]) {
+                return;
+            }
+            seen[c.user_id] = true;
+            var e = byUser[c.user_id];
+            rows.push({ code: c.student_code, name: c.display_name, email: c.email, section: c.section_no, sectionId: c.section_id, userId: c.user_id, elig: e || null, state: e ? (e.status === 'eligible' ? 'yes' : 'revoked') : 'no' });
+        });
+        eligibilities.forEach(function (e) {
+            if (!seen[e.users_id] && e === byUser[e.users_id]) {
+                seen[e.users_id] = true;
+                rows.push({ code: e.student_code, name: e.display_name, email: e.email, section: e.section_no, sectionId: e.sections_id, userId: e.users_id, elig: e, state: e.status === 'eligible' ? 'left' : 'revoked' });
+            }
+        });
+        var order = { no: 0, left: 1, revoked: 2, yes: 3 };
+        rows.sort(function (a, b) { return order[a.state] - order[b.state] || String(a.code).localeCompare(String(b.code)); });
+        return rows;
+    }
+
+    var elLabels = { yes: ['มีสิทธิ์สอบ', 'published'], no: ['ยังไม่มีสิทธิ์', 'draft'], revoked: ['ยกเลิกสิทธิ์แล้ว', 'archived'], left: ['มีสิทธิ์ · ไม่อยู่ในกลุ่มเรียนแล้ว', 'closed'] };
+
+    function renderRoster() {
+        var panel = $('elPanel');
+        if (candidates === null) {
+            panel.hidden = true;
+            return;
+        }
+        panel.hidden = false;
+        var rows = roster();
+        var n = { yes: 0, no: 0, revoked: 0, left: 0 };
+        rows.forEach(function (r) { n[r.state]++; });
+        var editable = detail.exam.status !== 'archived';
+        $('elSub').textContent = 'มีสิทธิ์ ' + (n.yes + n.left) + ' คน' + (n.no ? ' · นิสิตในกลุ่มที่ยังไม่มีสิทธิ์ ' + n.no + ' คน' : ' · ครบทุกคนในกลุ่มเรียนที่สอบ') + (n.revoked ? ' · ยกเลิกแล้ว ' + n.revoked + ' คน' : '');
+        var addAll = $('elAddAll');
+        addAll.hidden = !editable || !n.no;
+        addAll.textContent = '+ ให้สิทธิ์ทุกคนที่ยังไม่มี (' + n.no + ')';
+
+        var filter = $('elFilter');
+        filter.textContent = '';
+        [['', 'ทั้งหมด', rows.length], ['no', 'ยังไม่มีสิทธิ์', n.no], ['yes', 'มีสิทธิ์สอบ', n.yes + n.left], ['revoked', 'ยกเลิกแล้ว', n.revoked]].forEach(function (f) {
+            if (f[0] && !f[2]) {
+                return;
+            }
+            var b = el('button', 'er-chip' + (elView === f[0] ? ' is-on' : ''), f[1] + ' ' + f[2]);
+            b.type = 'button';
+            b.setAttribute('aria-pressed', String(elView === f[0]));
+            b.dataset.view = f[0];
+            filter.appendChild(b);
+        });
+
+        var q = $('elSearch').value.trim().toLowerCase();
+        var body = $('elRows');
+        body.textContent = '';
+        var shown = rows.filter(function (r) {
+            var st = r.state === 'left' ? 'yes' : r.state;
+            return (!elView || st === elView) && (!q || [r.code, r.name, r.email].join(' ').toLowerCase().indexOf(q) !== -1);
+        });
+        if (!shown.length) {
+            var tr0 = el('tr');
+            var td0 = el('td', 'muted center', rows.length ? 'ไม่พบนิสิตตามตัวกรอง' : 'ยังไม่มีนิสิตลงทะเบียนในกลุ่มเรียนที่สอบ');
+            td0.colSpan = 5;
+            tr0.appendChild(td0);
+            body.appendChild(tr0);
+            return;
+        }
+        shown.forEach(function (r) {
+            var tr = el('tr');
+            tr.appendChild(el('td', 'code nowrap', r.code || '—'));
+            var who = el('td');
+            who.appendChild(el('b', 'block', r.name || '—'));
+            who.appendChild(el('small', 'muted', r.email || ''));
+            tr.appendChild(who);
+            tr.appendChild(el('td', 'nowrap', 'กลุ่ม ' + (r.section || '—')));
+            var st = el('td');
+            st.appendChild(el('span', 'badge ex-status--' + elLabels[r.state][1], elLabels[r.state][0]));
+            tr.appendChild(st);
+            var act = el('td', 'center nowrap');
+            if (editable && r.state === 'no') {
+                var add = el('button', 'btn btn--secondary btn--sm', 'ให้สิทธิ์');
+                add.type = 'button';
+                add.dataset.elAdd = r.userId + '|' + r.sectionId;
+                add.setAttribute('aria-label', 'ให้สิทธิ์สอบแก่ ' + r.name);
+                act.appendChild(add);
+            } else if (editable && (r.state === 'yes' || r.state === 'left')) {
+                var rm = el('button', 'ed-revoke', 'ยกเลิกสิทธิ์');
+                rm.type = 'button';
+                rm.dataset.elRevoke = r.elig.id_exam_eligibilities;
+                rm.dataset.name = r.name || '';
+                rm.setAttribute('aria-label', 'ยกเลิกสิทธิ์สอบของ ' + r.name);
+                act.appendChild(rm);
+            } else {
+                act.appendChild(el('span', 'muted', '—'));
+            }
+            tr.appendChild(act);
+            body.appendChild(tr);
+        });
+    }
+
+    function addEligible(list) {
+        var path = '/exams/' + encodeURIComponent(examId) + '/eligibilities';
+        var failed = [];
+        var i = 0;
+        function next() {
+            if (i >= list.length) {
+                return Promise.resolve();
+            }
+            var r = list[i++];
+            return Api.post(path, { users_id: r.userId, sections_id: r.sectionId }, { quiet: true }).then(function (res) {
+                if (!res.ok) {
+                    failed.push((r.code || r.name) + ': ' + res.error.message);
+                }
+                return next();
+            });
+        }
+        return next().then(function () { return failed; });
+    }
+
+    function afterAdd(list, failed, btn) {
+        load().then(function () {
+            if (btn) {
+                btn.disabled = false;
+            }
+            var ok = list.length - failed.length;
+            setAlert($('edError'), failed.length ? 'ให้สิทธิ์ไม่สำเร็จ ' + failed.length + ' คน · ' + failed.slice(0, 3).join(' · ') : '');
+            if (ok) {
+                notice('ให้สิทธิ์สอบแล้ว ' + ok + ' คน');
+            }
+        });
+    }
+
+    $('elAddAll').addEventListener('click', function () {
+        var btn = this;
+        var list = roster().filter(function (r) { return r.state === 'no'; });
+        if (!list.length) {
+            return;
+        }
+        UI.confirm({ title: 'ให้สิทธิ์สอบ ' + list.length + ' คน', text: 'นิสิตที่อยู่ในกลุ่มเรียนแต่ยังไม่มีสิทธิ์สอบชุดนี้จะเข้าสอบได้ตามเวลาของชุดสอบ', ok: 'ให้สิทธิ์ทั้งหมด' }).then(function (yes) {
+            if (!yes) {
+                return;
+            }
+            btn.disabled = true;
+            btn.textContent = 'กำลังให้สิทธิ์…';
+            addEligible(list).then(function (failed) { afterAdd(list, failed, btn); });
+        });
+    });
+
+    $('elRows').addEventListener('click', function (e) {
+        var add = e.target.closest('[data-el-add]');
+        if (add) {
+            var parts = add.dataset.elAdd.split('|');
+            var r = roster().filter(function (x) { return String(x.userId) === parts[0] && String(x.sectionId) === parts[1]; });
+            add.disabled = true;
+            addEligible(r).then(function (failed) { afterAdd(r, failed, null); });
+            return;
+        }
+        var rm = e.target.closest('[data-el-revoke]');
+        if (!rm) {
+            return;
+        }
+        UI.prompt({ title: 'ยกเลิกสิทธิ์สอบ', text: (rm.dataset.name || 'นิสิตคนนี้') + ' จะเข้าสอบชุดนี้ไม่ได้ · ผลสอบที่ส่งแล้วยังอยู่', label: 'เหตุผล (ไม่บังคับ)', ok: 'ยกเลิกสิทธิ์' }).then(function (reason) {
+            if (reason === null) {
+                return;
+            }
+            rm.disabled = true;
+            Api.post('/eligibilities/' + encodeURIComponent(rm.dataset.elRevoke) + '/revoke', { reason: reason }).then(function (res) {
+                if (!res.ok) {
+                    rm.disabled = false;
+                    setAlert($('edError'), res.error.message);
+                    return;
+                }
+                setAlert($('edError'), '');
+                load().then(function () { notice('ยกเลิกสิทธิ์สอบแล้ว'); });
+            });
+        });
+    });
+
+    $('elFilter').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-view]');
+        if (b) {
+            elView = b.dataset.view;
+            renderRoster();
+        }
+    });
+    $('elSearch').addEventListener('input', renderRoster);
 
     // ---------- สิทธิ์สอบพิเศษ ----------
     function specialGrants() {
@@ -869,7 +1072,31 @@
             }
             box.appendChild(el('p', 'qb-view__text', data.question.text));
             var options = data.options || [];
-            if (options.length) {
+            var matchPairs = data.question.type === 'matching' ? pairsOf(options) : [];
+            if (matchPairs.length) {
+                var mt = el('table', 'table ed-match');
+                var mh = el('thead');
+                var mhr = el('tr');
+                ['คอลัมน์ซ้าย', 'คู่ที่ถูกต้อง'].forEach(function (h) {
+                    var th = el('th', '', h);
+                    th.scope = 'col';
+                    mhr.appendChild(th);
+                });
+                mh.appendChild(mhr);
+                mt.appendChild(mh);
+                var mb = el('tbody');
+                matchPairs.forEach(function (p) {
+                    var tr = el('tr');
+                    tr.appendChild(el('td', '', p.left));
+                    tr.appendChild(el('td', '', p.right));
+                    mb.appendChild(tr);
+                });
+                mt.appendChild(mb);
+                var mw = el('div', 'table-wrap');
+                mw.appendChild(mt);
+                box.appendChild(mw);
+                box.appendChild(el('p', 'qf-hint', 'นิสิตจะเห็นคอลัมน์ขวาแบบสลับลำดับ'));
+            } else if (options.length) {
                 var ol = el('ol', 'qb-view__options');
                 options.forEach(function (o) {
                     var correct = Number(o.is_correct) === 1 && data.question.type !== 'matching';
