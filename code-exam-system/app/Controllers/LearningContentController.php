@@ -33,6 +33,33 @@ final class LearningContentController extends Controller
         ], null);
     }
 
+    // GET /files/learning-contents/{filename}
+    public function serveFile(string $filename): void
+    {
+        Security::requireLogin();
+
+        $safeName = basename($filename);
+        if ($safeName === '' || $safeName !== $filename || str_contains($safeName, '..')) {
+            http_response_code(400);
+            echo 'Invalid filename';
+            return;
+        }
+
+        $filePath = dirname(__DIR__, 2) . '/public/uploads/learning-contents/' . $safeName;
+        if (!is_file($filePath) || !is_readable($filePath)) {
+            http_response_code(404);
+            echo 'File not found';
+            return;
+        }
+
+        $mime = mime_content_type($filePath) ?: 'application/octet-stream';
+        header('Content-Type: ' . $mime);
+        header('Content-Length: ' . (string)filesize($filePath));
+        header('Content-Disposition: inline; filename="' . $safeName . '"');
+        header('Cache-Control: private, max-age=3600');
+        readfile($filePath);
+    }
+
     // GET /learning-contents/{id}
     public function show(int|string $id): void
     {
