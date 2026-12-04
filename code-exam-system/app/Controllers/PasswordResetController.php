@@ -32,6 +32,23 @@ final class PasswordResetController extends Controller
             : null;
 
         $result = $this->model->createResetToken($identifier, $ip, 30);
+
+        if (!empty($result['mail']['email']) && !empty($result['mail']['token'])) {
+            $email       = (string)$result['mail']['email'];
+            $displayName = htmlspecialchars((string)($result['mail']['display_name'] ?? ''), ENT_QUOTES, 'UTF-8');
+            $token       = (string)$result['mail']['token'];
+
+            $appUrl   = rtrim((string)($_ENV['APP_URL'] ?? getenv('APP_URL') ?: 'http://localhost'), '/');
+            $resetUrl = $appUrl . '/reset-password?token=' . urlencode($token);
+
+            $html = "<p>สวัสดีคุณ {$displayName}</p>"
+                  . "<p>คุณได้ขอรีเซ็ตรหัสผ่านสำหรับระบบจัดการข้อสอบ</p>"
+                  . "<p>คลิกลิงก์ด้านล่างเพื่อตั้งรหัสผ่านใหม่ (ลิงก์หมดอายุใน 30 นาที):</p>"
+                  . "<p><a href=\"{$resetUrl}\">{$resetUrl}</a></p>";
+
+            Mailer::send($email, 'รีเซ็ตรหัสผ่าน - ระบบจัดการข้อสอบ', $html);
+        }
+
         $this->json(200, $result['data'], null);
     }
 

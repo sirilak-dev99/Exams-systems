@@ -89,6 +89,12 @@ final class PasswordResetModel
                 'data' => [
                     'message' => 'หากบัญชีนี้อยู่ในระบบ ระบบได้ดำเนินการส่งคำแนะนำในการรีเซ็ตรหัสผ่านเรียบร้อยแล้ว',
                 ],
+                'mail' => [
+                    'email'        => (string)$user['email'],
+                    'display_name' => (string)$user['display_name'],
+                    'token'        => $plainToken,
+                    'expires_at'   => $expiresAt,
+                ],
             ];
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) {
