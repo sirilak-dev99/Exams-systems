@@ -165,6 +165,7 @@ $router->post('/exams/{id}/grading-assignments', [GradingController::class, 'ass
 $router->post('/grading-assignments/{id}/status', [GradingController::class, 'updateAssignmentStatus']);
 $router->post('/attempt-answers/{id}/rubric-grade', [GradingController::class, 'rubricGrade']);
 $router->get('/attempt-answers/{id}/grading', [GradingController::class, 'showGrading']);
+$router->get('/exams/{id}/essay-answers', [GradingController::class, 'essayAnswers']);
 
 // รายงานคะแนนรายบุคคลและรายวิชา (ลำดับ 46)
 $router->get('/reports/exams/{id}/scores', [ReportStatisticsController::class, 'examScores']);

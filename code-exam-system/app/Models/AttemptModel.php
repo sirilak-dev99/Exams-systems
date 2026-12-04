@@ -893,20 +893,42 @@ final class AttemptModel
                 $isCorrect = null;
                 $earnedScore = null;
 
-                if ($eq && in_array($eq['type'], self::OBJECTIVE_TYPES, true)) {
-                    $stmtCorrectOpts->execute([':vid' => $vid]);
-                    $correct = array_map('intval', $stmtCorrectOpts->fetchAll(PDO::FETCH_COLUMN));
+                if ($eq && !in_array($eq['type'], self::OBJECTIVE_TYPES, true)) {
+                    $stmtCheckAssign = $this->db->prepare("
+                        SELECT 1
+                        FROM grading_assignments
+                        WHERE attempt_answer_id = :aaid
+                        AND status IN ('assigned', 'in_progress')
+                        LIMIT 1
+                    ");
+                    $stmtCheckAssign->execute([':aaid' => $aaId]);
 
-                    $matched = ($correct !== [] && $selected === $correct);
-                    $isCorrect = $matched ? 1 : 0;
-                    $earnedScore = $matched ? round((float)$eq['score'], 2) : 0.00;
+                    if (!$stmtCheckAssign->fetchColumn()) {
+                        // ดึง id_users ที่ใช้งานได้ (ลำดับแรกจาก users ที่ไม่ใช่ null) เพื่อใช้เป็น grader_id และ assigned_by
+                        $stmtDefaultUser = $this->db->query("
+                            SELECT id_users
+                            FROM users
+                            WHERE deleted_at IS NULL
+                            ORDER BY id_users ASC
+                            LIMIT 1
+                        ");
+                        $defaultUserId = (int)($stmtDefaultUser->fetchColumn() ?: $userId);
 
-                    $stmtGrade->execute([
-                        ':is_correct' => $isCorrect,
-                        ':score'      => $earnedScore,
-                        ':aaid'       => $aaId,
-                    ]);
-                    $totalScore += $earnedScore;
+                        $stmtInsAssign = $this->db->prepare("
+                            INSERT INTO grading_assignments (
+                                attempt_answer_id, exams_id, grader_id, assigned_by, status, assigned_at, note
+                            ) VALUES (
+                                :aaid, :eid, :gid, :assigned_by, 'assigned', NOW(), :note
+                            )
+                        ");
+                        $stmtInsAssign->execute([
+                            ':aaid'        => $aaId,
+                            ':eid'         => $examId,
+                            ':gid'         => $defaultUserId,
+                            ':assigned_by' => $defaultUserId,
+                            ':note'        => 'สร้างอัตโนมัติเมื่อนิสิตส่งข้อสอบ (รอตรวจข้อเขียน)',
+                        ]);
+                    }
                 }
 
                 // บันทึก submit_snapshot และ submit event
