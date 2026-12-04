@@ -7,7 +7,14 @@ require dirname(__DIR__) . '/includes/header.php';
 
 $examId = (int)($_GET['report'] ?? 0);
 $bloomLevels = ['remember' => 'จำ', 'understand' => 'เข้าใจ', 'apply' => 'นำไปใช้', 'analyze' => 'วิเคราะห์', 'evaluate' => 'ประเมินค่า', 'create' => 'สร้างสรรค์'];
-$tabs = ['overview' => 'ภาพรวม', 'students' => 'ผลรายคน', 'topics' => 'ตามบทและระดับ', 'analysis' => 'วิเคราะห์ข้อสอบ', 'grade' => 'ตรวจข้อเขียน', 'export' => 'ส่งออกรายงาน'];
+$tabs = [
+    'overview' => ['ภาพรวม', 'home'],
+    'students' => ['ผลรายคน', 'users'],
+    'topics'   => ['ตามบทและระดับ', 'layers'],
+    'analysis' => ['วิเคราะห์ข้อสอบ', 'chart'],
+    'grade'    => ['ตรวจข้อเขียน', 'pencil'],
+    'export'   => ['ส่งออกรายงาน', 'upload'],
+];
 ?>
 <div class="cv er" id="examReport" data-exam="<?= $examId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-bloom='<?= Security::escape(json_encode($bloomLevels, JSON_UNESCAPED_UNICODE)) ?>'>
     <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams?view=results">← ผลสอบและรายงาน</a> › <span id="erCrumb">รายงานผลสอบ</span></nav>
@@ -33,10 +40,14 @@ $tabs = ['overview' => 'ภาพรวม', 'students' => 'ผลรายค�
                 <div><b id="erStatRange">—</b><span>สูงสุด / ต่ำสุด</span></div>
                 <div><b id="erStatPass">—</b><span id="erStatPassLabel">ผ่านเกณฑ์</span></div>
             </div>
-            <div class="cv-tabs" role="tablist" aria-label="รายงานผลสอบ">
-                <?php foreach ($tabs as $key => $label): ?>
-                    <button type="button" role="tab" id="erTab-<?= $key ?>" aria-controls="erPanel-<?= $key ?>" aria-selected="false" tabindex="-1" data-tab="<?= $key ?>"><?= Security::escape($label) ?></button>
-                <?php endforeach; ?>
+            <div class="cv-tabbar" id="erTabbar">
+                <button class="cv-tabbar__nav cv-tabbar__nav--prev" type="button" data-scroll="-1" aria-label="เลื่อนแท็บไปทางซ้าย" tabindex="-1" hidden><?= ui_icon('chev', 18) ?></button>
+                <div class="cv-tabs" role="tablist" aria-label="รายงานผลสอบ" id="erTabs">
+                    <?php foreach ($tabs as $key => [$label, $icon]): ?>
+                        <button type="button" role="tab" id="erTab-<?= $key ?>" aria-controls="erPanel-<?= $key ?>" aria-selected="false" tabindex="-1" data-tab="<?= $key ?>"><?= ui_icon($icon, 18) ?><span><?= Security::escape($label) ?></span></button>
+                    <?php endforeach; ?>
+                </div>
+                <button class="cv-tabbar__nav cv-tabbar__nav--next" type="button" data-scroll="1" aria-label="เลื่อนแท็บไปทางขวา" tabindex="-1" hidden><?= ui_icon('chev', 18) ?></button>
             </div>
         </section>
 

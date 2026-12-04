@@ -44,9 +44,9 @@ $bloomLevels = ['remember' => 'จำ', 'understand' => 'เข้าใจ', 'a
 
         <aside class="ed-panel iq-example" aria-labelledby="iqExTitle">
             <h2 id="iqExTitle">ตัวอย่าง: พิมพ์ข้อสอบในไฟล์แบบนี้</h2>
-            <div class="iq-tabs" role="tablist" aria-label="รูปแบบไฟล์">
-                <button type="button" role="tab" id="iqTabWord" aria-selected="true" aria-controls="iqExWord">Word</button>
-                <button type="button" role="tab" id="iqTabExcel" aria-selected="false" aria-controls="iqExExcel" tabindex="-1">Excel</button>
+            <div class="iq-tabs cv-tabbar" role="tablist" aria-label="รูปแบบไฟล์">
+                <button type="button" role="tab" id="iqTabWord" aria-selected="true" aria-controls="iqExWord"><?= ui_icon('file', 18) ?><span>Word</span></button>
+                <button type="button" role="tab" id="iqTabExcel" aria-selected="false" aria-controls="iqExExcel" tabindex="-1"><?= ui_icon('list', 18) ?><span>Excel</span></button>
             </div>
             <div id="iqExWord" role="tabpanel" aria-labelledby="iqTabWord">
                 <div class="iq-sample">

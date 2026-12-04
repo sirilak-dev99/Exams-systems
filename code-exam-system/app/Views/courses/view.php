@@ -171,9 +171,19 @@ if (Security::hasPermission('exam.manage')) {
             </div>
             <div class="field" id="cUrlField" hidden>
                 <div class="cv-file" id="cFileWrap" hidden>
-                    <label class="field__label" for="cFile">อัปโหลดไฟล์ <small>(ไม่เกิน 50 MB · PDF, Word, PowerPoint, Excel, รูปภาพ, วิดีโอ MP4/WebM/MOV)</small></label>
-                    <input class="input cv-file__input" id="cFile" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.webp,.gif,.mp4,.webm,.mov" aria-describedby="cUrlError cFileNow">
-                    <span class="qf-hint" id="cFileNow" hidden></span>
+                    <span class="field__label" id="cFileLabel">อัปโหลดไฟล์</span>
+                    <label class="cv-drop" id="cDrop">
+                        <input class="sr-only" id="cFile" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.webp,.gif,.mp4,.webm,.mov" aria-labelledby="cFileLabel cDropText" aria-describedby="cUrlError cFileNow">
+                        <span class="cv-drop__icon" aria-hidden="true"><?= ui_icon('upload', 26) ?></span>
+                        <span class="cv-drop__text" id="cDropText"><b>ลากไฟล์มาวางที่นี่ หรือ <u>เลือกไฟล์</u></b><small>PDF, Word, PowerPoint, Excel, รูปภาพ, วิดีโอ MP4/WebM/MOV · ไม่เกิน 50 MB</small></span>
+                    </label>
+                    <div class="cv-picked" id="cPicked" hidden>
+                        <span class="cv-picked__icon" aria-hidden="true" id="cPickedExt"></span>
+                        <span class="cv-picked__text"><b id="cPickedName"></b><small id="cPickedMeta"></small></span>
+                        <button class="btn btn--secondary btn--sm" type="button" id="cPickedChange">เปลี่ยนไฟล์</button>
+                        <button class="cv-picked__remove" type="button" id="cPickedClear" aria-label="เอาไฟล์ออก">✕</button>
+                    </div>
+                    <p class="cv-filenow" id="cFileNow" hidden></p>
                 </div>
                 <label class="field__label" for="cUrl" id="cUrlLabel">ลิงก์</label>
                 <input class="input" id="cUrl" type="text" inputmode="url" placeholder="https://" aria-describedby="cUrlError">

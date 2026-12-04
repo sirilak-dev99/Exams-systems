@@ -778,14 +778,75 @@
     // ---------- แท็บ ----------
     var tabs = Array.prototype.slice.call(root.querySelectorAll('[data-tab]'));
 
+    var tabList = $('erTabs');
+    var tabNavs = Array.prototype.slice.call(document.querySelectorAll('#erTabbar [data-scroll]'));
+    var smooth = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    var ink = null;
+
+    function currentTab() {
+        return tabs.filter(function (t) { return t.getAttribute('aria-selected') === 'true'; })[0];
+    }
+
+    function moveInk(tab, animate) {
+        if (!ink || !tab) {
+            return;
+        }
+        if (!animate || !smooth) {
+            ink.classList.add('is-instant');
+        }
+        ink.style.width = tab.offsetWidth + 'px';
+        ink.style.transform = 'translateX(' + tab.offsetLeft + 'px)';
+        ink.classList.add('is-ready');
+        if (ink.classList.contains('is-instant')) {
+            void ink.offsetWidth;
+            ink.classList.remove('is-instant');
+        }
+    }
+
+    function revealTab(tab) {
+        var box = tabList.getBoundingClientRect();
+        var rect = tab.getBoundingClientRect();
+        var left = rect.left - box.left + tabList.scrollLeft;
+        var right = left + rect.width;
+        if (left - 48 < tabList.scrollLeft) {
+            tabList.scrollTo({ left: Math.max(0, left - 48), behavior: smooth ? 'smooth' : 'auto' });
+        } else if (right + 48 > tabList.scrollLeft + tabList.clientWidth) {
+            tabList.scrollTo({ left: right + 48 - tabList.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
+        }
+    }
+
+    function updateTabNavs() {
+        var max = tabList.scrollWidth - tabList.clientWidth;
+        var atStart = tabList.scrollLeft <= 1;
+        var atEnd = tabList.scrollLeft >= max - 1;
+        tabNavs.forEach(function (b) {
+            b.hidden = max <= 1 || (b.dataset.scroll === '-1' ? atStart : atEnd);
+        });
+        tabList.classList.toggle('is-fade-start', max > 1 && !atStart);
+        tabList.classList.toggle('is-fade-end', max > 1 && !atEnd);
+    }
+
     function selectTab(key, focus) {
         var target = tabs.filter(function (t) { return t.dataset.tab === key; })[0] || tabs[0];
+        var prev = currentTab();
+        var changed = prev && prev !== target;
         tabs.forEach(function (t) {
             var on = t === target;
             t.setAttribute('aria-selected', String(on));
             t.tabIndex = on ? 0 : -1;
             $('erPanel-' + t.dataset.tab).hidden = !on;
         });
+        if (changed && smooth) {
+            var panel = $('erPanel-' + target.dataset.tab);
+            panel.classList.remove('cv-enter-next', 'cv-enter-prev');
+            void panel.offsetWidth;
+            panel.classList.add(tabs.indexOf(target) > tabs.indexOf(prev) ? 'cv-enter-next' : 'cv-enter-prev');
+        }
+        moveInk(target, changed);
+        if (tabList) {
+            revealTab(target);
+            updateTabNavs();
+        }
         if (focus) {
             target.focus();
         }
@@ -802,6 +863,29 @@
             }
         });
     });
+
+    // ---------- แถบแท็บ ----------
+    if (tabList) {
+        ink = el('span', 'cv-tabs__ink');
+        ink.setAttribute('aria-hidden', 'true');
+        tabList.insertBefore(ink, tabList.firstChild);
+        window.addEventListener('resize', function () { moveInk(currentTab(), false); updateTabNavs(); });
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(function () { moveInk(currentTab(), false); updateTabNavs(); });
+        }
+        document.addEventListener('animationend', function (e) {
+            if (e.target.classList && e.target.getAttribute('role') === 'tabpanel') {
+                e.target.classList.remove('cv-enter-next', 'cv-enter-prev');
+            }
+        });
+        tabNavs.forEach(function (b) {
+            b.addEventListener('click', function () {
+                tabList.scrollBy({ left: Number(b.dataset.scroll) * tabList.clientWidth * 0.7, behavior: smooth ? 'smooth' : 'auto' });
+            });
+        });
+        tabList.addEventListener('scroll', updateTabNavs, { passive: true });
+        updateTabNavs();
+    }
 
     root.addEventListener('click', function (e) {
         var go = e.target.closest('[data-goto]');

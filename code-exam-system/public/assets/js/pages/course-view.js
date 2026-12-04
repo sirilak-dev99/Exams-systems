@@ -920,6 +920,7 @@
             editing = c || null;
             cForm.reset();
             $('cFileNow').hidden = true;
+            showPicked();
             setAlert($('cvCError'), '');
             fillSubs();
             $('cvCFormTitle').textContent = c ? 'แก้ไขเนื้อหา: ' + c.title : 'เพิ่มเนื้อหาการเรียน';
@@ -988,6 +989,54 @@
                 });
             });
         });
+        // ---------- เลือกไฟล์ ----------
+        var fileIn = $('cFile');
+        var drop = $('cDrop');
+
+        function fileSize(n) {
+            return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+        }
+
+        function showPicked() {
+            var f = fileIn.files[0];
+            $('cPicked').hidden = !f;
+            drop.hidden = !!f;
+            if (!f) {
+                return;
+            }
+            var ext = (f.name.split('.').pop() || '').toUpperCase().slice(0, 4);
+            $('cPickedExt').textContent = ext;
+            $('cPickedName').textContent = f.name;
+            var big = f.size > 50 * 1024 * 1024;
+            $('cPickedMeta').textContent = fileSize(f.size) + (big ? ' · ใหญ่เกิน 50 MB เลือกไฟล์อื่น' : $('cFileNow').hidden ? ' · อัปโหลดเมื่อกดบันทึก' : ' · จะแทนที่ไฟล์เดิมเมื่อกดบันทึก');
+            $('cPicked').classList.toggle('is-bad', big);
+        }
+
+        fileIn.addEventListener('change', showPicked);
+        $('cPickedChange').addEventListener('click', function () { fileIn.click(); });
+        $('cPickedClear').addEventListener('click', function () {
+            fileIn.value = '';
+            showPicked();
+            fileIn.focus();
+        });
+        ['dragenter', 'dragover'].forEach(function (ev) {
+            drop.addEventListener(ev, function (e) {
+                e.preventDefault();
+                drop.classList.add('is-over');
+            });
+        });
+        ['dragleave', 'drop'].forEach(function (ev) {
+            drop.addEventListener(ev, function () { drop.classList.remove('is-over'); });
+        });
+        drop.addEventListener('drop', function (e) {
+            e.preventDefault();
+            if (e.dataTransfer && e.dataTransfer.files.length) {
+                fileIn.files = e.dataTransfer.files;
+                showPicked();
+                updateForm();
+            }
+        });
+
         cForm.addEventListener('input', updateForm);
         cForm.addEventListener('change', updateForm);
 

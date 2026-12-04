@@ -19193,3 +19193,275 @@ button.qb-act[aria-expanded="true"] {
   color: var(--c-text-2);
   white-space: nowrap;
 }
+
+/* ==================== 110. รายงานผลสอบ — หัวแบบหน้ารายวิชา ==================== */
+.cv-hero .er-stats {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.cv-hero .er-stats > div {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.cv-hero .er-stats b {
+  white-space: nowrap;
+}
+
+.cv-hero .er-stats span {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+@media (max-width: 1100px) {
+  .cv-hero .er-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .cv-hero .er-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ==================== 111. แท็บฝั่งอาจารย์ — แบบเดียวกับหน้ารายวิชา ==================== */
+.gq-seg.cv-tabbar,
+.iq-tabs.cv-tabbar {
+  margin: 0;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--c-line-2);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+}
+
+.gq-seg.cv-tabbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.iq-tabs.cv-tabbar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.gq-seg.cv-tabbar span,
+.iq-tabs.cv-tabbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font: inherit;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--c-text-2);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+
+.gq-seg.cv-tabbar svg,
+.iq-tabs.cv-tabbar svg {
+  flex: none;
+  color: var(--c-breeze);
+  transition: color .18s ease;
+}
+
+.gq-seg.cv-tabbar span:hover,
+.iq-tabs.cv-tabbar button:hover {
+  background: rgba(255, 255, 255, .7);
+  color: var(--c-primary);
+}
+
+.gq-seg.cv-tabbar span:hover svg,
+.iq-tabs.cv-tabbar button:hover svg {
+  color: var(--c-primary);
+}
+
+.gq-seg.cv-tabbar input:checked + span,
+.iq-tabs.cv-tabbar button[aria-selected="true"] {
+  background: var(--c-primary);
+  color: #FFF;
+  box-shadow: 0 6px 14px rgba(47, 95, 150, .22);
+}
+
+.gq-seg.cv-tabbar input:checked + span svg,
+.iq-tabs.cv-tabbar button[aria-selected="true"] svg {
+  color: #FFF;
+}
+
+.gq-seg.cv-tabbar input:focus-visible + span,
+.iq-tabs.cv-tabbar button:focus-visible {
+  outline: 3px solid var(--c-dewy);
+  outline-offset: -3px;
+}
+
+/* ==================== 112. เนื้อหาการเรียน — ช่องเลือกไฟล์ ==================== */
+.cv-drop {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 2px dashed var(--c-line);
+  border-radius: 14px;
+  background: #FFFDF6;
+  cursor: pointer;
+  transition: border-color .18s ease, background-color .18s ease;
+}
+
+.cv-drop[hidden] {
+  display: none;
+}
+
+.cv-drop:hover,
+.cv-drop.is-over {
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
+}
+
+.cv-drop:focus-within {
+  outline: 3px solid var(--c-dewy);
+  outline-offset: 2px;
+}
+
+.cv-drop__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: #FFF3C4;
+  color: var(--c-primary);
+}
+
+.cv-drop__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cv-drop__text b {
+  font-size: 15.5px;
+  color: var(--c-ink);
+}
+
+.cv-drop__text u {
+  color: var(--c-primary);
+  text-underline-offset: 3px;
+}
+
+.cv-drop__text small {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.cv-picked {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+  background: #FFF;
+}
+
+.cv-picked[hidden] {
+  display: none;
+}
+
+.cv-picked__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--c-primary-soft);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--c-primary);
+}
+
+.cv-picked__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cv-picked__text b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-ink);
+}
+
+.cv-picked__text small {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.cv-picked.is-bad {
+  border-color: var(--c-danger);
+}
+
+.cv-picked.is-bad .cv-picked__text small {
+  color: var(--c-danger);
+  font-weight: 600;
+}
+
+.cv-picked__remove {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  color: var(--c-text-2);
+  cursor: pointer;
+}
+
+.cv-picked__remove:hover {
+  background: var(--c-danger-bg);
+  color: var(--c-danger);
+}
+
+.cv-filenow {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--c-success-bg);
+  font-size: 14px;
+  color: var(--c-success);
+}
+
+.cv-filenow[hidden] {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .cv-picked {
+    flex-wrap: wrap;
+  }
+
+  .cv-picked .btn {
+    order: 3;
+    width: 100%;
+  }
+}
+
+.cv-file {
+  margin-bottom: 8px;
+}

@@ -5,7 +5,7 @@ $pageTitle   = $crumbTitle;
 $pageScripts = ['/js/pages/grading-queue.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
-$gqFilters = ['wait' => 'รอตรวจ', 'doing' => 'กำลังตรวจ', 'done' => 'ตรวจแล้ว', '' => 'ทั้งหมด'];
+$gqFilters = ['wait' => ['รอตรวจ', 'inbox'], 'doing' => ['กำลังตรวจ', 'pencil'], 'done' => ['ตรวจแล้ว', 'check'], '' => ['ทั้งหมด', 'list']];
 ?>
 <div class="gq" id="gradingQueue" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
@@ -27,9 +27,9 @@ $gqFilters = ['wait' => 'รอตรวจ', 'doing' => 'กำลังตร�
 
     <?php /* ---------- ตัวกรอง ---------- */ ?>
     <section class="card qb-filters" aria-label="ตัวกรองงานตรวจ">
-        <div class="gq-seg" role="radiogroup" aria-label="สถานะงานตรวจ">
-            <?php foreach ($gqFilters as $value => $label): ?>
-                <label><input type="radio" name="gqStatus" value="<?= $value ?>"<?= $value === 'wait' ? ' checked' : '' ?>><span><?= $label ?> <em data-count="<?= $value ?>"></em></span></label>
+        <div class="gq-seg cv-tabbar" role="radiogroup" aria-label="สถานะงานตรวจ">
+            <?php foreach ($gqFilters as $value => [$label, $icon]): ?>
+                <label><input type="radio" name="gqStatus" value="<?= $value ?>"<?= $value === 'wait' ? ' checked' : '' ?>><span><?= ui_icon($icon, 18) ?><?= $label ?> <em data-count="<?= $value ?>"></em></span></label>
             <?php endforeach; ?>
         </div>
         <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาชุดสอบหรือโจทย์</span><input type="search" id="gqSearch" placeholder="ค้นหาชุดสอบหรือโจทย์" autocomplete="off"></label>

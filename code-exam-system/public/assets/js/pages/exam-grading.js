@@ -136,7 +136,8 @@
                 groups[a.question].items.push(a);
             });
             var waiting = answers.filter(function (a) { return stateOf(a) !== 'done'; }).length;
-            tabBtn.textContent = 'ตรวจข้อเขียน';
+            Array.prototype.forEach.call(tabBtn.querySelectorAll('.gr-badge'), function (b) { b.remove(); });
+            tabBtn.removeAttribute('aria-label');
             if (waiting) {
                 tabBtn.appendChild(el('span', 'gr-badge', String(waiting)));
                 tabBtn.setAttribute('aria-label', 'ตรวจข้อเขียน รอตรวจ ' + waiting + ' คำตอบ');
