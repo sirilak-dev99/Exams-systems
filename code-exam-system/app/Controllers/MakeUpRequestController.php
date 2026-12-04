@@ -128,7 +128,9 @@ final class MakeUpRequestController extends Controller
     // POST /me/make-up-requests/{id}/cancel
     public function myCancel(int|string $id): void
     {
-        if (!$this->requireStudentRole()) { return; }
+        if (!$this->requireStudentRole()) {
+            return;
+        }
         $this->verifyCsrfIfWeb();
 
         $userId = $this->requireAuthenticatedUserId();
@@ -162,6 +164,9 @@ final class MakeUpRequestController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
             return;
         }
+        if (!$this->assertCanAccessExamId($examId)) {
+            return;
+        }
 
         $status = null;
         if (isset($_GET['status']) && trim((string)$_GET['status']) !== '') {
@@ -190,6 +195,14 @@ final class MakeUpRequestController extends Controller
         $requestId = $this->parsePositiveId($id);
         if ($requestId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสคำร้องต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        $examId = $this->findExamIdByMakeUpRequest($requestId);
+        if ($examId === null) {
+            $this->json(404, null, ['code' => 'REQUEST_NOT_FOUND', 'message' => 'ไม่พบคำร้องขอสอบซ่อมที่ระบุ']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId($examId)) {
             return;
         }
 
@@ -394,5 +407,19 @@ final class MakeUpRequestController extends Controller
         }
 
         return true;
+    }
+
+    private function findExamIdByMakeUpRequest(int $requestId): ?int
+    {
+        $stmt = Database::getConnection()->prepare("
+            SELECT e.exams_id
+            FROM exam_make_up_requests r
+            JOIN exam_eligibilities e ON e.id_exam_eligibilities = r.exam_eligibilities_id
+            WHERE r.id_exam_make_up_requests = :id
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $requestId]);
+        $val = $stmt->fetchColumn();
+        return $val !== false ? (int)$val : null;
     }
 }

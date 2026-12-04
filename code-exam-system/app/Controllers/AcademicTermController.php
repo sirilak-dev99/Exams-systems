@@ -152,8 +152,16 @@ final class AcademicTermController extends Controller
             return ['error' => ['code' => 'INVALID_TERM_NO', 'message' => 'ภาคเรียน (term_no) ต้องเป็น 1, 2 หรือ 3 เท่านั้น']];
         }
 
-        if ($startDate !== null && !$this->isValidDate($startDate)) {
-            return ['error' => ['code' => 'INVALID_DATE', 'message' => 'รูปแบบ start_date ต้องเป็น YYYY-MM-DD']];
+        if ($startDate === null || !$this->isValidDate($startDate)) {
+            return ['error' => ['code' => 'INVALID_DATE', 'message' => 'กรุณาระบุ start_date ในรูปแบบ YYYY-MM-DD']];
+        }
+
+        if ($endDate === null || !$this->isValidDate($endDate)) {
+            return ['error' => ['code' => 'INVALID_DATE', 'message' => 'กรุณาระบุ end_date ในรูปแบบ YYYY-MM-DD']];
+        }
+
+        if ($endDate < $startDate) {
+            return ['error' => ['code' => 'INVALID_DATE_RANGE', 'message' => 'end_date ต้องไม่น้อยกว่า start_date']];
         }
 
         if ($endDate !== null && !$this->isValidDate($endDate)) {

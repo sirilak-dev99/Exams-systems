@@ -1,158 +1,154 @@
 Folder PATH listing for volume New Volume
 Volume serial number is 4467-7BB4
 D:.
+|   .env
+|   .gitignore
 |   layout.txt
-|   readme.md
 |   
-+---.vscode
-|       settings.json
++---app
+|   +---Controllers
+|   |       AcademicTermController.php
+|   |       AdminAnnouncementController.php
+|   |       AdminLoginLogController.php
+|   |       AdminStudentController.php
+|   |       AdminUserRoleController.php
+|   |       AttemptController.php
+|   |       AuthController.php
+|   |       ChapterController.php
+|   |       ConceptController.php
+|   |       CourseController.php
+|   |       CourseOfferingController.php
+|   |       ExamAccessCodeController.php
+|   |       ExamBlueprintController.php
+|   |       ExamControlEventController.php
+|   |       ExamController.php
+|   |       ExamEligibilityController.php
+|   |       ExamScheduleController.php
+|   |       ExamVersionReleaseController.php
+|   |       GradingController.php
+|   |       HomeController.php
+|   |       ImportController.php
+|   |       LearningContentController.php
+|   |       LearningOutcomeController.php
+|   |       LocationConsentController.php
+|   |       MakeUpRequestController.php
+|   |       MeController.php
+|   |       PageController.php
+|   |       PasswordResetController.php
+|   |       ProgramController.php
+|   |       ProgramVersionCourseController.php
+|   |       QuestionController.php
+|   |       QuestionScenarioController.php
+|   |       ReportStatisticsController.php
+|   |       SectionMemberController.php
+|   |       
+|   +---Models
+|   |       AcademicTermModel.php
+|   |       AdminAnnouncementModel.php
+|   |       AdminLoginLogModel.php
+|   |       AdminStudentModel.php
+|   |       AdminUserRoleModel.php
+|   |       AttemptModel.php
+|   |       AuditLogModel.php
+|   |       ChapterModel.php
+|   |       ConceptModel.php
+|   |       CourseModel.php
+|   |       CourseOfferingModel.php
+|   |       ExamAccessCodeModel.php
+|   |       ExamBlueprintModel.php
+|   |       ExamControlEventModel.php
+|   |       ExamEligibilityModel.php
+|   |       ExamModel.php
+|   |       ExamScheduleModel.php
+|   |       ExamVersionReleaseModel.php
+|   |       GradingModel.php
+|   |       ImportModel.php
+|   |       LearningContentModel.php
+|   |       LearningOutcomeModel.php
+|   |       LocationConsentModel.php
+|   |       MakeUpRequestModel.php
+|   |       MeModel.php
+|   |       PasswordResetModel.php
+|   |       ProgramModel.php
+|   |       ProgramVersionCourseModel.php
+|   |       QuestionModel.php
+|   |       QuestionScenarioModel.php
+|   |       ReportStatisticsModel.php
+|   |       SectionMemberModel.php
+|   |       UserModel.php
+|   |       
+|   \---Views
+|       |   dashboard.php
+|       |   
+|       +---attempts
+|       |       .gitkeep
+|       |       
+|       +---auth
+|       |       login.php
+|       |       
+|       +---courses
+|       |       .gitkeep
+|       |       
+|       +---errors
+|       |       404.php
+|       |       
+|       +---exams
+|       |       .gitkeep
+|       |       create.php
+|       |       
+|       +---includes
+|       |       footer.php
+|       |       header.php
+|       |       
+|       +---questions
+|       |       .gitkeep
+|       |       
+|       +---reports
+|       |       .gitkeep
+|       |       
+|       \---users
+|               .gitkeep
+|               
++---config
+|       app.php
+|       database.php
+|       env.php
 |       
-+---code-exam-system
-|   |   .env
-|   |   .gitignore
-|   |   layout.txt
++---core
+|       App.php
+|       Controller.php
+|       Database.php
+|       Logger.php
+|       Router.php
+|       Security.php
+|       
++---database
+|       .gitkeep
+|       exam_system_db2-v3.sql
+|       seed_test_data.php
+|       
++---logs
+|       .gitkeep
+|       app.log
+|       
++---public
+|   |   .htaccess
+|   |   index.php
 |   |   
-|   +---app
-|   |   +---Controllers
-|   |   |       AcademicTermController.php
-|   |   |       AdminAnnouncementController.php
-|   |   |       AdminLoginLogController.php
-|   |   |       AdminStudentController.php
-|   |   |       AdminUserRoleController.php
-|   |   |       AttemptController.php
-|   |   |       AuthController.php
-|   |   |       ChapterController.php
-|   |   |       ConceptController.php
-|   |   |       CourseController.php
-|   |   |       CourseOfferingController.php
-|   |   |       ExamAccessCodeController.php
-|   |   |       ExamBlueprintController.php
-|   |   |       ExamControlEventController.php
-|   |   |       ExamController.php
-|   |   |       ExamEligibilityController.php
-|   |   |       ExamScheduleController.php
-|   |   |       ExamVersionReleaseController.php
-|   |   |       GradingController.php
-|   |   |       HomeController.php
-|   |   |       ImportController.php
-|   |   |       LearningContentController.php
-|   |   |       LearningOutcomeController.php
-|   |   |       LocationConsentController.php
-|   |   |       MakeUpRequestController.php
-|   |   |       MeController.php
-|   |   |       PageController.php
-|   |   |       PasswordResetController.php
-|   |   |       ProgramController.php
-|   |   |       ProgramVersionCourseController.php
-|   |   |       QuestionController.php
-|   |   |       QuestionScenarioController.php
-|   |   |       ReportStatisticsController.php
-|   |   |       SectionMemberController.php
+|   +---assets
+|   |   +---css
+|   |   |       app.css
 |   |   |       
-|   |   +---Models
-|   |   |       AcademicTermModel.php
-|   |   |       AdminAnnouncementModel.php
-|   |   |       AdminLoginLogModel.php
-|   |   |       AdminStudentModel.php
-|   |   |       AdminUserRoleModel.php
-|   |   |       AttemptModel.php
-|   |   |       AuditLogModel.php
-|   |   |       ChapterModel.php
-|   |   |       ConceptModel.php
-|   |   |       CourseModel.php
-|   |   |       CourseOfferingModel.php
-|   |   |       ExamAccessCodeModel.php
-|   |   |       ExamBlueprintModel.php
-|   |   |       ExamControlEventModel.php
-|   |   |       ExamEligibilityModel.php
-|   |   |       ExamModel.php
-|   |   |       ExamScheduleModel.php
-|   |   |       ExamVersionReleaseModel.php
-|   |   |       GradingModel.php
-|   |   |       ImportModel.php
-|   |   |       LearningContentModel.php
-|   |   |       LearningOutcomeModel.php
-|   |   |       LocationConsentModel.php
-|   |   |       MakeUpRequestModel.php
-|   |   |       MeModel.php
-|   |   |       PasswordResetModel.php
-|   |   |       ProgramModel.php
-|   |   |       ProgramVersionCourseModel.php
-|   |   |       QuestionModel.php
-|   |   |       QuestionScenarioModel.php
-|   |   |       ReportStatisticsModel.php
-|   |   |       SectionMemberModel.php
-|   |   |       UserModel.php
-|   |   |       
-|   |   \---Views
-|   |       |   dashboard.php
-|   |       |   
-|   |       +---attempts
-|   |       |       .gitkeep
-|   |       |       
-|   |       +---auth
-|   |       |       login.php
-|   |       |       
-|   |       +---courses
-|   |       |       .gitkeep
-|   |       |       
-|   |       +---errors
-|   |       |       404.php
-|   |       |       
-|   |       +---exams
-|   |       |       .gitkeep
-|   |       |       create.php
-|   |       |       
-|   |       +---includes
-|   |       |       footer.php
-|   |       |       header.php
-|   |       |       
-|   |       +---questions
-|   |       |       .gitkeep
-|   |       |       
-|   |       +---reports
-|   |       |       .gitkeep
-|   |       |       
-|   |       \---users
-|   |               .gitkeep
-|   |               
-|   +---config
-|   |       app.php
-|   |       database.php
-|   |       env.php
-|   |       
-|   +---core
-|   |       App.php
-|   |       Controller.php
-|   |       Database.php
-|   |       Logger.php
-|   |       Router.php
-|   |       Security.php
-|   |       
-|   +---database
-|   |       .gitkeep
-|   |       exam_system_db2-v3.sql
-|   |       seed_test_data.php
-|   |       
-|   +---logs
-|   |       .gitkeep
-|   |       app.log
-|   |       
-|   +---public
-|   |   |   .htaccess
-|   |   |   index.php
-|   |   |   
-|   |   \---assets
-|   |       +---css
-|   |       |       app.css
-|   |       |       
-|   |       \---js
-|   |               .gitkeep
-|   |               
-|   \---routes
-|           web.php
-|           
-\---docs
-        api_contract.md
-        api_reference_frontend_exam_system.md
+|   |   \---js
+|   |           .gitkeep
+|   |           
+|   \---uploads
+|       |   .gitkeep
+|       |   
+|       \---learning-contents
+|               .gitkeep
+|               lc_1_20261203141921_d09c8de2.pdf
+|               
+\---routes
+        web.php
         

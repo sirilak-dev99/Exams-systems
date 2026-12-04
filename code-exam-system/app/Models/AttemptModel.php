@@ -19,7 +19,7 @@ final class AttemptModel
             SELECT *
             FROM exams
             WHERE id_exams = :id
-              AND deleted_at IS NULL
+            AND deleted_at IS NULL
             LIMIT 1
         ");
         $stmt->execute([':id' => $examId]);
@@ -43,7 +43,7 @@ final class AttemptModel
         return $row ?: null;
     }
 
-    public function getExamQuestionsForPlayer(int $examId): array
+    public function getExamQuestionsForPlayer(int $examId, ?int $attemptId = null, bool $shuffleQuestions = false): array
     {
         $stmt = $this->db->prepare("
             SELECT
@@ -56,7 +56,9 @@ final class AttemptModel
                 q.type,
                 q.text,
                 q.image,
-                q.shuffle_options
+                q.shuffle_options,
+                q.scenario_id,
+                q.scenario_sort_order
             FROM exam_questions eq
             JOIN questions q ON q.id_questions = eq.questions_id
             WHERE eq.exams_id = :eid
@@ -115,6 +117,51 @@ final class AttemptModel
             }
         }
         unset($q);
+        if ($shuffleQuestions && $attemptId !== null && count($questions) > 1) {
+            $blocks = [];
+            $scenarioIndex = [];
+
+            foreach ($questions as $q) {
+                $sid = $q['scenario_id'] ?? null;
+                if ($sid !== null && (int)$sid > 0) {
+                    $key = 's_' . (int)$sid;
+                    if (!isset($scenarioIndex[$key])) {
+                        $scenarioIndex[$key] = count($blocks);
+                        $blocks[] = ['key' => $key, 'items' => []];
+                    }
+                    $blocks[$scenarioIndex[$key]]['items'][] = $q;
+                } else {
+                    $blocks[] = [
+                        'key'   => 'q_' . (int)$q['id_exam_questions'],
+                        'items' => [$q],
+                    ];
+                }
+            }
+
+            foreach ($blocks as &$block) {
+                if (count($block['items']) > 1) {
+                    usort($block['items'], static function (array $a, array $b): int {
+                        $sa = (int)($a['scenario_sort_order'] ?? PHP_INT_MAX);
+                        $sb = (int)($b['scenario_sort_order'] ?? PHP_INT_MAX);
+                        if ($sa !== $sb) {
+                            return $sa <=> $sb;
+                        }
+                        return (int)$a['sort_order'] <=> (int)$b['sort_order'];
+                    });
+                }
+                $block['hash'] = hash('sha256', $attemptId . ':' . $block['key']);
+            }
+            unset($block);
+
+            usort($blocks, static fn(array $a, array $b): int => strcmp($a['hash'], $b['hash']));
+
+            $questions = [];
+            foreach ($blocks as $block) {
+                foreach ($block['items'] as $item) {
+                    $questions[] = $item;
+                }
+            }
+        }
 
         return $questions;
     }
@@ -393,7 +440,11 @@ final class AttemptModel
                     'attempt'      => $this->findAttemptForUser($attemptId, $userId),
                     'resume_token' => $resumeToken,
                     'consent_id' => $activeConsentId ? (int)$activeConsentId : null,
-                    'questions'    => $this->getExamQuestionsForPlayer($examId),
+                    'questions' => $this->getExamQuestionsForPlayer(
+                        $examId,
+                        (int)$attemptId, // ตรวจชื่อตัวแปร ID ที่เพิ่ง insert (เช่น $attemptId หรือ $newAttemptId)
+                        (int)($exam['shuffle_questions'] ?? 0) === 1
+                    ),
                 ],
             ];
         } catch (Throwable $e) {
@@ -492,7 +543,11 @@ final class AttemptModel
             return [
                 'data' => [
                     'attempt'       => $this->findAttemptForUser($attemptId, $userId),
-                    'questions'     => $this->getExamQuestionsForPlayer((int)$attempt['exams_id']),
+                    'questions' => $this->getExamQuestionsForPlayer(
+                        (int)$attempt['exams_id'],
+                        $attemptId,
+                        (int)($exam['shuffle_questions'] ?? 0) === 1
+                    ),
                     'saved_answers' => $this->getSavedAnswers($attemptId),
                 ],
             ];
@@ -1016,12 +1071,11 @@ final class AttemptModel
         $needCode = ((int)$exam['require_exam_code'] === 1)
             && ((int)$exam['require_code_on_resume'] === 1 || (int)$attempt['reentry_required'] === 1);
 
-        $payload = [
-            'title'                  => (string)$exam['title'],
-            'has_active_attempt'     => true,
-            'require_code_on_resume' => $needCode,
-            'attempt'                => $attempt,
-        ];
+        $payload['questions'] = $this->getExamQuestionsForPlayer(
+            $examId,
+            (int)$attempt['id_attempts'],
+            (int)($exam['shuffle_questions'] ?? 0) === 1
+        );
 
         // หากไม่ต้องกรอกรหัสเข้าสอบใหม่ ส่งคำถามและคำตอบล่าสุดกลับไปกู้คืนหน้าจอได้ทันที
         if (!$needCode) {
