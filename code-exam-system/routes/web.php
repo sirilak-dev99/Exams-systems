@@ -289,4 +289,5 @@ $router->post('/exams/{id}/delete', [ExamController::class, 'destroy']);
 $router->post('/question-scenarios/{id}/delete', [QuestionScenarioController::class, 'destroy']);
 
 // อัปโหลดไฟล์เนื้อหาการเรียน (ข้อ 20)
+$router->get('/uploads/learning-contents/{filename}', [LearningContentController::class, 'serveFile']);
 $router->post('/learning-contents/{id}/upload', [LearningContentController::class, 'uploadFile']);
