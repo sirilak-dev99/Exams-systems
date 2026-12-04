@@ -98,12 +98,19 @@ require dirname(__DIR__) . '/includes/header.php';
                 </div>
             </section>
 
+            <?php /* ---------- แสดงทุกข้อในหน้าเดียว ---------- */ ?>
+            <div class="xp-all" id="xpAll" hidden></div>
+
             <aside class="xp-side card" aria-labelledby="xpMapTitle">
                 <div class="xp-side__head">
                     <h2 id="xpMapTitle">ข้อสอบทั้งหมด</h2>
                     <span id="xpProgress">ตอบแล้ว 0 / 0</span>
                 </div>
                 <div class="xp-meter" aria-hidden="true"><span id="xpMeter"></span></div>
+                <div class="xp-mode" role="group" aria-label="รูปแบบการแสดงข้อสอบ">
+                    <button type="button" data-mode="one" aria-pressed="true">ทีละข้อ</button>
+                    <button type="button" data-mode="all" aria-pressed="false">ทุกข้อ</button>
+                </div>
                 <ol class="xp-map" id="xpMap"></ol>
                 <ul class="xp-legend" aria-label="ความหมายของสี">
                     <li><i class="xp-key xp-key--done"></i>ตอบแล้ว</li>

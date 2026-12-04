@@ -18210,3 +18210,290 @@ button.qb-act[aria-expanded="true"] {
 .coh-members .badge {
   font-size: 12.5px;
 }
+
+/* ==================== 97. งานตรวจของฉัน ==================== */
+.gq {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.gq-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--c-primary-soft);
+}
+
+.gq-seg input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gq-seg span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-weight: 600;
+  color: var(--c-ink);
+  cursor: pointer;
+}
+
+.gq-seg em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--c-text-2);
+}
+
+.gq-seg input:checked + span {
+  background: var(--c-primary);
+  color: #FFF;
+}
+
+.gq-seg input:checked + span em {
+  color: #DCE9F7;
+}
+
+.gq-seg input:focus-visible + span {
+  outline: 3px solid var(--c-sun);
+  outline-offset: 2px;
+}
+
+.gq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gq-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-left: 6px solid var(--c-sun);
+  box-shadow: 0 6px 16px rgba(31, 58, 95, .07);
+}
+
+.gq-card--done {
+  border-left-color: #15803D;
+}
+
+.gq-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.gq-card__title {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.gq-card__title h2 {
+  margin: 0;
+  font-size: 19px;
+  color: var(--c-ink);
+}
+
+.gq-card__title p {
+  margin: 2px 0 0;
+}
+
+.gq-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--c-line-2);
+  overflow: hidden;
+}
+
+.gq-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--c-primary), #4A78AD);
+}
+
+.gq-card--done .gq-bar span {
+  background: #15803D;
+}
+
+.gq-card__sum {
+  margin: 0;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.gq-qs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gq-qs li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--c-bg);
+  border: 1px solid var(--c-line);
+}
+
+.gq-qs__no {
+  flex: none;
+  font-weight: 700;
+  color: var(--c-primary);
+}
+
+.gq-qs__text {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-ink);
+}
+
+.gq-qs__chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.gq-chip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.gq-chip--wait {
+  background: var(--c-warning-bg);
+  color: var(--c-warning);
+}
+
+.gq-chip--doing {
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+}
+
+.gq-chip--done {
+  background: #E7F6EC;
+  color: #15803D;
+}
+
+@media (max-width: 600px) {
+  .gq-card__head .btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .content .gq .qb-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+
+  .content .gq .qb-stat:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .content .gq .qb-stat__icon {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* ==================== 98. ทำข้อสอบ — โหมดแสดงทุกข้อ ==================== */
+.xp-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 12px 0;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--c-primary-soft);
+}
+
+.xp-mode button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  color: var(--c-ink);
+  cursor: pointer;
+}
+
+.xp-mode button[aria-pressed="true"] {
+  background: var(--c-primary);
+  color: #FFF;
+}
+
+.xp-mode button:focus-visible {
+  outline: 3px solid var(--c-sun);
+  outline-offset: 2px;
+}
+
+.xp-all {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.xp-all[hidden] {
+  display: none;
+}
+
+.xp-layout > .xp-side {
+  align-self: start;
+}
+
+.xp-all__item {
+  scroll-margin-top: 110px;
+}
+
+.xp-all__item:focus-within {
+  border-color: var(--c-primary);
+}
+
+.xp-all__foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 0 24px;
+}
+
+@media (max-width: 600px) {
+  .xp-all__foot .btn {
+    width: 100%;
+  }
+}
+
+/* ==================== 99. ทำข้อสอบ — หน้าส่งข้อสอบแล้วอยู่กลางจอ ==================== */
+.xp:has(> .xp-done:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 190px);
+}
+
+.xp > .xp-done {
+  width: 100%;
+  margin: auto;
+}

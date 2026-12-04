@@ -236,21 +236,37 @@
             var d = res.data;
             if (!d.has_active_attempt) {
                 show('xpIntro');
+                if (d.has_active_attempt === undefined && d.questions) {
+                    resumeUi();
+                }
                 return;
             }
             attempt = d.attempt;
-            if (d.questions) {
+            if (d.questions && !d.require_code_on_resume) {
                 enter(d.questions, d.saved_answers || []);
                 return;
             }
-            resumeMode = 'code';
             show('xpIntro');
-            $('xpIntroEyebrow').textContent = 'กลับเข้าสอบ';
-            $('xpResumeNote').hidden = false;
-            $('xpResumeText').textContent = 'กรอกรหัสเข้าสอบปัจจุบันจากผู้คุมสอบ เพื่อทำต่อจากที่ค้างไว้ คำตอบที่บันทึกไว้ยังอยู่ครบ';
-            $('xpCodeHint').textContent = 'ต้องใช้รหัสปัจจุบัน รหัสเดิมอาจหมดอายุแล้ว';
-            $('xpStartBtn').textContent = 'ทำข้อสอบต่อ';
+            resumeUi();
         });
+    }
+
+    // ---------- หน้ากลับเข้าสอบ ----------
+    function resumeUi() {
+        resumeMode = 'code';
+        clearTimeout(windowTimer);
+        $('xpStartBtn').disabled = false;
+        setAlert('');
+        $('xpIntroEyebrow').textContent = 'กลับเข้าสอบ';
+        $('xpResumeNote').hidden = false;
+        $('xpResumeText').textContent = 'กรอกรหัสเข้าสอบปัจจุบันจากผู้คุมสอบ เพื่อทำต่อจากที่ค้างไว้ คำตอบที่บันทึกไว้ยังอยู่ครบ';
+        $('xpCodeHint').textContent = 'ต้องใช้รหัสปัจจุบัน รหัสเดิมอาจหมดอายุแล้ว';
+        $('xpStartBtn').textContent = 'ทำข้อสอบต่อ';
+    }
+
+    function activeIdFrom(err) {
+        var m = /attempts\/(\d+)\/resume/.exec((err && err.message) || '');
+        return m ? Number(m[1]) : null;
     }
 
     function codeValue() {
@@ -295,7 +311,11 @@
                 setCodeError('กรุณากรอกรหัสเข้าสอบเพื่อกลับเข้าสอบ');
                 return;
             }
-            resume(code);
+            if (attempt) {
+                resume(code);
+            } else {
+                start(code);
+            }
             return;
         }
         start(code);
@@ -325,7 +345,19 @@
                 return;
             }
             if (c === 'ATTEMPT_ALREADY_IN_PROGRESS') {
-                boot();
+                var activeId = activeIdFrom(res.error);
+                if (!activeId) {
+                    boot();
+                    return;
+                }
+                attempt = { id_attempts: activeId };
+                if (code) {
+                    resume(code);
+                    return;
+                }
+                resumeUi();
+                setCodeError('กรอกรหัสเข้าสอบปัจจุบันจากผู้คุมสอบ เพื่อทำต่อจากที่ค้างไว้');
+                $('xpCode').focus();
                 return;
             }
             setAlert(startErrors[c] || res.error.message);
@@ -415,9 +447,7 @@
 
     // ---------- เข้าห้องสอบ ----------
     function enter(list, saved) {
-        questions = list.slice().sort(function (a, b) {
-            return (Number(a.sort_order) - Number(b.sort_order)) || (Number(a.id_exam_questions) - Number(b.id_exam_questions));
-        });
+        questions = list.slice();
         if (!questions.length) {
             show('xpIntro');
             $('xpStartForm').hidden = true;
@@ -443,7 +473,8 @@
         setAlert('');
         show('xpExam');
         buildMap();
-        go(Number(store(key('at'))) || 0);
+        current = Number(store(key('at'))) || 0;
+        setMode(store(key('mode')) === 'all' ? 'all' : 'one');
         startClock();
         keepAwake();
         window.addEventListener('beforeunload', guard);
@@ -705,6 +736,15 @@
     function go(i, focus) {
         current = Math.min(Math.max(0, i), questions.length - 1);
         store(key('at'), current);
+        if (mode === 'all') {
+            refreshMap();
+            var item = $('xpItem' + current);
+            if (item && focus) {
+                item.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                item.focus({ preventScroll: true });
+            }
+            return;
+        }
         var q = questions[current];
         $('xpQNo').textContent = 'ข้อ ' + (current + 1) + ' จาก ' + questions.length;
         $('xpQMeta').textContent = (typeLabels[q.type] || q.type) + ' · ' + num(q.score) + ' คะแนน';
@@ -741,13 +781,103 @@
         go(current);
     });
 
+    // ---------- โหมดทีละข้อ / ทุกข้อ ----------
+    var mode = 'one';
+
+    function flagText(id) {
+        return flags[id] ? '★ ทำเครื่องหมายทบทวนแล้ว' : '☆ ทบทวนข้อนี้ภายหลัง';
+    }
+
+    function buildAll() {
+        var box = $('xpAll');
+        box.textContent = '';
+        questions.forEach(function (q, i) {
+            var id = q.id_exam_questions;
+            var card = el('section', 'xp-q card xp-all__item');
+            card.id = 'xpItem' + i;
+            card.tabIndex = -1;
+            card.setAttribute('aria-labelledby', 'xpItemNo' + i);
+            var head = el('div', 'xp-q__head');
+            var h = el('h2', '', 'ข้อ ' + (i + 1) + ' จาก ' + questions.length);
+            h.id = 'xpItemNo' + i;
+            head.appendChild(h);
+            head.appendChild(el('span', 'xp-q__meta', (typeLabels[q.type] || q.type) + ' · ' + num(q.score) + ' คะแนน'));
+            var flag = el('button', 'xp-flag', flagText(id));
+            flag.type = 'button';
+            flag.dataset.flag = i;
+            flag.setAttribute('aria-pressed', flags[id] ? 'true' : 'false');
+            head.appendChild(flag);
+            card.appendChild(head);
+            card.appendChild(el('div', 'xp-q__text', q.text || ''));
+            var ans = el('div', 'xp-q__answer');
+            renderAnswer(q, ans);
+            card.appendChild(ans);
+            card.addEventListener('focusin', function () {
+                if (current !== i) {
+                    current = i;
+                    store(key('at'), current);
+                    refreshMap();
+                }
+            });
+            box.appendChild(card);
+        });
+        var foot = el('div', 'xp-all__foot');
+        var send = el('button', 'btn btn--primary btn--lg', 'ตรวจทานและส่ง');
+        send.type = 'button';
+        send.addEventListener('click', function () { openSubmit(); });
+        foot.appendChild(send);
+        box.appendChild(foot);
+    }
+
+    function setMode(m) {
+        mode = m;
+        store(key('mode'), m);
+        document.querySelectorAll('.xp-mode button').forEach(function (b) {
+            b.setAttribute('aria-pressed', b.dataset.mode === m ? 'true' : 'false');
+        });
+        $('xpQuestion').hidden = m === 'all';
+        $('xpAll').hidden = m !== 'all';
+        if (m === 'all') {
+            $('xpQAnswer').textContent = '';
+            buildAll();
+            go(current, false);
+        } else {
+            $('xpAll').textContent = '';
+            go(current);
+        }
+    }
+
+    document.querySelector('.xp-mode').addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-mode]');
+        if (b && b.dataset.mode !== mode) {
+            setMode(b.dataset.mode);
+        }
+    });
+
+    $('xpAll').addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-flag]');
+        if (!b) {
+            return;
+        }
+        var id = questions[Number(b.dataset.flag)].id_exam_questions;
+        if (flags[id]) {
+            delete flags[id];
+        } else {
+            flags[id] = 1;
+        }
+        store(key('flags'), flags);
+        b.setAttribute('aria-pressed', flags[id] ? 'true' : 'false');
+        b.textContent = flagText(id);
+        refreshMap();
+    });
+
     function optionOrder(q) {
         var opts = (q.options || []).slice().sort(function (a, b) { return Number(a.sort_order) - Number(b.sort_order); });
         return Number(q.shuffle_options) === 1 ? shuffle(opts, Number(attempt.id_attempts) * 7919 + Number(q.id_exam_questions)) : opts;
     }
 
-    function renderAnswer(q) {
-        var box = $('xpQAnswer');
+    function renderAnswer(q, target) {
+        var box = target || $('xpQAnswer');
         box.textContent = '';
         var id = q.id_exam_questions;
         var a = answers[id] || { text: null, options: [] };
@@ -815,12 +945,26 @@
     }
 
     function renderMatching(q, a, box) {
-        var pairs = (q.options || []).map(function (o) {
-            var t = String(o.text || '');
-            var at = t.indexOf('=');
-            return at > 0 ? { left: t.slice(0, at).trim(), right: t.slice(at + 1).trim() } : null;
-        }).filter(Boolean);
-        var rights = shuffle(pairs.map(function (p) { return p.right; }), Number(attempt.id_attempts) * 104729 + Number(q.id_exam_questions));
+        var opts = (q.options || []).slice().sort(function (x, y) { return Number(x.sort_order) - Number(y.sort_order); });
+        var pairs;
+        var rights;
+        if (Array.isArray(q.matching_choices) && q.matching_choices.length) {
+            // ---------- รูปแบบใหม่: ซ้ายอยู่ใน options ขวาอยู่ใน matching_choices ----------
+            pairs = opts.map(function (o) { return { left: String(o.text || '').trim() }; }).filter(function (p) { return p.left; });
+            rights = q.matching_choices.map(String).sort();
+        } else {
+            pairs = opts.map(function (o) {
+                var t = String(o.text || '');
+                var at = t.indexOf('=');
+                return at > 0 ? { left: t.slice(0, at).trim(), right: t.slice(at + 1).trim() } : null;
+            }).filter(Boolean);
+            rights = pairs.map(function (p) { return p.right; });
+        }
+        rights = shuffle(rights, Number(attempt.id_attempts) * 104729 + Number(q.id_exam_questions));
+        if (!pairs.length) {
+            box.appendChild(el('p', 'xp-hint', 'ข้อนี้ยังแสดงตัวเลือกจับคู่ไม่ได้ · แจ้งอาจารย์ผู้คุมสอบ'));
+            return;
+        }
         var chosen = {};
         String(a.text || '').split('\n').forEach(function (line) {
             var at = line.indexOf(' = ');
@@ -1072,7 +1216,7 @@
         window.removeEventListener('beforeunload', guard);
         closeModal();
         $('xpLowTime').hidden = true;
-        ['pending', 'flags', 'at', 'consent'].forEach(function (k) { store(key(k), null); });
+        ['pending', 'flags', 'at', 'consent', 'mode'].forEach(function (k) { store(key(k), null); });
         var done = questions.filter(answered).length;
         var a = data && data.attempt ? data.attempt : attempt;
         $('xpDoneText').textContent = note || 'คำตอบของคุณถูกบันทึกและส่งให้อาจารย์เรียบร้อย';
@@ -1081,7 +1225,7 @@
         [
             ['ส่งเมื่อ', a && a.submitted_at ? timeText(parseSql(a.submitted_at)) : '—'],
             ['ตอบไป', questions.length ? done + ' จาก ' + questions.length + ' ข้อ' : '—'],
-            ['รอบที่', a ? String(a.attempt_no) : '—']
+            ['รอบที่', String((a && a.attempt_no) || (attempt && attempt.attempt_no) || '—')]
         ].forEach(function (f) {
             var d = el('div');
             d.appendChild(el('dt', null, f[0]));
@@ -1090,7 +1234,8 @@
         });
         $('xpTrail').lastElementChild.textContent = 'ส่งข้อสอบแล้ว';
         show('xpDone');
-        $('xpDone').focus();
+        window.scrollTo(0, 0);
+        $('xpDone').focus({ preventScroll: true });
     }
 
     // ---------- หน้าต่าง ----------

@@ -23,6 +23,7 @@ if ($isStaff && !$isTeacher) {
         $navGroups[''][] = ['คลังข้อสอบ',      'bank',  '/questions',        'questions/index',  ['/questions/create']];
         $navGroups[''][] = ['จัดการชุดสอบ',    'clip',  '/exams',            'exams/create',     ['/exams/create']];
         $navGroups[''][] = ['ผลสอบและรายงาน', 'chart', '/exams?view=results', 'exams/results', []];
+        $navGroups[''][] = ['งานตรวจของฉัน',  'pencil', '/exams?view=grading', 'exams/grading', []];
         $navGroups[''][] = ['ข่าวประชาสัมพันธ์', 'news', '/?view=news', 'student/news', []];
     } else {
         $navGroups[''][] = ['รายวิชาของฉัน',     'book',  '/student/courses', 'student/courses', []];
@@ -52,7 +53,9 @@ if ($currentPath === '/admin/settings' && in_array($_GET['view'] ?? '', ['audit'
 if ($currentPath === '/' && in_array($_GET['view'] ?? '', ['news', 'results', 'profile'], true)) {
     $currentPath = '/?view=' . $_GET['view'];
 }
-if ($currentPath === '/exams' &&(($_GET['view'] ?? '') === 'results' || isset($_GET['report']))) {
+if ($currentPath === '/exams' && ($_GET['view'] ?? '') === 'grading') {
+    $currentPath = '/exams?view=grading';
+} elseif ($currentPath === '/exams' && (($_GET['view'] ?? '') === 'results' || isset($_GET['report']))) {
     $currentPath = '/exams?view=results';
 }
 $viewsDir = dirname(__DIR__);

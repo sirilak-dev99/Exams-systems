@@ -568,6 +568,9 @@
         });
     });
 
-    // ---------- เริ่มต้น ----------
+    // ---------- เริ่มต้น: มาจากหน้างานตรวจของฉัน ----------
+    if (new URLSearchParams(window.location.search).get('mine') === '1') {
+        $('grMine').checked = true;
+    }
     load();
 })();

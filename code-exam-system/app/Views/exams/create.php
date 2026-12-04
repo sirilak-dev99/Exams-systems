@@ -4,6 +4,10 @@ if (str_ends_with((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH)
     require __DIR__ . '/builder.php';
     return;
 }
+if (($_GET['view'] ?? '') === 'grading') {
+    require __DIR__ . '/grading.php';
+    return;
+}
 if (($_GET['view'] ?? '') === 'results') {
     require __DIR__ . '/results.php';
     return;
