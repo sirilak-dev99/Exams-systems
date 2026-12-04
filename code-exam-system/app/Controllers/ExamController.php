@@ -24,11 +24,6 @@ final class ExamController extends Controller
             : null;
 
         $exams = $this->model->listExams($courseId, $offeringId);
-        if ($courseId !== null && !$this->assertCanAccessCourse($courseId)) {
-            return;
-        }
-
-        $exams = $this->model->listExams($courseId, $offeringId);
         if (!$this->isCourseManagerOrAdmin()) {
             $exams = array_values(array_filter(
                 $exams,

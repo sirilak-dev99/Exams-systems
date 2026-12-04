@@ -104,7 +104,6 @@ final class CourseModel
             SELECT 1
             FROM courses
             WHERE course_groups_id = :id
-              AND deleted_at IS NULL
             LIMIT 1
         ");
         $stmt->execute([':id' => $groupId]);

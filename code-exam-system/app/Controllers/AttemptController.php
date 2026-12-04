@@ -140,10 +140,19 @@ final class AttemptController extends Controller
                 }
             }
         }
+        unset(
+            $attempt['resume_token_hash'],
+            $attempt['ip_address'],
+            $attempt['user_agent']
+        );
 
         $this->json(200, [
             'attempt'       => $attempt,
-            'questions'     => $this->model->getExamQuestionsForPlayer((int)$attempt['exams_id']),
+            'questions' => $this->model->getExamQuestionsForPlayer(
+                (int)$attempt['exams_id'],
+                $attemptId,
+                (int)($exam['shuffle_questions'] ?? 0) === 1
+            ),
             'saved_answers' => $this->model->getSavedAnswers($attemptId, $canShowGrading),
         ], null);
     }

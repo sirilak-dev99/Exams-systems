@@ -28,6 +28,16 @@ final class GradingController extends Controller
             return;
         }
 
+        //ตรวจสอบว่ารอบการสอบนี้อยู่ในชุดข้อสอบที่ผู้ใช้มีสิทธิ์เข้าถึงหรือไม่
+        $examId = $this->findExamIdByAttempt($attemptId);
+        if ($examId === null) {
+            $this->json(404, null, ['code' => 'ATTEMPT_NOT_FOUND', 'message' => 'ไม่พบข้อมูลรอบการสอบ']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId($examId)) {
+            return;
+        }
+
         $result = $this->model->gradeObjectiveAttempt($attemptId, $actorId);
         if (isset($result['error'])) {
             [$status, $code, $message] = $result['error'];
@@ -51,6 +61,9 @@ final class GradingController extends Controller
 
         if (!$this->model->findExamById($examId)) {
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId($examId)) {
             return;
         }
 
@@ -98,6 +111,9 @@ final class GradingController extends Controller
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
+        if (!$this->assertCanAccessExamId($examId)) {
+            return;
+        }
 
         $input           = $this->readInput();
         $attemptAnswerId = $this->parsePositiveId($input['attempt_answer_id'] ?? '');
@@ -139,6 +155,15 @@ final class GradingController extends Controller
             return;
         }
 
+        $examId = $this->findExamIdByAssignment($assignmentId);
+        if ($examId === null) {
+            $this->json(404, null, ['code' => 'ASSIGNMENT_NOT_FOUND', 'message' => 'ไม่พบข้อมูลรายการมอบหมาย']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId($examId)) {
+            return;
+        }
+
         $input  = $this->readInput();
         $status = trim((string)($input['status'] ?? ''));
         $note   = isset($input['note']) && trim((string)$input['note']) !== '' ? trim((string)$input['note']) : null;
@@ -175,6 +200,14 @@ final class GradingController extends Controller
         $attemptAnswerId = $this->parsePositiveId($id);
         if ($attemptAnswerId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสคำตอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        $examId = $this->findExamIdByAttemptAnswer($attemptAnswerId);
+        if ($examId === null) {
+            $this->json(404, null, ['code' => 'ATTEMPT_ANSWER_NOT_FOUND', 'message' => 'ไม่พบคำตอบของนิสิตที่ระบุ']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId($examId)) {
             return;
         }
 
@@ -252,6 +285,14 @@ final class GradingController extends Controller
         $attemptAnswerId = $this->parsePositiveId($id);
         if ($attemptAnswerId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสคำตอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        $examId = $this->findExamIdByAttemptAnswer($attemptAnswerId);
+        if ($examId === null) {
+            $this->json(404, null, ['code' => 'ATTEMPT_ANSWER_NOT_FOUND', 'message' => 'ไม่พบคำตอบของนิสิตที่ระบุ']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId($examId)) {
             return;
         }
 
@@ -334,5 +375,29 @@ final class GradingController extends Controller
             'data'  => $data,
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function findExamIdByAttempt(int $attemptId): ?int
+    {
+        $stmt = Database::getConnection()->prepare("SELECT exams_id FROM attempts WHERE id_attempts = :id LIMIT 1");
+        $stmt->execute([':id' => $attemptId]);
+        $val = $stmt->fetchColumn();
+        return $val !== false ? (int)$val : null;
+    }
+
+    private function findExamIdByAttemptAnswer(int $attemptAnswerId): ?int
+    {
+        $stmt = Database::getConnection()->prepare("SELECT exams_id FROM attempt_answers WHERE id_attempt_answers = :id LIMIT 1");
+        $stmt->execute([':id' => $attemptAnswerId]);
+        $val = $stmt->fetchColumn();
+        return $val !== false ? (int)$val : null;
+    }
+
+    private function findExamIdByAssignment(int $assignmentId): ?int
+    {
+        $stmt = Database::getConnection()->prepare("SELECT exams_id FROM grading_assignments WHERE id_grading_assignments = :id LIMIT 1");
+        $stmt->execute([':id' => $assignmentId]);
+        $val = $stmt->fetchColumn();
+        return $val !== false ? (int)$val : null;
     }
 }
