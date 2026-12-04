@@ -291,3 +291,6 @@ $router->post('/question-scenarios/{id}/delete', [QuestionScenarioController::cl
 // อัปโหลดไฟล์เนื้อหาการเรียน (ข้อ 20)
 $router->get('/uploads/learning-contents/{filename}', [LearningContentController::class, 'serveFile']);
 $router->post('/learning-contents/{id}/upload', [LearningContentController::class, 'uploadFile']);
+
+// กลุ่ม API ภาพรวมระบบสำหรับหน้า Dashboard แอดมิน
+$router->get('/api/admin/dashboard/overview', [AdminDashboardController::class, 'overview']);
