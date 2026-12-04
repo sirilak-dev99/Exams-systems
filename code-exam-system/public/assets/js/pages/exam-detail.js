@@ -150,7 +150,7 @@
             Api.get('/exams')
         ]).then(function (r) {
             if (!r[0].ok) {
-                setAlert($('edError'), r[0].error.message);
+                UI.loadFailed($('edError'), r[0], { href: '/exams', label: '← กลับไปจัดการชุดสอบ' });
                 return;
             }
             detail = r[0].data;

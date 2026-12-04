@@ -482,6 +482,10 @@
             var dl = parseSql(d.attempt.deadline_at);
             if (dl) {
                 deadline = dl;
+                if (warned && deadline.getTime() - now() > 300000) {
+                    warned = false;
+                    $('xpLowTime').hidden = true;
+                }
             }
         });
     }
@@ -622,9 +626,12 @@
             $('xpTimeLine').classList.toggle('is-low', left <= 300);
             $('xpTimer').classList.toggle('is-low', left <= 300);
             $('xpTimer').setAttribute('aria-label', 'เหลือเวลา ' + clockText(left) + ' ส่งภายใน ' + timeText(deadline));
-            if (left <= 300 && !warned) {
+            if (left <= 300 && left > 0 && !warned) {
                 warned = true;
-                notify('เหลือเวลาอีก 5 นาที');
+                $('xpLowTime').hidden = false;
+                if (navigator.vibrate) {
+                    navigator.vibrate(200);
+                }
             }
             if (left <= 0) {
                 clearInterval(tick);
@@ -1064,6 +1071,7 @@
         }
         window.removeEventListener('beforeunload', guard);
         closeModal();
+        $('xpLowTime').hidden = true;
         ['pending', 'flags', 'at', 'consent'].forEach(function (k) { store(key(k), null); });
         var done = questions.filter(answered).length;
         var a = data && data.attempt ? data.attempt : attempt;

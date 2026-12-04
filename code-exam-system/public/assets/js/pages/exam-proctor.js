@@ -90,7 +90,7 @@
             Api.get('/course-offerings')
         ]).then(function (r) {
             if (!r[0].ok) {
-                setAlert('pcError', r[0].error.message);
+                UI.loadFailed($('pcError'), r[0], { href: '/exams', label: '← กลับไปจัดการชุดสอบ' });
                 return;
             }
             detail = r[0].data;

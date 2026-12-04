@@ -313,6 +313,34 @@
             }
             box.appendChild(item);
         },
+        loadFailed: function (box, res, opts) {
+            opts = opts || {};
+            var hints = {
+                403: opts.denied || 'รายการนี้อยู่ในรายวิชาที่คุณไม่ได้สอน หากต้องใช้งาน ให้ติดต่ออาจารย์ผู้สอนรายวิชาหรือเจ้าหน้าที่วิชาการ',
+                404: opts.missing || 'รายการนี้อาจถูกลบไปแล้ว หรือลิงก์ไม่ถูกต้อง'
+            };
+            box.querySelector('b').textContent = res.error ? res.error.message : 'โหลดข้อมูลไม่สำเร็จ';
+            Array.prototype.forEach.call(box.querySelectorAll('.alert__more'), function (old) { old.remove(); });
+            box.classList.add('alert--stack');
+            var more = document.createElement('div');
+            more.className = 'alert__more';
+            if (hints[res.status]) {
+                var p = document.createElement('p');
+                p.textContent = hints[res.status];
+                more.appendChild(p);
+            }
+            if (opts.href) {
+                var a = document.createElement('a');
+                a.className = 'btn btn--secondary btn--sm';
+                a.href = baseUrl + opts.href;
+                a.textContent = opts.label || '← กลับ';
+                more.appendChild(a);
+            }
+            if (more.children.length) {
+                box.appendChild(more);
+            }
+            box.hidden = false;
+        },
         modal: modal,
         confirm: confirmBox,
         prompt: promptBox,

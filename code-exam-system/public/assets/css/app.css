@@ -1207,6 +1207,15 @@ a.dash-tile:hover {
   color: var(--c-danger);
 }
 
+.alert--warning {
+  border-color: var(--c-warning-line);
+  background: var(--c-warning-bg);
+}
+
+.alert--warning svg, .alert--warning b {
+  color: var(--c-warning);
+}
+
 /* ==================== 10. หน้าเฉพาะ — Login และ Dashboard ==================== */
 
 /* Login */
@@ -12369,6 +12378,7 @@ iframe {
 }
 
 .table-wrap {
+  position: relative;
   max-width: 100%;
   -webkit-overflow-scrolling: touch;
 }
@@ -16828,4 +16838,22 @@ input[type="radio"] {
   .eb-try__stats b {
     font-size: 1.2rem;
   }
+}
+
+/* ==================== 85. โหลดไม่ได้ — UI.loadFailed (403/404) ==================== */
+.alert--stack {
+  flex-direction: column;
+  gap: 8px;
+}
+
+.alert__more {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.alert__more p {
+  margin: 0;
+  color: var(--c-text);
 }

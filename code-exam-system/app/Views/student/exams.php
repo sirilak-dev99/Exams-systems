@@ -78,6 +78,10 @@ require dirname(__DIR__) . '/includes/header.php';
             <?= ui_icon('bolt', 22) ?>
             <div><b>ยังบันทึกคำตอบไม่ได้</b><span id="xpOfflineText">ตรวจสอบอินเทอร์เน็ต ระบบจะลองบันทึกให้ใหม่อัตโนมัติ อย่าปิดหน้านี้</span></div>
         </div>
+        <div class="alert alert--warning xp-offline" id="xpLowTime" role="alert" hidden>
+            <?= ui_icon('bolt', 22) ?>
+            <div><b>เหลือเวลาไม่ถึง 5 นาที</b><span>ตรวจคำตอบให้ครบแล้วกดส่งข้อสอบ เมื่อหมดเวลาระบบจะส่งคำตอบที่บันทึกไว้ให้อัตโนมัติ</span></div>
+        </div>
 
         <div class="xp-layout">
             <section class="xp-q card" id="xpQuestion" aria-labelledby="xpQNo" tabindex="-1">

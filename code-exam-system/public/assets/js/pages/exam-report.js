@@ -107,7 +107,7 @@
             Api.get('/questions')
         ]).then(function (r) {
             if (!r[0].ok) {
-                setAlert($('erError'), r[0].error.message);
+                UI.loadFailed($('erError'), r[0], { href: '/exams?view=results', label: '← กลับไปผลสอบและรายงาน' });
                 return;
             }
             d.detail = r[0].data;

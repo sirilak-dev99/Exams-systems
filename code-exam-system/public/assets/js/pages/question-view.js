@@ -64,7 +64,7 @@
             Api.can('exam.manage') ? Api.get('/exams') : Promise.resolve({ ok: false })
         ]).then(function (r) {
             if (!r[0].ok) {
-                setAlert($('qvError'), r[0].error.message);
+                UI.loadFailed($('qvError'), r[0], { href: '/questions', label: '← กลับไปคลังข้อสอบ' });
                 return;
             }
             detail = r[0].data;
