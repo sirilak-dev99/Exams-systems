@@ -7,17 +7,12 @@
     }
 
     // ---------- ค่าคงที่ ----------
-    var MAX_ROWS = 1000;
-    var columns = JSON.parse(root.dataset.columns || '[]');
-    var aliases = {
-        student_code: ['student_code', 'รหัสนิสิต', 'รหัสนักศึกษา'],
-        display_name: ['display_name', 'ชื่อ-นามสกุล', 'ชื่อ - นามสกุล', 'ชื่อนามสกุล', 'ชื่อ'],
-        email: ['email', 'อีเมล', 'อีเมล์'],
-        program_code: ['program_code', 'รหัสหลักสูตร', 'หลักสูตร'],
-        version_no: ['version_no', 'ฉบับหลักสูตร', 'ฉบับที่'],
-        admission_year: ['admission_year', 'ปีที่เข้าศึกษา', 'ปีเข้า'],
-        year_level: ['year_level', 'ชั้นปี', 'ชั้นปีปัจจุบัน']
-    };
+    var MAX_BYTES = 5 * 1024 * 1024;
+    var file = null;
+    var upload = null;
+    var fixedDates = 0;
+    var rows = [];
+    var versions = {};
 
     // ---------- ตัวช่วย ----------
     function $(id) {
@@ -25,14 +20,18 @@
     }
 
     function el(tag, className, text) {
-        var node = document.createElement(tag);
+        var n = document.createElement(tag);
         if (className) {
-            node.className = className;
+            n.className = className;
         }
         if (text !== undefined && text !== null) {
-            node.textContent = text;
+            n.textContent = text;
         }
-        return node;
+        return n;
+    }
+
+    function num(n) {
+        return (Number(n) || 0).toLocaleString('th-TH');
     }
 
     function setAlert(text) {
@@ -44,56 +43,45 @@
         }
     }
 
-    function norm(s) {
-        return String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
-    }
-
-    function key(s) {
-        return norm(s).toLowerCase().replace(/\s/g, '');
-    }
-
-    // ---------- หลักสูตรในระบบ ----------
-    var versions = {};
-    var programsReady = Api.get('/programs').then(function (res) {
+    // ---------- ฉบับหลักสูตรในระบบ ----------
+    Api.get('/programs').then(function (res) {
         var list = res.ok ? res.data.programs || [] : [];
         return Promise.all(list.map(function (p) {
             return Api.get('/programs/' + encodeURIComponent(p.id_programs) + '/versions').then(function (v) {
-                (v.ok ? v.data.versions || [] : []).forEach(function (ver) {
-                    versions[key(p.code) + '#' + ver.version_no] = { id: ver.id_program_versions, label: p.code + ' ฉบับที่ ' + ver.version_no, status: ver.status, name: p.name };
+                return (v.ok ? v.data.versions || [] : []).map(function (ver) {
+                    return { id: ver.id_program_versions, label: p.code + ' ฉบับ ' + ver.version_no, name: p.name, status: ver.status };
                 });
             });
-        })).then(function () {
-            var hint = $('isPrograms');
-            var codes = list.filter(function (p) { return Number(p.versions_count) > 0; }).map(function (p) { return p.code; });
-            hint.textContent = res.ok ? (codes.length ? 'รหัสหลักสูตรที่ใช้ได้: ' + codes.join(', ') : 'ยังไม่มีหลักสูตรที่มีฉบับหลักสูตร') : 'โหลดรายการหลักสูตรไม่สำเร็จ';
-        });
-    });
-
-    // ---------- รหัสผ่านเริ่มต้น ----------
-    function passMode() {
-        return document.querySelector('input[name="isPassMode"]:checked').value;
-    }
-
-    Array.prototype.forEach.call(document.querySelectorAll('input[name="isPassMode"]'), function (r) {
-        r.addEventListener('change', function () {
-            $('isPassField').hidden = passMode() !== 'fixed';
-            if (passMode() === 'fixed') {
-                $('isPass').focus();
+        })).then(function (groups) {
+            var all = [].concat.apply([], groups);
+            var sel = $('isPv');
+            var ul = $('isPvList');
+            ul.textContent = '';
+            if (!res.ok) {
+                ul.appendChild(el('li', 'muted', 'โหลดรายการหลักสูตรไม่สำเร็จ'));
+                return;
+            }
+            if (!all.length) {
+                ul.appendChild(el('li', 'muted', 'ยังไม่มีฉบับหลักสูตรในระบบ'));
+            }
+            all.forEach(function (v) {
+                versions[v.id] = v;
+                var o = el('option', '', v.label + ' · ' + v.name + (v.status !== 'active' ? ' (ไม่ใช้งาน)' : ''));
+                o.value = v.id;
+                sel.appendChild(o);
+                var li = el('li');
+                li.appendChild(el('b', 'code', String(v.id)));
+                li.appendChild(el('span', '', v.label + ' · ' + v.name));
+                ul.appendChild(li);
+            });
+            var active = all.filter(function (v) { return v.status === 'active'; });
+            if (active.length === 1) {
+                sel.value = active[0].id;
             }
         });
     });
 
-    function checkPass() {
-        var err = $('isPassError');
-        var ok = passMode() !== 'fixed' || $('isPass').value.length >= 6;
-        err.textContent = ok ? '' : 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร';
-        err.hidden = ok;
-        $('isPass').setAttribute('aria-invalid', ok ? 'false' : 'true');
-        if (!ok) {
-            $('isPass').focus();
-        }
-        return ok;
-    }
+    $('isTemplate').href = Api.url('/api/import/students/template');
 
     // ---------- อ่าน CSV ----------
     function decodeText(buf) {
@@ -234,15 +222,95 @@
         });
     }
 
+    // ---------- ปรับไฟล์ที่ Excel แก้รูปแบบ (วันที่ / ตัวเลข) ให้ตรงกับระบบ ----------
+    var NUMERIC = ['student_code', 'program_versions_id', 'admission_year', 'current_year_level'];
+
+    function pad2(n) {
+        return String(n).padStart(2, '0');
+    }
+
+    function isoDate(v, fromXlsx) {
+        var t = String(v || '').trim();
+        if (!t) {
+            return t;
+        }
+        var m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T].*)?$/.exec(t);
+        if (m) {
+            return m[1] + '-' + pad2(m[2]) + '-' + pad2(m[3]);
+        }
+        m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})(?:\s.*)?$/.exec(t);
+        if (m) {
+            var a = +m[1];
+            var b = +m[2];
+            var y = +m[3];
+            y = y < 100 ? y + 2000 : y > 2400 ? y - 543 : y;
+            var d = a;
+            var mo = b;
+            if (a <= 12 && b > 12) {
+                d = b;
+                mo = a;
+            }
+            return y + '-' + pad2(mo) + '-' + pad2(d);
+        }
+        if (fromXlsx && /^\d+(\.\d+)?$/.test(t) && +t > 20000 && +t < 80000) {
+            var dt = new Date(Math.round((+t - 25569) * 86400000));
+            return dt.getUTCFullYear() + '-' + pad2(dt.getUTCMonth() + 1) + '-' + pad2(dt.getUTCDate());
+        }
+        return t;
+    }
+
+    function normalize(rows, fromXlsx) {
+        rows = rows.filter(function (r) { return r.some(function (c) { return String(c || '').trim() !== ''; }); });
+        if (!rows.length) {
+            return rows;
+        }
+        var head = rows[0].map(function (h) { return String(h || '').replace(/^﻿/, '').trim().toLowerCase(); });
+        rows[0] = head;
+        var dateAt = head.indexOf('started_at');
+        var numAt = NUMERIC.map(function (k) { return head.indexOf(k); }).filter(function (i) { return i !== -1; });
+        fixedDates = 0;
+        for (var i = 1; i < rows.length; i++) {
+            var r = rows[i];
+            numAt.forEach(function (k) {
+                r[k] = String(r[k] === undefined ? '' : r[k]).trim().replace(/\.0+$/, '');
+            });
+            if (dateAt !== -1 && r[dateAt] !== undefined) {
+                var before = String(r[dateAt]).trim();
+                var after = isoDate(before, fromXlsx);
+                if (after !== before) {
+                    fixedDates++;
+                }
+                r[dateAt] = after;
+            }
+        }
+        return rows;
+    }
+
+    function toCsvBlob(rows) {
+        var esc = function (v) {
+            v = String(v === undefined || v === null ? '' : v);
+            return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+        };
+        return new Blob(['﻿' + rows.map(function (r) { return r.map(esc).join(','); }).join('\r\n')], { type: 'text/csv' });
+    }
+
+    function prepare(f) {
+        var xlsx = /\.xlsx$/i.test(f.name);
+        return f.arrayBuffer().then(function (buf) {
+            return xlsx ? parseXlsx(buf) : parseCsv(decodeText(buf));
+        }).then(function (rows) {
+            return toCsvBlob(normalize(rows, xlsx));
+        });
+    }
+
     // ---------- เลือกไฟล์ ----------
     var drop = $('isDrop');
     $('isFile').addEventListener('change', function () {
-        if (this.files.length) {
-            readFile(this.files[0]);
+        if (this.files && this.files[0]) {
+            pick(this.files[0]);
         }
         this.value = '';
     });
-
     ['dragenter', 'dragover'].forEach(function (t) {
         drop.addEventListener(t, function (e) {
             e.preventDefault();
@@ -254,247 +322,150 @@
     });
     drop.addEventListener('drop', function (e) {
         e.preventDefault();
-        if (e.dataTransfer.files.length) {
-            readFile(e.dataTransfer.files[0]);
+        if (e.dataTransfer.files[0]) {
+            pick(e.dataTransfer.files[0]);
         }
     });
 
-    function readFile(file) {
+    function defaultsOk() {
+        var y = $('isYear').value.trim();
+        if (y && (!/^\d{4}$/.test(y) || +y < 2500)) {
+            setAlert('ปีที่เข้าศึกษาต้องเป็นปี พ.ศ. 4 หลัก ตั้งแต่ 2500');
+            $('isYear').focus();
+            return false;
+        }
+        return true;
+    }
+
+    function pick(f) {
         setAlert('');
-        if (!checkPass()) {
+        if (!/\.(xlsx|csv)$/i.test(f.name)) {
+            setAlert('รองรับเฉพาะไฟล์ .xlsx หรือ .csv');
             return;
         }
-        var isXlsx = /\.xlsx$/i.test(file.name);
-        if (!isXlsx && !/\.csv$/i.test(file.name)) {
-            setAlert('รองรับเฉพาะไฟล์ .xlsx หรือ .csv (ถ้าเป็น .xls ให้บันทึกเป็น .xlsx ก่อน)');
-            return;
-        }
-        if (file.size > 5 * 1024 * 1024) {
+        if (f.size > MAX_BYTES) {
             setAlert('ไฟล์ต้องมีขนาดไม่เกิน 5 MB');
             return;
         }
-        $('isProgress').textContent = 'กำลังอ่าน ' + file.name + '…';
+        if (!defaultsOk()) {
+            return;
+        }
+        file = f;
+        $('isProgress').textContent = 'กำลังตรวจ ' + f.name + ' กับข้อมูลในระบบ…';
         drop.classList.add('is-busy');
-        file.arrayBuffer().then(function (buf) {
-            return isXlsx ? parseXlsx(buf) : parseCsv(decodeText(buf));
-        }).then(function (rows) {
-            return programsReady.then(function () { return rows; });
-        }).then(function (rows) {
+        prepare(f).catch(function () {
+            fixedDates = 0;
+            return f;
+        }).then(function (blob) {
+            upload = blob;
+            return send(true);
+        }).then(function (res) {
             drop.classList.remove('is-busy');
             $('isProgress').textContent = '';
-            build(rows, file.name);
-        }).catch(function () {
-            drop.classList.remove('is-busy');
-            $('isProgress').textContent = '';
-            setAlert('อ่านไฟล์ไม่ได้ กรุณาตรวจว่าเป็นไฟล์ Excel (.xlsx) หรือ .csv ที่ถูกต้อง');
+            if (!res.ok) {
+                setAlert(res.error.message || 'ตรวจไฟล์ไม่สำเร็จ');
+                return;
+            }
+            rows = merge(res.data, 'ready');
+            showReview(res.data);
         });
     }
 
-    // ---------- ตรวจข้อมูล ----------
-    var items = [];
-
-    function build(rows, fileName) {
-        rows = rows.filter(function (r) { return r.some(function (c) { return norm(c) !== ''; }); });
-        if (rows.length < 2) {
-            setAlert('ไม่พบข้อมูลในไฟล์ แถวแรกต้องเป็นหัวคอลัมน์ และมีรายชื่อตั้งแต่แถวที่ 2');
-            return;
-        }
-        var head = rows[0].map(key);
-        var idx = {};
-        var missing = [];
-        columns.forEach(function (c) {
-            var at = -1;
-            aliases[c[0]].some(function (a) {
-                at = head.indexOf(key(a));
-                return at !== -1;
-            });
-            idx[c[0]] = at;
-            if (at === -1 && c[2]) {
-                missing.push(c[1]);
-            }
-        });
-        if (missing.length) {
-            setAlert('ไม่พบคอลัมน์: ' + missing.join(', ') + ' · ดูรูปแบบคอลัมน์ด้านขวา หรือดาวน์โหลดไฟล์ตัวอย่าง');
-            return;
-        }
-        var body = rows.slice(1);
-        if (body.length > MAX_ROWS) {
-            setAlert('ไฟล์มี ' + body.length.toLocaleString('th-TH') + ' แถว นำเข้าได้ครั้งละไม่เกิน ' + MAX_ROWS.toLocaleString('th-TH') + ' แถว กรุณาแบ่งไฟล์');
-            return;
-        }
-        var seenCode = {};
-        var seenMail = {};
-        items = body.map(function (r, i) {
-            var get = function (k) { return idx[k] === -1 ? '' : norm(r[idx[k]]); };
-            var it = {
-                line: i + 2,
-                code: get('student_code').replace(/\.0+$/, ''),
-                name: get('display_name'),
-                email: get('email').toLowerCase(),
-                program: get('program_code'),
-                version: get('version_no').replace(/\.0+$/, ''),
-                year: get('admission_year').replace(/\.0+$/, ''),
-                level: get('year_level').replace(/\.0+$/, '') || '1',
-                errors: [],
-                state: 'ready'
-            };
-            if (!/^\d{8}$/.test(it.code)) {
-                it.errors.push('รหัสนิสิตต้องเป็นตัวเลข 8 หลัก');
-            } else if (seenCode[it.code]) {
-                it.errors.push('รหัสนิสิตซ้ำกับแถว ' + seenCode[it.code]);
-            }
-            if (!it.name || it.name.length > 100) {
-                it.errors.push('ชื่อต้องมี 1–100 ตัวอักษร');
-            }
-            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(it.email)) {
-                it.errors.push('อีเมลไม่ถูกต้อง');
-            } else if (seenMail[it.email]) {
-                it.errors.push('อีเมลซ้ำกับแถว ' + seenMail[it.email]);
-            }
-            it.pv = versions[key(it.program) + '#' + it.version] || null;
-            if (!it.pv) {
-                it.errors.push('ไม่พบหลักสูตร ' + (it.program || '—') + ' ฉบับที่ ' + (it.version || '—'));
-            }
-            if (!/^\d{4}$/.test(it.year) || +it.year < 2500) {
-                it.errors.push('ปีที่เข้าศึกษาต้องเป็นปี พ.ศ. 4 หลัก');
-            }
-            if (!/^[1-8]$/.test(it.level)) {
-                it.errors.push('ชั้นปีต้องเป็น 1–8');
-            }
-            seenCode[it.code] = seenCode[it.code] || it.line;
-            seenMail[it.email] = seenMail[it.email] || it.line;
-            if (it.errors.length) {
-                it.state = 'bad';
-            }
-            return it;
-        });
-        serverCheck(fileName);
-    }
-
-    // ---------- ตรวจกับระบบ (dry run) ----------
-    function toCsv(queue, fixed) {
-        var esc = function (v) {
-            v = String(v === null || v === undefined ? '' : v);
-            return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
-        };
-        var lines = ['student_code,email,display_name,password,program_versions_id,admission_year,current_year_level'];
-        queue.forEach(function (it) {
-            lines.push([it.code, it.email, it.name, fixed || '', it.pv.id, it.year, it.level].map(esc).join(','));
-        });
-        return new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv' });
-    }
-
-    function bulk(queue, dryRun, fixed) {
+    // ---------- ส่งไฟล์ให้ระบบ ----------
+    function send(dryRun) {
         var fd = new FormData();
-        fd.append('file', toCsv(queue, fixed), 'students.csv');
+        fd.append('file', upload || file, file.name.replace(/\.xlsx$/i, '') + (upload && upload !== file ? '.csv' : ''));
+        if ($('isPv').value) {
+            fd.append('program_versions_id', $('isPv').value);
+        }
+        if ($('isYear').value.trim()) {
+            fd.append('admission_year', $('isYear').value.trim());
+        }
         if (dryRun) {
             fd.append('dry_run', '1');
         }
         return Api.upload('/api/import/students', fd, { quiet: true });
     }
 
-    function applyServer(data) {
-        var byCode = {};
-        items.forEach(function (it) {
-            if (it.state === 'ready') {
-                byCode[it.code] = it;
-            }
+    function merge(data, okState) {
+        var list = [];
+        (okState === 'ready' ? data.preview_valid : data.inserted || []).forEach(function (r) {
+            list.push({ row: r.row_no, code: r.student_code, email: r.email, name: r.display_name, pv: r.program_versions_id, year: r.admission_year, level: r.current_year_level, state: okState, msgs: [] });
         });
-        (data.skipped || []).forEach(function (x) {
-            var it = byCode[x.student_code];
-            if (it) {
-                it.state = 'skip';
-                it.errors = [x.reason];
-            }
+        (data.skipped || []).forEach(function (r) {
+            list.push({ row: r.row_no, code: r.student_code, email: r.email, state: 'skip', msgs: [r.reason] });
         });
-        (data.errors || []).forEach(function (x) {
-            var it = byCode[x.student_code];
-            if (it) {
-                it.state = 'bad';
-                it.errors = x.reasons || [];
-            }
+        (data.errors || []).forEach(function (r) {
+            list.push({ row: r.row_no, code: r.student_code, email: r.email, state: 'bad', msgs: r.reasons || [] });
         });
-    }
-
-    function serverCheck(fileName) {
-        var queue = items.filter(function (it) { return it.state === 'ready'; });
-        if (!queue.length) {
-            showReview(fileName);
-            return;
-        }
-        $('isProgress').textContent = 'กำลังตรวจกับข้อมูลในระบบ…';
-        bulk(queue, true, null).then(function (res) {
-            $('isProgress').textContent = '';
-            if (!res.ok) {
-                setAlert(res.error.message || 'ตรวจข้อมูลกับระบบไม่สำเร็จ');
-                return;
-            }
-            applyServer(res.data);
-            showReview(fileName);
-        });
+        list.sort(function (a, b) { return a.row - b.row; });
+        return list;
     }
 
     // ---------- ขั้นที่ 2 ----------
-    function showReview(fileName) {
+    var badges = {
+        ready: ['badge badge--draft', 'พร้อมนำเข้า'],
+        done: ['badge badge--active', 'นำเข้าแล้ว'],
+        skip: ['badge badge--upcoming', 'ข้าม'],
+        bad: ['badge badge--closed', 'ข้อมูลไม่ถูกต้อง']
+    };
+
+    function showReview(data) {
         $('isPick').hidden = true;
         $('isReview').hidden = false;
         $('isDone').hidden = true;
         $('isToList').hidden = true;
         $('isSave').hidden = false;
-        $('isSave').disabled = false;
         $('isBack').disabled = false;
         $('isStep1').className = 'is-done';
         $('isStep2').className = 'is-current';
-        var good = items.filter(function (it) { return it.state === 'ready'; }).length;
-        var skip = items.filter(function (it) { return it.state === 'skip'; }).length;
-        var bad = items.length - good - skip;
-        $('isReviewSub').textContent = fileName + ' · ' + items.length.toLocaleString('th-TH') + ' คน · พร้อมนำเข้า ' + good.toLocaleString('th-TH') + (skip ? ' · มีบัญชีอยู่แล้ว ' + skip.toLocaleString('th-TH') + ' (ข้าม)' : '') + (bad ? ' · มีปัญหา ' + bad.toLocaleString('th-TH') + ' (จะไม่นำเข้า)' : '');
-        $('isSave').textContent = 'นำเข้า ' + good.toLocaleString('th-TH') + ' คน';
+        var good = Number(data.valid_count) || 0;
+        var parts = [file.name, num(data.total_rows) + ' แถว', 'พร้อมนำเข้า ' + num(good)];
+        if (Number(data.skipped_count)) {
+            parts.push('ข้าม ' + num(data.skipped_count));
+        }
+        if (Number(data.error_count)) {
+            parts.push('ข้อมูลไม่ถูกต้อง ' + num(data.error_count) + ' (จะไม่นำเข้า)');
+        }
+        if (fixedDates) {
+            parts.push('ปรับวันที่เริ่มเรียนเป็น ปี-เดือน-วัน ' + num(fixedDates) + ' แถว');
+        }
+        $('isReviewSub').textContent = parts.join(' · ');
+        $('isSave').textContent = 'นำเข้า ' + num(good) + ' คน';
         $('isSave').disabled = good === 0;
-        $('isSaveHint').textContent = good ? 'รหัสผ่านเริ่มต้น: ' + (passMode() === 'fixed' ? 'รหัสที่กำหนด' : 'รหัสนิสิตของแต่ละคน') + ' · แนะนำให้นิสิตเปลี่ยนหลังเข้าสู่ระบบครั้งแรก' : 'แก้ไขไฟล์แล้วเลือกไฟล์ใหม่';
+        $('isSaveHint').textContent = good ? 'ระบบบันทึกทั้งไฟล์ในครั้งเดียว · ถ้าผิดพลาดจะไม่มีบัญชีใดถูกสร้าง' : 'แก้ไขไฟล์แล้วเลือกไฟล์ใหม่';
         renderRows();
         $('isReview').scrollIntoView({ block: 'start' });
     }
 
-    var stateBadge = {
-        ready: ['badge badge--draft', 'พร้อมนำเข้า'],
-        bad: ['badge badge--closed', 'ข้อมูลไม่ถูกต้อง'],
-        busy: ['badge badge--upcoming', 'กำลังนำเข้า…'],
-        done: ['badge badge--active', 'นำเข้าแล้ว'],
-        skip: ['badge badge--draft', 'มีบัญชีอยู่แล้ว · ข้าม'],
-        fail: ['badge badge--closed', 'ไม่สำเร็จ']
-    };
-
     function renderRows() {
         var body = $('isRows');
         body.textContent = '';
-        items.forEach(function (it) {
-            var tr = el('tr', it.state === 'bad' || it.state === 'fail' ? 'is-bad' : '');
-            tr.appendChild(el('td', '', String(it.line)));
-            tr.appendChild(el('td', 'code nowrap', it.code || '—'));
-            var who = el('td');
-            who.appendChild(el('b', 'block', it.name || '—'));
-            who.appendChild(el('small', 'muted', it.email || ''));
-            tr.appendChild(who);
-            tr.appendChild(el('td', 'nowrap', it.pv ? it.pv.label : (it.program || '—') + ' / ' + (it.version || '—')));
-            tr.appendChild(el('td', 'nowrap', (it.year || '—') + ' · ปี ' + (it.level || '—')));
-            var st = el('td');
-            st.id = 'isState' + it.line;
-            tr.appendChild(st);
-            body.appendChild(tr);
-            paintState(it);
-        });
-    }
-
-    function paintState(it) {
-        var td = $('isState' + it.line);
-        if (!td) {
+        if (!rows.length) {
+            var tr0 = el('tr');
+            var td0 = el('td', 'muted center', 'ไม่พบรายชื่อในไฟล์ · แถวแรกต้องเป็นหัวคอลัมน์ และมีข้อมูลตั้งแต่แถวที่ 2');
+            td0.colSpan = 6;
+            tr0.appendChild(td0);
+            body.appendChild(tr0);
             return;
         }
-        td.textContent = '';
-        var b = stateBadge[it.state];
-        td.appendChild(el('span', b[0], b[1]));
-        it.errors.forEach(function (m) { td.appendChild(el('small', 'block is-msg', m)); });
+        rows.forEach(function (r) {
+            var tr = el('tr', r.state === 'bad' ? 'is-bad' : '');
+            tr.appendChild(el('td', '', String(r.row)));
+            tr.appendChild(el('td', 'code nowrap', r.code || '—'));
+            var who = el('td');
+            who.appendChild(el('b', 'block', r.name || '—'));
+            who.appendChild(el('small', 'muted', r.email || ''));
+            tr.appendChild(who);
+            var v = versions[r.pv];
+            tr.appendChild(el('td', 'nowrap', r.pv ? (v ? v.label : 'รหัส ' + r.pv) : (r.state === 'ready' || r.state === 'done' ? 'ไม่ลงหลักสูตร' : '—')));
+            tr.appendChild(el('td', 'nowrap', r.year ? r.year + ' · ปี ' + (r.level || 1) : '—'));
+            var st = el('td');
+            st.appendChild(el('span', badges[r.state][0], badges[r.state][1]));
+            r.msgs.forEach(function (m) { st.appendChild(el('small', 'block is-msg', m)); });
+            tr.appendChild(st);
+            body.appendChild(tr);
+        });
     }
 
     $('isBack').addEventListener('click', function () {
@@ -502,94 +473,64 @@
         $('isPick').hidden = false;
         $('isStep1').className = 'is-current';
         $('isStep2').className = '';
-        items = [];
+        rows = [];
+        file = null;
+        upload = null;
+        setAlert('');
         $('isFile').focus();
     });
 
-    // ---------- นำเข้า (ครั้งเดียวทั้งไฟล์) ----------
+    // ---------- นำเข้า ----------
     $('isSave').addEventListener('click', function () {
-        var queue = items.filter(function (it) { return it.state === 'ready'; });
-        if (!queue.length || !checkPass()) {
+        if (!file) {
             return;
         }
-        setAlert('');
         var btn = this;
+        setAlert('');
         btn.disabled = true;
         $('isBack').disabled = true;
-        queue.forEach(function (it) {
-            it.state = 'busy';
-            paintState(it);
-        });
-        $('isSaveHint').textContent = 'กำลังนำเข้า ' + queue.length.toLocaleString('th-TH') + ' คน…';
-        bulk(queue, false, passMode() === 'fixed' ? $('isPass').value : null).then(function (res) {
+        $('isSaveHint').textContent = 'กำลังนำเข้า…';
+        send(false).then(function (res) {
+            $('isBack').disabled = false;
             if (!res.ok) {
-                queue.forEach(function (it) {
-                    it.state = 'ready';
-                    paintState(it);
-                });
-                setAlert((res.error && res.error.message) || 'นำเข้าไม่สำเร็จ · ยังไม่มีบัญชีใดถูกสร้าง');
                 btn.disabled = false;
-                $('isBack').disabled = false;
-                $('isSaveHint').textContent = 'ระบบนำเข้าแบบทั้งหมดหรือไม่มีเลย จึงลองใหม่ได้ทันที';
+                setAlert((res.error && res.error.message) || 'นำเข้าไม่สำเร็จ · ยังไม่มีบัญชีใดถูกสร้าง');
+                $('isSaveHint').textContent = 'ลองใหม่ได้ทันที';
                 return;
             }
-            var done = {};
-            (res.data.inserted || []).forEach(function (x) { done[x.student_code] = true; });
-            queue.forEach(function (it) {
-                it.state = done[it.code] ? 'done' : 'ready';
-            });
-            applyServer(res.data);
-            queue.forEach(function (it) {
-                if (it.state === 'ready') {
-                    it.state = 'fail';
-                    it.errors = ['ไม่ได้นำเข้า'];
+            var d = res.data;
+            var ready = {};
+            rows.forEach(function (r) { ready[r.code] = r; });
+            rows = merge(d, 'done').map(function (r) {
+                var prev = ready[r.code];
+                if (prev && r.state === 'done') {
+                    r.pv = prev.pv;
+                    r.year = prev.year;
+                    r.level = prev.level;
                 }
-                paintState(it);
+                return r;
             });
-            finish();
+            renderRows();
+            var done = Number(d.inserted_count) || 0;
+            var parts = [];
+            if (Number(d.skipped_count)) {
+                parts.push('ข้าม ' + num(d.skipped_count) + ' คน');
+            }
+            if (Number(d.error_count)) {
+                parts.push('ข้อมูลไม่ถูกต้อง ' + num(d.error_count) + ' คน');
+            }
+            var box = $('isDone');
+            box.className = 'alert ' + (done ? 'alert--success' : 'alert--danger');
+            box.querySelector('b').textContent = done ? 'นำเข้าเรียบร้อย ' + num(done) + ' คน' : 'ไม่มีรายชื่อที่นำเข้าได้';
+            box.querySelector('span').textContent = parts.length ? ' · ' + parts.join(' · ') : '';
+            box.hidden = false;
+            box.focus();
+            btn.hidden = true;
+            $('isToList').hidden = false;
+            $('isSaveHint').textContent = parts.length ? 'แถวที่ไม่ได้นำเข้าแสดงเหตุผลในคอลัมน์ "ผล"' : '';
+            if (done) {
+                UI.toast('นำเข้านิสิต ' + done + ' คนเรียบร้อย', 'success');
+            }
         });
-    });
-
-    function finish() {
-        var n = function (s) { return items.filter(function (it) { return it.state === s; }).length; };
-        var done = n('done');
-        var parts = [];
-        if (n('skip')) {
-            parts.push('ข้าม ' + n('skip') + ' คน (มีบัญชีอยู่แล้ว)');
-        }
-        if (n('fail')) {
-            parts.push('ไม่สำเร็จ ' + n('fail') + ' คน');
-        }
-        if (n('bad')) {
-            parts.push('ข้อมูลไม่ถูกต้อง ' + n('bad') + ' คน');
-        }
-        var box = $('isDone');
-        box.className = 'alert ' + (done ? 'alert--success' : 'alert--danger');
-        box.querySelector('b').textContent = done ? 'นำเข้าเรียบร้อย ' + done.toLocaleString('th-TH') + ' คน' : 'ไม่มีรายชื่อที่นำเข้าได้';
-        box.querySelector('span').textContent = parts.length ? ' · ' + parts.join(' · ') : '';
-        box.hidden = false;
-        box.focus();
-        $('isSave').hidden = true;
-        $('isBack').disabled = false;
-        $('isToList').hidden = false;
-        $('isSaveHint').textContent = parts.length ? 'แถวที่มีปัญหาแสดงเหตุผลในคอลัมน์ "ผล"' : '';
-        if (done && window.UI && UI.toast) {
-            UI.toast('นำเข้านิสิต ' + done + ' คนเรียบร้อย', 'success');
-        }
-    }
-
-    // ---------- ไฟล์ตัวอย่าง ----------
-    $('isTemplate').addEventListener('click', function () {
-        var rows = [columns.map(function (c) { return c[1]; }), columns.map(function (c) { return c[3]; })];
-        var csv = rows.map(function (r) {
-            return r.map(function (c) { return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(',');
-        }).join('\r\n');
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
-        a.download = 'แบบฟอร์มนำเข้านิสิต.csv';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
     });
 })();
