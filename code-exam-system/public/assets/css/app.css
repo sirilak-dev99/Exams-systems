@@ -5628,8 +5628,8 @@ body.layout-auth {
   align-self: flex-start;
   padding: 3px 10px;
   border-radius: 999px;
-  background: #15803D;
-  color: #FFF;
+  background: var(--c-success-bg);
+  color: var(--c-success);
   font-size: 14px;
   font-weight: 600;
 }
@@ -6804,7 +6804,7 @@ a.qb-act {
 }
 
 .ed-hero__actions .btn {
-  min-height: 44px;
+  min-height: 48px;
 }
 
 .ed-stats {
@@ -6993,7 +6993,7 @@ a.qb-act {
 
 .cm-reset {
   flex: none;
-  min-height: 52px;
+  min-height: 48px;
 }
 
 .cm-head {
@@ -13944,11 +13944,6 @@ h1, h2, h3 {
   color: #2F5F96;
 }
 
-.nav__link[aria-current="true"] {
-  background: rgba(255, 247, 214, .55);
-  box-shadow: none;
-}
-
 .nav__link--soon,
 .nav__link--soon:hover {
   color: #3D5A80;
@@ -19103,4 +19098,98 @@ button.qb-act[aria-expanded="true"] {
   .is-defaults {
     grid-template-columns: 1fr;
   }
+}
+
+/* ==================== 106. หน้าข้อสอบ — ข้อจับคู่แบบตาราง ==================== */
+.qv-options--pairs li.qv-pair {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 24px minmax(0, 1fr);
+  align-items: center;
+}
+
+.qv-options--pairs li.qv-pair--head {
+  padding: 0 16px;
+  border: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-text-2);
+}
+
+.qv-pair__arrow {
+  color: var(--c-muted);
+  text-align: center;
+}
+
+.qv-pair__right {
+  font-weight: 600;
+  color: var(--c-success);
+}
+
+@media (max-width: 600px) {
+  .qv-options--pairs li.qv-pair {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+
+  .qv-options--pairs li.qv-pair--head,
+  .qv-pair__arrow {
+    display: none;
+  }
+
+  .qv-pair__right {
+    grid-column: 2;
+  }
+}
+
+/* ==================== 107. โปรไฟล์ — วิธีเปลี่ยนรหัสผ่าน ==================== */
+.ap-pass-note {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--c-primary-soft);
+  color: var(--c-ink);
+}
+
+.ap-pass-note__icon {
+  flex: none;
+  color: var(--c-primary);
+}
+
+.ap-pass-note b {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.ap-pass-note span {
+  color: var(--c-text-2);
+  line-height: 1.6;
+}
+
+/* ==================== 108. ขนาดหัวข้อหน้า: หน้ารวม 34 · หน้ารายละเอียด/ฟอร์ม 28 ==================== */
+@media (min-width: 701px) {
+  .greet h1,
+  .hub-hero h1 {
+    font-size: 34px;
+  }
+
+  .page-head__text h1,
+  .page-title h1,
+  .qf-head h1,
+  .eb-head h1,
+  .ed-hero h1,
+  .ed-hero__text h1,
+  .pc-hero h1 {
+    font-size: 28px;
+  }
+}
+
+/* ==================== 109. ผลสอบ — % ผู้ส่งข้อสอบ ==================== */
+.qb-stat b .rh-pct {
+  display: inline;
+  margin-left: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-text-2);
+  white-space: nowrap;
 }

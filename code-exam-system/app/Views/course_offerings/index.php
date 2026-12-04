@@ -1,7 +1,7 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $courseOfferings = $courseOfferings ?? [];
-$crumbTitle  = 'หลักสูตรและรายวิชา';
+$crumbTitle  = Security::hasPermission('program.manage') ? 'หลักสูตรและรายวิชา' : 'จัดการรายวิชา';
 $pageScripts = ['/js/pages/course-offerings.js', '/js/pages/offering-manage.js'];
 require dirname(__DIR__) . '/includes/header.php';
 

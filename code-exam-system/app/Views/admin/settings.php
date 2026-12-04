@@ -23,7 +23,7 @@ $bloomLevels = ['REM' => 'จำ', 'UND' => 'เข้าใจ', 'APP' => 'น�
     <p>ค่าการทำงานที่ระบบใช้อยู่ในขณะนี้</p>
 </div>
 
-<?php $pendingApi = 'การแก้ไขค่าเหล่านี้ต้องมี endpoint ตั้งค่าระบบ (สิทธิ์ system.settings) ตอนนี้แสดงเพื่ออ่านอย่างเดียว'; require dirname(__DIR__) . '/includes/api-pending.php'; ?>
+<div class="alert" role="note"><?= ui_icon('lock', 22) ?><div><b>หน้านี้แสดงค่าเพื่อดูอย่างเดียว</b><span>การเปลี่ยนค่าเหล่านี้ทำที่ไฟล์ตั้งค่าของเซิร์ฟเวอร์ ติดต่อผู้ดูแลเซิร์ฟเวอร์ของคณะหากต้องการปรับ</span></div></div>
 
 <?php /* ---------- ระบบ ---------- */ ?>
 <section class="card">

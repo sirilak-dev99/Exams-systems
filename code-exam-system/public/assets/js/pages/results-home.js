@@ -301,9 +301,13 @@
     function renderSelected(e) {
         var s = e && e.report ? e.report.summary : null;
         $('rhEligible').textContent = s ? s.eligible_count + ' คน' : '—';
-        var pct = s && s.eligible_count ? ' (' + fmt(100 * s.submitted_count / s.eligible_count, 1) + '%)' : '';
-        $('rhSubmittedLabel').textContent = 'ส่งข้อสอบแล้ว' + pct;
         $('rhSubmitted').textContent = s ? s.submitted_count + ' คน' : '—';
+        if (s && s.eligible_count) {
+            var pct = document.createElement('small');
+            pct.className = 'rh-pct';
+            pct.textContent = fmt(100 * s.submitted_count / s.eligible_count, 0) + '%';
+            $('rhSubmitted').appendChild(pct);
+        }
         $('rhNotTaken').textContent = s ? s.not_taken_count + ' คน' : '—';
         $('rhMean').textContent = s && s.mean_score !== null ? fmt(s.mean_score, 1) + ' / ' + Number(e.total_score) : '—';
         $('rhNote').textContent = e ? 'ตัวเลขด้านบนเป็นของชุดสอบ "' + e.title + '"' + (e.offering ? ' · ' + e.offering.course_code : '') : '';

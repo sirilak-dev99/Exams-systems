@@ -59,7 +59,9 @@ $filters = [
             <div class="rc-legend"><span><i class="rc-key rc-key--pass"></i> ผ่านเกณฑ์</span><span><i class="rc-key rc-key--low"></i> ต่ำกว่าเกณฑ์</span></div>
         </section>
         <section class="ed-panel" aria-labelledby="rhLineTitle">
-            <h2 id="rhLineTitle"><?= ui_icon('arrow', 22) ?> คะแนนเฉลี่ยรายชุดสอบ</h2>
+            <div class="rh-panel-head">
+                <h2 id="rhLineTitle"><?= ui_icon('chart', 22) ?> คะแนนเฉลี่ยรายชุดสอบ</h2>
+            </div>
             <div class="rh-read" id="rhLineRead"></div>
             <div id="rhLine"></div>
         </section>

@@ -62,24 +62,15 @@ $name        = (string)($user['display_name'] ?? '');
             <dt>ออกจากระบบอัตโนมัติ</dt>
             <dd>เมื่อไม่ได้ใช้งาน <?= $idleMinutes ?> นาที</dd>
             <dt>รหัสผ่าน</dt>
-            <dd>ลืมรหัสผ่านให้กด "ลืมรหัสผ่าน" ที่หน้าเข้าสู่ระบบ</dd>
+            <dd>เปลี่ยนได้ผ่าน "ลืมรหัสผ่าน?" ที่หน้าเข้าสู่ระบบ</dd>
         </dl>
-        <?php $pendingApi = 'การเปลี่ยนรหัสผ่านขณะเข้าสู่ระบบอยู่ต้องมี endpoint เปลี่ยนรหัสผ่านของตัวเอง'; require dirname(__DIR__) . '/includes/api-pending.php'; ?>
-        <form class="form-stack ap-pass" aria-label="เปลี่ยนรหัสผ่าน" onsubmit="return false">
-            <div class="field">
-                <label class="field__label" for="apOld">รหัสผ่านปัจจุบัน</label>
-                <input class="input" id="apOld" type="password" autocomplete="current-password" disabled>
+        <div class="ap-pass-note">
+            <span class="ap-pass-note__icon" aria-hidden="true"><?= ui_icon('lock', 22) ?></span>
+            <div>
+                <b>ต้องการเปลี่ยนรหัสผ่าน</b>
+                <span>ออกจากระบบ แล้วกด "ลืมรหัสผ่าน?" ที่หน้าเข้าสู่ระบบ ระบบจะส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมลมหาวิทยาลัย (ลิงก์มีอายุ 30 นาที) · ถ้าไม่ได้รับอีเมล ติดต่อผู้ดูแลระบบของคณะ</span>
             </div>
-            <div class="field">
-                <label class="field__label" for="apNew">รหัสผ่านใหม่</label>
-                <input class="input" id="apNew" type="password" autocomplete="new-password" disabled>
-            </div>
-            <div class="field">
-                <label class="field__label" for="apNew2">ยืนยันรหัสผ่านใหม่</label>
-                <input class="input" id="apNew2" type="password" autocomplete="new-password" disabled>
-            </div>
-            <button class="btn btn--primary" type="submit" disabled>เปลี่ยนรหัสผ่าน</button>
-        </form>
+        </div>
     </section>
 </div>
 

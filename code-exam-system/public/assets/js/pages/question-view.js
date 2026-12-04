@@ -177,7 +177,32 @@
         var list = $('qvOptions');
         list.textContent = '';
         var correct = [];
-        options.forEach(function (o) {
+        var pairs = q.type === 'matching' ? options.map(function (o) {
+            var t = String(o.text || '');
+            var at = t.indexOf('=');
+            return at > 0 ? { label: o.label, left: t.slice(0, at).trim(), right: t.slice(at + 1).trim() } : null;
+        }) : [];
+        var isPairs = pairs.length && pairs.every(Boolean);
+        list.classList.toggle('qv-options--pairs', !!isPairs);
+        if (isPairs) {
+            var head = el('li', 'qv-pair qv-pair--head');
+            head.setAttribute('aria-hidden', 'true');
+            head.appendChild(el('span', '', ''));
+            head.appendChild(el('span', '', 'คอลัมน์ซ้าย'));
+            head.appendChild(el('span', '', ''));
+            head.appendChild(el('span', '', 'คู่ที่ถูกต้อง'));
+            list.appendChild(head);
+            pairs.forEach(function (p) {
+                var li = el('li', 'qv-pair');
+                li.appendChild(el('b', '', p.label + '.'));
+                li.appendChild(el('span', '', p.left));
+                li.appendChild(el('span', 'qv-pair__arrow', '→'));
+                li.appendChild(el('span', 'qv-pair__right', p.right));
+                li.setAttribute('aria-label', p.left + ' คู่กับ ' + p.right);
+                list.appendChild(li);
+            });
+        }
+        (isPairs ? [] : options).forEach(function (o) {
             var right = Number(o.is_correct) === 1 && q.type !== 'matching' && q.type !== 'short_answer';
             if (Number(o.is_correct) === 1) {
                 correct.push(o.label + '. ' + o.text);
@@ -197,7 +222,7 @@
         var answer = $('qvAnswer');
         answer.textContent = '';
         answer.appendChild(el('b', '', q.type === 'essay' ? 'แนวคำตอบ: ' : q.type === 'short_answer' ? 'คำตอบที่ยอมรับ: ' : q.type === 'matching' ? 'คู่ที่ถูก: ' : 'คำตอบที่ถูก: '));
-        answer.appendChild(document.createTextNode(q.type === 'essay' ? 'ดูคำอธิบายด้านล่าง' : (correct.join(' · ') || '—')));
+        answer.appendChild(document.createTextNode(q.type === 'essay' ? 'ดูคำอธิบายด้านล่าง' : isPairs ? 'ตามคู่ในตารางด้านบน · นิสิตจะเห็นคอลัมน์ขวาแบบสลับลำดับ' : (correct.join(' · ') || '—')));
         $('qvExplain').textContent = q.explanation || 'ยังไม่มีคำอธิบายเฉลย';
         $('qvVisible').textContent = 'ให้นิสิตเห็นข้อนี้และคำอธิบาย: ' + (Number(q.student_visible) === 1 ? 'เปิด · นิสิตเห็นเมื่อถึงเวลาแสดงเฉลยที่ตั้งในชุดสอบ' : 'ปิด');
 

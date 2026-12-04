@@ -1,7 +1,7 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $academicTerms = $academicTerms ?? [];
-$crumbTitle  = 'หลักสูตรและรายวิชา';
+$crumbTitle  = Security::hasPermission('program.manage') ? 'หลักสูตรและรายวิชา' : 'จัดการรายวิชา';
 $pageScripts = ['/js/pages/academic-terms.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
