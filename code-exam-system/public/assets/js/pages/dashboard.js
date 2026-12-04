@@ -106,6 +106,73 @@
             tileText(key, '—', 'โหลดข้อมูลไม่สำเร็จ');
         }
 
+        // ---------- การสอบตอนนี้ (/api/admin/dashboard/overview) ----------
+        if (q('#dashLive')) {
+            Api.get('/api/admin/dashboard/overview').then(function (res) {
+                if (!res.ok) {
+                    return;
+                }
+                var o = res.data || {};
+                var sm = o.summary || {};
+                var ex = sm.exams || {};
+                var sec = o.security || {};
+                var live = o.live_exams || [];
+                var num = function (v) { return (Number(v) || 0).toLocaleString('th-TH'); };
+                q('#dlActive').textContent = num(sec.active_attempts_now) + ' คน';
+                q('#dlOpen').textContent = num(live.length) + ' ชุด';
+                q('#dlExams').textContent = num((+ex.draft || 0) + (+ex.published || 0) + (+ex.closed || 0) + (+ex.archived || 0));
+                q('#dlExamsSub').textContent = 'เผยแพร่ ' + num(ex.published) + ' · ปิดแล้ว ' + num(ex.closed) + ' · ร่าง ' + num(ex.draft);
+                q('#dlFailed').textContent = num(sec.failed_logins_24h) + ' ครั้ง';
+                q('#dlFailed').classList.toggle('is-warn', Number(sec.failed_logins_24h) > 0);
+
+                var list = q('#dlList');
+                list.textContent = '';
+                if (!live.length) {
+                    list.appendChild(el('li', 'muted', 'ไม่มีชุดสอบที่เปิดอยู่ตอนนี้'));
+                }
+                live.forEach(function (x) {
+                    var li = el('li');
+                    var head = el('div', 'dash-live__row');
+                    head.appendChild(el('b', '', x.exam_title));
+                    if (Number(x.in_progress_count)) {
+                        head.appendChild(el('span', 'badge ex-status--live', 'กำลังสอบ ' + num(x.in_progress_count)));
+                    }
+                    li.appendChild(head);
+                    li.appendChild(el('small', 'muted', [x.course_code, x.course_name].filter(Boolean).join(' ') + (x.close_at ? ' · ปิด ' + thDate(x.close_at) + ' ' + String(x.close_at).slice(11, 16) + ' น.' : '')));
+                    var all = Number(x.eligible_count) || 0;
+                    var done = Number(x.submitted_count) || 0;
+                    var bar = el('div', 'dash-live__bar');
+                    bar.setAttribute('role', 'progressbar');
+                    bar.setAttribute('aria-valuemin', '0');
+                    bar.setAttribute('aria-valuemax', String(all));
+                    bar.setAttribute('aria-valuenow', String(done));
+                    bar.setAttribute('aria-label', 'ส่งแล้ว ' + done + ' จาก ' + all + ' คน');
+                    var fill = el('span');
+                    fill.style.width = (all ? Math.min(100, Math.round(done / all * 100)) : 0) + '%';
+                    bar.appendChild(fill);
+                    li.appendChild(bar);
+                    li.appendChild(el('small', 'dash-live__count', 'ส่งแล้ว ' + num(done) + ' / ' + num(all) + ' คน'));
+                    list.appendChild(li);
+                });
+
+                var evLabels = { extend_time: 'ขยายเวลา', pause: 'หยุดการสอบชั่วคราว', resume: 'ให้สอบต่อ', force_exit: 'บังคับออกจากการสอบ', close_early: 'ปิดการสอบก่อนเวลา' };
+                var evs = q('#dlEvents');
+                evs.textContent = '';
+                var events = (o.recent_control_events || []).slice(0, 5);
+                if (!events.length) {
+                    evs.appendChild(el('li', 'muted', 'ยังไม่มีการขยายเวลาหรือควบคุมการสอบ'));
+                }
+                events.forEach(function (e) {
+                    var li = el('li');
+                    var what = (evLabels[e.event_type] || e.event_type) + (e.minutes ? ' ' + e.minutes + ' นาที' : '');
+                    li.appendChild(el('b', '', what + ' · ' + e.exam_title));
+                    li.appendChild(el('small', 'muted', [e.reason ? 'เหตุผล: ' + e.reason : '', e.affected_attempts_count ? 'มีผล ' + e.affected_attempts_count + ' คน' : '', e.triggered_by_name, thDate(e.triggered_at) + ' ' + String(e.triggered_at || '').slice(11, 16) + ' น.'].filter(Boolean).join(' · ')));
+                    evs.appendChild(li);
+                });
+                q('#dashLive').hidden = false;
+            });
+        }
+
         if (has('users')) {
             Promise.all([Api.get('/api/admin/users?limit=200'), Api.get('/api/admin/users?active=0&limit=200')]).then(function (r) {
                 if (!r[0].ok) {

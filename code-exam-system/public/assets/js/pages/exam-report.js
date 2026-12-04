@@ -295,7 +295,7 @@
             secBox.appendChild(card);
         });
 
-        var noStats = 'ยังไม่ได้คำนวณสถิติข้อสอบ · ไปที่แท็บ "วิเคราะห์ข้อสอบ" เพื่อคำนวณ';
+        var noStats = 'ยังไม่ได้คำนวณสถิติข้อสอบ · กดคำนวณได้ที่แท็บ "ตามบทและระดับ" หรือ "วิเคราะห์ข้อสอบ"';
         if (!d.stats.statistics) {
             empty($('erChBars'), noStats);
             empty($('erBlBars'), noStats);
@@ -402,7 +402,7 @@
         $('erTopicHead').textContent = mode === 'bloom' ? 'ระดับ Bloom' : 'บท';
         var body = $('erTopics');
         if (!d.stats.statistics) {
-            emptyRow(body, 4, 'ยังไม่ได้คำนวณสถิติข้อสอบ · ไปที่แท็บ "วิเคราะห์ข้อสอบ" เพื่อคำนวณ');
+            emptyRow(body, 4, d.report.summary && d.report.summary.submitted_count ? 'ยังไม่ได้คำนวณสถิติ · กดปุ่มด้านบนเพื่อคำนวณ' : 'ยังไม่มีผู้ส่งคำตอบ');
             $('erTopicsNote').textContent = '';
             return;
         }
@@ -432,7 +432,12 @@
     });
 
     // ---------- วิเคราะห์ข้อสอบ ----------
+    var MIN_R = 4;
+
     function itemVerdict(it) {
+        if (it.r_value === null || it.r_value === undefined || it.p_value === null) {
+            return 'na';
+        }
         var p = Number(it.p_value);
         var r = Number(it.r_value);
         if (r < 0) {
@@ -456,6 +461,56 @@
         $('erSetCurrent').hidden = !st || Number(st.is_current) === 1;
     }
 
+    // ---------- แจ้งสถานะสถิติ: ยังไม่คำนวณ / ผู้สอบน้อย / มีผู้ส่งเพิ่ม ----------
+    function statsState() {
+        var st = d.stats.statistics;
+        var students = (d.report.students || []).filter(function (z) { return z.participation_status === 'submitted'; });
+        var submitted = students.length || Number(d.report.summary && d.report.summary.submitted_count) || 0;
+        var calcAt = st ? String(st.calculated_at || '') : '';
+        var newer = st ? students.filter(function (z) { return z.submitted_at && String(z.submitted_at) > calcAt; }).length : 0;
+        var gained = st ? Math.max(submitted - Number(st.sample_size || 0), 0) : 0;
+        return { st: st, submitted: submitted, fresh: Math.max(newer, gained), few: st && Number(st.sample_size || 0) < MIN_R };
+    }
+
+    function renderStatsNotes() {
+        var s = statsState();
+        var canCalc = !$('erCalc').disabled;
+        root.querySelectorAll('[data-stats-note]').forEach(function (box) {
+            box.textContent = '';
+            var msg = null;
+            var tone = 'info';
+            var action = null;
+            if (!s.st) {
+                if (!s.submitted) {
+                    box.hidden = true;
+                    return;
+                }
+                msg = 'ยังไม่ได้คำนวณสถิติ · มีผู้ส่งคำตอบแล้ว ' + s.submitted + ' คน';
+                tone = 'warn';
+                action = 'คำนวณสถิติ';
+            } else if (s.fresh) {
+                msg = 'มีผู้ส่งคำตอบเพิ่ม ' + s.fresh + ' คนหลังคำนวณล่าสุด · ค่าที่แสดงยังไม่รวมคนกลุ่มนี้';
+                tone = 'warn';
+                action = 'คำนวณใหม่';
+            } else if (s.few) {
+                msg = 'ผู้สอบ ' + (s.st.sample_size || 0) + ' คน · ค่า r และ KR-20 ต้องมีผู้สอบอย่างน้อย ' + MIN_R + ' คนที่คะแนนต่างกัน · ค่า p (ความยาก) ใช้ได้แล้ว';
+            }
+            if (!msg) {
+                box.hidden = true;
+                return;
+            }
+            box.hidden = false;
+            box.className = 'er-stats-note er-stats-note--' + tone;
+            box.appendChild(el('span', '', msg));
+            if (action && canCalc) {
+                var b = el('button', 'btn btn--secondary btn--sm', action);
+                b.type = 'button';
+                b.addEventListener('click', function () { $('erCalc').click(); });
+                box.appendChild(b);
+            }
+        });
+    }
+
     function renderAnalysis() {
         renderRuns();
         var st = d.stats.statistics;
@@ -477,7 +532,7 @@
         $('erKr').textContent = fmt(kr, 2);
         $('erKr').className = kr === null ? '' : kr >= 0.7 ? 'is-good' : 'is-warn';
         $('erKrNote').textContent = kr === null ? '' : (kr >= 0.7 ? 'เชื่อถือได้ (≥ 0.70)' : 'ควรปรับปรุง (< 0.70)') + (st.reliability_cronbach_alpha !== null ? ' · Cronbach α ' + fmt(st.reliability_cronbach_alpha, 2) : '');
-        var count = { good: 0, adjust: 0, check: 0 };
+        var count = { good: 0, adjust: 0, check: 0, na: 0 };
         items.forEach(function (it) { count[itemVerdict(it)]++; });
         $('erGood').textContent = st ? count.good + ' ข้อ' : '—';
         $('erAdjust').textContent = st ? count.adjust + ' ข้อ' : '—';
@@ -486,7 +541,7 @@
 
         var chips = $('erItemChips');
         chips.textContent = '';
-        [['', 'ทั้งหมด', items.length], ['check', 'ต้องตรวจ', count.check], ['adjust', 'ควรปรับ', count.adjust], ['good', 'ดี', count.good]].forEach(function (c) {
+        [['', 'ทั้งหมด', items.length], ['check', 'ต้องตรวจ', count.check], ['adjust', 'ควรปรับ', count.adjust], ['good', 'ดี', count.good], ['na', 'ข้อมูลไม่พอ', count.na]].filter(function (c) { return c[0] !== 'na' || c[2]; }).forEach(function (c) {
             var b = el('button', 'er-chip' + (itemFilter === c[0] ? ' is-on' : ''), c[1] + ' ' + c[2]);
             b.type = 'button';
             b.dataset.verdict = c[0];
@@ -495,12 +550,12 @@
         });
         var body = $('erItems');
         var shown = items.filter(function (it) { return !itemFilter || itemVerdict(it) === itemFilter; })
-            .sort(function (a, b) { return { check: 0, adjust: 1, good: 2 }[itemVerdict(a)] - { check: 0, adjust: 1, good: 2 }[itemVerdict(b)] || a.sort_order - b.sort_order; });
+            .sort(function (a, b) { return { check: 0, adjust: 1, good: 2, na: 3 }[itemVerdict(a)] - { check: 0, adjust: 1, good: 2, na: 3 }[itemVerdict(b)] || a.sort_order - b.sort_order; });
         if (!shown.length) {
             emptyRow(body, 7, st ? 'ไม่มีข้อตามตัวกรอง' : 'ยังไม่มีสถิติรายข้อ');
         } else {
             body.textContent = '';
-            var labels = { good: ['ดี', 'published'], adjust: ['ควรปรับ', 'draft'], check: ['ต้องตรวจ', 'closed'] };
+            var labels = { good: ['ดี', 'published'], adjust: ['ควรปรับ', 'draft'], check: ['ต้องตรวจ', 'closed'], na: ['ข้อมูลไม่พอ', 'archived'] };
             shown.forEach(function (it) {
                 var v = itemVerdict(it);
                 var eq = (d.detail.questions || []).filter(function (q) { return String(q.id_exam_questions) === String(it.exam_question_id); })[0];
@@ -513,7 +568,11 @@
                 var bk = Api.bloomKey(it.bloom_levels_code);
                 tr.appendChild(el('td', '', (qi && d.chapters[qi.chapters_id] ? 'บทที่ ' + d.chapters[qi.chapters_id].chapters_no : 'ไม่ระบุบท') + ' · ' + (bloom[bk] || bk)));
                 tr.appendChild(el('td', 'center', fmt(it.p_value, 2)));
-                tr.appendChild(el('td', 'center' + (Number(it.r_value) < 0.2 ? ' er-low' : ''), fmt(it.r_value, 2)));
+                var rc = el('td', 'center' + (it.r_value !== null && Number(it.r_value) < 0.2 ? ' er-low' : ''), it.r_value === null ? '—' : fmt(it.r_value, 2));
+                if (it.r_value === null) {
+                    rc.title = 'ผู้สอบน้อยเกินไป หรือทุกคนตอบข้อนี้เหมือนกัน';
+                }
+                tr.appendChild(rc);
                 tr.appendChild(el('td', 'center', Number(it.answered_count) ? Math.round(100 * it.correct_count / it.answered_count) + '%' : '—'));
                 var rs = el('td');
                 rs.appendChild(el('span', 'badge ex-status--' + labels[v][1], labels[v][0]));
@@ -529,6 +588,7 @@
             });
         }
 
+        renderStatsNotes();
         var grid = $('erGrid');
         if (!st) {
             emptyRow(grid, bloomCodes.length + 1, 'ยังไม่มีสถิติ');

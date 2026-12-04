@@ -92,6 +92,7 @@ $tabs = ['overview' => 'ภาพรวม', 'students' => 'ผลรายค�
                     <label class="qf-chip"><input type="radio" name="erTopicMode" value="bloom"><span>ตามระดับ Bloom</span></label>
                 </div>
             </div>
+            <div class="er-stats-note" data-stats-note hidden></div>
             <div class="table-wrap"><table class="table"><thead><tr><th scope="col" id="erTopicHead">บท</th><th scope="col" class="center">ข้อสอบ</th><th scope="col">คะแนนเฉลี่ย (เส้นดำ = เกณฑ์)</th><th scope="col" class="center">ร้อยละ</th></tr></thead><tbody id="erTopics"></tbody></table></div>
             <p class="qf-hint cv-note" id="erTopicsNote"></p>
         </section>
@@ -108,6 +109,7 @@ $tabs = ['overview' => 'ภาพรวม', 'students' => 'ผลรายค�
                     <button class="btn btn--secondary" type="button" id="erCalc">คำนวณสถิติ</button>
                 </div>
             </section>
+            <div class="er-stats-note" data-stats-note hidden></div>
             <div class="er-kpis">
                 <section class="ed-panel"><span class="muted">ความเชื่อมั่น KR-20</span><b id="erKr">—</b><small id="erKrNote"></small></section>
                 <section class="ed-panel"><span class="muted">ข้อดี</span><b class="is-good" id="erGood">—</b><small>ใช้ต่อได้</small></section>

@@ -60,6 +60,19 @@
         box.appendChild(e);
     }
 
+    // ---------- ยังไม่มีงานตรวจในระบบ ----------
+    function emptyNoQueue() {
+        var box = $('grEmpty');
+        box.textContent = '';
+        var e = el('div', 'ed-panel empty gr-none');
+        e.appendChild(el('b', '', 'ยังไม่มีงานตรวจข้อเขียนในระบบ'));
+        e.appendChild(el('span', 'muted', 'ตอนนี้ระบบยังไม่สร้างงานตรวจให้อัตโนมัติเมื่อนิสิตส่งข้อสอบ จึงยังตรวจข้อเขียนในหน้านี้ไม่ได้ · ระหว่างนี้ดาวน์โหลดคำตอบทั้งหมดไปตรวจก่อนได้'));
+        var a = el('a', 'btn btn--primary', 'ดาวน์โหลดคำตอบข้อเขียน (Word)');
+        a.href = Api.url('/reports/exams/' + encodeURIComponent(examId) + '/subjective-export');
+        e.appendChild(a);
+        box.appendChild(e);
+    }
+
     // ---------- สถานะ ----------
     var answers = [];
     var questions = [];
@@ -143,7 +156,7 @@
         var box = $('grQs');
         box.textContent = '';
         if (!questions.length) {
-            box.appendChild(el('p', 'muted', 'ยังไม่มีข้อเขียนที่มอบหมายให้ตรวจ'));
+            box.appendChild(el('p', 'muted', 'ยังไม่มีงานตรวจในระบบ'));
         }
         questions.forEach(function (q, i) {
             var done = q.items.filter(function (a) { return stateOf(a) === 'done'; }).length;
@@ -208,7 +221,7 @@
         if (!a) {
             $('grWork').hidden = true;
             if (!answers.length) {
-                empty('ยังไม่มีคำตอบข้อเขียนที่รอตรวจ', 'คำตอบอัตนัยจะแสดงที่นี่เมื่อนิสิตส่งข้อสอบและมีการมอบหมายผู้ตรวจ');
+                emptyNoQueue();
             } else {
                 empty('ไม่มีคำตอบที่มอบหมายให้คุณในข้อนี้', 'เอาเครื่องหมายออกจาก "เฉพาะงานที่มอบหมายให้ฉัน" เพื่อดูทั้งหมด');
             }

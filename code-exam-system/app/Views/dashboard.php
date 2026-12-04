@@ -107,6 +107,32 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
     <?php endforeach; ?>
 </ul>
 
+<?php /* ---------- การสอบตอนนี้ ---------- */ ?>
+<?php if (Security::hasPermission('report.view')): ?>
+<section class="card dash-live" aria-labelledby="dashLiveTitle" id="dashLive" hidden>
+    <div class="dash-card__head">
+        <h2 id="dashLiveTitle">การสอบตอนนี้</h2>
+        <a class="dash-card__more" href="<?= Security::escape($appUrl) ?>/?view=results&amp;tab=exams">ดูผลสอบทั้งหมด ›</a>
+    </div>
+    <dl class="dash-live__stats">
+        <div><dt>กำลังทำข้อสอบ</dt><dd id="dlActive">—</dd></div>
+        <div><dt>ชุดสอบที่เปิดอยู่</dt><dd id="dlOpen">—</dd></div>
+        <div><dt>ชุดสอบทั้งหมด</dt><dd id="dlExams">—</dd><small id="dlExamsSub"></small></div>
+        <div><dt>เข้าระบบไม่สำเร็จ 24 ชม.</dt><dd id="dlFailed">—</dd></div>
+    </dl>
+    <div class="dash-live__cols">
+        <div>
+            <h3>ชุดสอบที่เปิดอยู่</h3>
+            <ul class="dash-live__list" id="dlList" aria-live="polite"></ul>
+        </div>
+        <div>
+            <h3>การควบคุมการสอบล่าสุด</h3>
+            <ul class="dash-list dash-list--log" id="dlEvents" aria-live="polite"></ul>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
+
 <div class="layout-main layout-main--even">
     <?php /* ---------- ประกาศล่าสุด ---------- */ ?>
     <section class="card" aria-labelledby="dashNewsTitle" id="dashNews">
