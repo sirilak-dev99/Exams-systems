@@ -27,6 +27,10 @@ if (Security::hasPermission('exam.manage')) {
     <div class="alert alert--danger" id="cvError" role="alert" hidden><b></b></div>
 
     <div id="cvBody" hidden>
+        <div class="alert alert--warning" id="cvOutsider" role="status" hidden>
+            <?= ui_icon('lock', 22) ?>
+            <div><b>คุณไม่ได้เป็นผู้สอนรายวิชานี้ · ดูได้อย่างเดียว</b><span>หัวข้อรอง ข้อสอบในคลัง และชุดสอบ แสดงเฉพาะผู้สอนรายวิชา หากต้องสอนรายวิชานี้ ให้ติดต่อเจ้าหน้าที่วิชาการเพื่อเพิ่มชื่อเป็นผู้สอน</span></div>
+        </div>
         <?php /* ---------- หัวรายวิชา ---------- */ ?>
         <section class="ed-panel cv-hero">
             <div class="ed-hero__top">

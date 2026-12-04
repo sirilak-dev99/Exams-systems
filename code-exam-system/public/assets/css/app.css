@@ -16857,3 +16857,44 @@ input[type="radio"] {
   margin: 0;
   color: var(--c-text);
 }
+
+/* ==================== 86. ปุ่มไอคอนจัดการ — hover สีเข้มทุกหน้า ==================== */
+a.qb-act,
+button.qb-act {
+  transition: background-color .18s ease, color .18s ease, border-color .18s ease, transform .18s ease;
+}
+
+a.qb-act:hover,
+a.qb-act:focus-visible,
+button.qb-act:not(:disabled):hover,
+button.qb-act:not(:disabled):focus-visible {
+  background: var(--c-primary);
+  border-color: var(--c-primary);
+  color: #FFF;
+  transform: translateY(-1px);
+}
+
+button.qb-act--danger:not(:disabled):hover,
+button.qb-act--danger:not(:disabled):focus-visible {
+  background: var(--c-danger);
+  border-color: var(--c-danger);
+  color: #FFF;
+}
+
+button.qb-act[aria-expanded="true"] {
+  background: #FFE08A;
+  border-color: #FFE08A;
+  color: #1F3A5F;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a.qb-act,
+  button.qb-act {
+    transition: none;
+  }
+
+  a.qb-act:hover,
+  button.qb-act:not(:disabled):hover {
+    transform: none;
+  }
+}
