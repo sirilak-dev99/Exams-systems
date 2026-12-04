@@ -802,6 +802,58 @@ final class ReportStatisticsModel
         return $stmt->rowCount();
     }
 
+    public function userTeachesCourse(int $userId, int $courseId): bool
+    {
+        if ($userId <= 0 || $courseId <= 0) {
+            return false;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT 1
+            FROM section_staff ss
+            JOIN sections s ON s.id_sections = ss.section_id
+            JOIN course_offerings co ON co.id_course_offerings = s.course_offerings_id
+            WHERE ss.user_id = :user_id
+              AND co.courses_id = :course_id
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':user_id'   => $userId,
+            ':course_id' => $courseId,
+        ]);
+
+        return (bool)$stmt->fetchColumn();
+    }
+
+    public function findExamAccessMeta(int $examId): ?array
+    {
+        $stmt = $this->db->prepare("
+            SELECT id_exams, courses_id, created_by
+            FROM exams
+            WHERE id_exams = :id
+              AND deleted_at IS NULL
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $examId]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    public function findExamIdByStatisticsId(int $statId): ?int
+    {
+        $stmt = $this->db->prepare("
+            SELECT exams_id
+            FROM exam_statistics
+            WHERE id_exam_statistics = :id
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $statId]);
+        $val = $stmt->fetchColumn();
+
+        return $val !== false ? (int)$val : null;
+    }
+
     private function selectAttemptsForRun(int $examId, ?int $sectionId, string $mode): array
     {
         $sql = "

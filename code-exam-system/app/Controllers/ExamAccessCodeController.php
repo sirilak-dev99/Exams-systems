@@ -26,6 +26,7 @@ final class ExamAccessCodeController extends Controller
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
+        if (!$this->assertCanAccessExamId($examId)) { return; }
 
         $this->json(200, [
             'exams_id'     => $examId,
@@ -44,6 +45,7 @@ final class ExamAccessCodeController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
             return;
         }
+        if (!$this->assertCanAccessExamId($examId)) { return; }
 
         $exam = $this->model->findExamById($examId);
         if (!$exam) {
@@ -93,6 +95,14 @@ final class ExamAccessCodeController extends Controller
         $existing = $this->model->findById($codeId);
         if (!$existing) {
             $this->json(404, null, ['code' => 'ACCESS_CODE_NOT_FOUND', 'message' => 'ไม่พบรหัสเข้าสอบที่ระบุ']);
+            return;
+        }
+        $existing = $this->model->findById($codeId);
+        if (!$existing) {
+            $this->json(404, null, ['code' => 'ACCESS_CODE_NOT_FOUND', 'message' => 'ไม่พบรหัสเข้าสอบที่ระบุ']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId((int)($existing['exams_id'] ?? 0))) {
             return;
         }
 

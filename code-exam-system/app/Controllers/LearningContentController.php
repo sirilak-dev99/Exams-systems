@@ -258,31 +258,6 @@ final class LearningContentController extends Controller
         $this->json(200, ['learning_content' => $this->model->findById($contentId)], null);
     }
 
-    // POST /learning-contents/{id}/delete
-    public function destroy(int|string $id): void
-    {
-        $this->verifyCsrfIfWeb();
-
-        $contentId = $this->parsePositiveId($id);
-        if ($contentId === null) {
-            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสเนื้อหาต้องเป็นจำนวนเต็มบวก']);
-            return;
-        }
-
-        $item = $this->model->findById($contentId);
-        if (!$item) {
-            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลเนื้อหาการเรียน']);
-            return;
-        }
-
-        if (!$this->canManageCourseContent((int)$item['courses_id'])) {
-            return;
-        }
-
-        $this->model->deleteContent($contentId);
-        $this->json(200, ['deleted_id' => $contentId], null);
-    }
-
     // POST /learning-contents/{id}/upload
     public function uploadFile(int|string $id): void
     {
@@ -348,13 +323,79 @@ final class LearningContentController extends Controller
             return;
         }
 
+        $oldSourceUrl = is_string($existing['source_url'] ?? null) ? $existing['source_url'] : null;
         $fileUrl = '/uploads/learning-contents/' . $storedName;
+
+        $this->model->updateSourceUrl($contentId, $fileUrl);
+        $this->deleteManagedUploadIfExists($oldSourceUrl);
+
         $this->json(201, [
             'file_name' => $originalName,
             'file_url'  => $fileUrl,
             'file_type' => $ext,
             'size'      => $size,
         ], null);
+    }
+
+    // POST /learning-contents/{id}/delete
+    public function destroy(int|string $id): void
+    {
+        $this->verifyCsrfIfWeb();
+
+        $contentId = $this->parsePositiveId($id);
+        if ($contentId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสเนื้อหาต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $item = $this->model->findById($contentId);
+        if (!$item) {
+            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลเนื้อหาการเรียน']);
+            return;
+        }
+
+        if (!$this->canManageCourseContent((int)$item['courses_id'])) {
+            return;
+        }
+
+        $oldSourceUrl = is_string($item['source_url'] ?? null) ? $item['source_url'] : null;
+
+        $this->model->deleteContent($contentId);
+        $this->deleteManagedUploadIfExists($oldSourceUrl);
+
+        $this->json(200, ['deleted_id' => $contentId], null);
+    }
+
+    private function deleteManagedUploadIfExists(?string $sourceUrl): void
+    {
+        if ($sourceUrl === null || $sourceUrl === '') {
+            return;
+        }
+
+        $path = (string)(parse_url($sourceUrl, PHP_URL_PATH) ?? '');
+        $prefix = '/uploads/learning-contents/';
+        if (!str_starts_with($path, $prefix)) {
+            return;
+        }
+
+        $fileName = basename($path);
+        if ($fileName === '' || $fileName === '.' || $fileName === '..') {
+            return;
+        }
+
+        $baseDir = realpath(dirname(__DIR__, 2) . '/public/uploads/learning-contents');
+        if ($baseDir === false) {
+            return;
+        }
+
+        $fullPath = realpath($baseDir . DIRECTORY_SEPARATOR . $fileName);
+        if ($fullPath === false) {
+            return;
+        }
+
+        if (str_starts_with($fullPath, $baseDir . DIRECTORY_SEPARATOR) && is_file($fullPath)) {
+            @unlink($fullPath);
+        }
     }
 
     private function isValidSourceUrl(string $url): bool

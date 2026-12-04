@@ -22,6 +22,9 @@ final class ReportStatisticsController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
             return;
         }
+        if (!$this->canAccessExam($examId)) {
+            return;
+        }
 
         $sectionId = isset($_GET['sections_id']) && $_GET['sections_id'] !== ''
             ? $this->parsePositiveId($_GET['sections_id'])
@@ -50,6 +53,9 @@ final class ReportStatisticsController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสรายวิชาต้องเป็นจำนวนเต็มบวก']);
             return;
         }
+        if (!$this->canAccessCourse($courseId)) {
+            return;
+        }
 
         $result = $this->model->getCourseScoreReport($courseId);
         if (isset($result['error'])) {
@@ -75,6 +81,9 @@ final class ReportStatisticsController extends Controller
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        if (!$this->canAccessExam($examId)) {
             return;
         }
 
@@ -148,6 +157,9 @@ final class ReportStatisticsController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
             return;
         }
+        if (!$this->canAccessExam($examId)) {
+            return;
+        }
 
         if (!$this->model->findExamById($examId)) {
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
@@ -175,6 +187,14 @@ final class ReportStatisticsController extends Controller
         $statId = $this->parsePositiveId($id);
         if ($statId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสรอบสถิติต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        $examId = $this->model->findExamIdByStatisticsId($statId);
+        if ($examId === null) {
+            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลรอบสถิติที่ระบุ']);
+            return;
+        }
+        if (!$this->canAccessExam($examId)) {
             return;
         }
 
@@ -212,6 +232,9 @@ final class ReportStatisticsController extends Controller
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        if (!$this->canAccessExam($examId)) {
             return;
         }
 
@@ -321,6 +344,9 @@ final class ReportStatisticsController extends Controller
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        if (!$this->canAccessExam($examId)) {
             return;
         }
 
@@ -552,5 +578,60 @@ final class ReportStatisticsController extends Controller
     private function requireStatisticsManageAccess(): void
     {
         Security::requirePermission('exam.manage');
+    }
+
+    private function canAccessCourse(int $courseId): bool
+    {
+        if (Security::hasAnyRole(['admin', 'super_admin', 'academic_staff']) || Security::hasPermission('course.manage')) {
+            return true;
+        }
+
+        $userId = $this->requireAuthenticatedUserId();
+        if ($userId === null) {
+            return false;
+        }
+
+        if ($this->model->userTeachesCourse($userId, $courseId)) {
+            return true;
+        }
+
+        $this->json(403, null, [
+            'code'    => 'FORBIDDEN',
+            'message' => 'คุณไม่มีสิทธิ์เข้าถึงรายงานของรายวิชานี้',
+        ]);
+        return false;
+    }
+
+    private function canAccessExam(int $examId): bool
+    {
+        $exam = $this->model->findExamAccessMeta($examId);
+        if (!$exam) {
+            $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return false;
+        }
+
+        if (Security::hasAnyRole(['admin', 'super_admin', 'academic_staff']) || Security::hasPermission('course.manage')) {
+            return true;
+        }
+
+        $userId = $this->requireAuthenticatedUserId();
+        if ($userId === null) {
+            return false;
+        }
+
+        $courseId = isset($exam['courses_id']) ? (int)$exam['courses_id'] : 0;
+        $createdBy = isset($exam['created_by']) ? (int)$exam['created_by'] : 0;
+
+        if (($courseId > 0 && $this->model->userTeachesCourse($userId, $courseId))
+            || ($createdBy > 0 && $createdBy === $userId)
+        ) {
+            return true;
+        }
+
+        $this->json(403, null, [
+            'code'    => 'FORBIDDEN',
+            'message' => 'คุณไม่มีสิทธิ์เข้าถึงรายงานหรือสถิติของชุดข้อสอบนี้',
+        ]);
+        return false;
     }
 }

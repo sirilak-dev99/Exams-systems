@@ -143,8 +143,11 @@ D:.
 |   |           .gitkeep
 |   |           
 |   \---uploads
+|       |   .gitkeep
+|       |   
 |       \---learning-contents
-|               lc_1_20261203133009_75d8a806.pdf
+|               .gitkeep
+|               lc_1_20261203141921_d09c8de2.pdf
 |               
 \---routes
         web.php
