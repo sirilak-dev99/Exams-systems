@@ -15,6 +15,10 @@ if ($homeView === 'profile' && !in_array('student', $userRoles, true)) {
     require __DIR__ . '/account/profile.php';
     return;
 }
+if ($homeView === 'reports' && $isStaffHome) {
+    require __DIR__ . '/reports/system.php';
+    return;
+}
 if ($homeView === 'results' && $isStaffHome) {
     if (isset($_GET['student'])) {
         require __DIR__ . '/reports/student.php';
