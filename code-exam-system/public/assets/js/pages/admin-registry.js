@@ -620,5 +620,26 @@
     };
 
     // ---------- เริ่มต้น ----------
-    loadRefs().then(function () { loadStudents(false); });
+    loadRefs().then(function () {
+        loadStudents(false);
+        openPromoteFromUrl();
+    });
+
+    // ---------- เปิดหน้าต่างเลื่อนชั้นปีจากลิงก์ ?promote=รุ่น&from=ชั้นปี ----------
+    function openPromoteFromUrl() {
+        var q = new URLSearchParams(window.location.search);
+        if (!q.get('promote') || !$('asPromote')) {
+            return;
+        }
+        $('asPromote').click();
+        if (versions.some(function (v) { return String(v.id) === q.get('promote'); })) {
+            $('prProgram').value = q.get('promote');
+        }
+        var from = Number(q.get('from'));
+        if (from >= 1 && from <= 7) {
+            $('prFrom').value = String(from);
+            syncTo();
+        }
+        loadTargets();
+    }
 })();

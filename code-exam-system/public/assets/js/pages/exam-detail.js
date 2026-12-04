@@ -246,7 +246,7 @@
         var dl = $('edRules');
         dl.textContent = '';
         addRule(dl, 'วิธีจัดข้อ', x.mode === 'blueprint' ? 'สุ่มจากคลังตามสัดส่วน (ทุกคนได้ข้อเดียวกัน)' : 'เลือกข้อเอง (ทุกคนได้ข้อเดียวกัน)');
-        addRule(dl, 'สลับลำดับข้อ', Number(x.shuffle_questions) === 1 ? 'ตั้งให้สลับ (ระบบยังไม่ได้สลับตอนสอบ)' : 'ไม่สลับ');
+        addRule(dl, 'สลับลำดับข้อ', Number(x.shuffle_questions) === 1 ? 'สลับ (แต่ละคนได้ลำดับต่างกัน)' : 'ไม่สลับ');
         addRule(dl, 'จำนวนครั้งที่สอบได้', x.max_attempts + ' ครั้ง');
         addRule(dl, 'หมดเวลา', 'ส่งคำตอบอัตโนมัติ · ผ่อนผัน ' + x.grace_period_min + ' นาที');
         addRule(dl, 'แสดงเฉลย', showLabels[x.show_answer] || 'ไม่ระบุ');

@@ -770,7 +770,7 @@
             : '';
         var o = currentOffering();
         $('ebANote').textContent = o && o.pass_percent !== null && o.pass_percent !== undefined ? 'เกณฑ์ผ่าน ' + Number(o.pass_percent) + '% ตามรายวิชา' : '';
-        $('ebShuffleNote').textContent = radio('shuffle') === '1' ? 'บันทึกการตั้งค่าไว้แล้ว แต่ตอนนี้ระบบยังไม่ได้สลับลำดับข้อให้ตอนสอบ' : 'ทุกคนได้ลำดับข้อเหมือนกัน';
+        $('ebShuffleNote').textContent = radio('shuffle') === '1' ? 'นิสิตแต่ละคนได้ลำดับข้อต่างกัน · ข้อในสถานการณ์เดียวกันยังอยู่ติดกัน' : 'ทุกคนได้ลำดับข้อเหมือนกัน';
         $('ebPinNote').textContent = pinOn ? 'ผู้คุมสอบสร้างรหัส 5 ตัว (A–Z และ 0–9) ตอนเริ่มสอบ · หมดอายุใน ' + $('ebTtl').value + ' นาที' : 'นิสิตกดเริ่มสอบได้เลยเมื่อถึงเวลา';
         $('ebLocNote').textContent = radio('loc') === '1' ? 'นิสิตต้องกดยินยอมก่อนเริ่ม · ระบบเก็บพิกัดไว้ตรวจสอบย้อนหลัง' : 'ไม่เก็บพิกัด';
     }

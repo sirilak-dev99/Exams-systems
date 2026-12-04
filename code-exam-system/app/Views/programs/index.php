@@ -2,7 +2,7 @@
 // ---------- ค่าพื้นฐาน ----------
 $programs    = $programs ?? [];
 $crumbTitle  = 'หลักสูตรและรายวิชา';
-$pageScripts = ['/js/pages/programs.js'];
+$pageScripts = ['/js/pages/programs.js', '/js/pages/program-cohorts.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- ข้อความ ----------
@@ -57,8 +57,12 @@ $cardUrl  = static function (int $programId) use ($appUrl, $termId): string {
     <div class="program-cards" role="list" aria-label="หลักสูตรทั้งหมด">
         <?php foreach ($programs as $p): ?>
             <a role="listitem" class="program-card" href="<?= Security::escape($cardUrl((int)$p['id_programs'])) ?>" data-program-card="<?= (int)$p['id_programs'] ?>" data-status="<?= Security::escape((string)$p['status']) ?>"<?= (int)$p['id_programs'] === (int)$selected['id_programs'] ? ' aria-current="page"' : '' ?>>
-                <b><?= Security::escape((string)$p['name']) ?></b>
-                <small><?= (int)$p['versions_count'] ?> ฉบับ · <?= Security::escape($statusLabels[$p['status']] ?? (string)$p['status']) ?></small>
+                <span class="program-card__icon" aria-hidden="true"><?= ui_icon('school', 24) ?></span>
+                <span class="program-card__text">
+                    <b><?= Security::escape((string)$p['name']) ?></b>
+                    <small><?= (int)$p['versions_count'] ?> ฉบับ · <?= Security::escape($statusLabels[$p['status']] ?? (string)$p['status']) ?></small>
+                </span>
+                <span class="program-card__mark" aria-hidden="true"><?= ui_icon('check', 18) ?></span>
             </a>
         <?php endforeach; ?>
     </div>
@@ -106,19 +110,14 @@ $cardUrl  = static function (int $programId) use ($appUrl, $termId): string {
         <?php /* ---------- แท็บนิสิตตามรุ่น ---------- */ ?>
         <div role="tabpanel" id="paneCohorts" aria-labelledby="tabCohorts" hidden>
             <div class="panel__bar">
-                <span class="muted">นิสิตลงทะเบียนเป็นรุ่น · ชั้นปีเลื่อนให้เองเมื่อเริ่มปีการศึกษาใหม่</span>
+                <span class="muted">แต่ละการ์ดคือนิสิต 1 รุ่น (ตามปีที่เข้าศึกษา)</span>
                 <div class="btn-row">
                     <?php if (Security::hasPermission('user.manage')): ?><a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import/students">นำเข้ารายชื่อนิสิต</a><?php endif; ?>
-                    <button class="btn btn--primary" type="button" disabled>+ เพิ่มรุ่น</button>
+                    <button class="btn btn--primary" type="button" disabled title="รอ API เพิ่มรุ่นจากฝั่งระบบ">+ เพิ่มรุ่น</button>
                 </div>
             </div>
-            <?php $pendingApi = 'ต้องมี endpoint รายการรุ่นนิสิต (ปีที่เข้า · ชั้นปีปัจจุบัน · จำนวนนิสิต) และเพิ่มรุ่นใหม่'; require dirname(__DIR__) . '/includes/api-pending.php'; ?>
-            <div class="table-wrap">
-                <table class="table qb-table">
-                    <thead><tr><th scope="col">รุ่น</th><th scope="col">ปีที่เข้าศึกษา</th><th scope="col">ชั้นปีปัจจุบัน</th><th scope="col" class="center">จำนวนนิสิต</th><th scope="col" class="center">จัดการ</th></tr></thead>
-                    <tbody><tr><td colspan="5"><div class="empty"><?= ui_icon('users', 40) ?><b>ยังแสดงรุ่นนิสิตไม่ได้</b><span class="muted">ระหว่างนี้ดูรายชื่อนิสิตแยกตามชั้นปีได้ที่ <a href="<?= Security::escape($appUrl) ?>/admin/students">จัดการนิสิต</a></span></div></td></tr></tbody>
-                </table>
-            </div>
+            <div class="alert alert--danger" id="cohError" role="alert" hidden><b></b></div>
+            <div class="coh-grid" id="cohRows" aria-live="polite"><div class="empty"><b>กำลังโหลดรุ่นนิสิต…</b></div></div>
         </div>
 
         <?php /* ---------- แท็บตั้งค่าหลักสูตร ---------- */ ?>

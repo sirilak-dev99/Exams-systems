@@ -281,7 +281,7 @@ $stats = [
                     </div>
                 </div>
                 <div class="checks">
-                    <label class="check"><input type="checkbox" id="eShuffle"><span>สลับลำดับข้อสอบ<small>บันทึกการตั้งค่าไว้ แต่ตอนนี้ระบบยังไม่ได้สลับลำดับข้อให้ตอนสอบ</small></span></label>
+                    <label class="check"><input type="checkbox" id="eShuffle"><span>สลับลำดับข้อสอบ<small>นิสิตแต่ละคนได้ลำดับข้อต่างกัน</small></span></label>
                     <label class="check"><input type="checkbox" id="eCode"><span>ต้องใช้รหัสเข้าสอบ<small>ผู้คุมสอบออกรหัส 5 ตัวอักษรให้ก่อนเริ่มสอบ</small></span></label>
                     <div class="field field--sm" id="eTtlField" hidden>
                         <label class="field__label" for="eTtl">รหัสใช้ได้นาน (นาที)</label>
