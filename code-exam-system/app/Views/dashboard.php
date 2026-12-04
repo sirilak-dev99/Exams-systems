@@ -11,6 +11,10 @@ if ($homeView === 'news' && array_intersect($userRoles, ['instructor', 'teacher'
     require __DIR__ . '/student/news.php';
     return;
 }
+if ($homeView === 'profile' && !in_array('student', $userRoles, true)) {
+    require __DIR__ . '/account/profile.php';
+    return;
+}
 if ($homeView === 'results' && $isStaffHome) {
     if (isset($_GET['student'])) {
         require __DIR__ . '/reports/student.php';
@@ -61,7 +65,7 @@ $tiles = array_values(array_filter([
     $canUsers ? ['students', 'นิสิต', '/admin/students'] : null,
     Security::hasPermission('program.manage') ? ['programs', 'หลักสูตร', '/programs'] : null,
     Security::hasPermission('course.view') ? ['courses', 'รายวิชา', '/courses'] : null,
-    $canSettings ? ['logins', 'เข้าสู่ระบบวันนี้', '/admin/settings?view=audit'] : (Security::hasPermission('course.manage') ? ['offerings', 'การเปิดสอนภาคนี้', '/course-offerings'] : null),
+    $canSettings ? ['logins', 'เข้าสู่ระบบวันนี้', '/admin/settings?view=logins'] : (Security::hasPermission('course.manage') ? ['offerings', 'การเปิดสอนภาคนี้', '/course-offerings'] : null),
 ]));
 ?>
 <?php if ($isStaffHome): ?>
@@ -125,6 +129,7 @@ $tiles = array_values(array_filter([
     <div class="card__head">
         <div class="sec-title"><h2 id="dashLoginTitle">การเข้าสู่ระบบล่าสุด</h2></div>
         <span class="muted" id="dashLoginSum"></span>
+        <a class="dash-card__more" href="<?= Security::escape($appUrl) ?>/admin/settings?view=logins">ดูประวัติทั้งหมด ›</a>
     </div>
     <div class="table-wrap">
         <table class="table qb-table">

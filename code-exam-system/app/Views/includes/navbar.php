@@ -35,6 +35,7 @@ if ($isAdmin) {
     $navGroups['ระบบ'] = [
         ['ผู้ใช้และสิทธิ์',  'shield', '/admin/users',    'admin/users',    ['/admin/roles']],
         ['บันทึกการใช้งาน', 'log',    '/admin/settings?view=audit', 'admin/audit', []],
+        ['ประวัติการเข้าสู่ระบบ', 'lock',   '/admin/settings?view=logins', 'admin/logins', []],
         ['ตั้งค่าระบบ',      'gear',   '/admin/settings', 'admin/settings', []],
     ];
 }
@@ -45,10 +46,10 @@ $currentPath = (string)(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) 
 if ($basePath !== '' && str_starts_with($currentPath, $basePath)) {
     $currentPath = substr($currentPath, strlen($basePath)) ?: '/';
 }
-if ($currentPath === '/admin/settings' && ($_GET['view'] ?? '') === 'audit') {
-    $currentPath = '/admin/settings?view=audit';
+if ($currentPath === '/admin/settings' && in_array($_GET['view'] ?? '', ['audit', 'logins'], true)) {
+    $currentPath = '/admin/settings?view=' . $_GET['view'];
 }
-if ($currentPath === '/' && in_array($_GET['view'] ?? '', ['news', 'results'], true)) {
+if ($currentPath === '/' && in_array($_GET['view'] ?? '', ['news', 'results', 'profile'], true)) {
     $currentPath = '/?view=' . $_GET['view'];
 }
 if ($currentPath === '/exams' &&(($_GET['view'] ?? '') === 'results' || isset($_GET['report']))) {

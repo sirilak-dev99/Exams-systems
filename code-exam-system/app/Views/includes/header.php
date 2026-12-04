@@ -11,7 +11,7 @@ $layout    = $authUser !== null ? 'app' : (!empty($authLayout) ? 'auth' : 'defau
 $assetsDir = dirname(__DIR__, 3) . '/public/assets';
 $assetVer  = static fn (string $path): string => is_file($assetsDir . $path) ? (string)filemtime($assetsDir . $path) : '1';
 $cssVer    = $assetVer('/css/app.css');
-$scripts   = array_merge(['/js/api.js'], (array)($pageScripts ?? []));
+$scripts   = array_merge(['/js/api.js'], $authUser !== null ? ['/js/topbar.js'] : [], (array)($pageScripts ?? []));
 ?>
 <?php /* ---------- head ---------- */ ?>
 <!doctype html>
@@ -49,17 +49,19 @@ $scripts   = array_merge(['/js/api.js'], (array)($pageScripts ?? []));
             <button class="menu-toggle" type="button" id="menuToggle" aria-controls="sideNav" aria-expanded="false" aria-label="เปิดเมนู"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
             <a class="crumbs" href="<?= Security::escape($appUrl) ?>/"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 11h2.5v9.5h5.5v-6h3v6H19V11h2.5z" fill="currentColor"/></svg><b><?= Security::escape($crumbTitle ?? $pageTitle) ?></b></a>
             <?php /* ---------- ค้นหา ---------- */ ?>
-            <?php
-            $userRoles = (array)($authUser['roles'] ?? []);
-            $searchHint = array_intersect($userRoles, ['admin', 'academic_staff']) && !array_intersect($userRoles, ['instructor', 'teacher'])
-                ? 'ค้นหาผู้ใช้ รายวิชา หรือหลักสูตร...'
-                : (array_intersect($userRoles, ['instructor', 'teacher']) ? 'ค้นหารายวิชา ชุดสอบ หรือข้อสอบ...' : 'ค้นหารายวิชา การสอบ หรือเนื้อหา...');
-            ?>
-            <label class="topbar__search" title="การค้นหาจะเปิดใช้เร็วๆ นี้">
+            <div class="topbar__search" id="topSearch">
                 <?= ui_icon('search', 22) ?>
-                <input type="search" placeholder="<?= Security::escape($searchHint) ?>" aria-label="ค้นหา (เร็วๆ นี้)" readonly>
-            </label>
-            <span class="topbar__bell" title="การแจ้งเตือน · เร็วๆ นี้" aria-label="การแจ้งเตือน (เร็วๆ นี้)" role="img"><?= ui_icon('bell', 26) ?></span>
+                <input type="search" id="topSearchInput" placeholder="ค้นหาเมนูหรือหน้าที่ต้องการ..." aria-label="ค้นหาเมนู" role="combobox" aria-expanded="false" aria-controls="topSearchList" aria-autocomplete="list" autocomplete="off">
+                <ul class="top-search__list" id="topSearchList" role="listbox" aria-label="ผลการค้นหา" hidden></ul>
+            </div>
+            <?php /* ---------- การแจ้งเตือน ---------- */ ?>
+            <details class="profile top-bell">
+                <summary class="topbar__bell" aria-label="การแจ้งเตือน"><?= ui_icon('bell', 26) ?></summary>
+                <div class="profile__menu top-bell__menu">
+                    <div class="profile__head"><b>การแจ้งเตือน</b></div>
+                    <div class="empty empty--sm"><?= ui_icon('inbox', 32) ?><b>ยังไม่มีการแจ้งเตือน</b><span>รอระบบหลังบ้านเปิด API การแจ้งเตือน</span></div>
+                </div>
+            </details>
             <span class="topbar__sep" aria-hidden="true"></span>
             <?php /* ---------- เมนูโปรไฟล์ ---------- */ ?>
             <details class="profile">
@@ -77,6 +79,9 @@ $scripts   = array_merge(['/js/api.js'], (array)($pageScripts ?? []));
                     <?php if (in_array('student', (array)($authUser['roles'] ?? []), true)): ?>
                         <?php $onProfile = str_ends_with(rtrim((string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH), '/'), '/student/profile'); ?>
                         <a class="profile__item<?= $onProfile ? ' is-current' : '' ?>" href="<?= Security::escape($appUrl) ?>/student/profile"<?= $onProfile ? ' aria-current="page"' : '' ?>><?= ui_icon('user', 20) ?>โปรไฟล์ของฉัน</a>
+                    <?php else: ?>
+                        <?php $onProfile = ($_GET['view'] ?? '') === 'profile'; ?>
+                        <a class="profile__item<?= $onProfile ? ' is-current' : '' ?>" href="<?= Security::escape($appUrl) ?>/?view=profile"<?= $onProfile ? ' aria-current="page"' : '' ?>><?= ui_icon('user', 20) ?>โปรไฟล์ของฉัน</a>
                     <?php endif; ?>
                     <span class="profile__item profile__item--soon" aria-disabled="true"><?= ui_icon('gear', 20) ?>ตั้งค่า<small>เร็วๆ นี้</small></span>
                     <div class="profile__sep" role="separator"></div>

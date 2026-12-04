@@ -95,7 +95,7 @@ $cardUrl  = static function (int $programId) use ($appUrl, $termId): string {
                     <input class="input" type="search" id="courseSearch" placeholder="ค้นหารหัสหรือชื่อวิชา">
                 </div>
                 <div class="btn-row">
-                    <button class="btn btn--secondary" type="button" disabled>นำเข้าจาก Excel <small>เร็วๆ นี้</small></button>
+                    <?php if (Security::hasPermission('course.manage')): ?><a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import/courses">นำเข้าจาก Excel</a><?php endif; ?>
                     <button class="btn btn--primary" type="button" id="courseAddBtn" disabled>+ เพิ่มรายวิชา</button>
                 </div>
             </div>
@@ -112,7 +112,13 @@ $cardUrl  = static function (int $programId) use ($appUrl, $termId): string {
                     <button class="btn btn--primary" type="button" disabled>+ เพิ่มรุ่น</button>
                 </div>
             </div>
-            <div class="empty"><?= ui_icon('users', 40) ?><b>ส่วนนิสิตตามรุ่นยังไม่พร้อมใช้งาน</b><span class="muted">รอระบบหลังบ้านเปิดข้อมูลรุ่นนิสิต · เร็วๆ นี้</span></div>
+            <?php $pendingApi = 'ต้องมี endpoint รายการรุ่นนิสิต (ปีที่เข้า · ชั้นปีปัจจุบัน · จำนวนนิสิต) และเพิ่มรุ่นใหม่'; require dirname(__DIR__) . '/includes/api-pending.php'; ?>
+            <div class="table-wrap">
+                <table class="table qb-table">
+                    <thead><tr><th scope="col">รุ่น</th><th scope="col">ปีที่เข้าศึกษา</th><th scope="col">ชั้นปีปัจจุบัน</th><th scope="col" class="center">จำนวนนิสิต</th><th scope="col" class="center">จัดการ</th></tr></thead>
+                    <tbody><tr><td colspan="5"><div class="empty"><?= ui_icon('users', 40) ?><b>ยังแสดงรุ่นนิสิตไม่ได้</b><span class="muted">ระหว่างนี้ดูรายชื่อนิสิตแยกตามชั้นปีได้ที่ <a href="<?= Security::escape($appUrl) ?>/admin/students">จัดการนิสิต</a></span></div></td></tr></tbody>
+                </table>
+            </div>
         </div>
 
         <?php /* ---------- แท็บตั้งค่าหลักสูตร ---------- */ ?>

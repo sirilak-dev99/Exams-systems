@@ -4,6 +4,10 @@ if (($_GET['view'] ?? '') === 'audit') {
     require __DIR__ . '/audit.php';
     return;
 }
+if (($_GET['view'] ?? '') === 'logins') {
+    require __DIR__ . '/logins.php';
+    return;
+}
 
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle = 'ตั้งค่าระบบ';

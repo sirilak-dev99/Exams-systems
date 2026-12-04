@@ -17269,3 +17269,150 @@ button.qb-act[aria-expanded="true"] {
     width: 100%;
   }
 }
+
+/* ==================== 87. ประวัติการเข้าสู่ระบบ ==================== */
+#adminLogins .lg-flag {
+  margin-top: 14px;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+#adminLogins .lg-flag ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+#adminLogins .pager__gap {
+  padding: 0 4px;
+  color: var(--c-text-2);
+}
+
+/* ==================== 88. โปรไฟล์ของฉัน (บุคลากร) ==================== */
+.ap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 18px;
+}
+
+.ap-grid > .card {
+  margin: 0;
+}
+
+.ap-pass {
+  margin-top: 14px;
+}
+
+.ap-perms {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 10px;
+}
+
+.ap-perms li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #FFFDF6;
+  color: var(--c-ink);
+}
+
+.ap-perms__icon {
+  display: inline-flex;
+  color: var(--c-success, #1E7B4F);
+  flex: none;
+}
+
+/* ==================== 89. หน้า Error 500 แบบไม่พึ่ง layout ==================== */
+.error-page {
+  min-height: 100vh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--c-bg, #F5F8FC);
+}
+
+.error-page__main {
+  width: min(560px, 100%);
+}
+
+.error-page .btn-row {
+  justify-content: center;
+}
+
+/* ==================== 90. ค้นหาเมนู + กล่องแจ้งเตือนบนแถบบน ==================== */
+.topbar__search {
+  position: relative;
+}
+
+.topbar__search input {
+  cursor: text;
+}
+
+.top-search__list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 35;
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+}
+
+.top-search__list a {
+  display: block;
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: var(--c-ink);
+  text-decoration: none;
+}
+
+.top-search__list [aria-selected="true"] a,
+.top-search__list a:hover {
+  background: var(--c-primary-soft);
+  color: var(--c-primary-dark);
+}
+
+.top-search__none {
+  padding: 10px 14px;
+  color: var(--c-text-2);
+}
+
+.top-bell {
+  flex: none;
+}
+
+.top-bell summary.topbar__bell {
+  padding: 0;
+  cursor: pointer;
+}
+
+.top-bell[open] summary.topbar__bell {
+  background: var(--c-primary-soft);
+}
+
+.top-bell__menu {
+  width: min(340px, calc(100vw - 32px));
+}
+
+.top-bell__menu .empty {
+  padding: 18px 8px;
+}
+
+#adminLogins .ed-stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 45%), 1fr));
+}
