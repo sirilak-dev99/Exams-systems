@@ -11,6 +11,7 @@
     var groups = [];
     var editing = null;
     var groupPrograms = null;
+    var allPrograms = [];
 
     try {
         groups = JSON.parse(document.getElementById('groupData').textContent || '[]');
@@ -100,6 +101,7 @@
                     });
                 });
             })).then(function (found) {
+                allPrograms = found.filter(Boolean).map(function (f) { return f.program; });
                 var map = {};
                 found.filter(Boolean).forEach(function (f) {
                     var seen = {};
@@ -144,6 +146,29 @@
         return td;
     }
 
+    // ---------- เลือกหลักสูตรก่อนเข้ากลุ่ม ----------
+    var pickDialog = UI.modal($('pickModal'));
+
+    function openPick(trigger, g, inPrograms) {
+        var list = inPrograms.length ? inPrograms : allPrograms;
+        $('pickTitle').textContent = 'เปิดกลุ่ม "' + g.name + '"';
+        $('pickSub').textContent = inPrograms.length
+            ? 'กลุ่มนี้ใช้ใน ' + inPrograms.length + ' หลักสูตร · เลือกหลักสูตรที่ต้องการดู'
+            : 'กลุ่มนี้ยังไม่มีรายวิชา · เลือกหลักสูตรที่จะเพิ่มรายวิชาแรก';
+        var ul = $('pickList');
+        ul.textContent = '';
+        list.forEach(function (p) {
+            var li = el('li');
+            var a = el('a', 'cg-pick__item');
+            a.href = groupUrl(p.id_programs, g.id_course_groups);
+            a.appendChild(el('b', '', p.code));
+            a.appendChild(el('span', '', p.name));
+            li.appendChild(a);
+            ul.appendChild(li);
+        });
+        pickDialog.open(trigger);
+    }
+
     // ---------- ตาราง ----------
     function render() {
         var q = norm($('q').value);
@@ -164,6 +189,12 @@
                 var link = el('a', 'course-cell__link', g.name);
                 link.href = groupUrl(inPrograms[0].id_programs, g.id_course_groups);
                 wrap.appendChild(link);
+            } else if (groupPrograms && allPrograms.length) {
+                var pick = el('button', 'link-btn cg-name', g.name);
+                pick.type = 'button';
+                pick.setAttribute('aria-haspopup', 'dialog');
+                pick.addEventListener('click', function () { openPick(pick, g, inPrograms); });
+                wrap.appendChild(pick);
             } else {
                 wrap.appendChild(el('b', 'block', g.name));
             }

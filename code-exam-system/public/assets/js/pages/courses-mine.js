@@ -74,7 +74,6 @@
     var rows = [];
     var page = 1;
     var showProgram = Api.can('program.manage');
-    var canEdit = Api.can('course.manage');
     var filters = { program: $('cmProgram'), year: $('cmYear'), term: $('cmTerm'), section: $('cmSection') };
 
     // ---------- โหลดข้อมูล ----------
@@ -256,7 +255,7 @@
             var detailUrl = Api.url('/courses?offering=' + encodeURIComponent(o.id_course_offerings));
             actions.appendChild(actionLink('eye', 'ดูรายละเอียด ' + label, detailUrl));
             actions.appendChild(actionLink('users', 'รายชื่อนิสิต ' + label, Api.url('/courses?offering=' + encodeURIComponent(o.id_course_offerings) + '#students')));
-            if (canEdit || r.role) {
+            if (r.role) {
                 actions.appendChild(actionLink('gear', 'จัดการเนื้อหารายวิชา ' + label, Api.url('/courses?edit=' + encodeURIComponent(o.id_course_offerings))));
             } else {
                 var gear = actionButton('gear', 'จัดการเนื้อหารายวิชา ' + label + ' (เฉพาะผู้สอนของวิชานี้)', {});

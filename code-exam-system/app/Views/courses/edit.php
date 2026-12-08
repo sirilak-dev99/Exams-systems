@@ -30,7 +30,7 @@ $canEdit    = $canManage || Security::hasPermission('course.view');
                     <p id="ceMeta"></p>
                 </div>
                 <div class="ce-head__side">
-                    <span class="ce-lock"><?= ui_icon('lock', 16) ?> <?= $canManage ? 'รหัส ชื่อวิชา และกลุ่มวิชา แก้ได้ที่งานวิชาการ' : 'เกณฑ์ผ่าน และอาจารย์ในกลุ่ม แก้ได้ที่งานวิชาการ' ?></span>
+                    <span class="ce-lock"><?= ui_icon('lock', 16) ?> <?= $canManage ? 'บท แนวคิด และผลการเรียนรู้ แก้ได้เฉพาะอาจารย์ผู้สอน' : 'เกณฑ์ผ่าน และอาจารย์ในกลุ่ม แก้ได้ที่งานวิชาการ' ?></span>
                     <span class="ce-saved" id="ceSaved" role="status" aria-live="polite">✓ บันทึกอัตโนมัติ</span>
                 </div>
             </div>

@@ -66,6 +66,23 @@ $emptyGroups = count(array_filter($courseGroups, static fn ($g) => (int)$g['cour
 
 <script type="application/json" id="groupData"><?= json_encode($groupData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
 
+<?php /* ---------- เลือกหลักสูตร ---------- */ ?>
+<div class="modal" id="pickModal" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+    <div class="modal__box modal__box--sm">
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="pickTitle">เลือกหลักสูตร</h2>
+                <p class="muted" id="pickSub"></p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <ul class="pg-versions cg-pick" id="pickList"></ul>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+        </div>
+    </div>
+</div>
+
 <?php /* ---------- ฟอร์มกลุ่มวิชา ---------- */ ?>
 <div class="modal" id="groupModal" role="dialog" aria-modal="true" aria-labelledby="groupModalTitle">
     <form class="modal__box modal__box--sm" id="groupForm" novalidate>

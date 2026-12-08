@@ -210,6 +210,10 @@
         if (data.course && data.course.course_groups_id) {
             links.push([base + '&group=' + encodeURIComponent(data.course.course_groups_id), data.course.course_group_name || 'กลุ่มวิชา']);
         }
+        var back = $('cvBack');
+        var last = links[links.length - 1];
+        back.href = Api.url(last[0]);
+        back.querySelector('span').textContent = links.length > 1 ? 'กลับไปกลุ่มวิชา' : 'กลับไปหลักสูตร';
         box.textContent = '';
         links.forEach(function (l) {
             box.appendChild(document.createTextNode(' › '));

@@ -10,7 +10,7 @@
     var offeringId = root.dataset.offering;
     var userId = root.dataset.user;
     var canManage = root.dataset.manage === '1';
-    var canContent = canManage;
+    var canContent = false;
     var roleLabels = { coordinator: 'ผู้ประสานงานรายวิชา', teacher: 'อาจารย์ผู้สอน', assistant: 'ผู้ช่วยสอน' };
 
     // ---------- ตัวช่วย ----------
@@ -117,7 +117,7 @@
                 data.chapters = (x[1].ok ? x[1].data.chapters || [] : []).sort(function (a, b) { return a.chapters_no - b.chapters_no; });
                 data.concepts = x[2];
                 data.sections = x[3];
-                canContent = canManage || data.sections.some(function (s) {
+                canContent = data.sections.some(function (s) {
                     return s.staff.some(function (p) { return String(p.user_id) === userId; });
                 });
                 data.qCount = null;
@@ -168,11 +168,14 @@
         var title = o.course_code + ' ' + o.course_name;
         $('ceBody').hidden = false;
         $('ceCrumbCourse').textContent = title;
-        $('ceTitle').textContent = 'จัดการเนื้อหารายวิชา ' + title;
+        $('ceTitle').textContent = (canContent ? 'จัดการเนื้อหารายวิชา ' : 'เนื้อหารายวิชา ') + title;
         $('ceMeta').textContent = [data.course ? data.course.course_group_name : null, 'ภาคการศึกษา ' + o.term_no + '/' + o.academic_year].filter(Boolean).join(' · ');
         document.title = 'จัดการเนื้อหา ' + title + ' · ' + document.title.split('·').slice(1).join('·').trim();
         if (!canContent) {
-            setAlert('ท่านไม่ได้เป็นผู้สอนของรายวิชานี้ จึงดูได้อย่างเดียว');
+            $('ceError').className = 'alert ' + (canManage ? 'alert--warning' : 'alert--danger');
+            setAlert(canManage
+                ? 'งานวิชาการดูบท หัวข้อ และผลการเรียนรู้ได้อย่างเดียว · แก้ได้เฉพาะเกณฑ์ผ่าน · เนื้อหาการเรียนให้อาจารย์ผู้สอนเป็นผู้แก้'
+                : 'ท่านไม่ได้เป็นผู้สอนของรายวิชานี้ จึงดูได้อย่างเดียว');
         }
         ['ceAddChapter', 'ceAddMain', 'ceAddOutcome'].forEach(function (id) { $(id).hidden = !canContent; });
         $('cePass').disabled = !canManage;
