@@ -37,7 +37,10 @@ final class LearningOutcomeController extends Controller
     // POST /courses/{id}/learning-outcomes
     public function store(int|string $id): void
     {
+<<<<<<< HEAD
         Security::requirePermission(['course.manage', 'course.view']);
+=======
+>>>>>>> 59d2a2d880b547c2fd2e17000f38ab60d9e5a8f9
         $this->verifyCsrfIfWeb();
 
         $courseId = $this->parsePositiveId($id);
@@ -77,7 +80,10 @@ final class LearningOutcomeController extends Controller
     // POST /learning-outcomes/{id}
     public function update(int|string $id): void
     {
+<<<<<<< HEAD
         Security::requirePermission(['course.manage', 'course.view']);
+=======
+>>>>>>> 59d2a2d880b547c2fd2e17000f38ab60d9e5a8f9
         $this->verifyCsrfIfWeb();
 
         $outcomeId = $this->parsePositiveId($id);
@@ -86,7 +92,17 @@ final class LearningOutcomeController extends Controller
             return;
         }
 
+<<<<<<< HEAD
         if (!$this->canManageOutcome($outcomeId)) {
+=======
+        $courseId = $this->model->findCourseIdByOutcomeId($outcomeId);
+        if ($courseId === null) {
+            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลผลการเรียนรู้']);
+            return;
+        }
+
+        if (!$this->canManageCourseContent($courseId)) {
+>>>>>>> 59d2a2d880b547c2fd2e17000f38ab60d9e5a8f9
             return;
         }
 
@@ -124,7 +140,10 @@ final class LearningOutcomeController extends Controller
     // POST /learning-outcomes/{id}/delete
     public function destroy(int|string $id): void
     {
+<<<<<<< HEAD
         Security::requirePermission(['course.manage', 'course.view']);
+=======
+>>>>>>> 59d2a2d880b547c2fd2e17000f38ab60d9e5a8f9
         $this->verifyCsrfIfWeb();
 
         $outcomeId = $this->parsePositiveId($id);
@@ -133,7 +152,17 @@ final class LearningOutcomeController extends Controller
             return;
         }
 
+<<<<<<< HEAD
         if (!$this->canManageOutcome($outcomeId)) {
+=======
+        $courseId = $this->model->findCourseIdByOutcomeId($outcomeId);
+        if ($courseId === null) {
+            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลผลการเรียนรู้']);
+            return;
+        }
+
+        if (!$this->canManageCourseContent($courseId)) {
+>>>>>>> 59d2a2d880b547c2fd2e17000f38ab60d9e5a8f9
             return;
         }
 
@@ -146,6 +175,7 @@ final class LearningOutcomeController extends Controller
 
         $this->json(200, $result['data'], null);
     }
+
 
     // GET /questions/{id}/versions/{versionId}/learning-outcomes
     public function getVersionOutcomes(int|string $id, int|string $versionId): void
@@ -271,6 +301,7 @@ final class LearningOutcomeController extends Controller
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
     }
+<<<<<<< HEAD
     private function canManageOutcome(int $outcomeId): bool
     {
         $outcome = $this->model->findById($outcomeId);
@@ -280,10 +311,21 @@ final class LearningOutcomeController extends Controller
         }
 
         return $this->canManageCourseContent((int)$outcome['courses_id']);
+=======
+
+    private function currentUserIdForCourseAccess(): ?int
+    {
+        Security::startSession();
+        $user = Security::currentUser();
+        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? ($user['id_users'] ?? null);
+
+        return ($uid !== null && (int)$uid > 0) ? (int)$uid : null;
+>>>>>>> 59d2a2d880b547c2fd2e17000f38ab60d9e5a8f9
     }
 
     private function canManageCourseContent(int $courseId): bool
     {
+<<<<<<< HEAD
         if (Security::hasPermission('course.manage')) {
             return true;
         }
@@ -299,3 +341,25 @@ final class LearningOutcomeController extends Controller
         return false;
     }
 }
+=======
+        $userId = $this->currentUserIdForCourseAccess();
+        if ($userId === null) {
+            $this->json(401, null, [
+                'code'    => 'UNAUTHORIZED',
+                'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน',
+            ]);
+            return false;
+        }
+
+        if ($this->model->userTeachesCourse($userId, $courseId)) {
+            return true;
+        }
+
+        $this->json(403, null, [
+            'code'    => 'FORBIDDEN',
+            'message' => 'คุณไม่มีสิทธิ์จัดการข้อมูลของรายวิชานี้',
+        ]);
+        return false;
+    }
+}
+>>>>>>> 59d2a2d880b547c2fd2e17000f38ab60d9e5a8f9

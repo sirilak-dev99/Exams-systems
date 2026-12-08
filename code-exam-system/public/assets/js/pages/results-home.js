@@ -113,7 +113,7 @@
             return;
         }
         (r[1].ok ? r[1].data.course_offerings || [] : []).forEach(function (o) { offerings[o.id_course_offerings] = o; });
-        var list = (r[0].data.exams || []).filter(function (e) { return e.status !== 'draft'; });
+        var list = (r[0].data.exams || []).filter(function (e) { return e.status !== 'draft' && e.status !== 'template'; });
         if (staff) {
             return Promise.all(list.map(function (e) {
                 return Api.get('/reports/exams/' + encodeURIComponent(e.id_exams) + '/scores').then(function (x) {

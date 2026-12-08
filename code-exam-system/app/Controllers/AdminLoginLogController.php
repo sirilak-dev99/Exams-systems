@@ -14,6 +14,7 @@ final class AdminLoginLogController extends Controller
     // GET /api/admin/login-logs
     public function index(): void
     {
+        Security::requireRole(['admin']);
         Security::requirePermission('system.settings');
 
         $search = isset($_GET['q']) ? trim((string)$_GET['q']) : null;
@@ -110,6 +111,7 @@ final class AdminLoginLogController extends Controller
     // GET /api/admin/login-logs/summary
     public function summary(): void
     {
+        Security::requireRole(['admin']);
         Security::requirePermission('system.settings');
 
         $windowMin = 15;

@@ -5,10 +5,12 @@ declare(strict_types=1);
 final class LearningContentController extends Controller
 {
     private LearningContentModel $model;
+    private AuditLogModel $auditModel;
 
     public function __construct()
     {
         $this->model = new LearningContentModel();
+        $this->auditModel = new AuditLogModel();
     }
 
     // GET /courses/{id}/learning-contents
@@ -45,17 +47,48 @@ final class LearningContentController extends Controller
             return;
         }
 
-        $filePath = dirname(__DIR__, 2) . '/public/uploads/learning-contents/' . $safeName;
+        $content = $this->model->findContentByStoredFilename($safeName);
+        if (!$content) {
+            http_response_code(404);
+            echo 'File not found';
+            return;
+        }
+
+        $userId = $this->currentUserIdForCourseAccess();
+        if ($userId === null) {
+            http_response_code(401);
+            echo 'Unauthorized';
+            return;
+        }
+
+        $courseId = (int)$content['courses_id'];
+        $canManage = Security::hasPermission('course.manage') || $this->model->userTeachesCourse($userId, $courseId);
+        $canStudentView = (($content['status'] ?? '') === 'published')
+            && $this->model->userEnrolledInCourse($userId, $courseId);
+
+        if (!$canManage && !$canStudentView) {
+            http_response_code(403);
+            echo 'Forbidden';
+            return;
+        }
+
+        $filePath = dirname(__DIR__, 2) . '/storage/uploads/learning-contents/' . $safeName;
         if (!is_file($filePath) || !is_readable($filePath)) {
             http_response_code(404);
             echo 'File not found';
             return;
         }
 
-        $mime = mime_content_type($filePath) ?: 'application/octet-stream';
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = $finfo ? (finfo_file($finfo, $filePath) ?: 'application/octet-stream') : 'application/octet-stream';
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+
         header('Content-Type: ' . $mime);
+        header('X-Content-Type-Options: nosniff');
         header('Content-Length: ' . (string)filesize($filePath));
-        header('Content-Disposition: inline; filename="' . $safeName . '"');
+        header('Content-Disposition: inline; filename="' . rawurlencode($safeName) . '"');
         header('Cache-Control: private, max-age=3600');
         readfile($filePath);
     }
@@ -91,7 +124,9 @@ final class LearningContentController extends Controller
             return;
         }
 
-        if (!$this->canManageCourseContent($courseId)) { return; }
+        if (!$this->canManageCourseContent($courseId)) {
+            return;
+        }
 
         if (!$this->model->activeCourseExists($courseId)) {
             $this->json(404, null, ['code' => 'COURSE_NOT_FOUND', 'message' => 'ไม่พบรายวิชาที่ระบุ']);
@@ -196,7 +231,9 @@ final class LearningContentController extends Controller
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลเนื้อหาการเรียน']);
             return;
         }
-        if (!$this->canManageCourseContent((int)$existing['courses_id'])) { return; }
+        if (!$this->canManageCourseContent((int)$existing['courses_id'])) {
+            return;
+        }
 
         $courseId    = (int)$existing['courses_id'];
         $title       = array_key_exists('title', $input) ? trim((string)$input['title']) : (string)$existing['title'];
@@ -317,6 +354,12 @@ final class LearningContentController extends Controller
             return;
         }
 
+        $tmpName = (string)($file['tmp_name'] ?? '');
+        if ($tmpName === '' || !is_file($tmpName) || !is_uploaded_file($tmpName)) {
+            $this->json(422, null, ['code' => 'INVALID_UPLOAD_SOURCE', 'message' => 'ไม่พบไฟล์อัปโหลดชั่วคราวที่ถูกต้อง']);
+            return;
+        }
+
         $maxBytes = 50 * 1024 * 1024; // 50 MB
         $size = (int)($file['size'] ?? 0);
         if ($size <= 0 || $size > $maxBytes) {
@@ -327,16 +370,58 @@ final class LearningContentController extends Controller
         $originalName = basename((string)($file['name'] ?? 'upload'));
         $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
         $allowedExt = [
-            'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx',
-            'jpg', 'jpeg', 'png', 'webp', 'gif',
-            'mp4', 'webm', 'mov',
+            'pdf',
+            'doc',
+            'docx',
+            'ppt',
+            'pptx',
+            'xls',
+            'xlsx',
+            'jpg',
+            'jpeg',
+            'png',
+            'webp',
+            'gif',
+            'mp4',
+            'webm',
+            'mov',
         ];
         if ($ext === '' || !in_array($ext, $allowedExt, true)) {
             $this->json(422, null, ['code' => 'INVALID_FILE_TYPE', 'message' => 'ชนิดไฟล์ไม่รองรับ']);
             return;
         }
 
-        $uploadDir = dirname(__DIR__, 2) . '/public/uploads/learning-contents';
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $detectedMime = $finfo ? (string)finfo_file($finfo, $tmpName) : '';
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+
+        $allowedMimesByExt = [
+            'pdf'  => ['application/pdf'],
+            'doc'  => ['application/msword', 'application/octet-stream'],
+            'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip', 'application/octet-stream'],
+            'ppt'  => ['application/vnd.ms-powerpoint', 'application/octet-stream'],
+            'pptx' => ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/zip', 'application/octet-stream'],
+            'xls'  => ['application/vnd.ms-excel', 'application/octet-stream'],
+            'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip', 'application/octet-stream'],
+            'jpg'  => ['image/jpeg'],
+            'jpeg' => ['image/jpeg'],
+            'png'  => ['image/png'],
+            'webp' => ['image/webp'],
+            'gif'  => ['image/gif'],
+            'mp4'  => ['video/mp4'],
+            'webm' => ['video/webm', 'video/x-matroska'],
+            'mov'  => ['video/quicktime', 'video/mp4'],
+        ];
+
+        $validMimes = $allowedMimesByExt[$ext] ?? [];
+        if ($detectedMime === '' || !in_array($detectedMime, $validMimes, true)) {
+            $this->json(422, null, ['code' => 'MIME_MISMATCH', 'message' => 'เนื้อหาไฟล์ไม่ตรงกับชนิดไฟล์ที่ระบุ']);
+            return;
+        }
+
+        $uploadDir = dirname(__DIR__, 2) . '/storage/uploads/learning-contents';
         if (!is_dir($uploadDir) && !mkdir($uploadDir, 0775, true) && !is_dir($uploadDir)) {
             $this->json(500, null, ['code' => 'UPLOAD_DIR_ERROR', 'message' => 'ไม่สามารถสร้างโฟลเดอร์เก็บไฟล์ได้']);
             return;
@@ -345,16 +430,36 @@ final class LearningContentController extends Controller
         $storedName = 'lc_' . $contentId . '_' . date('YmdHis') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
         $targetPath = $uploadDir . '/' . $storedName;
 
-        if (!move_uploaded_file((string)$file['tmp_name'], $targetPath)) {
+        if (!move_uploaded_file($tmpName, $targetPath)) {
             $this->json(500, null, ['code' => 'MOVE_FILE_FAILED', 'message' => 'บันทึกไฟล์ลงเซิร์ฟเวอร์ไม่สำเร็จ']);
             return;
         }
 
         $oldSourceUrl = is_string($existing['source_url'] ?? null) ? $existing['source_url'] : null;
-        $fileUrl = '/uploads/learning-contents/' . $storedName;
+        $fileUrl = '/files/learning-contents/' . $storedName;
 
         $this->model->updateSourceUrl($contentId, $fileUrl);
         $this->deleteManagedUploadIfExists($oldSourceUrl);
+
+        $actorId = $this->currentUserIdForCourseAccess();
+        if ($actorId !== null) {
+            $this->auditModel->record(
+                $actorId,
+                'UPLOAD_LEARNING_CONTENT_FILE',
+                'learning_contents',
+                $contentId,
+                null,
+                [
+                    'courses_id' => (int)$existing['courses_id'],
+                    'file_name'  => $originalName,
+                    'file_type'  => $ext,
+                    'size_bytes' => $size,
+                ],
+                'อัปโหลดไฟล์สื่อการสอน',
+                $this->clientIp(),
+                $this->clientUserAgent()
+            );
+        }
 
         $this->json(201, [
             'file_name' => $originalName,
@@ -389,6 +494,20 @@ final class LearningContentController extends Controller
 
         $this->model->deleteContent($contentId);
         $this->deleteManagedUploadIfExists($oldSourceUrl);
+        $actorId = $this->currentUserIdForCourseAccess();
+        if ($actorId !== null) {
+            $this->auditModel->record(
+                $actorId,
+                'DELETE_LEARNING_CONTENT',
+                'learning_contents',
+                $contentId,
+                ['courses_id' => (int)$item['courses_id']],
+                null,
+                'ลบข้อมูลเนื้อหาการเรียน',
+                $this->clientIp(),
+                $this->clientUserAgent()
+            );
+        }
 
         $this->json(200, ['deleted_id' => $contentId], null);
     }
@@ -400,8 +519,18 @@ final class LearningContentController extends Controller
         }
 
         $path = (string)(parse_url($sourceUrl, PHP_URL_PATH) ?? '');
-        $prefix = '/uploads/learning-contents/';
-        if (!str_starts_with($path, $prefix)) {
+        $allowedPrefixes = [
+            '/files/learning-contents/',
+            '/uploads/learning-contents/',
+        ];
+        $matchedPrefix = null;
+        foreach ($allowedPrefixes as $prefix) {
+            if (str_starts_with($path, $prefix)) {
+                $matchedPrefix = $prefix;
+                break;
+            }
+        }
+        if ($matchedPrefix === null) {
             return;
         }
 
@@ -410,7 +539,7 @@ final class LearningContentController extends Controller
             return;
         }
 
-        $baseDir = realpath(dirname(__DIR__, 2) . '/public/uploads/learning-contents');
+        $baseDir = realpath(dirname(__DIR__, 2) . '/storage/uploads/learning-contents');
         if ($baseDir === false) {
             return;
         }
@@ -522,10 +651,6 @@ final class LearningContentController extends Controller
 
     private function canManageCourseContent(int $courseId): bool
     {
-        if (Security::hasPermission('course.manage')) {
-            return true;
-        }
-
         $userId = $this->currentUserIdForCourseAccess();
         if ($userId === null) {
             $this->json(401, null, [
@@ -544,5 +669,17 @@ final class LearningContentController extends Controller
             'message' => 'คุณไม่มีสิทธิ์จัดการข้อมูลของรายวิชานี้',
         ]);
         return false;
+    }
+
+    private function clientIp(): ?string
+    {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? null;
+        return is_string($ip) ? substr($ip, 0, 45) : null;
+    }
+
+    private function clientUserAgent(): ?string
+    {
+        $ua = $_SERVER['HTTP_USER_AGENT'] ?? null;
+        return is_string($ua) ? substr($ua, 0, 255) : null;
     }
 }

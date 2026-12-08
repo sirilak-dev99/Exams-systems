@@ -45,7 +45,7 @@ $editIcon = static fn (string $key, string $label): string =>
         <section class="eb-panel" aria-label="รายวิชาและประเภทการสอบ">
             <div class="eb-top">
                 <div class="eb-field">
-                    <label class="eb-label" for="ebOffering">รายวิชาที่จะสอบ (เปิดสอนในภาคนี้)</label>
+                    <label class="eb-label" for="ebOffering" id="ebOfferingLabel">รายวิชาที่จะสอบ (เปิดสอนในภาคนี้)</label>
                     <select class="select" id="ebOffering" aria-describedby="ebOfferingError"><option value="">กำลังโหลด…</option></select>
                     <span class="field__error" id="ebOfferingError" hidden></span>
                     <span class="eb-label" id="ebSectionsLabel" hidden>กลุ่มเรียนที่สอบ · กดเพื่อเลือกหรือเอาออก (เลือกได้หลายกลุ่ม)</span>
@@ -61,13 +61,13 @@ $editIcon = static fn (string $key, string $label): string =>
                 </fieldset>
             </div>
             <div class="eb-field">
-                <label class="eb-label" for="ebTitle">ชื่อชุดสอบ (นิสิตเห็นชื่อนี้ · ระบบตั้งให้ แก้ได้)</label>
+                <label class="eb-label" for="ebTitle" id="ebTitleLabel">ชื่อชุดสอบ (นิสิตเห็นชื่อนี้ · ระบบตั้งให้ แก้ได้)</label>
                 <input class="input eb-title" id="ebTitle" maxlength="150" autocomplete="off" aria-describedby="ebTitleError">
                 <span class="field__error" id="ebTitleError" hidden></span>
             </div>
         </section>
 
-        <h2 class="eb-subhead">ระบบเตรียมให้แล้ว · กด "แก้" เฉพาะเรื่องที่ต้องการเปลี่ยน</h2>
+        <h2 class="eb-subhead" id="ebSubhead">ระบบเตรียมให้แล้ว · กด "แก้" เฉพาะเรื่องที่ต้องการเปลี่ยน</h2>
 
         <?php /* ---------- ข้อสอบ ---------- */ ?>
         <section class="eb-card" aria-labelledby="ebQLabel">
@@ -105,6 +105,7 @@ $editIcon = static fn (string $key, string $label): string =>
                     <div class="eb-pick__tools">
                         <label class="qb-search eb-pick__search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาข้อสอบ</span><input type="search" id="ebPickSearch" placeholder="ค้นหาด้วยข้อความหรือรหัส" autocomplete="off"></label>
                         <span class="qf-hint" id="ebPickCount"></span>
+                        <button class="btn btn--secondary btn--sm" type="button" id="ebPullBtn"><?= ui_icon('copy', 18) ?> ดึงข้อจากชุดเดิม</button>
                     </div>
                     <ul class="eb-pick" id="ebPickList"></ul>
                 </div>
@@ -112,7 +113,7 @@ $editIcon = static fn (string $key, string $label): string =>
         </section>
 
         <?php /* ---------- วันและเวลา ---------- */ ?>
-        <section class="eb-card" aria-labelledby="ebTLabel">
+        <section class="eb-card" id="ebTCard" aria-labelledby="ebTLabel">
             <div class="eb-card__row">
                 <span class="eb-card__icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
                 <div class="eb-card__text">
@@ -142,7 +143,7 @@ $editIcon = static fn (string $key, string $label): string =>
         </section>
 
         <?php /* ---------- ผู้มีสิทธิ์สอบ ---------- */ ?>
-        <section class="eb-card" aria-labelledby="ebWLabel">
+        <section class="eb-card" id="ebWCard" aria-labelledby="ebWLabel">
             <div class="eb-card__row">
                 <span class="eb-card__icon" aria-hidden="true"><?= ui_icon('users', 22) ?></span>
                 <div class="eb-card__text">
@@ -245,7 +246,7 @@ $editIcon = static fn (string $key, string $label): string =>
         </div>
         <div class="btn-row">
             <a class="btn btn--primary" id="ebDoneDetail" href="<?= Security::escape($appUrl) ?>/exams" hidden>ดูรายละเอียดชุดสอบ</a>
-            <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/exams">กลับไปหน้าชุดสอบ</a>
+            <a class="btn btn--secondary" id="ebDoneBack" href="<?= Security::escape($appUrl) ?>/exams">กลับไปหน้าชุดสอบ</a>
         </div>
     </section>
 </div>
@@ -265,6 +266,31 @@ $editIcon = static fn (string $key, string $label): string =>
             <span class="qf-hint grow">ตอนบันทึก ระบบจะสุ่มใหม่อีกครั้ง ข้อที่ได้จริงอาจไม่ตรงกับตัวอย่างนี้</span>
             <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
             <button class="btn btn--primary" type="button" id="ebTryAgain">สุ่มใหม่</button>
+        </div>
+    </div>
+</div>
+
+<?php /* ---------- ดึงข้อจากชุดเดิม ---------- */ ?>
+<div class="modal" id="ebPull" role="dialog" aria-modal="true" aria-labelledby="ebPullTitle">
+    <div class="modal__box eb-try__box">
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="ebPullTitle">ดึงข้อจากชุดเดิม</h2>
+                <p class="muted">เลือกชุดสอบหรือชุดข้อสอบของรายวิชานี้ แล้วเลือกข้อที่ต้องการ · ข้อที่เพิ่มจะต่อท้ายรายการเดิม</p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="field">
+            <label class="field__label" for="ebPullSource">ชุดต้นทาง</label>
+            <select class="select" id="ebPullSource"><option value="">กำลังโหลด…</option></select>
+        </div>
+        <p class="qf-hint" id="ebPullInfo" aria-live="polite"></p>
+        <ul class="eb-pick eb-pull__list" id="ebPullList"></ul>
+        <div class="modal__foot">
+            <label class="eb-pull__all"><input type="checkbox" id="ebPullAll"><span>เลือกทุกข้อที่เพิ่มได้</span></label>
+            <span class="grow"></span>
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="button" id="ebPullOk" disabled>เพิ่มข้อสอบ</button>
         </div>
     </div>
 </div>

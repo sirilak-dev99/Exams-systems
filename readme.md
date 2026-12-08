@@ -59,6 +59,10 @@ code-exam-system/
 ├── public/                   # Document Root (index.php, .htaccess, assets/)
 ├── routes/
 │   └── web.php               # กำหนดเส้นทาง URL (GET / POST) ทั้งหมดของระบบ
+├── scripts/                  # สคริปต์งานเบื้องหลัง / CLI (เช่น ล้างข้อมูลตามนโยบาย PDPA)
+│   └── cleanup_location_logs.php # ลบพิกัด GPS ใน exam_location_logs ที่ปิดสอบครบ 90 วัน
+├── storage/                  # พื้นที่เก็บไฟล์ภายในระบบนอก Document Root
+│   └── uploads/learning-contents/ # ไฟล์สื่อการสอนที่จ่ายผ่าน Controller หลังตรวจสิทธิ์
 ├── .env                      # ค่าตั้งค่าลับเฉพาะเครื่อง (ห้าม commit ขึ้น Git)
 ├── .gitignore                # รายชื่อไฟล์/โฟลเดอร์ที่ยกเว้นไม่ส่งขึ้น Git
 └── README.md                 # เอกสารคู่มือโปรเจกต์
@@ -75,7 +79,7 @@ code-exam-system/
 4. ตรวจสอบว่า Apache เปิดใช้งาน `mod_rewrite` และ `public/.htaccess` ทำงานปกติ
 
 ### 2. ตั้งค่าไฟล์ `.env`
-สร้างไฟล์ `.env` ไว้ที่โฟลเดอร์ `code-exam-system/` และปรับค่าให้ตรงกับเครื่องของตนเอง:
+สร้างไฟล์ `.env` ไว้ที่โฟลเดอร์ `code-exam-system/` และปรับค่าให้ตรงกับเครื่องหรือเซิร์ฟเวอร์ของตนเอง (ครอบคลุมการเชื่อมต่อฐานข้อมูลและการส่งอีเมลรีเซ็ตรหัสผ่าน):
 
 ```env
 APP_NAME="ระบบสอบกลางคณะ"
@@ -89,8 +93,16 @@ DB_PORT=3307
 DB_NAME=exam_system
 DB_USER=root
 DB_PASS=
+
+MAIL_HOST=sandbox.smtp.mailtrap.io
+MAIL_PORT=2525
+MAIL_USERNAME=
+MAIL_PASSWORD=
+MAIL_ENCRYPTION=tls
+MAIL_FROM_ADDRESS=no-reply@example.com
+MAIL_FROM_NAME="ระบบสอบกลางคณะ"
 ```
-> **ข้อควรระวัง:** ห้าม commit ไฟล์ `.env`, รหัสผ่านจริง หรือข้อมูลผู้ใช้จริงขึ้น Git โดยเด็ดขาด
+> **ข้อควรระวัง:** ห้าม commit ไฟล์ `.env`, รหัสผ่านจริง, ข้อมูล SMTP จริง หรือข้อมูลผู้ใช้จริงขึ้น Git โดยเด็ดขาด และตรวจสอบว่า PHP CLI เปิดใช้งาน `pdo_mysql` ตรงกับชุด PHP ของเซิร์ฟเวอร์
 
 ### 3. ติดตั้งฐานข้อมูล (`exam_system` v3) และข้อมูลจำลอง (Seed)
 1. นำเข้า (Import) ไฟล์โครงสร้างฐานข้อมูล `database/exam_system_db2-v3.sql` ลงในฐานข้อมูล `exam_system`
@@ -114,12 +126,31 @@ DB_PASS=
 
 ---
 
+## นโยบายการเก็บรักษาข้อมูล PDPA และการนำไปรันบนเซิร์ฟเวอร์จริง
+
+### การคำนวณวันตัดรอบย้อนหลัง 90 วัน (`exam_location_logs`)
+- สคริปต์คำนวณวันตัดรอบย้อนหลัง **90 วัน** จากเวลาปัจจุบัน (`now` -> `-90 days` ในรูปแบบ `Y-m-d H:i:s`) เพื่อคัดกรองข้อมูลพิกัด GPS ในตาราง `exam_location_logs` เฉพาะของชุดข้อสอบที่ปิด/เก็บถาวรแล้ว (`exams.status IN ('closed', 'archived')`) และมีวันปิดสอบ (`exams.close_at`) น้อยกว่าหรือเท่ากับวันตัดรอบที่คำนวณได้ ตามหลักการจำกัดระยะเวลาเก็บรักษาข้อมูลตาม PDPA
+
+### โน้ตสำหรับตอนนำระบบไปรันบนเซิร์ฟเวอร์จริง
+- **สคริปต์และคำสั่งรัน:** ไฟล์ `scripts/cleanup_location_logs.php` รองรับทั้งโหมด `--dry-run` (เช็กจำนวนแถวที่จะลบโดยไม่ลบจริง) และโหมดรันจริง พร้อมบันทึกลงไฟล์ log
+  ```bash
+  # ทดสอบนับจำนวนแถวโดยไม่ลบจริง
+  php scripts/cleanup_location_logs.php --dry-run
+
+  # รันลบข้อมูลจริงตามรอบ 90 วัน
+  php scripts/cleanup_location_logs.php
+  ```
+- **รอบเวลาและสิทธิ์:** ตั้งให้รันวันละ 1 ครั้ง (เช่น ช่วงเช้ามืด) โดยใช้ผู้ใช้/สิทธิ์ที่เข้าถึงโฟลเดอร์โปรเจกต์และฐานข้อมูลได้ และตรวจให้แน่ใจว่าฐานข้อมูลเปิดใช้งานอยู่ตอนถึงเวลารัน
+- **การตรวจสอบหลังตั้งค่า:** ทดสอบรันคำสั่ง 1 ครั้งหลังตั้งเวลา และเปิดดูไฟล์ log ว่ามีบรรทัดสรุปผลการทำงานขึ้นตามรอบเวลาจริง
+
+---
+
 ## ระบบความปลอดภัยและสิทธิ์การเข้าถึง (Auth, Security & RBAC)
 - **การเข้าสู่ระบบ:** รองรับทั้ง `email` หรือ `student_code` คู่กับรหัสผ่าน (อนุญาตเฉพาะบัญชีที่ `active = 1` และ `deleted_at IS NULL`)
 - **Login Rate Limiting:** ป้องกันการเดารหัสผ่าน หากเข้าสู่ระบบผิดเกิน **5 ครั้ง ภายใน 5 นาที** ระบบจะคืนสถานะ `429 Too Many Requests` (`TOO_MANY_ATTEMPTS`) และบันทึกประวัติลง `login_attempt_logs`
 - **Session & Identity Integrity:** ระบุตัวตนผู้สร้าง/ผู้ดำเนินการ (`currentUserId`, `created_by`) จาก `$_SESSION` ที่ยืนยันตัวตนแล้วเท่านั้น ไม่รับค่าปลอมแปลงจาก Request Body และไม่มี Hardcoded Fallback
 - **Session & CSRF:** มีการ `session_regenerate_id(true)` หลังล็อกอินสำเร็จ และตรวจ `csrf_token` ในทุกฟอร์มเว็บแบบ `POST`
-- **Permission-based RBAC:** ตรวจสอบสิทธิ์ระดับ Action ด้วย `Security::requirePermission(...)` ครอบคลุม 5 บทบาท (`admin`, `teacher`, `instructor`, `academic_staff`, `student`)
+- **Permission-based RBAC:** ตรวจสอบสิทธิ์ระดับ Action ด้วย `Security::requirePermission(...)` ครอบคลุม 4 บทบาท (`admin`, `academic_staff`, `teacher`, `student`)
 
 ---
 

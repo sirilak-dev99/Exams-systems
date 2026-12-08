@@ -340,7 +340,7 @@ final class ReportStatisticsController extends Controller
     // GET /reports/exams/{id}/subjective-export (FR-19: ส่งออกคำตอบอัตนัยเป็นไฟล์ Word)
     public function exportSubjectiveAnswersWord(int|string $id): void
     {
-        $this->requireReportReadAccess();
+        Security::requireLogin();
         $actorId = $this->requireAuthenticatedUserId();
         if ($actorId === null) {
             return;
@@ -351,7 +351,7 @@ final class ReportStatisticsController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
             return;
         }
-        if (!$this->canAccessExam($examId)) {
+        if (!$this->canExportSubjectiveAnswers($examId)) {
             return;
         }
 
@@ -639,6 +639,34 @@ final class ReportStatisticsController extends Controller
         $this->json(403, null, [
             'code'    => 'FORBIDDEN',
             'message' => 'คุณไม่มีสิทธิ์เข้าถึงรายงานหรือสถิติของชุดข้อสอบนี้',
+        ]);
+        return false;
+    }
+    private function canExportSubjectiveAnswers(int $examId): bool
+    {
+        $exam = $this->model->findExamAccessMeta($examId);
+        if (!$exam) {
+            $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return false;
+        }
+
+        $userId = $this->requireAuthenticatedUserId();
+        if ($userId === null) {
+            return false;
+        }
+
+        $courseId  = isset($exam['courses_id']) ? (int)$exam['courses_id'] : 0;
+        $createdBy = isset($exam['created_by']) ? (int)$exam['created_by'] : 0;
+
+        if (($courseId > 0 && $this->model->userTeachesCourse($userId, $courseId))
+            || ($createdBy > 0 && $createdBy === $userId)
+        ) {
+            return true;
+        }
+
+        $this->json(403, null, [
+            'code'    => 'FORBIDDEN',
+            'message' => 'อนุญาตเฉพาะอาจารย์ประจำวิชาหรือเจ้าของชุดข้อสอบในการส่งออกคำตอบอัตนัย',
         ]);
         return false;
     }

@@ -181,7 +181,7 @@
 
     function loadExams(o) {
         return Api.get('/exams?course_offerings_id=' + encodeURIComponent(o.id_course_offerings)).then(function (res) {
-            var list = res.ok ? res.data.exams || [] : [];
+            var list = (res.ok ? res.data.exams || [] : []).filter(function (e) { return e.status !== 'template'; });
             return Promise.all(list.map(function (e) {
                 if (e.status === 'draft') {
                     return e;

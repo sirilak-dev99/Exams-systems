@@ -158,6 +158,10 @@
             }
             detail = r[0].data;
             var x = detail.exam;
+            if (x.status === 'template') {
+                window.location.replace(Api.url('/exams/create?edit=' + encodeURIComponent(x.id_exams)));
+                return;
+            }
             offering = (r[1].ok ? r[1].data.course_offerings || [] : []).filter(function (o) { return String(o.id_course_offerings) === String(x.course_offerings_id); })[0] || null;
             eligibilities = r[2].ok ? r[2].data.eligibilities || [] : [];
             candidates = r[5].ok ? r[5].data.candidates || [] : null;
@@ -236,7 +240,7 @@
         addFact(dl, 'เปิดให้เริ่มสอบ', fullDateTime(x.open_at));
         addFact(dl, 'ปิดรับคำตอบ', fullDateTime(x.close_at));
         addFact(dl, 'เวลาทำข้อสอบ', x.duration_min + ' นาทีต่อคน');
-        addFact(dl, 'ชุดต้นฉบับ', parent ? parent.title : (x.parent_exam_id ? 'ชุดสอบ #' + x.parent_exam_id : 'ไม่มี (ชุดใหม่)'));
+        addFact(dl, parent && parent.status === 'template' ? 'เปิดจากชุดข้อสอบ' : 'ชุดต้นฉบับ', parent ? parent.title : (x.parent_exam_id ? 'ชุดสอบ #' + x.parent_exam_id : 'ไม่มี (ชุดใหม่)'));
     }
 
     function addRule(dl, label, value) {

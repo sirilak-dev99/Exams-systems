@@ -236,10 +236,6 @@ final class ChapterController extends Controller
 
     private function canManageCourseContent(int $courseId): bool
     {
-        if (Security::hasPermission('course.manage')) {
-            return true;
-        }
-
         $userId = $this->currentUserIdForCourseAccess();
         if ($userId === null) {
             $this->json(401, null, [
