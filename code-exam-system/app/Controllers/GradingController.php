@@ -30,11 +30,11 @@ final class GradingController extends Controller
 
         //ตรวจสอบว่ารอบการสอบนี้อยู่ในชุดข้อสอบที่ผู้ใช้มีสิทธิ์เข้าถึงหรือไม่
         $examId = $this->findExamIdByAttempt($attemptId);
-        if ($examId === null) {
-            $this->json(404, null, ['code' => 'ATTEMPT_NOT_FOUND', 'message' => 'ไม่พบข้อมูลรอบการสอบ']);
+        if (!$this->assertCanAccessExamId($examId)) {
             return;
         }
-        if (!$this->assertCanAccessExamId($examId)) {
+        if (!$this->model->findExamById($examId)) {
+            $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
 
@@ -59,11 +59,11 @@ final class GradingController extends Controller
             return;
         }
 
-        if (!$this->model->findExamById($examId)) {
-            $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+        if (!$this->assertCanAccessExamId($examId)) {
             return;
         }
-        if (!$this->assertCanAccessExamId($examId)) {
+        if (!$this->model->findExamById($examId)) {
+            $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
 
@@ -107,11 +107,11 @@ final class GradingController extends Controller
             return;
         }
 
-        if (!$this->model->findExamById($examId)) {
-            $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+        if (!$this->assertCanAccessExamId($examId)) {
             return;
         }
-        if (!$this->assertCanAccessExamId($examId)) {
+        if (!$this->model->findExamById($examId)) {
+            $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
 
@@ -144,10 +144,16 @@ final class GradingController extends Controller
     }
 
     // POST /grading-assignments/{id}/status (Task 43)
+    // POST /grading-assignments/{id}/status (Task 43)
     public function updateAssignmentStatus(int|string $id): void
     {
         Security::requirePermission('exam.manage');
         $this->verifyCsrfIfWeb();
+
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
 
         $assignmentId = $this->parsePositiveId($id);
         if ($assignmentId === null) {
@@ -176,7 +182,7 @@ final class GradingController extends Controller
             return;
         }
 
-        $result = $this->model->updateAssignmentStatus($assignmentId, $status, $note);
+        $result = $this->model->updateAssignmentStatus($assignmentId, $status, $note, $actorId);
         if (isset($result['error'])) {
             [$codeStatus, $code, $message] = $result['error'];
             $this->json($codeStatus, null, ['code' => $code, 'message' => $message]);
@@ -316,11 +322,11 @@ final class GradingController extends Controller
             return;
         }
 
-        if (!$this->model->findExamById($examId)) {
-            $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+        if (!$this->assertCanAccessExamId($examId)) {
             return;
         }
-        if (!$this->assertCanAccessExamId($examId)) {
+        if (!$this->model->findExamById($examId)) {
+            $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
 

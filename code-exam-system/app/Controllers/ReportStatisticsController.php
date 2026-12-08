@@ -276,6 +276,8 @@ final class ReportStatisticsController extends Controller
         if ($format === 'excel' || $format === 'xls') {
             header('Content-Type: application/vnd.ms-excel; charset=utf-8');
             header('Content-Disposition: attachment; filename="' . $filenameBase . '.xls"');
+            header('Cache-Control: no-store, no-cache, must-revalidate');
+            header('Pragma: no-cache');
             echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
             echo '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' . "\n";
             echo '<Worksheet ss:Name="Scores"><Table>' . "\n";
@@ -289,11 +291,11 @@ final class ReportStatisticsController extends Controller
 
             foreach ($rows as $r) {
                 $cells = [
-                    (string)($r['student_code'] ?? ''),
-                    (string)($r['display_name'] ?? ''),
-                    (string)($r['email'] ?? ''),
-                    (string)($r['section_no'] ?? ''),
-                    (string)($r['participation_status'] ?? ''),
+                    (string)$this->sanitizeCsvCell((string)($r['student_code'] ?? '')),
+                    (string)$this->sanitizeCsvCell((string)($r['display_name'] ?? '')),
+                    (string)$this->sanitizeCsvCell((string)($r['email'] ?? '')),
+                    (string)$this->sanitizeCsvCell((string)($r['section_no'] ?? '')),
+                    (string)$this->sanitizeCsvCell((string)($r['participation_status'] ?? '')),
                     $r['score'] !== null ? (string)$r['score'] : '',
                     $r['max_score'] !== null ? (string)$r['max_score'] : '',
                     $r['percent'] !== null ? (string)$r['percent'] : '',
@@ -313,12 +315,15 @@ final class ReportStatisticsController extends Controller
         // ค่าเริ่มต้น: CSV พร้อม UTF-8 BOM และกัน Formula Injection
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="' . $filenameBase . '.csv"');
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+        header('Pragma: no-cache');
         echo "\xEF\xBB\xBF";
 
         $out = fopen('php://output', 'w');
         fputcsv($out, ['student_code', 'display_name', 'email', 'section_no', 'participation_status', 'score', 'max_score', 'percent']);
         foreach ($rows as $r) {
             fputcsv($out, array_map(fn($v) => $this->sanitizeCsvCell($v), [
+
                 $r['student_code'] ?? '',
                 $r['display_name'] ?? '',
                 $r['email'] ?? '',
@@ -449,7 +454,14 @@ final class ReportStatisticsController extends Controller
     // GET /audit-logs (Task 50: หน้า/API ดูประวัติการทำงานสำหรับ Admin)
     public function indexAuditLogs(): void
     {
-        $this->requireStatisticsManageAccess();
+        Security::requireLogin();
+        if (!Security::hasAnyRole(['admin', 'super_admin'])) {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'อนุญาตเฉพาะผู้ดูแลระบบในการดูประวัติการทำงาน (Audit Logs)',
+            ]);
+            return;
+        }
 
         $entityTable = isset($_GET['entity_table']) && trim((string)$_GET['entity_table']) !== ''
             ? trim((string)$_GET['entity_table'])
@@ -461,7 +473,7 @@ final class ReportStatisticsController extends Controller
             ? trim((string)$_GET['action'])
             : null;
         $limit = isset($_GET['limit']) && is_numeric($_GET['limit'])
-            ? (int)$_GET['limit']
+            ? max(1, min(200, (int)$_GET['limit']))
             : 50;
 
         $this->json(200, [
