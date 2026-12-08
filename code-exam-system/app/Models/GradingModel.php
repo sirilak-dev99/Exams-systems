@@ -172,6 +172,9 @@ final class GradingModel
 
             $this->db->commit();
 
+            // คำนวณสถิติชุดข้อสอบอัตโนมัติหลังตรวจปรนัยใหม่
+            (new ReportStatisticsModel())->recalculateAutoStatistics($examId, $graderUserId);
+
             $stmtReload = $this->db->prepare("SELECT * FROM attempts WHERE id_attempts = :id LIMIT 1");
             $stmtReload->execute([':id' => $attemptId]);
 
@@ -612,6 +615,9 @@ final class GradingModel
             }
 
             $this->db->commit();
+
+            // คำนวณสถิติชุดข้อสอบอัตโนมัติหลังให้คะแนนหรือแก้ไขคะแนนข้อเขียน
+            (new ReportStatisticsModel())->recalculateAutoStatistics((int)$ans['exams_id'], $graderId);
 
             $detail = $this->getAnswerGradingDetail($attemptAnswerId);
             $detail['attempt_total_score'] = $attemptTotalScore;

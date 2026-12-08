@@ -1044,6 +1044,9 @@ final class AttemptModel
 
             $this->db->commit();
 
+            // คำนวณสถิติชุดข้อสอบอัตโนมัติหลังส่งข้อสอบสำเร็จ
+            (new ReportStatisticsModel())->recalculateAutoStatistics($examId, $userId);
+
             return [
                 'data' => [
                     'attempt'      => $this->findAttemptForUser($attemptId, $userId),

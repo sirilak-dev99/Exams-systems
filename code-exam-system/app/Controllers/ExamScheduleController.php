@@ -183,6 +183,9 @@ final class ExamScheduleController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
             return;
         }
+        if (!$this->assertCanAccessExamId($examId)) {
+            return;
+        }
 
         if (!$this->model->findExamById($examId)) {
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
@@ -190,7 +193,17 @@ final class ExamScheduleController extends Controller
         }
 
         $this->model->closeExam($examId);
-        $this->json(200, ['exam' => $this->model->findExamById($examId)], null);
+
+        Security::startSession();
+        $actorId = (int)($_SESSION['user']['id_users'] ?? $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? 0);
+        $autoStats = $actorId > 0
+            ? (new ReportStatisticsModel())->recalculateAutoStatistics($examId, $actorId)
+            : null;
+
+        $this->json(200, [
+            'exam'       => $this->model->findExamById($examId),
+            'statistics' => $autoStats['current'] ?? null,
+        ], null);
     }
 
     private function parsePositiveId(mixed $raw): ?int
