@@ -6,6 +6,7 @@
 --   3) exam_control_events: เพิ่มคอลัมน์ minutes สำหรับ extend_time พร้อม CHECK
 --   4) เพิ่มตาราง system_settings และข้อมูลตั้งต้น
 --   5) เพิ่มข้อมูลตั้งต้น roles, permissions, role_permissions, bloom_levels
+--   6) เพิ่ม Performance Index ในตาราง attempts, exam_location_logs และ login_attempt_logs
 
 SET @OLD_UNIQUE_CHECKS = @@UNIQUE_CHECKS, UNIQUE_CHECKS = 0;
 
@@ -1141,6 +1142,7 @@ CREATE TABLE IF NOT EXISTS `attempts` (
     `user_agent` VARCHAR(255) NULL,
     PRIMARY KEY (`id_attempts`),
     INDEX `idx_attempts_control_event` (`control_event_id` ASC, `exams_id` ASC),
+    INDEX `idx_attempts_exam_status` (`exams_id` ASC, `status` ASC),
     UNIQUE INDEX `uq_exam_user_attempt` (
         `exams_id` ASC,
         `users_id` ASC,
@@ -1245,6 +1247,8 @@ CREATE TABLE IF NOT EXISTS `login_attempt_logs` (
     INDEX `idx_lal_identifier_time` (`identifier` ASC, `attempted_at` ASC),
     INDEX `idx_lal_exam_user_time` (`exams_id` ASC, `users_id` ASC, `attempted_at` ASC),
     INDEX `idx_lal_attempt` (`attempts_id` ASC),
+    INDEX `idx_lal_ip_time` (`ip_address` ASC, `attempted_at` ASC),
+    INDEX `idx_lal_time_success` (`attempted_at` ASC, `is_success` ASC),
     CONSTRAINT `fk_lal_user` FOREIGN KEY (`users_id`) REFERENCES `users` (`id_users`) ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT `fk_lal_exam` FOREIGN KEY (`exams_id`) REFERENCES `exams` (`id_exams`) ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT `fk_lal_attempt` FOREIGN KEY (`attempts_id`) REFERENCES `attempts` (`id_attempts`) ON DELETE SET NULL ON UPDATE CASCADE,
@@ -1292,6 +1296,7 @@ CREATE TABLE IF NOT EXISTS `exam_location_logs` (
     INDEX `idx_ell_attempt_time` (`attempts_id` ASC, `captured_at` ASC),
     INDEX `idx_ell_user_time` (`users_id` ASC, `captured_at` ASC),
     INDEX `idx_ell_consent` (`consent_id` ASC, `users_id` ASC, `exams_id` ASC),
+    INDEX `idx_ell_captured_at` (`captured_at` ASC),
     CONSTRAINT `fk_ell_attempt_exam_user` FOREIGN KEY (`attempts_id`, `exams_id`, `users_id`) REFERENCES `attempts` (`id_attempts`, `exams_id`, `users_id`) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT `fk_ell_consent_user_exam` FOREIGN KEY (`consent_id`, `users_id`, `exams_id`) REFERENCES `exam_location_consents` (`id_exam_location_consents`, `users_id`, `exams_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `chk_ell_lat` CHECK (`latitude` BETWEEN -90 AND 90),
