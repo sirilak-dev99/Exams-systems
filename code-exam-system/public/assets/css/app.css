@@ -20071,3 +20071,77 @@ button.qb-act[aria-expanded="true"] {
 .as-rule--grad { background: var(--c-success-bg, #E8F6EE); }
 .as-rule--grad svg { color: var(--c-success, #1E7B46); }
 @media (max-width: 600px) { .as-pick__filter { width: 100%; } }
+
+/* ---------- 128. หน้าหลักแอดมิน/วิชาการ: แถบตัวเลขสรุปแบบกะทัดรัด ---------- */
+.content #adminTiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; margin: 0; padding: 0; list-style: none; overflow: hidden; border-radius: 18px; border: 1px solid var(--c-line); border-top: 4px solid var(--c-primary); background: #FFF; box-shadow: 0 1px 2px rgba(31, 58, 95, .04); }
+.content #adminTiles > li { min-width: 0; }
+.content #adminTiles > li + li { border-left: 1px solid var(--c-line); }
+.content #adminTiles .dash-tile { display: flex; flex-direction: column; gap: 2px; height: 100%; padding: 14px 16px; border: 0; border-radius: 0; box-shadow: none; background: transparent; transform: none; }
+.content #adminTiles .dash-tile::after { display: none; }
+.content #adminTiles .dash-tile:is(:hover, :focus-visible) { transform: none; box-shadow: none; background: var(--c-primary-soft); }
+.content #adminTiles .dash-tile:focus-visible { outline: 3px solid var(--c-primary); outline-offset: -3px; }
+.content #adminTiles .dash-tile__top { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0 0 4px; }
+.content #adminTiles .dash-tile__icon { width: 30px; height: 30px; border-radius: 9px; }
+.content #adminTiles .dash-tile__icon svg { width: 18px; height: 18px; }
+.content #adminTiles .dash-tile__label { font-size: 14px; font-weight: 700; line-height: 1.35; color: var(--c-text-2); }
+.content #adminTiles .dash-tile__go { display: inline-flex; width: 22px; height: 22px; background: none; opacity: 0; }
+.content #adminTiles .dash-tile__go svg { width: 16px; height: 16px; }
+.content #adminTiles .dash-tile:is(:hover, :focus-visible) .dash-tile__go { opacity: 1; background: none; color: var(--c-primary); transform: translateX(2px); }
+.content #adminTiles .dash-tile b { font-size: 24px; line-height: 1.2; }
+.content #adminTiles .dash-tile__sub { font-size: 13px; color: var(--c-muted); line-height: 1.4; }
+.dash-live__stats { gap: 0; overflow: hidden; border-radius: 14px; border: 1px solid var(--c-line); background: var(--c-line-2); }
+.dash-live__stats div { min-width: 0; padding: 10px 16px; border: 0; border-radius: 0; background: none; }
+.dash-live__stats div + div { border-left: 1px solid var(--c-line); }
+@media (max-width: 900px) {
+  .dash-live__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-live__stats div:nth-child(3) { border-left: 0; }
+  .dash-live__stats div:nth-child(n + 3) { border-top: 1px solid var(--c-line); }
+}
+.dash-live__stats dt { font-size: 13.5px; }
+.dash-live__stats dd { font-size: 20px; }
+@media (max-width: 1180px) {
+  .content #adminTiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .content #adminTiles > li:nth-child(3n + 1) { border-left: 0; }
+  .content #adminTiles > li:nth-child(n + 4) { border-top: 1px solid var(--c-line); }
+}
+@media (max-width: 600px) {
+  .content #adminTiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .content #adminTiles > li { border-left: 0; }
+  .content #adminTiles > li:nth-child(even) { border-left: 1px solid var(--c-line); }
+  .content #adminTiles > li:nth-child(n + 3) { border-top: 1px solid var(--c-line); }
+  .content #adminTiles .dash-tile { padding: 12px; }
+  .content #adminTiles .dash-tile__go { display: none; }
+  .content #adminTiles .dash-tile b { font-size: 22px; }
+}
+.content #adminTiles .dash-tile { position: relative; }
+.content #adminTiles .dash-tile__go { position: absolute; top: 12px; right: 10px; }
+.content #adminTiles .dash-tile__label { padding-right: 14px; }
+
+/* ---------- 129. หน้าหลักแอดมิน/วิชาการ: การ์ดสีตามโทนระบบ ---------- */
+.content #adminTiles { gap: 12px; overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.content #adminTiles > li + li, .content #adminTiles > li:nth-child(n) { border: 0; }
+.content #adminTiles .dash-tile { overflow: hidden; padding: 14px 16px 15px; border-radius: 16px; border: 1px solid var(--tile-line); background: var(--tile-grad); box-shadow: 0 1px 2px rgba(31, 58, 95, .05); transition: transform .18s ease, box-shadow .18s ease; }
+.content #adminTiles .dash-tile::after { display: block; content: ""; position: absolute; right: -26px; bottom: -30px; width: 86px; height: 86px; border-radius: 50%; background: rgba(255, 255, 255, .55); opacity: 1; pointer-events: none; }
+.content #adminTiles .dash-tile:is(:hover, :focus-visible) { transform: translateY(-2px); background: var(--tile-grad); box-shadow: 0 10px 22px rgba(31, 58, 95, .12); }
+.content #adminTiles .dash-tile > * { position: relative; z-index: 1; }
+.content #adminTiles .dash-tile__go { position: absolute; }
+.content #adminTiles .dash-tile__icon { width: 32px; height: 32px; border-radius: 10px; background: var(--tile-icon); color: var(--tile-ink); box-shadow: 0 2px 6px rgba(31, 58, 95, .10); }
+.content #adminTiles .dash-tile__label { color: var(--tile-label); }
+.content #adminTiles .dash-tile b { color: var(--c-ink); }
+.content #adminTiles .dash-tile__sub { color: var(--tile-sub); }
+.content #adminTiles .dash-tile:is(:hover, :focus-visible) .dash-tile__go { color: var(--tile-label); }
+.content #adminTiles .dash-tile--blue { --tile-grad: linear-gradient(135deg, #D6E6F8 0%, #EAF2FB 100%); --tile-line: #C2D7EE; --tile-icon: var(--c-primary); --tile-ink: #FFF; --tile-label: var(--c-primary-dark); --tile-sub: #4A6687; }
+.content #adminTiles .dash-tile--sky { --tile-grad: linear-gradient(135deg, #E4F0FA 0%, #F5F9FD 100%); --tile-line: #D2E2F2; --tile-icon: #FFF; --tile-ink: var(--c-primary); --tile-label: var(--c-primary-dark); --tile-sub: #4A6687; }
+.content #adminTiles .dash-tile--sun { --tile-grad: linear-gradient(135deg, #FFEDAD 0%, #FFF8DC 100%); --tile-line: #F3DB8C; --tile-icon: #FFF; --tile-ink: var(--c-accent-ink); --tile-label: var(--c-accent-ink); --tile-sub: #7A5B12; }
+@media (max-width: 600px) {
+  .content #adminTiles { gap: 10px; }
+  .content #adminTiles .dash-tile { padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .content #adminTiles .dash-tile { transition: none; }
+  .content #adminTiles .dash-tile:is(:hover, :focus-visible) { transform: none; }
+}
+.content #adminTiles .dash-tile { padding-left: 14px; padding-right: 14px; }
+.content #adminTiles .dash-tile__go { display: none; }
+.content #adminTiles .dash-tile__icon { width: 30px; height: 30px; }
+.content #adminTiles .dash-tile__label { padding-right: 0; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

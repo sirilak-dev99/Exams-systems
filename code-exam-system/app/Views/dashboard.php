@@ -69,10 +69,10 @@ $tiles = array_values(array_filter([
     $canUsers ? ['students', 'นิสิต', '/admin/students'] : null,
     Security::hasPermission('program.manage') ? ['programs', 'หลักสูตร', '/programs'] : null,
     Security::hasPermission('course.view') ? ['courses', 'รายวิชา', '/courses'] : null,
-    $canSettings ? ['logins', 'เข้าสู่ระบบวันนี้', '/admin/settings?view=logins'] : (Security::hasPermission('course.manage') ? ['offerings', 'การเปิดสอนภาคนี้', '/programs'] : null),
+    $canSettings ? ['logins', 'เข้าระบบวันนี้', '/admin/settings?view=logins'] : (Security::hasPermission('course.manage') ? ['offerings', 'เปิดสอนภาคนี้', '/programs'] : null),
 ]));
 $tileIcons = ['users' => 'users', 'instructors' => 'user', 'students' => 'school', 'programs' => 'layers', 'courses' => 'book', 'logins' => 'lock', 'offerings' => 'calendar'];
-$tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'programs' => 'sun', 'courses' => 'blue', 'logins' => 'sky', 'offerings' => 'sky'];
+$tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'programs' => 'blue', 'courses' => 'sky', 'logins' => 'sun', 'offerings' => 'sun'];
 ?>
 <?php if ($isStaffHome): ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>

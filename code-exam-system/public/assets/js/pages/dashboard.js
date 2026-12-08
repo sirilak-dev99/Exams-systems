@@ -248,7 +248,7 @@
                     return;
                 }
                 var fail = r[1].ok ? Number(r[1].data.total) || 0 : 0;
-                tileText('logins', (Number(r[0].data.total) || 0).toLocaleString('th-TH'), fail ? 'ไม่สำเร็จ ' + fail + ' ครั้ง' : 'ไม่มีการเข้าสู่ระบบที่ล้มเหลว');
+                tileText('logins', (Number(r[0].data.total) || 0).toLocaleString('th-TH'), fail ? 'ไม่สำเร็จ ' + fail + ' ครั้ง' : 'ไม่มีครั้งที่ไม่สำเร็จ');
             });
         }
 
