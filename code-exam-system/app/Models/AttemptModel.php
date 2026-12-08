@@ -832,6 +832,7 @@ final class AttemptModel
             $this->db->exec("SET @current_user_id = " . (int)$userId . ", @score_change_reason = 'Auto-graded on submit'");
 
             $examId = (int)$attempt['exams_id'];
+            $exam   = $this->findExamById($examId);
 
             // ดึงข้อสอบทั้งหมดในชุดสอบ
             $stmtEq = $this->db->prepare("
@@ -878,6 +879,57 @@ final class AttemptModel
                 WHERE id_attempt_answers = :aaid
             ");
 
+            // [Fix #2] หาอาจารย์ประจำกลุ่มเรียนจาก section_staff ก่อน -> fallback เป็นผู้สร้างชุดสอบ -> fallback เป็นผู้ใช้ลำดับแรก
+            $stmtStaffGrader = $this->db->prepare("
+                SELECT ss.user_id
+                FROM section_staff ss
+                JOIN users u ON u.id_users = ss.user_id AND u.deleted_at IS NULL AND u.active = 1
+                JOIN user_roles ur ON ur.users_id = u.id_users
+                JOIN roles r ON r.id_roles = ur.roles_id
+                WHERE ss.section_id = :sid
+                  AND r.name = 'teacher'
+                ORDER BY
+                    CASE ss.staff_role
+                        WHEN 'teacher' THEN 1
+                        WHEN 'coordinator' THEN 2
+                        WHEN 'assistant' THEN 3
+                        ELSE 4
+                    END,
+                    ss.id_section_staff ASC
+                LIMIT 1
+            ");
+            $stmtStaffGrader->execute([':sid' => (int)$attempt['sections_id']]);
+            $sectionGraderId = $stmtStaffGrader->fetchColumn();
+
+            $stmtDefaultUser = $this->db->query("
+                SELECT id_users
+                FROM users
+                WHERE deleted_at IS NULL
+                ORDER BY id_users ASC
+                LIMIT 1
+            ");
+            $fallbackUserId = (int)($stmtDefaultUser->fetchColumn() ?: $userId);
+
+            $graderId = $sectionGraderId !== false
+                ? (int)$sectionGraderId
+                : (int)($exam['created_by'] ?? $fallbackUserId);
+            $assignedBy = $graderId > 0 ? $graderId : $fallbackUserId;
+
+            $stmtCheckAssign = $this->db->prepare("
+                SELECT 1
+                FROM grading_assignments
+                WHERE attempt_answer_id = :aaid
+                  AND status IN ('assigned', 'in_progress')
+                LIMIT 1
+            ");
+            $stmtInsAssign = $this->db->prepare("
+                INSERT INTO grading_assignments (
+                    attempt_answer_id, exams_id, grader_id, assigned_by, status, assigned_at, note
+                ) VALUES (
+                    :aaid, :eid, :gid, :assigned_by, 'assigned', NOW(), :note
+                )
+            ");
+
             $totalScore = 0.0;
             $gradedItems = [];
 
@@ -893,39 +945,33 @@ final class AttemptModel
                 $isCorrect = null;
                 $earnedScore = null;
 
-                if ($eq && !in_array($eq['type'], self::OBJECTIVE_TYPES, true)) {
-                    $stmtCheckAssign = $this->db->prepare("
-                        SELECT 1
-                        FROM grading_assignments
-                        WHERE attempt_answer_id = :aaid
-                        AND status IN ('assigned', 'in_progress')
-                        LIMIT 1
-                    ");
+                // [Fix #1] ตรวจและคิดคะแนนปรนัยอัตโนมัติทันทีตอนส่งข้อสอบ
+                if ($eq && in_array($eq['type'], self::OBJECTIVE_TYPES, true)) {
+                    $stmtCorrectOpts->execute([':vid' => $vid]);
+                    $correctOpts = array_map('intval', $stmtCorrectOpts->fetchAll(PDO::FETCH_COLUMN));
+
+                    sort($selected);
+                    sort($correctOpts);
+
+                    $isCorrect   = ($correctOpts !== [] && $selected === $correctOpts) ? 1 : 0;
+                    $earnedScore = $isCorrect === 1 ? round((float)$eq['score'], 2) : 0.0;
+                    $totalScore += $earnedScore;
+
+                    $stmtGrade->execute([
+                        ':is_correct' => $isCorrect,
+                        ':score'      => $earnedScore,
+                        ':aaid'       => $aaId,
+                    ]);
+                } elseif ($eq) {
+                    // [Fix #2] สร้างงานตรวจข้อเขียนโดยมอบหมายให้อาจารย์ประจำกลุ่มเรียน
                     $stmtCheckAssign->execute([':aaid' => $aaId]);
 
                     if (!$stmtCheckAssign->fetchColumn()) {
-                        // ดึง id_users ที่ใช้งานได้ (ลำดับแรกจาก users ที่ไม่ใช่ null) เพื่อใช้เป็น grader_id และ assigned_by
-                        $stmtDefaultUser = $this->db->query("
-                            SELECT id_users
-                            FROM users
-                            WHERE deleted_at IS NULL
-                            ORDER BY id_users ASC
-                            LIMIT 1
-                        ");
-                        $defaultUserId = (int)($stmtDefaultUser->fetchColumn() ?: $userId);
-
-                        $stmtInsAssign = $this->db->prepare("
-                            INSERT INTO grading_assignments (
-                                attempt_answer_id, exams_id, grader_id, assigned_by, status, assigned_at, note
-                            ) VALUES (
-                                :aaid, :eid, :gid, :assigned_by, 'assigned', NOW(), :note
-                            )
-                        ");
                         $stmtInsAssign->execute([
                             ':aaid'        => $aaId,
                             ':eid'         => $examId,
-                            ':gid'         => $defaultUserId,
-                            ':assigned_by' => $defaultUserId,
+                            ':gid'         => $graderId,
+                            ':assigned_by' => $assignedBy,
                             ':note'        => 'สร้างอัตโนมัติเมื่อนิสิตส่งข้อสอบ (รอตรวจข้อเขียน)',
                         ]);
                     }
