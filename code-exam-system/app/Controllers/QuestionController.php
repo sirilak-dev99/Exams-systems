@@ -29,7 +29,7 @@ final class QuestionController extends Controller
 
         $questions = $this->model->listQuestions($courseId, $status);
 
-        if (!Security::hasPermission('course.manage') && $courseId === null) {
+        if ($courseId === null) {
             $userId = $this->currentUserId();
             $taughtIds = $userId !== null ? $this->model->getTaughtCourseIds($userId) : [];
             $questions = array_values(array_filter(
@@ -476,10 +476,6 @@ final class QuestionController extends Controller
 
     private function canAccessCourse(?int $courseId): bool
     {
-        if (Security::hasPermission('course.manage')) {
-            return true;
-        }
-
         $userId = $this->currentUserId();
         if ($userId === null) {
             $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);

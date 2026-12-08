@@ -14,9 +14,7 @@ final class AdminDashboardController extends Controller
     // GET /api/admin/dashboard/overview
     public function overview(): void
     {
-        Security::requireLogin();
-        Security::requirePermission('course.manage');
-        Security::requirePermission('report.view');
+        Security::requirePermission('program.manage');
 
         $data = $this->model->getOverview();
 

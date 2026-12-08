@@ -209,6 +209,7 @@ final class ConceptController extends Controller
     // --- แนวคิดย่อย (sub_concepts) ---
 
     // GET /main-concepts/{id}/sub-concepts
+    // GET /main-concepts/{id}/sub-concepts
     public function subIndex(int|string $id): void
     {
         Security::requirePermission('course.view');
@@ -224,8 +225,6 @@ final class ConceptController extends Controller
             $this->json(404, null, ['code' => 'MAIN_CONCEPT_NOT_FOUND', 'message' => 'ไม่พบข้อมูลแนวคิดหลัก']);
             return;
         }
-
-        if (!$this->canManageCourseContent((int)$main['courses_id'])) { return; }
 
         $items = $this->model->getSubByMain($mainId);
         $this->json(200, [
@@ -488,10 +487,6 @@ final class ConceptController extends Controller
 
     private function canManageCourseContent(int $courseId): bool
     {
-        if (Security::hasPermission('course.manage')) {
-            return true;
-        }
-
         $userId = $this->currentUserIdForCourseAccess();
         if ($userId === null) {
             $this->json(401, null, [

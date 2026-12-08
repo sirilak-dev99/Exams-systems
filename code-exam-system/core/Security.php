@@ -191,11 +191,6 @@ final class Security
             return false;
         }
 
-        // admin มีสิทธิ์เข้าถึงทุกคำสั่งโดยอัตโนมัติ
-        if (in_array('admin', $user['roles'] ?? [], true)) {
-            return true;
-        }
-
         return in_array($permissionCode, $user['permissions'] ?? [], true);
     }
 

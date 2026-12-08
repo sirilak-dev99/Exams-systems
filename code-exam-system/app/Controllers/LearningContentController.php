@@ -651,10 +651,6 @@ final class LearningContentController extends Controller
 
     private function canManageCourseContent(int $courseId): bool
     {
-        if (Security::hasPermission('course.manage')) {
-            return true;
-        }
-
         $userId = $this->currentUserIdForCourseAccess();
         if ($userId === null) {
             $this->json(401, null, [
@@ -674,6 +670,7 @@ final class LearningContentController extends Controller
         ]);
         return false;
     }
+
     private function clientIp(): ?string
     {
         $ip = $_SERVER['REMOTE_ADDR'] ?? null;

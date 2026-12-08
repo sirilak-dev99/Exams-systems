@@ -383,6 +383,43 @@ final class LearningOutcomeModel
         ];
     }
 
+    public function findCourseIdByOutcomeId(int $outcomeId): ?int
+    {
+        $stmt = $this->db->prepare("
+            SELECT courses_id
+            FROM learning_outcomes
+            WHERE id_learning_outcomes = :id
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $outcomeId]);
+        $courseId = $stmt->fetchColumn();
+
+        return $courseId !== false ? (int)$courseId : null;
+    }
+
+    public function userTeachesCourse(int $userId, int $courseId): bool
+    {
+        if ($userId <= 0 || $courseId <= 0) {
+            return false;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT 1
+            FROM section_staff ss
+            JOIN sections s ON s.id_sections = ss.section_id
+            JOIN course_offerings co ON co.id_course_offerings = s.course_offerings_id
+            WHERE ss.user_id = :user_id
+            AND co.courses_id = :course_id
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':user_id'   => $userId,
+            ':course_id' => $courseId,
+        ]);
+
+        return (bool)$stmt->fetchColumn();
+    }
+
     private function courseExists(int $courseId): bool
     {
         $stmt = $this->db->prepare("
