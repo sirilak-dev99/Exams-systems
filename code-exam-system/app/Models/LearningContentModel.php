@@ -20,7 +20,7 @@ final class LearningContentModel
             SELECT 1
             FROM courses
             WHERE id_courses = :id
-              AND deleted_at IS NULL
+            AND deleted_at IS NULL
             LIMIT 1
         ");
         $stmt->execute([':id' => $courseId]);
@@ -298,6 +298,44 @@ final class LearningContentModel
             ':id'         => $contentId,
             ':source_url' => $sourceUrl,
         ]);
+    }
+
+    public function findContentByStoredFilename(string $filename): ?array
+    {
+        $likeUrl = '%/' . $filename;
+        $stmt = $this->db->prepare("
+            SELECT id_learning_contents, courses_id, status, source_url
+            FROM learning_contents
+            WHERE source_url LIKE :like_url
+            LIMIT 1
+        ");
+        $stmt->execute([':like_url' => $likeUrl]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    public function userEnrolledInCourse(int $userId, int $courseId): bool
+    {
+        if ($userId <= 0 || $courseId <= 0) {
+            return false;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT 1
+            FROM course_members cm
+            JOIN course_offerings co ON co.id_course_offerings = cm.course_offerings_id
+            WHERE cm.user_id = :user_id
+            AND co.courses_id = :course_id
+            AND cm.enrollment_status = 'enrolled'
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':user_id'   => $userId,
+            ':course_id' => $courseId,
+        ]);
+
+        return (bool)$stmt->fetchColumn();
     }
 
     private function syncConcepts(int $contentId, int $courseId, array $mainIds, array $subIds): void

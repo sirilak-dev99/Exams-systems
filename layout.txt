@@ -144,23 +144,27 @@ D:.
 |   |   |   .htaccess
 |   |   |   index.php
 |   |   |   
-|   |   +---assets
-|   |   |   +---css
-|   |   |   |       app.css
-|   |   |   |       
-|   |   |   \---js
-|   |   |           .gitkeep
-|   |   |           
-|   |   \---uploads
-|   |       |   .gitkeep
-|   |       |   
-|   |       \---learning-contents
+|   |   \---assets
+|   |       +---css
+|   |       |       app.css
+|   |       |       
+|   |       \---js
 |   |               .gitkeep
-|   |               lc_1_20261203141921_d09c8de2.pdf
 |   |               
-|   \---routes
-|           web.php
-|           
+|   +---routes
+|   |       web.php
+|   |       
+|   +---scripts
+|   |       cleanup_location_logs.php
+|   |       
+|   \---storage
+|       \---uploads
+|           |   .gitkeep
+|           |   
+|           \---learning-contents
+|                   .gitkeep
+|                   
+|                   
 \---docs
         api_contract_updated.md
         api_reference_frontend_updated.md

@@ -5,10 +5,12 @@ declare(strict_types=1);
 final class AdminUserRoleController extends Controller
 {
     private AdminUserRoleModel $model;
+    private AuditLogModel $auditModel;
 
     public function __construct()
     {
         $this->model = new AdminUserRoleModel();
+        $this->auditModel = new AuditLogModel();
     }
 
     // GET /api/admin/users
@@ -32,8 +34,8 @@ final class AdminUserRoleController extends Controller
             }
         }
 
-        $limit  = isset($_GET['limit']) && is_numeric($_GET['limit']) ? (int)$_GET['limit'] : 50;
-        $offset = isset($_GET['offset']) && is_numeric($_GET['offset']) ? (int)$_GET['offset'] : 0;
+        $limit  = isset($_GET['limit']) && is_numeric($_GET['limit']) ? max(1, min(200, (int)$_GET['limit'])) : 50;
+        $offset = isset($_GET['offset']) && is_numeric($_GET['offset']) ? max(0, (int)$_GET['offset']) : 0;
 
         $users = $this->model->listUsers($search, $roleName, $active, $limit, $offset);
 
@@ -99,6 +101,28 @@ final class AdminUserRoleController extends Controller
             $this->json($status, null, ['code' => $code, 'message' => $message]);
             return;
         }
+
+        $createdUserId = $result['data']['user']['id_users']
+            ?? $result['data']['id_users']
+            ?? null;
+
+        $this->auditModel->record(
+            $actorId,
+            'CREATE_USER',
+            'users',
+            $createdUserId !== null ? (int)$createdUserId : null,
+            null,
+            [
+                'email'        => $email,
+                'student_code' => $studentCode,
+                'display_name' => $displayName,
+                'active'       => $active ? 1 : 0,
+                'role_ids'     => $roleIds,
+            ],
+            'สร้างบัญชีผู้ใช้งานใหม่ในระบบ',
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
 
         $this->json(201, $result['data'], null);
     }
@@ -252,6 +276,14 @@ final class AdminUserRoleController extends Controller
             return;
         }
 
+        if ($userId === $actorId && $roleIds === []) {
+            $this->json(422, null, [
+                'code'    => 'SELF_ROLE_LOCKOUT',
+                'message' => 'ไม่สามารถล้างบทบาททั้งหมดของบัญชีตนเองได้',
+            ]);
+            return;
+        }
+
         $result = $this->model->syncUserRoles($userId, $roleIds, $actorId);
         if (isset($result['error'])) {
             [$status, $code, $message] = $result['error'];
@@ -300,6 +332,10 @@ final class AdminUserRoleController extends Controller
             $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณาระบุ permission_ids เป็นอาร์เรย์ของจำนวนเต็มบวก']);
             return;
         }
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
 
         $result = $this->model->syncRolePermissions($roleId, $permissionIds);
         if (isset($result['error'])) {
@@ -307,6 +343,20 @@ final class AdminUserRoleController extends Controller
             $this->json($status, null, ['code' => $code, 'message' => $message]);
             return;
         }
+        $this->auditModel->record(
+            $actorId,
+            'SYNC_ROLE_PERMISSIONS',
+            'roles',
+            $roleId,
+            null,
+            [
+                'roles_id'       => $roleId,
+                'permission_ids' => $permissionIds,
+            ],
+            'ปรับปรุงรายการสิทธิ์ของบทบาท',
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
 
         $this->json(200, $result['data'], null);
     }
@@ -396,5 +446,16 @@ final class AdminUserRoleController extends Controller
             'data'  => $data,
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
+    }
+    private function clientIp(): ?string
+    {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? null;
+        return is_string($ip) ? substr($ip, 0, 45) : null;
+    }
+
+    private function clientUserAgent(): ?string
+    {
+        $ua = $_SERVER['HTTP_USER_AGENT'] ?? null;
+        return is_string($ua) ? substr($ua, 0, 255) : null;
     }
 }

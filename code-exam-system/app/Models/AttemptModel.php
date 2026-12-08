@@ -448,14 +448,15 @@ final class AttemptModel
 
             $this->db->commit();
 
+
             return [
                 'data' => [
-                    'attempt'      => $this->findAttemptForUser($attemptId, $userId),
+                    'attempt'      => $this->sanitizeAttemptForClient($this->findAttemptForUser($attemptId, $userId)),
                     'resume_token' => $resumeToken,
-                    'consent_id' => $activeConsentId ? (int)$activeConsentId : null,
-                    'questions' => $this->getExamQuestionsForPlayer(
+                    'consent_id'   => $activeConsentId ? (int)$activeConsentId : null,
+                    'questions'    => $this->getExamQuestionsForPlayer(
                         $examId,
-                        (int)$attemptId, // ตรวจชื่อตัวแปร ID ที่เพิ่ง insert (เช่น $attemptId หรือ $newAttemptId)
+                        (int)$attemptId,
                         (int)($exam['shuffle_questions'] ?? 0) === 1
                     ),
                 ],
@@ -555,7 +556,7 @@ final class AttemptModel
 
             return [
                 'data' => [
-                    'attempt'       => $this->findAttemptForUser($attemptId, $userId),
+                    'attempt' => $this->sanitizeAttemptForClient($this->findAttemptForUser($attemptId, $userId)),
                     'questions' => $this->getExamQuestionsForPlayer(
                         (int)$attempt['exams_id'],
                         $attemptId,
@@ -592,7 +593,7 @@ final class AttemptModel
                 SELECT *
                 FROM attempts
                 WHERE id_attempts = :id
-                  AND users_id = :uid
+                AND users_id = :uid
                 LIMIT 1
                 FOR UPDATE
             ");
@@ -777,7 +778,13 @@ final class AttemptModel
 
             $this->db->commit();
 
-            $stmtGet = $this->db->prepare("SELECT * FROM attempt_answers WHERE id_attempt_answers = :id LIMIT 1");
+            $stmtGet = $this->db->prepare("
+                SELECT id_attempt_answers, exam_question_id, question_version_id,
+                answer_text, answered_at, displayed_order
+                FROM attempt_answers
+                WHERE id_attempt_answers = :id
+                LIMIT 1
+                ");
             $stmtGet->execute([':id' => $answerId]);
 
             return [
@@ -811,7 +818,7 @@ final class AttemptModel
                 SELECT *
                 FROM attempts
                 WHERE id_attempts = :id
-                  AND users_id = :uid
+                AND users_id = :uid
                 LIMIT 1
                 FOR UPDATE
             ");
@@ -1047,12 +1054,19 @@ final class AttemptModel
             // คำนวณสถิติชุดข้อสอบอัตโนมัติหลังส่งข้อสอบสำเร็จ
             (new ReportStatisticsModel())->recalculateAutoStatistics($examId, $userId);
 
+            $canShowOnSubmit = (($exam['show_answer'] ?? 'never') === 'after_submit');
+            $attemptData     = $this->sanitizeAttemptForClient($this->findAttemptForUser($attemptId, $userId));
+
+            if (!$canShowOnSubmit && $attemptData !== null) {
+                $attemptData['score'] = null;
+            }
+
             return [
                 'data' => [
-                    'attempt'      => $this->findAttemptForUser($attemptId, $userId),
-                    'total_score'  => $totalScore,
+                    'attempt'      => $attemptData,
+                    'total_score'  => $canShowOnSubmit ? $totalScore : null,
                     'max_score'    => $maxScore,
-                    'graded_items' => $gradedItems,
+                    'graded_items' => $canShowOnSubmit ? $gradedItems : [],
                 ],
             ];
         } catch (Throwable $e) {
@@ -1159,7 +1173,7 @@ final class AttemptModel
             'title'                  => (string)$exam['title'],
             'has_active_attempt'     => true,
             'require_code_on_resume' => $needCode,
-            'attempt'                => $attempt,
+            'attempt'                => $this->sanitizeAttemptForClient($attempt),
         ];
 
         // หากไม่ต้องกรอกรหัสเข้าสอบใหม่ ส่งคำถาม (ตามลำดับเดิมของ attempt) และคำตอบล่าสุดกลับไปกู้คืนหน้าจอได้ทันที
@@ -1214,5 +1228,18 @@ final class AttemptModel
         }
 
         return null;
+    }
+
+    private function sanitizeAttemptForClient(?array $attempt): ?array
+    {
+        if ($attempt === null) {
+            return null;
+        }
+        unset(
+            $attempt['resume_token_hash'],
+            $attempt['ip_address'],
+            $attempt['user_agent']
+        );
+        return $attempt;
     }
 }

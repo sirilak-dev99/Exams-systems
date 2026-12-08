@@ -5,12 +5,13 @@ declare(strict_types=1);
 final class ImportController extends Controller
 {
     private const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
-
     private ImportModel $model;
+    private AuditLogModel $auditModel;
 
     public function __construct()
     {
         $this->model = new ImportModel();
+        $this->auditModel = new AuditLogModel();
     }
 
     // GET /api/import/courses/template
@@ -59,16 +60,39 @@ final class ImportController extends Controller
 
         $parsed = $this->model->parseTabularFile($file['tmp_name'], $file['extension']);
         if (isset($parsed['error'])) {
+            $this->cleanupTempFile($file['tmp_name']);
             [$status, $code, $message] = $parsed['error'];
             $this->json($status, null, ['code' => $code, 'message' => $message]);
             return;
         }
 
         $result = $this->model->importCourses($parsed['rows'], $actorId, $dryRun, $defaultGroupId);
+        $this->cleanupTempFile($file['tmp_name']);
+
         if (isset($result['error'])) {
             [$status, $code, $message] = $result['error'];
             $this->json($status, null, ['code' => $code, 'message' => $message]);
             return;
+        }
+
+        if (!$dryRun) {
+            $this->auditModel->record(
+                $actorId,
+                'IMPORT_COURSES',
+                'courses',
+                null,
+                null,
+                [
+                    'file_name'      => basename((string)$file['name']),
+                    'total_rows'     => $result['data']['total_rows'] ?? 0,
+                    'inserted_count' => $result['data']['inserted_count'] ?? 0,
+                    'skipped_count'  => $result['data']['skipped_count'] ?? 0,
+                    'error_count'    => $result['data']['error_count'] ?? 0,
+                ],
+                'นำเข้าข้อมูลรายวิชาผ่านไฟล์',
+                $this->clientIp(),
+                $this->clientUserAgent()
+            );
         }
 
         $this->json($dryRun ? 200 : 201, $result['data'], null);
@@ -126,19 +150,41 @@ final class ImportController extends Controller
         }
 
         $dryRun = $this->isDryRun();
-
         $parsed = $this->model->parseTabularFile($file['tmp_name'], $file['extension']);
         if (isset($parsed['error'])) {
+            $this->cleanupTempFile($file['tmp_name']);
             [$status, $code, $message] = $parsed['error'];
             $this->json($status, null, ['code' => $code, 'message' => $message]);
             return;
         }
 
         $result = $this->model->importStudents($parsed['rows'], $dryRun, $defaultPvId, $defaultAdmYear);
+        $this->cleanupTempFile($file['tmp_name']);
+
         if (isset($result['error'])) {
             [$status, $code, $message] = $result['error'];
             $this->json($status, null, ['code' => $code, 'message' => $message]);
             return;
+        }
+
+        if (!$dryRun) {
+            $this->auditModel->record(
+                $actorId,
+                'IMPORT_STUDENTS',
+                'users',
+                null,
+                null,
+                [
+                    'file_name'      => basename((string)$file['name']),
+                    'total_rows'     => $result['data']['total_rows'] ?? 0,
+                    'inserted_count' => $result['data']['inserted_count'] ?? 0,
+                    'skipped_count'  => $result['data']['skipped_count'] ?? 0,
+                    'error_count'    => $result['data']['error_count'] ?? 0,
+                ],
+                'นำเข้าข้อมูลนิสิตผ่านไฟล์',
+                $this->clientIp(),
+                $this->clientUserAgent()
+            );
         }
 
         $this->json($dryRun ? 200 : 201, $result['data'], null);
@@ -168,10 +214,22 @@ final class ImportController extends Controller
         if (!in_array($ext, ['csv', 'xlsx'], true)) {
             return ['error' => [422, 'UNSUPPORTED_FILE_TYPE', 'รองรับเฉพาะไฟล์ .csv และ .xlsx เท่านั้น']];
         }
-
         $tmpName = (string)($f['tmp_name'] ?? '');
         if ($tmpName === '' || !is_file($tmpName)) {
             return ['error' => [400, 'FILE_NOT_FOUND', 'ไม่พบไฟล์ชั่วคราวที่อัปโหลด']];
+        }
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $detectedMime = $finfo ? (string)finfo_file($finfo, $tmpName) : '';
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+
+        $allowedImportMimes = $ext === 'csv'
+            ? ['text/plain', 'text/csv', 'application/csv', 'application/vnd.ms-excel']
+            : ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip', 'application/octet-stream'];
+
+        if ($detectedMime === '' || !in_array($detectedMime, $allowedImportMimes, true)) {
+            return ['error' => [422, 'MIME_MISMATCH', 'เนื้อหาไฟล์ไม่ตรงกับรูปแบบ .' . $ext]];
         }
 
         return [
@@ -249,5 +307,24 @@ final class ImportController extends Controller
             'data'  => $data,
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function cleanupTempFile(?string $tmpPath): void
+    {
+        if ($tmpPath !== null && $tmpPath !== '' && is_file($tmpPath)) {
+            @unlink($tmpPath);
+        }
+    }
+
+    private function clientIp(): ?string
+    {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? null;
+        return is_string($ip) ? substr($ip, 0, 45) : null;
+    }
+
+    private function clientUserAgent(): ?string
+    {
+        $ua = $_SERVER['HTTP_USER_AGENT'] ?? null;
+        return is_string($ua) ? substr($ua, 0, 255) : null;
     }
 }

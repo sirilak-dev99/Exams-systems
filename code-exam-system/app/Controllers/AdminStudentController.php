@@ -5,10 +5,12 @@ declare(strict_types=1);
 final class AdminStudentController extends Controller
 {
     private AdminStudentModel $model;
+    private AuditLogModel $auditModel;
 
     public function __construct()
     {
         $this->model = new AdminStudentModel();
+        $this->auditModel = new AuditLogModel();
     }
 
     // GET /api/admin/students
@@ -45,8 +47,8 @@ final class AdminStudentController extends Controller
             }
         }
 
-        $limit  = isset($_GET['limit']) && is_numeric($_GET['limit']) ? (int)$_GET['limit'] : 50;
-        $offset = isset($_GET['offset']) && is_numeric($_GET['offset']) ? (int)$_GET['offset'] : 0;
+        $limit  = isset($_GET['limit']) && is_numeric($_GET['limit']) ? max(1, min(200, (int)$_GET['limit'])) : 50;
+        $offset = isset($_GET['offset']) && is_numeric($_GET['offset']) ? max(0, (int)$_GET['offset']) : 0;
 
         $students = $this->model->listStudents($search, $programVersionId, $yearLevel, $status, $limit, $offset);
 
@@ -69,6 +71,23 @@ final class AdminStudentController extends Controller
             $this->json(404, null, ['code' => 'USER_NOT_FOUND', 'message' => 'ไม่พบข้อมูลนิสิตที่ระบุ']);
             return;
         }
+
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
+
+        $this->auditModel->record(
+            $actorId,
+            'VIEW_STUDENT_DETAIL',
+            'users',
+            $userId,
+            null,
+            ['target_user_id' => $userId],
+            'เปิดดูรายละเอียดทะเบียนนิสิต',
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
 
         $this->json(200, $detail, null);
     }
@@ -148,6 +167,28 @@ final class AdminStudentController extends Controller
             $this->json($statusCode, null, ['code' => $code, 'message' => $message]);
             return;
         }
+
+        $enrollmentId = $result['data']['enrollment']['id_enrollments']
+            ?? $result['data']['id_enrollments']
+            ?? $userId;
+
+        $this->auditModel->record(
+            $actorId,
+            'CREATE_STUDENT_ENROLLMENT',
+            'student_program_enrollments',
+            (int)$enrollmentId,
+            null,
+            [
+                'target_user_id'      => $userId,
+                'program_versions_id' => $pvId,
+                'admission_year'      => $admYear,
+                'current_year_level'  => $yearLevel,
+                'status'              => $status,
+            ],
+            'เพิ่มข้อมูลการลงทะเบียนหลักสูตรของนิสิต',
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
 
         $this->json(201, $result['data'], null);
     }
@@ -321,7 +362,7 @@ final class AdminStudentController extends Controller
     {
         $this->requireStudentAdminAccess();
 
-        $limit = isset($_GET['limit']) && is_numeric($_GET['limit']) ? (int)$_GET['limit'] : 30;
+        $limit = isset($_GET['limit']) && is_numeric($_GET['limit']) ? max(1, min(100, (int)$_GET['limit'])) : 30;
         $batches = $this->model->listPromotionBatches($limit);
 
         $this->json(200, ['promotion_batches' => $batches], null);
@@ -431,5 +472,17 @@ final class AdminStudentController extends Controller
         }
 
         Security::requirePermission('user.manage');
+    }
+
+    private function clientIp(): ?string
+    {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? null;
+        return is_string($ip) ? substr($ip, 0, 45) : null;
+    }
+
+    private function clientUserAgent(): ?string
+    {
+        $ua = $_SERVER['HTTP_USER_AGENT'] ?? null;
+        return is_string($ua) ? substr($ua, 0, 255) : null;
     }
 }
