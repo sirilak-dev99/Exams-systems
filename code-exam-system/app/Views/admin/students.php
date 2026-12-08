@@ -12,11 +12,11 @@ $canManage = Security::hasPermission('user.manage');
         <span class="stu-hero__icon" aria-hidden="true"><?= ui_icon('users', 34) ?></span>
         <div class="greet__text">
             <h1 id="asTitle">จัดการนิสิต</h1>
-            <p>ทะเบียนนิสิต หลักสูตรที่สังกัด ชั้นปี การเลื่อนชั้นปี และรายชื่อในแต่ละรายวิชา</p>
+            <p>ทะเบียนนิสิต หลักสูตรที่สังกัด ชั้นปี การเลื่อนชั้นปี การจบการศึกษา และรายชื่อในแต่ละรายวิชา</p>
         </div>
         <div class="hub-hero__actions">
             <?php if ($canManage): ?>
-                <button class="btn btn--primary" type="button" id="asPromote"><?= ui_icon('arrow', 20) ?> เลื่อนชั้นปี</button>
+                <button class="btn btn--primary" type="button" id="asPromote"><?= ui_icon('arrow', 20) ?> เลื่อนชั้นปี / จบการศึกษา</button>
             <?php endif; ?>
             <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import/students"><?= ui_icon('file-plus', 20) ?> นำเข้าจาก Excel</a>
         </div>
@@ -214,46 +214,58 @@ $canManage = Security::hasPermission('user.manage');
     </form>
 </div>
 
-<?php /* ---------- เลื่อนชั้นปี ---------- */ ?>
+<?php /* ---------- เลื่อนชั้นปี / จบการศึกษา ---------- */ ?>
 <div class="modal" id="prModal" role="dialog" aria-modal="true" aria-labelledby="prTitle">
     <form class="modal__box as-promote" id="prForm" novalidate>
         <div class="modal__head">
             <div class="grow">
-                <h2 id="prTitle">เลื่อนชั้นปีนิสิต</h2>
-                <p class="muted">เลื่อนชั้นปีนิสิตสถานะ "กำลังศึกษา" ทั้งรุ่นในครั้งเดียว ระบบเก็บประวัติไว้ทุกครั้ง</p>
+                <h2 id="prTitle">เลื่อนชั้นปี / บันทึกจบการศึกษา</h2>
+                <p class="muted">ทำกับนิสิตสถานะ "กำลังศึกษา" ทั้งรุ่นในครั้งเดียว · ชั้นปี 4 ขึ้นไปเลือกได้ว่าจบการศึกษาหรือเรียนต่อปีถัดไป</p>
             </div>
             <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
         </div>
         <div class="alert alert--danger" id="prError" role="alert" hidden><b></b></div>
+        <div class="alert alert--success" id="prDone" role="status" hidden><b></b></div>
         <div class="form-grid">
             <div class="field span-2">
                 <label class="field__label" for="prProgram">หลักสูตร (รุ่น)<span class="req">*</span></label>
                 <select class="select" id="prProgram"></select>
             </div>
             <div class="field">
-                <label class="field__label" for="prFrom">จากชั้นปี<span class="req">*</span></label>
+                <label class="field__label" for="prFrom">นิสิตชั้นปี<span class="req">*</span></label>
                 <select class="select" id="prFrom"></select>
             </div>
             <div class="field">
-                <label class="field__label" for="prTo">เป็นชั้นปี<span class="req">*</span></label>
+                <label class="field__label" for="prTo">ผลการเลื่อนชั้น<span class="req">*</span></label>
                 <select class="select" id="prTo"></select>
             </div>
-            <div class="field span-2">
+            <div class="field span-2" id="prTermField">
                 <label class="field__label" for="prTerm">มีผลตั้งแต่ภาคเรียน<span class="req">*</span></label>
                 <select class="select" id="prTerm"></select>
             </div>
+            <div class="field span-2" id="prDateField" hidden>
+                <label class="field__label" for="prDate">วันที่สำเร็จการศึกษา<span class="req">*</span></label>
+                <input class="input" type="date" id="prDate" aria-describedby="prDateError">
+                <span class="field__error" id="prDateError" hidden></span>
+            </div>
         </div>
+        <p class="as-rule" id="prRule"><?= ui_icon('school', 18) ?><span></span></p>
         <fieldset class="as-pick">
-            <legend class="field__label">นิสิตที่จะเลื่อนชั้น <span id="prCount" class="muted"></span></legend>
-            <label class="check as-pick__all"><input type="checkbox" id="prAll" checked><span><b>เลือกทั้งหมด</b><small>เอาเครื่องหมายออกสำหรับนิสิตที่ไม่เลื่อนชั้น เช่น ซ้ำชั้น</small></span></label>
+            <legend class="field__label"><span id="prLegend">นิสิตที่จะเลื่อนชั้น</span> <span id="prCount" class="muted"></span></legend>
+            <div class="as-pick__bar">
+                <label class="check as-pick__all"><input type="checkbox" id="prAll" checked><span><b>เลือกทั้งหมด</b><small id="prAllHint">เอาเครื่องหมายออกสำหรับนิสิตที่ไม่เลื่อนชั้น</small></span></label>
+                <label class="sr-only" for="prAdmission">ปีที่เข้า</label>
+                <select class="select as-pick__filter" id="prAdmission"><option value="">ทุกปีที่เข้า</option></select>
+            </div>
             <div class="as-pick__list" id="prList" aria-live="polite"></div>
         </fieldset>
-        <div class="field">
+        <div class="field" id="prNoteField">
             <label class="field__label" for="prNote">หมายเหตุ</label>
             <input class="input" id="prNote" maxlength="255" placeholder="เช่น เลื่อนชั้นปีประจำปีการศึกษา 2569">
         </div>
         <div class="modal__foot">
-            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <span class="muted grow" id="prProgress" aria-live="polite"></span>
+            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
             <button class="btn btn--primary" type="submit" id="prSave">เลื่อนชั้นปี</button>
         </div>
     </form>

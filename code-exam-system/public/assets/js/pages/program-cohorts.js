@@ -14,8 +14,11 @@
     var statusLabels = { studying: 'กำลังศึกษา', suspended: 'พักการศึกษา', graduated: 'สำเร็จการศึกษา', resigned: 'ลาออก', dismissed: 'พ้นสภาพ' };
     var statusClass = { studying: 'published', suspended: 'draft', graduated: 'live', resigned: 'archived', dismissed: 'archived' };
     var canPromote = Api.can('user.manage');
+    var FINAL_YEAR = 4;
+    var MAX_YEARS = 8;
     var loaded = false;
     var cohorts = [];
+    var curYear = null;
 
     // ---------- ตัวช่วย ----------
     function $(id) {
@@ -61,7 +64,14 @@
     function load() {
         loaded = true;
         message('กำลังโหลดรุ่นนิสิต…');
-        fetchAll(0, []).then(function (r) {
+        Promise.all([fetchAll(0, []), Api.get('/academic-terms', { quiet: true })]).then(function (both) {
+            var r = both[0];
+            var terms = both[1].ok ? both[1].data.academic_terms || [] : [];
+            var active = terms.filter(function (t) { return t.status === 'active'; })[0];
+            if (!active && terms.length) {
+                active = terms.slice().sort(function (a, b) { return b.academic_year - a.academic_year || b.term_no - a.term_no; })[0];
+            }
+            curYear = active ? Number(active.academic_year) : null;
             if (r.error) {
                 message(r.error.status === 403 ? 'บัญชีนี้ไม่มีสิทธิ์ดูรายชื่อนิสิต' : 'โหลดรายชื่อนิสิตไม่สำเร็จ');
                 if (r.error.status !== 403) {
@@ -97,6 +107,16 @@
 
     function count(c, st) {
         return c.students.filter(function (s) { return s.enrollment.status === st; }).length;
+    }
+
+    function yearsIn(admission) {
+        return curYear ? curYear - Number(admission) + 1 : null;
+    }
+
+    function finalists(c) {
+        return c.students.filter(function (s) {
+            return s.enrollment.status === 'studying' && Number(s.enrollment.current_year_level) >= FINAL_YEAR;
+        });
     }
 
     function mainLevel(c) {
@@ -158,6 +178,17 @@
                 card.appendChild(el('p', 'coh-tile__meta', rest.join(' · ')));
             }
 
+            var yrs = yearsIn(c.year);
+            if (n && yrs !== null && yrs > FINAL_YEAR) {
+                var over = el('p', 'coh-card__warn' + (yrs >= MAX_YEARS ? ' coh-card__warn--max' : ''));
+                over.textContent = yrs > MAX_YEARS
+                    ? 'เรียนมาปีที่ ' + yrs + ' เกินระยะเวลาสูงสุด ' + MAX_YEARS + ' ปี · ตรวจสอบสถานะนิสิตที่ยังกำลังศึกษา'
+                    : yrs === MAX_YEARS
+                        ? 'ปีการศึกษานี้เป็นปีสุดท้าย (ครบ ' + MAX_YEARS + ' ปี) · ถ้ายังไม่จบจะพ้นสภาพ'
+                        : 'เรียนเกิน ' + FINAL_YEAR + ' ปี (ปีที่ ' + yrs + ') · เรียนต่อได้อีก ' + (MAX_YEARS - yrs) + ' ปี';
+                card.appendChild(over);
+            }
+
             var others = Object.keys(c.levels).filter(function (l) { return Number(l) !== level; });
             if (others.length) {
                 card.appendChild(el('p', 'coh-card__warn', 'มีนิสิตอยู่ชั้นปีอื่น: ' + others.map(function (l) { return 'ปี ' + l + ' (' + c.levels[l] + ' คน)'; }).join(', ')));
@@ -170,9 +201,16 @@
             view.setAttribute('aria-label', 'ดูรายชื่อนิสิตรุ่น ' + c.year + ' ' + total + ' คน');
             view.addEventListener('click', function () { openMembers(view, c, level); });
             foot.appendChild(view);
+            var fin = finalists(c).length;
+            if (canPromote && fin) {
+                var grad = el('a', 'btn btn--primary btn--sm', 'บันทึกจบการศึกษา');
+                grad.href = gradUrl(c);
+                grad.setAttribute('aria-label', 'บันทึกจบการศึกษานิสิตรุ่น ' + c.year + ' ชั้นปี ' + FINAL_YEAR + ' (' + fin + ' คน) ที่หน้าจัดการนิสิต');
+                foot.appendChild(grad);
+            }
             if (canPromote && level && level < 8) {
                 var up = el('a', 'btn btn--ghost btn--sm', 'เลื่อนเป็นปี ' + (level + 1));
-                up.href = Api.url('/admin/students?promote=' + encodeURIComponent(c.versionId) + '&from=' + level);
+                up.href = Api.url('/admin/students?promote=' + encodeURIComponent(c.versionId) + '&from=' + level + '&admission=' + encodeURIComponent(c.year));
                 up.setAttribute('aria-label', 'เลื่อนนิสิตรุ่น ' + c.year + ' จากปี ' + level + ' เป็นปี ' + (level + 1));
                 foot.appendChild(up);
             }
@@ -210,6 +248,10 @@
             if (e.status === 'studying' && Number(e.current_year_level) !== shown.level) {
                 lv.className += ' coh-modal__odd';
             }
+            var yrs = yearsIn(e.admission_year);
+            if (e.status === 'studying' && yrs !== null && yrs > Number(e.current_year_level)) {
+                lv.appendChild(el('small', 'coh-modal__years', 'เรียนปีที่ ' + yrs));
+            }
             tr.appendChild(lv);
             var stCell = el('td');
             stCell.appendChild(el('span', 'badge ex-status--' + (statusClass[e.status] || 'draft'), statusLabels[e.status] || e.status));
@@ -244,14 +286,21 @@
             }
         });
         $('cohSearch').value = '';
+        $('cohGraduate').hidden = !(canPromote && finalists(c).length);
+        $('cohGraduate').href = gradUrl(c);
         var up = $('cohPromote');
         up.hidden = !(canPromote && level && level < 8);
         if (!up.hidden) {
             up.textContent = 'เลื่อนเป็นปี ' + (level + 1);
-            up.href = Api.url('/admin/students?promote=' + encodeURIComponent(c.versionId) + '&from=' + level);
+            up.href = Api.url('/admin/students?promote=' + encodeURIComponent(c.versionId) + '&from=' + level + '&admission=' + encodeURIComponent(c.year));
         }
         renderMembers();
         dialog.open(trigger, $('cohSearch'));
+    }
+
+    function gradUrl(c) {
+        var lv = mainLevel(c);
+        return Api.url('/admin/students?promote=' + encodeURIComponent(c.versionId) + '&from=' + (lv && lv >= FINAL_YEAR ? lv : FINAL_YEAR) + '&to=graduate&admission=' + encodeURIComponent(c.year));
     }
 
     if (dialog) {

@@ -355,6 +355,7 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
                 </table>
             </div>
             <div class="modal__foot">
+                <a class="btn btn--primary" id="cohGraduate" hidden>บันทึกจบการศึกษา</a>
                 <a class="btn btn--primary" id="cohPromote" hidden></a>
                 <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
             </div>

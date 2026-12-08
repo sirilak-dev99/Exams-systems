@@ -42,61 +42,72 @@ $percent = function ($value): string {
 ?>
 <?php if ($detail): ?>
 <?php /* ---------- เส้นทาง ---------- */ ?>
+<?php $courseUrl = $appUrl . '/courses?offering=' . (int)$detail['id_course_offerings']; ?>
 <nav class="qf-trail" aria-label="ตำแหน่ง">
     <?php if (Security::hasPermission('program.manage')): ?>
-        <a href="<?= Security::escape($appUrl) ?>/programs">← หลักสูตรและรายวิชา</a> ›
+        <a href="<?= Security::escape($appUrl) ?>/programs">หลักสูตรและรายวิชา</a> ›
     <?php else: ?>
-        <a href="<?= Security::escape($appUrl) ?>/courses">← จัดการรายวิชา</a> ›
+        <a href="<?= Security::escape($appUrl) ?>/courses">จัดการรายวิชา</a> ›
     <?php endif; ?>
-    <a href="<?= Security::escape($appUrl) ?>/courses?offering=<?= (int)$detail['id_course_offerings'] ?>"><?= Security::escape((string)$detail['course_code'] . ' ' . (string)$detail['course_name']) ?></a> ›
+    <a href="<?= Security::escape($courseUrl) ?>"><?= Security::escape((string)$detail['course_code'] . ' ' . (string)$detail['course_name']) ?></a> ›
     <span aria-current="page">กลุ่มเรียนและผู้สอน</span>
 </nav>
 
 <?php /* ---------- หัวรายวิชา ---------- */ ?>
-<div class="co-detail" id="groupsPanel" data-offering="<?= (int)$detail['id_course_offerings'] ?>" data-can-manage="<?= $canManage ? '1' : '0' ?>">
-<section class="ed-panel ed-hero cv-hero co-hero">
-    <div class="ed-hero__top">
-        <div class="ed-hero__text">
-            <h1><?= Security::escape((string)$detail['course_code']) ?> <?= Security::escape((string)$detail['course_name']) ?> <span class="badge badge--offering-<?= Security::escape((string)$detail['status']) ?>"><?= Security::escape($statusLabels[$detail['status']] ?? (string)$detail['status']) ?></span></h1>
-            <p>ภาคการศึกษา <?= (int)$detail['term_no'] ?>/<?= (int)$detail['academic_year'] ?> · กลุ่มเรียน ผู้สอน และนิสิตของรายวิชานี้</p>
+<section class="card card--flush pg-sheet co-sheet" id="groupsPanel" aria-labelledby="coTitle" data-offering="<?= (int)$detail['id_course_offerings'] ?>" data-can-manage="<?= $canManage ? '1' : '0' ?>">
+    <header class="pg-detail">
+        <div class="pg-detail__top">
+            <a class="pg-detail__back" href="<?= Security::escape($courseUrl) ?>"><?= ui_icon('chev', 18) ?> กลับไปรายละเอียดรายวิชา</a>
+            <span class="pg-detail__kind"><?= ui_icon('users', 16) ?> กลุ่มเรียนและผู้สอน</span>
         </div>
-        <?php if ($canManage): ?>
-            <div class="ed-hero__actions">
-                <button class="btn btn--secondary" type="button" id="sectionAddBtn">+ เพิ่มกลุ่มเรียน</button>
-                <button class="btn btn--primary" type="button" id="enrollBtn" data-pv="<?= (int)($detail['program_versions_id'] ?? 0) ?>" data-course="<?= (int)($detail['courses_id'] ?? 0) ?>"><?= ui_icon('users', 18) ?> ลงทะเบียนนิสิต</button>
+        <div class="pg-detail__head">
+            <span class="pg-detail__icon" aria-hidden="true"><?= ui_icon('layers', 28) ?></span>
+            <div class="pg-detail__title">
+                <h1 id="coTitle"><?= Security::escape((string)$detail['course_code']) ?> <?= Security::escape((string)$detail['course_name']) ?></h1>
+                <p><span class="badge badge--offering-<?= Security::escape((string)$detail['status']) ?>"><?= Security::escape($statusLabels[$detail['status']] ?? (string)$detail['status']) ?></span> ภาคการศึกษา <b><?= (int)$detail['term_no'] ?>/<?= (int)$detail['academic_year'] ?></b></p>
             </div>
-        <?php endif; ?>
-    </div>
-    <div class="ed-stats co-stats">
-        <div><b id="coStatSections">—</b><span>กลุ่มเรียน</span></div>
-        <div><b id="coStatStaff">—</b><span>ผู้สอน</span></div>
-        <div><b id="coStatStudents">—</b><span>นิสิต</span></div>
-        <div><b><?= Security::escape($percent($detail['pass_percent'] ?? null)) ?></b><span>เกณฑ์ผ่าน</span></div>
-    </div>
-</section>
+            <?php if ($canManage): ?>
+                <div class="btn-row pg-detail__acts">
+                    <button class="btn btn--secondary" type="button" id="sectionAddBtn">+ เพิ่มกลุ่มเรียน</button>
+                    <button class="btn btn--primary" type="button" id="enrollBtn" data-pv="<?= (int)($detail['program_versions_id'] ?? 0) ?>" data-course="<?= (int)($detail['courses_id'] ?? 0) ?>"><?= ui_icon('users', 18) ?> ลงทะเบียนนิสิต</button>
+                </div>
+            <?php endif; ?>
+        </div>
+        <dl class="pg-facts">
+            <div><dt>กลุ่มเรียน</dt><dd id="coStatSections">—</dd></div>
+            <div><dt>ผู้สอน</dt><dd id="coStatStaff">—</dd></div>
+            <div><dt>นิสิต</dt><dd id="coStatStudents">—</dd></div>
+            <div><dt>เกณฑ์ผ่าน</dt><dd><?= Security::escape($percent($detail['pass_percent'] ?? null)) ?></dd></div>
+        </dl>
+    </header>
 
-<?php /* ---------- ผู้ประสานงาน ---------- */ ?>
-<section class="ed-panel co-coord" aria-labelledby="coordTitle">
-    <div class="co-coord__text">
-        <h2 id="coordTitle"><?= ui_icon('user', 22) ?> ผู้ประสานงานรายวิชา</h2>
-        <p>ผู้สอนหลักที่ดูแลรายวิชานี้ เลือกได้จากผู้สอนที่อยู่ในกลุ่มเรียนแล้ว · "ยังไม่กำหนด" คือยังไม่มีผู้ประสานงาน</p>
-    </div>
-    <div class="field co-coord__field">
-        <label class="sr-only" for="coordSelect">ผู้ประสานงานรายวิชา</label>
-        <select class="select" id="coordSelect" disabled><option value="">กำลังโหลด…</option></select>
-        <span class="field__error" id="coordError" role="alert" hidden></span>
-    </div>
-</section>
+    <div class="pg-pane">
+        <?php /* ---------- ผู้ประสานงาน ---------- */ ?>
+        <section class="co-coord" aria-labelledby="coordTitle">
+            <span class="pg-set__icon" aria-hidden="true"><?= ui_icon('user', 22) ?></span>
+            <div class="co-coord__text">
+                <h2 id="coordTitle">ผู้ประสานงานรายวิชา</h2>
+                <p>เลือกจากผู้สอนที่อยู่ในกลุ่มเรียนแล้ว · "ยังไม่กำหนด" คือยังไม่มีผู้ประสานงาน</p>
+            </div>
+            <div class="field co-coord__field">
+                <label class="sr-only" for="coordSelect">ผู้ประสานงานรายวิชา</label>
+                <select class="select" id="coordSelect" disabled><option value="">กำลังโหลด…</option></select>
+                <span class="field__error" id="coordError" role="alert" hidden></span>
+            </div>
+        </section>
 
-<?php /* ---------- กลุ่มเรียนและผู้สอน ---------- */ ?>
-<section class="card card--flush groups" aria-labelledby="groupsTitle">
-    <div class="card__head ex-head"><h2 id="groupsTitle"><?= ui_icon('layers', 24) ?> กลุ่มเรียนและผู้สอน</h2></div>
-    <div class="alert alert--danger co-alert" id="groupsError" role="alert" hidden><b></b></div>
-    <div id="groupsTable" aria-live="polite"><p class="muted co-pad">กำลังโหลด…</p></div>
-    <p class="qf-hint co-pad">ผู้สอนทุกคนในกลุ่มเรียนจัดหัวข้อ ออกข้อสอบ และดูผลสอบของรายวิชานี้ได้ · รายชื่อผู้สอนที่เพิ่มได้มาจากผู้ใช้ที่มีบทบาทอาจารย์</p>
+        <?php /* ---------- กลุ่มเรียนและผู้สอน ---------- */ ?>
+        <section class="groups co-groups" aria-labelledby="groupsTitle">
+            <div>
+                <h2 class="pg-sec" id="groupsTitle"><?= ui_icon('layers', 22) ?> กลุ่มเรียนและผู้สอน</h2>
+                <p class="pg-sec__sub">ผู้สอนทุกคนในกลุ่มเรียนจัดหัวข้อ ออกข้อสอบ และดูผลสอบของรายวิชานี้ได้ · เพิ่มได้จากผู้ใช้ที่มีบทบาทอาจารย์</p>
+            </div>
+            <div class="alert alert--danger" id="groupsError" role="alert" hidden><b></b></div>
+            <div class="co-table" id="groupsTable" aria-live="polite"><p class="muted">กำลังโหลด…</p></div>
+        </section>
+    </div>
+    <template id="coIcons"><span data-i="users"><?= ui_icon('users', 20) ?></span><span data-i="pencil"><?= ui_icon('pencil', 20) ?></span><span data-i="trash"><?= ui_icon('trash', 20) ?></span></template>
 </section>
-<template id="coIcons"><span data-i="users"><?= ui_icon('users', 20) ?></span><span data-i="pencil"><?= ui_icon('pencil', 20) ?></span><span data-i="trash"><?= ui_icon('trash', 20) ?></span></template>
-</div>
 
 <?php /* ---------- ฟอร์มกลุ่มเรียน ---------- */ ?>
 <div class="modal" id="sectionModal" role="dialog" aria-modal="true" aria-labelledby="sectionModalTitle">
