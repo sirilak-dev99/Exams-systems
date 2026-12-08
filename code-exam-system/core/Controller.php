@@ -122,4 +122,86 @@ abstract class Controller
             'error' => ['code' => 'FORBIDDEN', 'message' => $message],
         ], JSON_UNESCAPED_UNICODE);
     }
+
+    protected function json(int $statusCode, mixed $data, ?array $error = null): void
+    {
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        http_response_code($statusCode);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'data'  => $data,
+            'error' => $error,
+        ], JSON_UNESCAPED_UNICODE);
+    }
+
+    protected function parsePositiveId(mixed $raw): ?int
+    {
+        if (is_int($raw)) {
+            return $raw > 0 ? $raw : null;
+        }
+        if (!is_string($raw) && !is_numeric($raw)) {
+            return null;
+        }
+        $trimmed = trim((string)$raw);
+        if ($trimmed === '' || !ctype_digit($trimmed)) {
+            return null;
+        }
+        $val = (int)$trimmed;
+        return $val > 0 ? $val : null;
+    }
+
+    protected function parseIdArray(mixed $raw): ?array
+    {
+        if (!is_array($raw)) {
+            return null;
+        }
+        $result = [];
+        foreach ($raw as $v) {
+            $pid = $this->parsePositiveId($v);
+            if ($pid === null) {
+                return null;
+            }
+            $result[] = $pid;
+        }
+        return $result;
+    }
+
+    protected function readInput(): array
+    {
+        $raw = file_get_contents('php://input');
+        if (is_string($raw) && $raw !== '') {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+        return $_POST;
+    }
+
+    protected function verifyCsrfIfWeb(): void
+    {
+        if (Security::wantsJson()) {
+            return;
+        }
+        $token = $_POST['csrf_token'] ?? $_POST['_csrf'] ?? null;
+        if (!Security::verifyCsrf(is_string($token) ? $token : null)) {
+            http_response_code(419);
+            echo '419 Page Expired - Invalid CSRF token';
+            exit;
+        }
+    }
+
+    protected function clientIp(): ?string
+    {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? null;
+        return is_string($ip) ? substr($ip, 0, 45) : null;
+    }
+
+    protected function clientUserAgent(): ?string
+    {
+        $ua = $_SERVER['HTTP_USER_AGENT'] ?? null;
+        return is_string($ua) ? substr($ua, 0, 255) : null;
+    }
 }
