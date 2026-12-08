@@ -19787,3 +19787,104 @@ button.qb-act[aria-expanded="true"] {
 .course-form__sec { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 4px 0 -4px; font-size: 1rem; font-weight: 700; color: var(--ink, #1f2a44); }
 .course-form__sec small { font-size: .82rem; font-weight: 400; color: var(--muted, #6b7385); }
 .course-form__sec[hidden] { display: none; }
+
+/* ---------- 116. ส่งออกรายงาน (ไม่มีประวัติ) ---------- */
+.er-export--solo { grid-template-columns: minmax(0, 720px); }
+
+/* ---------- 117. หลักสูตร › กลุ่มวิชา ---------- */
+.pg-sec { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.1rem; color: var(--c-ink); }
+.pg-sec:focus { outline: none; }
+.pg-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.pg-group { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 14px; background: var(--c-surface); box-shadow: inset 0 0 0 1px var(--c-line); color: var(--c-text); text-decoration: none; transition: box-shadow .15s, transform .15s; }
+.pg-group:hover { box-shadow: inset 0 0 0 2px var(--c-primary-line), 0 4px 14px rgba(31, 58, 95, .08); transform: translateY(-1px); }
+.pg-group:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 2px; }
+.pg-group__icon { flex: none; width: 48px; height: 48px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: var(--c-primary-soft); color: var(--c-primary); }
+.pg-group__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pg-group__body b { color: var(--c-ink); overflow-wrap: anywhere; }
+.pg-group__body small { color: var(--c-muted); }
+.pg-group > svg:last-child { flex: none; color: var(--c-muted); }
+.pg-grouphead { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+#groupView[hidden], #courseView[hidden] { display: none; }
+.cg-programs { display: flex; flex-wrap: wrap; gap: 6px; }
+.cg-program { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: var(--c-primary-soft); box-shadow: inset 0 0 0 1px var(--c-primary-line); color: var(--c-primary-dark); font-weight: 700; font-size: .85rem; text-decoration: none; }
+.cg-program:hover { background: var(--c-primary-line); }
+
+/* ---------- 118. หน้ารายละเอียดหลักสูตร ---------- */
+#programPanel.pg { display: flex; flex-direction: column; gap: 16px; }
+.pg-hero { grid-template-columns: auto minmax(0, 1fr) minmax(300px, 420px); }
+.pg-hero h1 { margin: 2px 0 6px; font-size: 26px; line-height: 1.3; color: var(--c-ink); }
+.pg-hero .at-now__dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pg-hero__stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pg-hero__stats dt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg-tabbar.cat-tabbar { margin: 0; }
+.pg-tabbar .cv-tabs button[aria-selected="true"] svg { color: var(--c-sun); }
+.card.pg-pane { padding: 22px 24px; gap: 18px; }
+.pg-termbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 16px; border-radius: 14px; background: var(--c-primary-soft); box-shadow: inset 0 0 0 1px var(--c-primary-line); }
+.pg-termbar__label { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--c-ink); }
+.pg-termbar__label svg { color: var(--c-primary); }
+.pg-termbar__select { width: auto; min-width: 220px; background-color: #FFF; }
+.pg-termbar__hint { flex: 1 1 320px; margin: 0; text-align: right; font-size: 14px; color: var(--c-text-2); }
+.pg-termbar__hint b { display: inline-grid; place-items: center; width: 20px; height: 20px; margin: 0 2px 0 6px; border-radius: 50%; background: var(--c-primary); color: #FFF; font-size: 12px; }
+.pg-termbar__hint svg { vertical-align: -3px; color: var(--c-primary); }
+#groupView, #courseView { display: flex; flex-direction: column; gap: 14px; }
+#groupView > .panel__bar, #courseView > .panel__bar { margin: 0; }
+.pg-group { align-items: flex-start; }
+.pg-group__body { gap: 6px; }
+.pg-group__bar { display: block; height: 6px; border-radius: 999px; background: var(--c-line); overflow: hidden; }
+.pg-group__bar i { display: block; height: 100%; border-radius: inherit; background: var(--c-success, #14532D); }
+.pg-group > svg:last-child { align-self: center; }
+
+@media (max-width: 1100px) {
+  .pg-hero { grid-template-columns: auto minmax(0, 1fr); }
+  .pg-hero__stats { grid-column: 1 / -1; }
+}
+
+@media (max-width: 600px) {
+  .pg-hero { grid-template-columns: 1fr; padding: 18px; }
+  .pg-hero h1 { font-size: 21px; }
+  .card.pg-pane { padding: 16px; }
+  .pg-termbar__select { flex: 1 1 100%; }
+  .pg-termbar__hint { text-align: left; }
+}
+.pg-grouphead__acts { margin-left: auto; }
+.pg-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pg-filters .select, .pg-filters .input { width: auto; }
+.pg-filters #courseGroup { min-width: 240px; }
+.pg-filters #courseSearch { flex: 1 1 220px; }
+.pg-filters .panel__count { flex: 1 0 100%; margin: 0; }
+.pg-termbar__hint { white-space: nowrap; }
+@media (max-width: 900px) {
+  .pg-termbar__hint { white-space: normal; text-align: left; }
+  .pg-grouphead__acts { margin-left: 0; }
+}
+@media (max-width: 600px) {
+  .pg-hero__stats dt { white-space: normal; font-size: 12.5px; }
+}
+
+/* ---------- 119. หัวรายละเอียดหลักสูตร ---------- */
+.card.pg-detail { display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; border-top: 4px solid var(--c-primary); }
+.pg-detail__top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 12px 24px; border-bottom: 1px solid var(--c-line); background: var(--c-line-2); }
+.pg-detail__back { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--c-primary); text-decoration: none; }
+.pg-detail__back svg { transform: rotate(180deg); }
+.pg-detail__back:hover { text-decoration: underline; }
+.pg-detail__kind { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border-radius: 999px; background: #FFF; box-shadow: inset 0 0 0 1px var(--c-line); font-size: 13.5px; font-weight: 700; color: var(--c-text-2); }
+.pg-detail__head { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 18px; padding: 20px 24px 18px; }
+.pg-detail__icon { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: var(--c-primary-soft); color: var(--c-primary); }
+.pg-detail__title { flex: 1 1 320px; min-width: 0; }
+.pg-detail__title h1 { margin: 0 0 6px; font-size: 24px; line-height: 1.3; color: var(--c-ink); overflow-wrap: anywhere; }
+.pg-detail__title p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--c-text-2); }
+.pg-detail__title p b { color: var(--c-ink); }
+.pg-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--c-line); }
+.pg-facts > div { min-width: 0; padding: 14px 24px; }
+.pg-facts > div + div { border-left: 1px solid var(--c-line); }
+.pg-facts dt { font-size: 13.5px; color: var(--c-muted); }
+.pg-facts dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; color: var(--c-ink); }
+@media (max-width: 700px) {
+  .pg-detail__top, .pg-detail__head { padding-left: 16px; padding-right: 16px; }
+  .pg-detail__title h1 { font-size: 20px; }
+  .pg-detail__edit { width: 100%; justify-content: center; }
+  .pg-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pg-facts > div { padding: 12px 16px; }
+  .pg-facts > div:nth-child(3) { border-left: 0; }
+  .pg-facts > div:nth-child(n + 3) { border-top: 1px solid var(--c-line); }
+}

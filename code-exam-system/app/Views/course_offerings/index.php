@@ -45,7 +45,6 @@ $percent = function ($value): string {
 <nav class="qf-trail" aria-label="ตำแหน่ง">
     <?php if (Security::hasPermission('program.manage')): ?>
         <a href="<?= Security::escape($appUrl) ?>/programs">← หลักสูตรและรายวิชา</a> ›
-        <a href="<?= Security::escape($appUrl) ?>/course-offerings?<?= Security::escape(http_build_query(['academic_terms_id' => (int)$detail['academic_terms_id']])) ?>">เปิดสอนรายวิชา <?= (int)$detail['term_no'] ?>/<?= (int)$detail['academic_year'] ?></a> ›
     <?php else: ?>
         <a href="<?= Security::escape($appUrl) ?>/courses">← จัดการรายวิชา</a> ›
     <?php endif; ?>

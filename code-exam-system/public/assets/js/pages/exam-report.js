@@ -243,7 +243,7 @@
             addTodo('mute', 'ไม่ได้เข้าสอบ ' + s.not_taken_count + ' คน', 'มีสิทธิ์สอบแต่ยังไม่เริ่มทำข้อสอบ', 'ดูรายชื่อ', 'students', 'absent');
         }
         if (!d.stats.statistics && submitted.length) {
-            addTodo('warn', 'ยังไม่ได้คำนวณสถิติข้อสอบ', 'คำนวณเพื่อดูความยาก อำนาจจำแนก และคะแนนรายบท', 'คำนวณสถิติ', 'analysis');
+            addTodo('warn', 'ยังไม่มีสถิติข้อสอบ', 'ระบบคำนวณให้อัตโนมัติเมื่อมีผู้ส่งคำตอบหรือตรวจเสร็จ · กดคำนวณเองได้ถ้ายังไม่ขึ้น', 'คำนวณสถิติ', 'analysis');
         }
         if (!todo.children.length) {
             addTodo('ok', submitted.length ? 'ไม่มีเรื่องที่ต้องจัดการ' : 'ยังไม่มีผู้ส่งข้อสอบ', submitted.length ? 'ผลสอบพร้อมใช้งาน' : 'รายงานจะแสดงเมื่อมีนิสิตส่งคำตอบ', null);
@@ -295,7 +295,7 @@
             secBox.appendChild(card);
         });
 
-        var noStats = 'ยังไม่ได้คำนวณสถิติข้อสอบ · กดคำนวณได้ที่แท็บ "ตามบทและระดับ" หรือ "วิเคราะห์ข้อสอบ"';
+        var noStats = 'ยังไม่มีสถิติข้อสอบ · ระบบคำนวณอัตโนมัติเมื่อมีผู้ส่งคำตอบ หรือกดคำนวณที่แท็บ "วิเคราะห์ข้อสอบ"';
         if (!d.stats.statistics) {
             empty($('erChBars'), noStats);
             empty($('erBlBars'), noStats);
@@ -402,7 +402,7 @@
         $('erTopicHead').textContent = mode === 'bloom' ? 'ระดับ Bloom' : 'บท';
         var body = $('erTopics');
         if (!d.stats.statistics) {
-            emptyRow(body, 4, d.report.summary && d.report.summary.submitted_count ? 'ยังไม่ได้คำนวณสถิติ · กดปุ่มด้านบนเพื่อคำนวณ' : 'ยังไม่มีผู้ส่งคำตอบ');
+            emptyRow(body, 4, d.report.summary && d.report.summary.submitted_count ? 'ยังไม่มีสถิติ · กดปุ่มด้านบนเพื่อคำนวณ' : 'ยังไม่มีผู้ส่งคำตอบ');
             $('erTopicsNote').textContent = '';
             return;
         }
@@ -520,7 +520,7 @@
         $('erCalc').title = $('erCalc').disabled ? 'ต้องมีผู้ส่งคำตอบก่อนจึงคำนวณได้' : '';
         if (!st) {
             $('erRunTitle').textContent = 'ยังไม่ได้คำนวณสถิติ';
-            $('erRunMeta').textContent = $('erCalc').disabled ? 'คำนวณได้เมื่อมีนิสิตส่งคำตอบ' : 'กด "คำนวณสถิติ" เพื่อวิเคราะห์ความยาก อำนาจจำแนก และความเชื่อมั่น';
+            $('erRunMeta').textContent = $('erCalc').disabled ? 'คำนวณได้เมื่อมีนิสิตส่งคำตอบ' : 'ระบบคำนวณอัตโนมัติเมื่อมีผู้ส่งคำตอบหรือตรวจเสร็จ · กด "คำนวณสถิติ" ถ้ายังไม่ขึ้น';
         } else {
             var runNo = st.run_no || (d.stats.runs || []).length;
             $('erRunTitle').textContent = 'รอบคำนวณที่ ' + runNo + (Number(st.is_current) ? ' (รอบหลัก)' : '') + ' · คำนวณเมื่อ ' + fullDate(st.calculated_at || st.completed_at);
@@ -691,7 +691,7 @@
                         if (fail) {
                             setAlert($('erError'), 'ตรวจไม่สำเร็จ ' + fail + ' จาก ' + ids.length + ' คน กรุณาลองใหม่');
                         } else {
-                            UI.toast('ตรวจปรนัยใหม่ ' + ids.length + ' คนแล้ว · กดคำนวณสถิติใหม่เพื่ออัปเดตค่าวิเคราะห์');
+                            UI.toast('ตรวจปรนัยใหม่ ' + ids.length + ' คนแล้ว · สถิติอัปเดตอัตโนมัติ');
                         }
                     });
                     return;
@@ -733,6 +733,9 @@
             (d.detail.sections || []).forEach(function (s) { sel.appendChild(option(s.sections_id, 'กลุ่ม ' + s.section_no)); });
         }
         updateDownload();
+        if (!$('erHistory')) {
+            return;
+        }
         Api.get('/audit-logs?entity_table=exams&limit=50').then(function (res) {
             var box = $('erHistory');
             box.textContent = '';

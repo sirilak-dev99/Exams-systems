@@ -5,7 +5,7 @@ $catalogTabs = [
     ['/course-groups',    'กลุ่มวิชา',       'folder',   Security::hasPermission('course.manage')],
     ['/courses',          'รายวิชา',        'book',     Security::hasPermission('course.view')],
     ['/academic-terms',   'ภาคการศึกษา',    'calendar', Security::hasPermission('course.view')],
-    ['/course-offerings', 'เปิดสอนรายวิชา', 'layers',   Security::hasPermission('course.view')],
+    ['/course-offerings', 'เปิดสอนรายวิชา', 'layers',   Security::hasPermission('course.view') && !Security::hasPermission('program.manage')],
 ];
 $catalogTab  = $catalogTab ?? '';
 $catalogPart = $catalogPart ?? 'all';

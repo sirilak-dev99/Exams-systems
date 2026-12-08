@@ -41,6 +41,10 @@ final class AuthController extends Controller
             $this->respondLoginError($isJson, 422, 'VALIDATION_ERROR', 'กรุณากรอกอีเมลหรือรหัสนิสิต และรหัสผ่าน', $identifier);
             return;
         }
+        if (mb_strlen($identifier) > 254 || strlen($password) > 128) {
+            $this->respondLoginError($isJson, 422, 'VALIDATION_ERROR', 'ข้อมูลเข้าสู่ระบบมีความยาวเกินกำหนด', '');
+            return;
+        }
 
         $users = new UserModel();
         $ip    = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45) ?: null;
@@ -69,17 +73,17 @@ final class AuthController extends Controller
 
         $userId = (int)$user['id_users'];
 
+        // ตรวจรหัสผ่านก่อน เพื่อไม่ให้คนนอกรู้ว่าบัญชีนี้มีอยู่จริงหรือถูกระงับ
+        if (empty($user['password_hash']) || !password_verify($password, (string)$user['password_hash'])) {
+            $users->logLoginAttempt($userId, $identifier, false, 'invalid_password');
+            $this->respondLoginError($isJson, 401, 'INVALID_CREDENTIALS', 'อีเมล/รหัสนิสิต หรือรหัสผ่านไม่ถูกต้อง', $identifier);
+            return;
+        }
+
         // กรณีบัญชีถูกปิดใช้งาน (active = 0)
         if ((int)$user['active'] !== 1) {
             $users->logLoginAttempt($userId, $identifier, false, 'account_inactive');
             $this->respondLoginError($isJson, 403, 'ACCOUNT_INACTIVE', 'บัญชีผู้ใช้นี้ถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ', $identifier);
-            return;
-        }
-
-        // กรณีไม่มีรหัสผ่านหรือรหัสผ่านไม่ตรง
-        if (empty($user['password_hash']) || !password_verify($password, (string)$user['password_hash'])) {
-            $users->logLoginAttempt($userId, $identifier, false, 'invalid_password');
-            $this->respondLoginError($isJson, 401, 'INVALID_CREDENTIALS', 'อีเมล/รหัสนิสิต หรือรหัสผ่านไม่ถูกต้อง', $identifier);
             return;
         }
 

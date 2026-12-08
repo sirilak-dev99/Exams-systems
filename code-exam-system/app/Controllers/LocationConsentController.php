@@ -48,6 +48,9 @@ final class LocationConsentController extends Controller
         $consentVersion = trim((string)($input['consent_version'] ?? 'v1'));
         if ($consentVersion === '') {
             $consentVersion = 'v1';
+        } elseif (mb_strlen($consentVersion) > 20) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'consent_version ต้องมีความยาวไม่เกิน 20 ตัวอักษร']);
+            return;
         }
 
         $result = $this->model->giveConsent(
@@ -125,15 +128,15 @@ final class LocationConsentController extends Controller
         $latitude  = (float)$input['latitude'];
         $longitude = (float)$input['longitude'];
 
-        if (!is_finite($latitude) || !is_finite($longitude)) {
-            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'ค่าพิกัดไม่ถูกต้อง']);
+        if (!is_finite($latitude) || !is_finite($longitude) || $latitude < -90.0 || $latitude > 90.0 || $longitude < -180.0 || $longitude > 180.0) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'ค่าพิกัดต้องอยู่ในช่วง latitude (-90 ถึง 90) และ longitude (-180 ถึง 180)']);
             return;
         }
 
         $accuracyMeters = null;
         if (array_key_exists('accuracy_meters', $input) && $input['accuracy_meters'] !== null && $input['accuracy_meters'] !== '') {
-            if (!is_numeric($input['accuracy_meters']) || !is_finite((float)$input['accuracy_meters'])) {
-                $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'accuracy_meters ต้องเป็นตัวเลข']);
+            if (!is_numeric($input['accuracy_meters']) || !is_finite((float)$input['accuracy_meters']) || (float)$input['accuracy_meters'] < 0) {
+                $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'accuracy_meters ต้องเป็นตัวเลขที่ไม่ติดลบ']);
                 return;
             }
             $accuracyMeters = (float)$input['accuracy_meters'];

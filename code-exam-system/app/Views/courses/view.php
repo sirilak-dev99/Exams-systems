@@ -24,7 +24,7 @@ if (Security::hasPermission('exam.manage')) {
 }
 ?>
 <div class="cv" id="courseView" data-offering="<?= $offeringId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
-    <nav class="qf-trail" aria-label="ตำแหน่ง"><?php if ($isAcademic): ?><a href="<?= Security::escape($appUrl) ?>/programs">← หลักสูตรและรายวิชา</a> › <a href="<?= Security::escape($appUrl) ?>/course-offerings">เปิดสอนรายวิชา</a><?php else: ?><a href="<?= Security::escape($appUrl) ?>/courses">← จัดการรายวิชา</a><?php endif; ?> › <span id="cvCrumb">รายละเอียดรายวิชา</span></nav>
+    <nav class="qf-trail" aria-label="ตำแหน่ง"><?php if ($isAcademic): ?><a href="<?= Security::escape($appUrl) ?>/programs">← หลักสูตรและรายวิชา</a><span id="cvCrumbPath"></span><?php else: ?><a href="<?= Security::escape($appUrl) ?>/courses">← จัดการรายวิชา</a><?php endif; ?> › <span id="cvCrumb">รายละเอียดรายวิชา</span></nav>
     <div class="alert alert--danger" id="cvError" role="alert" hidden><b></b></div>
 
     <div id="cvBody" hidden>

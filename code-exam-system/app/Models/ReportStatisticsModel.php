@@ -568,6 +568,29 @@ final class ReportStatisticsModel
     }
 
     /**
+     * คำนวณสถิติภาพรวมของชุดสอบอัตโนมัติ (เรียกหลัง commit Transaction หลักเสมอ)
+     */
+    public function recalculateAutoStatistics(int $examId, int $actorUserId): ?array
+    {
+        try {
+            $result = $this->calculateAndStoreStatistics(
+                $examId,
+                null,            // รวมทุกกลุ่มเรียน
+                'highest_score', // ใช้คะแนนสูงสุดต่อคน (ตรงกับรายงานคะแนน)
+                'both',          // คำนวณทั้ง Upper-Lower และ Point-Biserial
+                null,
+                $actorUserId
+            );
+
+            return $result['data'] ?? null;
+        } catch (Throwable $e) {
+            // ไม่ให้ขัดจังหวะการปิดสอบหรือส่งข้อสอบ หากคำนวณสถิติไม่สำเร็จ
+            error_log('[AutoStatistics] exam_id=' . $examId . ' error: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
      * [Task 47] ดึงรายการรอบ run และรายละเอียดสถิติ (default คือ run ที่มี is_current = 1)
      */
     public function getStatisticsBundle(int $examId, ?int $specificStatId = null): array

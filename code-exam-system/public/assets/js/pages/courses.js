@@ -264,7 +264,9 @@
                 var ul = el('ul', 'course-bindings');
                 found.forEach(function (f) {
                     var li = el('li');
-                    li.appendChild(el('b', '', f.program.code + ' ' + f.program.name));
+                    var pl = el('a', 'course-cell__link', f.program.code + ' ' + f.program.name);
+                    pl.href = Api.url('/programs?program=' + encodeURIComponent(f.program.id_programs) + '&group=' + encodeURIComponent(course.group_id));
+                    li.appendChild(pl);
                     var where = ['รุ่น ' + f.version.version_no];
                     if (f.binding.year_level) {
                         where.push('ปี ' + f.binding.year_level);

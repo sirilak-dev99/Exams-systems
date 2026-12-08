@@ -12,7 +12,7 @@ $canEdit    = $canManage || Security::hasPermission('course.view');
 ?>
 <div class="ce" id="courseEdit" data-offering="<?= $offeringId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-manage="<?= $canManage ? '1' : '0' ?>">
     <nav class="qf-trail" aria-label="ตำแหน่ง">
-        <?php if ($isAcademic): ?><a href="<?= Security::escape($appUrl) ?>/programs">← หลักสูตรและรายวิชา</a> › <a href="<?= Security::escape($appUrl) ?>/course-offerings">เปิดสอนรายวิชา</a> ›<?php else: ?><a href="<?= Security::escape($appUrl) ?>/courses">← จัดการรายวิชา</a> ›<?php endif; ?>
+        <?php if ($isAcademic): ?><a href="<?= Security::escape($appUrl) ?>/programs">← หลักสูตรและรายวิชา</a> ›<?php else: ?><a href="<?= Security::escape($appUrl) ?>/courses">← จัดการรายวิชา</a> ›<?php endif; ?>
         <a id="ceCrumbCourse" href="<?= Security::escape($appUrl) ?>/courses?offering=<?= $offeringId ?>">รายวิชา</a> › จัดการเนื้อหารายวิชา
     </nav>
 

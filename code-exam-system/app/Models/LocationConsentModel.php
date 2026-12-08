@@ -25,16 +25,40 @@ final class LocationConsentModel
         $this->db->beginTransaction();
         try {
             $stmtExam = $this->db->prepare("
-                SELECT id_exams, status
+                SELECT id_exams, status, require_location_consent
                 FROM exams
                 WHERE id_exams = :eid
                   AND deleted_at IS NULL
                 LIMIT 1
             ");
             $stmtExam->execute([':eid' => $examId]);
-            if (!$stmtExam->fetch()) {
+            $exam = $stmtExam->fetch();
+            if (!$exam) {
                 $this->db->rollBack();
                 return ['error' => [404, 'EXAM_NOT_FOUND', 'ไม่พบข้อมูลชุดข้อสอบ']];
+            }
+            if ($exam['status'] !== 'published') {
+                $this->db->rollBack();
+                return ['error' => [422, 'EXAM_NOT_PUBLISHED', 'ชุดข้อสอบนี้ไม่ได้เปิดให้เข้าสอบ']];
+            }
+            if ((int)$exam['require_location_consent'] !== 1) {
+                $this->db->rollBack();
+                return ['error' => [422, 'LOCATION_NOT_REQUIRED', 'ชุดข้อสอบนี้ไม่จำเป็นต้องเก็บข้อมูลตำแหน่ง (GPS)']];
+            }
+
+            // ตรวจว่านิสิตมีสิทธิ์สอบในชุดนี้จริง (กันคนนอกยิงสร้าง Consent)
+            $stmtElig = $this->db->prepare("
+                SELECT 1
+                FROM exam_eligibilities
+                WHERE exams_id = :eid
+                  AND users_id = :uid
+                  AND status = 'eligible'
+                LIMIT 1
+            ");
+            $stmtElig->execute([':eid' => $examId, ':uid' => $userId]);
+            if (!$stmtElig->fetchColumn()) {
+                $this->db->rollBack();
+                return ['error' => [403, 'NOT_ELIGIBLE', 'คุณไม่มีสิทธิ์เข้าสอบชุดข้อสอบนี้']];
             }
 
             if ($attemptId !== null) {
@@ -61,7 +85,7 @@ final class LocationConsentModel
 
             // ล็อกรายการยินยอมที่ยังใช้งานอยู่ (ถ้ามี) เพื่อป้องกันสร้างซ้ำซ้อน
             $stmtExist = $this->db->prepare("
-                SELECT *
+                SELECT id_exam_location_consents
                 FROM exam_location_consents
                 WHERE exams_id = :eid
                   AND users_id = :uid
@@ -73,11 +97,11 @@ final class LocationConsentModel
                 FOR UPDATE
             ");
             $stmtExist->execute([':eid' => $examId, ':uid' => $userId, ':aid' => $attemptId]);
-            $existing = $stmtExist->fetch();
+            $existingId = $stmtExist->fetchColumn();
 
-            if ($existing) {
+            if ($existingId !== false) {
                 $this->db->commit();
-                return ['data' => ['consent' => $existing]];
+                return ['data' => ['consent' => $this->findConsentById((int)$existingId)]];
             }
 
             $stmtIns = $this->db->prepare("
@@ -118,7 +142,7 @@ final class LocationConsentModel
         $this->db->beginTransaction();
         try {
             $stmt = $this->db->prepare("
-                SELECT *
+                SELECT id_exam_location_consents, revoked_at
                 FROM exam_location_consents
                 WHERE id_exam_location_consents = :cid
                   AND users_id = :uid
@@ -230,6 +254,20 @@ final class LocationConsentModel
                 return ['error' => [422, 'CONSENT_ATTEMPT_MISMATCH', 'รหัสความยินยอมไม่ตรงกับรอบการสอบปัจจุบัน']];
             }
 
+            // กันยิงพิกัดซ้ำถี่เกินไป (อย่างน้อยต้องห่างกัน 5 วินาทีต่อรอบสอบ)
+            $stmtRecent = $this->db->prepare("
+                SELECT 1
+                FROM exam_location_logs
+                WHERE attempts_id = :aid
+                  AND captured_at >= DATE_SUB(NOW(), INTERVAL 5 SECOND)
+                LIMIT 1
+            ");
+            $stmtRecent->execute([':aid' => $attemptId]);
+            if ($stmtRecent->fetchColumn()) {
+                $this->db->rollBack();
+                return ['error' => [429, 'TOO_MANY_REQUESTS', 'ส่งข้อมูลตำแหน่งถี่เกินไป กรุณารอสักครู่']];
+            }
+
             $stmtIns = $this->db->prepare("
                 INSERT INTO exam_location_logs (
                     attempts_id, exams_id, users_id, consent_id,
@@ -265,7 +303,15 @@ final class LocationConsentModel
     private function findConsentById(int $consentId): ?array
     {
         $stmt = $this->db->prepare("
-            SELECT *
+            SELECT
+                id_exam_location_consents,
+                exams_id,
+                users_id,
+                attempts_id,
+                consent_version,
+                consent_given,
+                consented_at,
+                revoked_at
             FROM exam_location_consents
             WHERE id_exam_location_consents = :cid
             LIMIT 1

@@ -29,7 +29,7 @@ $emptyGroups = count(array_filter($courseGroups, static fn ($g) => (int)$g['cour
         'icon'    => 'folder',
         'eyebrow' => 'กลุ่มวิชา',
         'title'   => count($courseGroups) . ' กลุ่มวิชา',
-        'sub'     => 'ใช้จัดหมวดรายวิชาในหลักสูตร',
+        'sub'     => 'กดหลักสูตรของกลุ่มเพื่อดูรายวิชาในกลุ่มนั้น',
         'stats'   => [[$courseTotal, 'รายวิชาทั้งหมด', 'cgStatCourses'], [$emptyGroups, 'กลุ่มที่ยังไม่มีวิชา', 'cgStatEmpty']],
         'add'     => ['groupNewBtn', '+ เพิ่มกลุ่มวิชา'],
     ]; require dirname(__DIR__) . '/includes/catalog-hero.php'; ?>
@@ -49,13 +49,14 @@ $emptyGroups = count(array_filter($courseGroups, static fn ($g) => (int)$g['cour
                 <thead>
                     <tr>
                         <th scope="col">ชื่อกลุ่มวิชา</th>
+                        <th scope="col">หลักสูตร</th>
                         <th scope="col" class="center">จำนวนรายวิชา</th>
                         <th scope="col">สร้างเมื่อ</th>
                         <th scope="col" class="center">จัดการ</th>
                     </tr>
                 </thead>
                 <tbody id="groupRows">
-                    <tr><td colspan="4"><div class="empty"><b>กำลังโหลด…</b></div></td></tr>
+                    <tr><td colspan="5"><div class="empty"><b>กำลังโหลด…</b></div></td></tr>
                 </tbody>
             </table>
         </div>

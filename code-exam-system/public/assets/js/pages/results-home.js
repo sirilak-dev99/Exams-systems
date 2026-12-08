@@ -379,7 +379,7 @@
             var st = res.ok ? res.data.statistics : null;
             var items = res.ok ? res.data.item_statistics || [] : [];
             if (!st) {
-                $('rhQNote').textContent = 'ยังไม่ได้คำนวณสถิติของชุดสอบนี้ · ' + (staff ? 'อาจารย์ผู้สอนต้องกดคำนวณสถิติก่อน' : 'กด "วิเคราะห์ข้อสอบ" เพื่อคำนวณ');
+                $('rhQNote').textContent = 'ยังไม่มีสถิติของชุดสอบนี้ · ระบบคำนวณอัตโนมัติเมื่อมีผู้ส่งคำตอบ' + (staff ? '' : ' หรือกด "วิเคราะห์ข้อสอบ" เพื่อคำนวณ');
                 return;
             }
             var avg = function (key) {

@@ -199,12 +199,34 @@
         return s.members.filter(function (m) { return m.enrollment_status === 'enrolled' && !m.dropped_at; });
     }
 
+    function renderCrumbPath(o) {
+        var box = $('cvCrumbPath');
+        if (!box || !data.program) {
+            return;
+        }
+        var pid = data.program.program.id_programs;
+        var base = '/programs?program=' + encodeURIComponent(pid) + '&term=' + encodeURIComponent(o.academic_terms_id);
+        var links = [[base, data.program.program.name]];
+        if (data.course && data.course.course_groups_id) {
+            links.push([base + '&group=' + encodeURIComponent(data.course.course_groups_id), data.course.course_group_name || 'กลุ่มวิชา']);
+        }
+        box.textContent = '';
+        links.forEach(function (l) {
+            box.appendChild(document.createTextNode(' › '));
+            var a = document.createElement('a');
+            a.href = Api.url(l[0]);
+            a.textContent = l[1];
+            box.appendChild(a);
+        });
+    }
+
     function render() {
         var o = data.offering;
         var title = o.course_code + ' ' + o.course_name;
         document.title = title + ' · ' + document.title.split('·').slice(1).join('·').trim();
         $('cvBody').hidden = false;
         $('cvCrumb').textContent = title;
+        renderCrumbPath(o);
         $('cvTitle').textContent = title;
         var st = $('cvStatus');
         st.className = 'badge ex-status--' + (statusClass[o.status] || 'archived');

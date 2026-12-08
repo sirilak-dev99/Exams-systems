@@ -383,10 +383,11 @@ final class ImportModel
                 }
 
                 if ($startedAt !== '') {
-                    if (!$this->isValidDate($startedAt)) {
-                        $rowErrors[] = 'started_at ต้องอยู่ในรูปแบบ YYYY-MM-DD';
+                    $normalizedDate = $this->normalizeDate($startedAt);
+                    if ($normalizedDate === null) {
+                        $rowErrors[] = 'รูปแบบวันที่ started_at ไม่ถูกต้อง (รองรับ YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, ปี พ.ศ. และวันที่จาก Excel)';
                     } else {
-                        $resolvedStartAt = $startedAt;
+                        $resolvedStartAt = $normalizedDate;
                     }
                 }
             }
@@ -678,12 +679,64 @@ final class ImportModel
         return $val !== false ? (int)$val : null;
     }
 
-    private function isValidDate(string $date): bool
+    /**
+     * แปลงวันที่หลายรูปแบบให้เป็น YYYY-MM-DD (ค.ศ.)
+     * รองรับ: YYYY-MM-DD, YYYY/MM/DD, DD/MM/YYYY, DD-MM-YYYY, ปี พ.ศ. และเลข Excel Serial Date
+     */
+    private function normalizeDate(string $raw): ?string
     {
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-            return false;
+        $value = trim($raw);
+        if ($value === '') {
+            return null;
         }
-        [$y, $m, $d] = array_map('intval', explode('-', $date));
-        return checkdate($m, $d, $y);
+
+        // 1. รองรับเลข Excel Serial Date (เช่น 45078 หรือ 45078.0 จากไฟล์ .xlsx)
+        if (preg_match('/^\d{4,6}(\.\d+)?$/', $value)) {
+            $serial = (float)$value;
+            if ($serial >= 1000 && $serial <= 100000) {
+                $base = new DateTimeImmutable('1899-12-30');
+                return $base->modify('+' . (int)floor($serial) . ' days')->format('Y-m-d');
+            }
+        }
+
+        // ตัดเวลาท้ายวันที่ออกหากมี (เช่น 2023-06-01 00:00:00 หรือ 2023-06-01T00:00:00)
+        $datePart = preg_split('/[\sT]+/', $value)[0] ?? $value;
+
+        // 2. รูปแบบขึ้นต้นด้วยปี: YYYY-MM-DD, YYYY/MM/DD, YYYY.MM.DD (รองรับปี พ.ศ.)
+        if (preg_match('/^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})$/', $datePart, $m)) {
+            $y = (int)$m[1];
+            $mo = (int)$m[2];
+            $d = (int)$m[3];
+            if ($y >= 2400) {
+                $y -= 543;
+            }
+            if ($y >= 1900 && $y <= 2100 && checkdate($mo, $d, $y)) {
+                return sprintf('%04d-%02d-%02d', $y, $mo, $d);
+            }
+            return null;
+        }
+
+        // 3. รูปแบบขึ้นต้นด้วยวัน: DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY (รองรับปี พ.ศ. และ fallback กรณี MM/DD/YYYY)
+        if (preg_match('/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/', $datePart, $m)) {
+            $d = (int)$m[1];
+            $mo = (int)$m[2];
+            $y = (int)$m[3];
+            if ($y >= 2400) {
+                $y -= 543;
+            }
+            if ($y < 1900 || $y > 2100) {
+                return null;
+            }
+            if (checkdate($mo, $d, $y)) {
+                return sprintf('%04d-%02d-%02d', $y, $mo, $d);
+            }
+            // กรณีไฟล์ส่งมาเป็น MM/DD/YYYY (เช่น 06/25/2023)
+            if (checkdate($d, $mo, $y)) {
+                return sprintf('%04d-%02d-%02d', $y, $d, $mo);
+            }
+            return null;
+        }
+
+        return null;
     }
 }

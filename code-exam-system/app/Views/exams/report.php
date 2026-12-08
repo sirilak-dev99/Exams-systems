@@ -202,7 +202,7 @@ $tabs = [
         </div>
 
         <?php /* ---------- ส่งออก ---------- */ ?>
-        <div role="tabpanel" id="erPanel-export" aria-labelledby="erTab-export" class="er-panel er-export" hidden>
+        <div role="tabpanel" id="erPanel-export" aria-labelledby="erTab-export" class="er-panel er-export<?= Security::hasPermission('system.settings') ? '' : ' er-export--solo' ?>" hidden>
             <section class="ed-panel">
                 <h2>สร้างไฟล์รายงาน</h2>
                 <fieldset class="eb-field"><legend class="field__label">1. เลือกรายงาน</legend>
@@ -221,10 +221,12 @@ $tabs = [
                 <a class="btn btn--primary btn--lg btn--block" id="erDownload" href="#"><?= ui_icon('upload', 20) ?> <span id="erDownloadLabel">สร้างไฟล์ Excel</span></a>
                 <p class="qf-hint">ทุกการส่งออกถูกบันทึกในบันทึกการใช้งาน</p>
             </section>
+            <?php if (Security::hasPermission('system.settings')): ?>
             <section class="ed-panel">
                 <h2>ไฟล์ที่ส่งออกล่าสุด</h2>
                 <ul class="er-history" id="erHistory"></ul>
             </section>
+            <?php endif; ?>
         </div>
     </div>
 </div>

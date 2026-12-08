@@ -69,7 +69,7 @@ $tiles = array_values(array_filter([
     $canUsers ? ['students', 'นิสิต', '/admin/students'] : null,
     Security::hasPermission('program.manage') ? ['programs', 'หลักสูตร', '/programs'] : null,
     Security::hasPermission('course.view') ? ['courses', 'รายวิชา', '/courses'] : null,
-    $canSettings ? ['logins', 'เข้าสู่ระบบวันนี้', '/admin/settings?view=logins'] : (Security::hasPermission('course.manage') ? ['offerings', 'การเปิดสอนภาคนี้', '/course-offerings'] : null),
+    $canSettings ? ['logins', 'เข้าสู่ระบบวันนี้', '/admin/settings?view=logins'] : (Security::hasPermission('course.manage') ? ['offerings', 'การเปิดสอนภาคนี้', '/programs'] : null),
 ]));
 $tileIcons = ['users' => 'users', 'instructors' => 'user', 'students' => 'school', 'programs' => 'layers', 'courses' => 'book', 'logins' => 'lock', 'offerings' => 'calendar'];
 $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'programs' => 'sun', 'courses' => 'blue', 'logins' => 'sky', 'offerings' => 'sky'];
@@ -112,7 +112,7 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
 </ul>
 
 <?php /* ---------- การสอบตอนนี้ ---------- */ ?>
-<?php if (Security::hasPermission('report.view')): ?>
+<?php if (Security::hasPermission('course.manage')): ?>
 <section class="card dash-live" aria-labelledby="dashLiveTitle" id="dashLive" hidden>
     <div class="dash-card__head">
         <h2 id="dashLiveTitle">การสอบตอนนี้</h2>

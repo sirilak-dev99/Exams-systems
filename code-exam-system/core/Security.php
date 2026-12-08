@@ -8,12 +8,15 @@ final class Security
 
     public static function startSession(): void
     {
+        self::sendSecurityHeaders();
+
         if (session_status() === PHP_SESSION_ACTIVE) {
             self::enforceIdleTimeout();
             return;
         }
 
         ini_set('session.use_strict_mode', '1');
+        ini_set('session.use_only_cookies', '1');
 
         $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
@@ -59,6 +62,16 @@ final class Security
         } catch (Throwable $e) {
             // ใช้ข้อมูลใน session ต่อหากอ่านฐานข้อมูลไม่ได้
         }
+    }
+
+    public static function sendSecurityHeaders(): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: SAMEORIGIN');
+        header('Referrer-Policy: strict-origin-when-cross-origin');
     }
 
     private static function enforceIdleTimeout(): void

@@ -18,6 +18,7 @@ foreach ($programs as $p) {
     }
 }
 $termId    = (int)($_GET['term'] ?? 0);
+$groupSel  = (string)($_GET['group'] ?? '');
 $detailUrl = static fn (int $id, string $tab = ''): string => $appUrl . '/programs?' . http_build_query(array_filter(['program' => $id, 'term' => $termId ?: null, 'tab' => $tab ?: null]));
 ?>
 <?php if (!$selected): ?>
@@ -79,68 +80,92 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
 <?php else: ?>
     <?php /* ---------- เส้นทาง ---------- */ ?>
     <nav class="qf-trail" aria-label="ตำแหน่ง">
-        <a href="<?= Security::escape($appUrl) ?>/programs">← หลักสูตรและรายวิชา</a> › <span aria-current="page"><?= Security::escape((string)$selected['name']) ?></span>
+        <a href="<?= Security::escape($appUrl) ?>/programs">หลักสูตรและรายวิชา</a> ›
+        <a id="crumbProgram" href="<?= Security::escape($detailUrl((int)$selected['id_programs'])) ?>"><?= Security::escape((string)$selected['name']) ?></a><span id="crumbGroup" hidden> › <span aria-current="page"></span></span>
     </nav>
 
     <?php /* ---------- หลักสูตรที่เลือก ---------- */ ?>
-    <section class="card panel pg" id="programPanel"
-             data-id="<?= (int)$selected['id_programs'] ?>"
-             data-code="<?= Security::escape((string)$selected['code']) ?>"
-             data-name="<?= Security::escape((string)$selected['name']) ?>"
-             data-status="<?= Security::escape((string)$selected['status']) ?>">
-        <div class="pg-head">
-            <span class="pg-head__icon" aria-hidden="true"><?= ui_icon('school', 28) ?></span>
-            <div class="pg-head__text">
-                <h1 class="pg-title"><?= Security::escape((string)$selected['name']) ?> <span class="badge badge--<?= $selected['status'] === 'active' ? 'active' : Security::escape((string)$selected['status']) ?>"><?= Security::escape($statusLabels[$selected['status']] ?? (string)$selected['status']) ?></span></h1>
-                <p id="programSub">รหัส <?= Security::escape((string)$selected['code']) ?></p>
+    <div class="pg" id="programPanel"
+         data-id="<?= (int)$selected['id_programs'] ?>"
+         data-code="<?= Security::escape((string)$selected['code']) ?>"
+         data-name="<?= Security::escape((string)$selected['name']) ?>"
+         data-status="<?= Security::escape((string)$selected['status']) ?>">
+        <section class="card card--flush pg-detail" aria-labelledby="programTitle">
+            <div class="pg-detail__top">
+                <a class="pg-detail__back" href="<?= Security::escape($appUrl) ?>/programs"><?= ui_icon('chev', 18) ?> กลับไปรายการหลักสูตร</a>
+                <span class="pg-detail__kind"><?= ui_icon('file', 16) ?> รายละเอียดหลักสูตร</span>
             </div>
-        </div>
+            <div class="pg-detail__head">
+                <span class="pg-detail__icon" aria-hidden="true"><?= ui_icon('school', 28) ?></span>
+                <div class="pg-detail__title">
+                    <h1 id="programTitle"><?= Security::escape((string)$selected['name']) ?></h1>
+                    <p><span class="badge badge--<?= $selected['status'] === 'active' ? 'active' : Security::escape((string)$selected['status']) ?>"><?= Security::escape($statusLabels[$selected['status']] ?? (string)$selected['status']) ?></span> รหัสหลักสูตร <b><?= Security::escape((string)$selected['code']) ?></b></p>
+                </div>
+                <button class="btn btn--secondary pg-detail__edit" type="button" id="programEditBtn"><?= ui_icon('pencil', 18) ?> แก้ไขหลักสูตร</button>
+            </div>
+            <dl class="pg-facts">
+                <div><dt>ฉบับที่ใช้</dt><dd id="programSub">—</dd></div>
+                <div><dt id="pgStatAllLabel">รายวิชาในหลักสูตร</dt><dd id="pgStatAll">—</dd></div>
+                <div><dt id="pgStatOpenLabel">เปิดสอนภาคนี้</dt><dd id="pgStatOpen">—</dd></div>
+                <div><dt>ยังไม่เปิดสอน</dt><dd id="pgStatWait">—</dd></div>
+            </dl>
+        </section>
 
-        <?php /* ---------- ลำดับงาน ---------- */ ?>
-        <ol class="pg-steps" aria-label="ลำดับการจัดรายวิชา">
-            <li><b>1</b><span><strong>ใส่รายวิชาในหลักสูตร</strong>วิชาที่หลักสูตรนี้สอน แยกตามชั้นปีและภาค</span></li>
-            <li><b>2</b><span><strong>เปิดสอนในภาคการศึกษา</strong>กด "เปิดสอนภาคนี้" ที่รายวิชา</span></li>
-            <li><b>3</b><span><strong>จัดกลุ่มเรียนและผู้สอน</strong>กดไอคอน <?= ui_icon('users', 16) ?> แล้วเพิ่มอาจารย์และนิสิต</span></li>
-        </ol>
-
-        <div class="subtabs" role="tablist" aria-label="ส่วนของหลักสูตร">
-            <button type="button" role="tab" id="tabCourses" aria-controls="paneCourses" aria-selected="true">รายวิชาในหลักสูตร <span id="courseTabCount"></span></button>
-            <button type="button" role="tab" id="tabCohorts" aria-controls="paneCohorts" aria-selected="false" tabindex="-1">นิสิตตามรุ่น</button>
-            <button type="button" role="tab" id="tabSettings" aria-controls="paneSettings" aria-selected="false" tabindex="-1">ตั้งค่าหลักสูตร</button>
+        <?php /* ---------- แท็บ ---------- */ ?>
+        <div class="cv-tabbar cat-tabbar pg-tabbar">
+            <div class="cv-tabs" role="tablist" aria-label="ส่วนของหลักสูตร">
+                <button type="button" role="tab" id="tabCourses" aria-controls="paneCourses" aria-selected="true"><?= ui_icon('folder', 18) ?><span>กลุ่มวิชาและรายวิชา <span id="courseTabCount"></span></span></button>
+                <button type="button" role="tab" id="tabCohorts" aria-controls="paneCohorts" aria-selected="false" tabindex="-1"><?= ui_icon('users', 18) ?><span>นิสิตตามรุ่น</span></button>
+                <button type="button" role="tab" id="tabSettings" aria-controls="paneSettings" aria-selected="false" tabindex="-1"><?= ui_icon('pencil', 18) ?><span>ตั้งค่าหลักสูตร</span></button>
+            </div>
         </div>
 
         <?php /* ---------- แท็บรายวิชา ---------- */ ?>
-        <div role="tabpanel" id="paneCourses" aria-labelledby="tabCourses" class="pg-pane">
-            <div class="pg-term">
-                <span class="pg-term__label" id="termLabel">ดูการเปิดสอนของภาค</span>
-                <div class="pills" role="radiogroup" aria-labelledby="termLabel" id="termPills" data-term="<?= $termId ?: '' ?>">
-                    <span class="muted">กำลังโหลด…</span>
+        <div role="tabpanel" id="paneCourses" aria-labelledby="tabCourses" class="card pg-pane">
+            <div class="pg-termbar">
+                <label class="pg-termbar__label" for="termSelect"><?= ui_icon('calendar', 20) ?> ดูการเปิดสอนของภาค</label>
+                <select class="select pg-termbar__select" id="termSelect" data-term="<?= $termId ?: '' ?>"><option value="">กำลังโหลด…</option></select>
+                <p class="pg-termbar__hint"><b>1</b> ใส่รายวิชา <b>2</b> เปิดสอนภาคนี้ <b>3</b> เพิ่มผู้สอนและนิสิต <?= ui_icon('users', 16) ?></p>
+            </div>
+
+            <?php /* ---------- กลุ่มวิชา ---------- */ ?>
+            <div id="groupView"<?= $groupSel !== '' ? ' hidden' : '' ?>>
+                <div class="panel__bar">
+                    <h2 class="pg-sec"><?= ui_icon('folder', 22) ?> กลุ่มวิชาในหลักสูตรนี้</h2>
+                    <div class="btn-row">
+                        <a class="btn btn--secondary" id="groupAllLink" href="<?= Security::escape($detailUrl((int)$selected['id_programs']) . '&group=all') ?>" data-group="all">ดูรายวิชาทั้งหมด</a>
+                        <button class="btn btn--primary" type="button" data-course-add disabled>+ เพิ่มรายวิชาในหลักสูตร</button>
+                    </div>
+                </div>
+                <div class="pg-groups" id="groupCards" aria-live="polite"><p class="muted">กำลังโหลด…</p></div>
+            </div>
+
+            <?php /* ---------- รายวิชาในกลุ่ม ---------- */ ?>
+            <div id="courseView"<?= $groupSel === '' ? ' hidden' : '' ?>>
+            <div class="pg-grouphead">
+                <a class="btn btn--ghost btn--sm" href="<?= Security::escape($detailUrl((int)$selected['id_programs'])) ?>" data-group="">← กลุ่มวิชาทั้งหมด</a>
+                <h2 class="pg-sec" id="groupTitle"><?= ui_icon('folder', 22) ?> <span></span></h2>
+                <div class="btn-row pg-grouphead__acts">
+                    <?php if (Security::hasPermission('course.manage')): ?><a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import/courses">นำเข้าจาก Excel</a><?php endif; ?>
+                    <button class="btn btn--primary" type="button" id="courseAddBtn" data-course-add disabled>+ เพิ่มรายวิชาในหลักสูตร</button>
                 </div>
             </div>
-            <div class="ed-stats pg-stats">
-                <div><b id="pgStatAll">—</b><span>รายวิชาในหลักสูตร</span></div>
-                <div><b id="pgStatOpen">—</b><span>เปิดสอนภาคนี้</span></div>
-                <div><b id="pgStatWait">—</b><span>ยังไม่เปิดสอนภาคนี้</span></div>
-            </div>
-            <div class="panel__bar">
-                <div class="row">
+            <div class="pg-filters">
+                    <label class="sr-only" for="courseGroup">กลุ่มวิชา</label>
+                    <select class="select" id="courseGroup"><option value="all">ทุกกลุ่มวิชา</option></select>
                     <label class="sr-only" for="courseYear">ชั้นปี</label>
                     <select class="select" id="courseYear"><option value="">ทุกชั้นปี</option></select>
                     <label class="sr-only" for="courseSearch">ค้นหารายวิชา</label>
                     <input class="input" type="search" id="courseSearch" placeholder="ค้นหารหัสหรือชื่อวิชา">
-                </div>
-                <div class="btn-row">
-                    <?php if (Security::hasPermission('course.manage')): ?><a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import/courses">นำเข้าจาก Excel</a><?php endif; ?>
-                    <button class="btn btn--primary" type="button" id="courseAddBtn" disabled>+ เพิ่มรายวิชาในหลักสูตร</button>
-                </div>
+                    <p class="panel__count" id="courseCount" aria-live="polite"></p>
             </div>
-            <p class="panel__count" id="courseCount" aria-live="polite"></p>
             <div id="courseTable"><p class="muted">กำลังโหลด…</p></div>
-            <template id="pgIcons"><span data-i="eye"><?= ui_icon('eye', 20) ?></span><span data-i="users"><?= ui_icon('users', 20) ?></span><span data-i="pencil"><?= ui_icon('pencil', 20) ?></span></template>
+            </div>
+            <template id="pgIcons"><span data-i="eye"><?= ui_icon('eye', 20) ?></span><span data-i="users"><?= ui_icon('users', 20) ?></span><span data-i="pencil"><?= ui_icon('pencil', 20) ?></span><span data-i="folder"><?= ui_icon('folder', 24) ?></span><span data-i="chev"><?= ui_icon('chev', 20) ?></span></template>
         </div>
 
         <?php /* ---------- แท็บนิสิตตามรุ่น ---------- */ ?>
-        <div role="tabpanel" id="paneCohorts" aria-labelledby="tabCohorts" hidden>
+        <div role="tabpanel" id="paneCohorts" aria-labelledby="tabCohorts" class="card pg-pane" hidden>
             <div class="panel__bar">
                 <span class="muted">แต่ละการ์ดคือนิสิต 1 รุ่น (ตามปีที่เข้าศึกษา)</span>
                 <div class="btn-row">
@@ -152,7 +177,7 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
         </div>
 
         <?php /* ---------- แท็บตั้งค่าหลักสูตร ---------- */ ?>
-        <div role="tabpanel" id="paneSettings" aria-labelledby="tabSettings" hidden>
+        <div role="tabpanel" id="paneSettings" aria-labelledby="tabSettings" class="card pg-pane" hidden>
             <form class="settings-form" id="settingsForm" novalidate>
                 <div class="alert alert--danger" id="settingsFormError" role="alert" hidden><b></b></div>
                 <div class="form-grid form-grid--4">
@@ -195,7 +220,7 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
                 <button class="btn btn--danger-outline" type="button" id="programDeleteBtn">ลบหลักสูตร</button>
             </div>
         </div>
-    </section>
+    </div>
 
     <?php /* ---------- ฟอร์มเพิ่มฉบับ ---------- */ ?>
     <div class="modal" id="versionModal" role="dialog" aria-modal="true" aria-labelledby="versionModalTitle">

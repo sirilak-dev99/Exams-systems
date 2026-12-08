@@ -10,6 +10,7 @@
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     var groups = [];
     var editing = null;
+    var groupPrograms = null;
 
     try {
         groups = JSON.parse(document.getElementById('groupData').textContent || '[]');
@@ -79,6 +80,70 @@
         }
     }
 
+    // ---------- หลักสูตรของกลุ่ม ----------
+    function loadPrograms() {
+        return Promise.all([Api.get('/programs'), Api.get('/courses')]).then(function (r) {
+            var programs = r[0].ok ? r[0].data.programs || [] : [];
+            var groupOfCourse = {};
+            (r[1].ok ? r[1].data.courses || [] : []).forEach(function (c) {
+                groupOfCourse[c.id_courses] = String(c.course_groups_id);
+            });
+            return Promise.all(programs.map(function (p) {
+                return Api.get('/programs/' + encodeURIComponent(p.id_programs) + '/versions').then(function (v) {
+                    var list = v.ok ? v.data.versions || [] : [];
+                    var ver = list.filter(function (x) { return x.status === 'active'; })[0] || list[0];
+                    if (!ver) {
+                        return null;
+                    }
+                    return Api.get('/program-versions/' + encodeURIComponent(ver.id_program_versions) + '/courses').then(function (c) {
+                        return { program: p, courses: c.ok ? c.data.courses || [] : [] };
+                    });
+                });
+            })).then(function (found) {
+                var map = {};
+                found.filter(Boolean).forEach(function (f) {
+                    var seen = {};
+                    f.courses.forEach(function (b) {
+                        var gid = groupOfCourse[b.courses_id];
+                        if (!gid || seen[gid]) {
+                            return;
+                        }
+                        seen[gid] = true;
+                        (map[gid] = map[gid] || []).push(f.program);
+                    });
+                });
+                groupPrograms = map;
+            });
+        });
+    }
+
+    function groupUrl(programId, groupId) {
+        return Api.url('/programs?program=' + encodeURIComponent(programId) + '&group=' + encodeURIComponent(groupId));
+    }
+
+    function programCell(g) {
+        var td = el('td');
+        if (groupPrograms === null) {
+            td.appendChild(el('span', 'muted', 'กำลังโหลด…'));
+            return td;
+        }
+        var list = groupPrograms[String(g.id_course_groups)] || [];
+        if (!list.length) {
+            td.appendChild(el('span', 'muted', 'ยังไม่อยู่ในหลักสูตร'));
+            return td;
+        }
+        var wrap = el('div', 'cg-programs');
+        list.forEach(function (p) {
+            var a = el('a', 'cg-program', p.code);
+            a.href = groupUrl(p.id_programs, g.id_course_groups);
+            a.title = p.name;
+            a.setAttribute('aria-label', 'ดูกลุ่ม ' + g.name + ' ในหลักสูตร ' + p.name);
+            wrap.appendChild(a);
+        });
+        td.appendChild(wrap);
+        return td;
+    }
+
     // ---------- ตาราง ----------
     function render() {
         var q = norm($('q').value);
@@ -94,9 +159,17 @@
             tile.setAttribute('aria-hidden', 'true');
             tile.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
             wrap.appendChild(tile);
-            wrap.appendChild(el('b', 'block', g.name));
+            var inPrograms = groupPrograms && groupPrograms[String(g.id_course_groups)] || [];
+            if (inPrograms.length === 1) {
+                var link = el('a', 'course-cell__link', g.name);
+                link.href = groupUrl(inPrograms[0].id_programs, g.id_course_groups);
+                wrap.appendChild(link);
+            } else {
+                wrap.appendChild(el('b', 'block', g.name));
+            }
             name.appendChild(wrap);
             tr.appendChild(name);
+            tr.appendChild(programCell(g));
             var count = el('td', 'center');
             if (g.courses_count > 0) {
                 var a = el('a', 'cg-count', g.courses_count + ' วิชา');
@@ -121,7 +194,7 @@
         if (!shown.length) {
             var tr0 = el('tr');
             var td0 = el('td');
-            td0.colSpan = 4;
+            td0.colSpan = 5;
             var box = el('div', 'empty');
             box.appendChild(el('b', '', groups.length ? 'ไม่พบกลุ่มวิชาที่ตรงกับคำค้นหา' : 'ยังไม่มีกลุ่มวิชา'));
             if (!groups.length) {
@@ -266,4 +339,5 @@
     }
 
     render();
+    loadPrograms().then(render);
 })();

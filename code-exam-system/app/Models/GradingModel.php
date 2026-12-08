@@ -172,7 +172,16 @@ final class GradingModel
 
             $this->db->commit();
 
-            $stmtReload = $this->db->prepare("SELECT * FROM attempts WHERE id_attempts = :id LIMIT 1");
+            // คำนวณสถิติชุดข้อสอบอัตโนมัติหลังตรวจปรนัยใหม่
+            (new ReportStatisticsModel())->recalculateAutoStatistics($examId, $graderUserId);
+
+            $stmtReload = $this->db->prepare("
+                SELECT id_attempts, exams_id, users_id, sections_id, attempt_no,
+                    started_at, submitted_at, status, score, max_score
+                FROM attempts
+                WHERE id_attempts = :id
+                LIMIT 1
+            ");
             $stmtReload->execute([':id' => $attemptId]);
 
             return [
@@ -190,6 +199,7 @@ final class GradingModel
             throw $e;
         }
     }
+
     public function listEssayAnswersByExam(int $examId, ?string $statusFilter = null): array
     {
         $sql = "
@@ -264,6 +274,16 @@ final class GradingModel
 
         if (!$this->activeUserExists($graderId)) {
             return ['error' => [404, 'GRADER_NOT_FOUND', 'ไม่พบข้อมูลผู้ตรวจที่ระบุ']];
+        }
+
+        if (!$this->isAuthorizedGraderForExam($graderId, $examId)) {
+            return [
+                'error' => [
+                    403,
+                    'GRADER_NOT_AUTHORIZED',
+                    'ผู้ตรวจที่ระบุไม่มีสิทธิ์สอนหรือดูแลรายวิชาของชุดข้อสอบนี้',
+                ],
+            ];
         }
 
         // ตรวจว่าผู้ตรวจคนเดิมยังมีงานค้าง (assigned / in_progress) ในคำตอบข้อนี้หรือไม่
@@ -364,7 +384,7 @@ final class GradingModel
         return $row ?: null;
     }
 
-    public function updateAssignmentStatus(int $assignmentId, string $status, ?string $note): array
+    public function updateAssignmentStatus(int $assignmentId, string $status, ?string $note, int $actorUserId): array
     {
         $this->db->beginTransaction();
         try {
@@ -381,6 +401,34 @@ final class GradingModel
             if (!$existing) {
                 $this->db->rollBack();
                 return ['error' => [404, 'ASSIGNMENT_NOT_FOUND', 'ไม่พบรายการมอบหมายงานตรวจ']];
+            }
+
+            // อนุญาตเฉพาะผู้ตรวจเจ้าของงาน, ผู้มอบหมาย หรือ admin เท่านั้น
+            $isOwner    = (int)$existing['grader_id'] === $actorUserId;
+            $isAssigner = (int)$existing['assigned_by'] === $actorUserId;
+            if (!$isOwner && !$isAssigner && !$this->isAdminUser($actorUserId)) {
+                $this->db->rollBack();
+                return [
+                    'error' => [
+                        403,
+                        'FORBIDDEN_ASSIGNMENT_UPDATE',
+                        'คุณไม่มีสิทธิ์แก้ไขสถานะงานตรวจของผู้ตรวจท่านอื่น',
+                    ],
+                ];
+            }
+
+            // อนุญาตเฉพาะผู้ตรวจเจ้าของงาน, ผู้มอบหมาย หรือ admin เท่านั้น
+            $isOwner    = (int)$existing['grader_id'] === $actorUserId;
+            $isAssigner = (int)$existing['assigned_by'] === $actorUserId;
+            if (!$isOwner && !$isAssigner && !$this->isAdminUser($actorUserId)) {
+                $this->db->rollBack();
+                return [
+                    'error' => [
+                        403,
+                        'FORBIDDEN_ASSIGNMENT_UPDATE',
+                        'คุณไม่มีสิทธิ์แก้ไขสถานะงานตรวจของผู้ตรวจท่านอื่น',
+                    ],
+                ];
             }
 
             $startedSql   = "started_at";
@@ -414,17 +462,15 @@ final class GradingModel
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
             }
-            if ($e->getCode() === '23000') {
-                return ['error' => [409, 'DUPLICATE_ACTIVE_ASSIGNMENT', 'มีงานมอบหมายที่กำลังดำเนินการอยู่แล้วสำหรับผู้ตรวจคนนี้ในคำตอบข้อนี้']];
-            }
             throw $e;
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
             }
             throw $e;
-        }
+        } 
     }
+
 
     /**
      * [Task 45] บันทึกคะแนนตามเกณฑ์ Rubric (grading_details), บังคับเหตุผลเมื่อแก้คะแนน
@@ -613,6 +659,9 @@ final class GradingModel
 
             $this->db->commit();
 
+            // คำนวณสถิติชุดข้อสอบอัตโนมัติหลังให้คะแนนหรือแก้ไขคะแนนข้อเขียน
+            (new ReportStatisticsModel())->recalculateAutoStatistics((int)$ans['exams_id'], $graderId);
+
             $detail = $this->getAnswerGradingDetail($attemptAnswerId);
             $detail['attempt_total_score'] = $attemptTotalScore;
             $detail['attempt_max_score']   = $examMaxScore;
@@ -745,5 +794,52 @@ final class GradingModel
     {
         $quotedReason = $this->db->quote(mb_substr($reason, 0, 255));
         $this->db->exec("SET @current_user_id = {$userId}, @score_change_reason = {$quotedReason}");
+    }
+
+    private function isAdminUser(int $userId): bool
+    {
+        $stmt = $this->db->prepare("
+            SELECT 1
+            FROM user_roles ur
+            JOIN roles r ON r.id_roles = ur.roles_id
+            WHERE ur.users_id = :uid
+              AND r.name = 'admin'
+            LIMIT 1
+        ");
+        $stmt->execute([':uid' => $userId]);
+        return (bool)$stmt->fetchColumn();
+    }
+
+    private function isAuthorizedGraderForExam(int $graderId, int $examId): bool
+    {
+        if ($this->isAdminUser($graderId)) {
+            return true;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT 1
+            FROM exams e
+            WHERE e.id_exams = :eid
+              AND e.deleted_at IS NULL
+              AND (
+                  e.created_by = :gid1
+                  OR EXISTS (
+                      SELECT 1
+                      FROM section_staff ss
+                      JOIN sections s ON s.id_sections = ss.section_id
+                      JOIN course_offerings co ON co.id_course_offerings = s.course_offerings_id
+                      WHERE ss.user_id = :gid2
+                        AND co.courses_id = e.courses_id
+                  )
+              )
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':eid'  => $examId,
+            ':gid1' => $graderId,
+            ':gid2' => $graderId,
+        ]);
+
+        return (bool)$stmt->fetchColumn();
     }
 }
