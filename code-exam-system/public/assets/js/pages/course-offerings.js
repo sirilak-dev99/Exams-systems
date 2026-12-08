@@ -97,8 +97,36 @@
         }
     });
 
+    function icon(name) {
+        var t = $('coIcons');
+        var src = t && t.content.querySelector('[data-i="' + name + '"] svg');
+        return src ? src.cloneNode(true) : document.createTextNode('');
+    }
+
+    function iconBtn(name, label, danger) {
+        var b = el('button', 'qb-act' + (danger ? ' qb-act--danger' : ''));
+        b.type = 'button';
+        b.title = label;
+        b.setAttribute('aria-label', label);
+        b.appendChild(icon(name));
+        return b;
+    }
+
     // ---------- รายชื่อผู้สอนในระบบ ----------
     function loadPeople() {
+        if (Api.can('user.manage')) {
+            return Promise.all(['teacher', 'instructor'].map(function (role) {
+                return Api.get('/api/admin/users?active=1&limit=200&role=' + role);
+            })).then(function (rs) {
+                rs.forEach(function (r) {
+                    (r.ok ? r.data.users || [] : []).forEach(function (u) {
+                        if (u.active === undefined || Number(u.active) === 1 || u.active === true) {
+                            people[u.id_users] = u.display_name || u.email;
+                        }
+                    });
+                });
+            });
+        }
         return Api.get('/course-offerings').then(function (res) {
             var offerings = res.ok ? (res.data.course_offerings || []) : [];
             return Promise.all(offerings.map(function (o) {
@@ -144,8 +172,22 @@
             })).then(function () {
                 render();
                 renderCoordinator();
+                renderStats();
             });
         });
+    }
+
+    // ---------- ตัวเลขสรุป ----------
+    function renderStats() {
+        var staff = {};
+        var students = 0;
+        allStaff().forEach(function (p) { staff[p.user_id] = true; });
+        sections.forEach(function (s) {
+            students += (membersBySection[s.id_sections] || []).filter(function (m) { return m.enrollment_status !== 'dropped'; }).length;
+        });
+        $('coStatSections').textContent = sections.length;
+        $('coStatStaff').textContent = Object.keys(staff).length;
+        $('coStatStudents').textContent = students;
     }
 
     // ---------- ผู้ประสานงาน ----------
@@ -208,7 +250,22 @@
     function staffChip(p) {
         var chip = el('span', 'person-chip' + (p.staff_role === 'coordinator' ? ' person-chip--lead' : ''));
         chip.appendChild(el('span', '', p.display_name));
-        if (p.staff_role !== 'teacher') {
+        if (canManage && p.staff_role !== 'coordinator') {
+            var role = el('select', 'person-chip__role');
+            role.setAttribute('aria-label', 'บทบาทของ ' + p.display_name);
+            ['teacher', 'assistant'].forEach(function (k) { role.appendChild(option(k, roleLabels[k])); });
+            role.value = p.staff_role;
+            role.addEventListener('change', function () {
+                role.disabled = true;
+                Api.post('/section-staff/' + encodeURIComponent(p.id_section_staff), { staff_role: role.value }).then(function (res) {
+                    if (!res.ok) {
+                        setAlert($('groupsError'), res.error.message);
+                    }
+                    load();
+                });
+            });
+            chip.appendChild(role);
+        } else if (p.staff_role !== 'teacher') {
             chip.appendChild(el('small', '', roleLabels[p.staff_role] || p.staff_role));
         }
         if (canManage) {
@@ -239,13 +296,13 @@
     function addStaffSelect(s) {
         var current = {};
         (staffBySection[s.id_sections] || []).forEach(function (p) { current[p.user_id] = true; });
-        var select = el('select', 'select select--inline');
+        var select = el('select', 'select select--inline co-add');
         select.setAttribute('aria-label', 'เพิ่มผู้สอนในกลุ่ม ' + s.section_no);
-        select.appendChild(option('', '+ เพิ่มผู้สอน'));
-        Object.keys(people).filter(function (id) { return !current[id]; })
-            .sort(function (a, b) { return people[a].localeCompare(people[b], 'th'); })
+        var rest = Object.keys(people).filter(function (id) { return !current[id]; });
+        select.appendChild(option('', rest.length ? '+ เพิ่มผู้สอน' : 'ไม่มีอาจารย์ให้เพิ่ม'));
+        rest.sort(function (a, b) { return people[a].localeCompare(people[b], 'th'); })
             .forEach(function (id) { select.appendChild(option(id, people[id])); });
-        select.disabled = select.options.length === 1;
+        select.disabled = !rest.length;
         select.addEventListener('change', function () {
             if (!select.value) {
                 return;
@@ -273,14 +330,11 @@
             return;
         }
 
-        var table = el('table', 'table');
+        var table = el('table', 'table qb-table');
         var head = el('tr');
-        [['กลุ่มเรียน', ''], ['ผู้สอน', ''], ['นิสิต', 'num'], ['', '']].forEach(function (c, i) {
+        [['กลุ่มเรียน', ''], ['ผู้สอน', ''], ['นิสิต', 'num'], ['จัดการ', 'center']].forEach(function (c) {
             var th = el('th', c[1], c[0]);
             th.scope = 'col';
-            if (i === 3) {
-                th.appendChild(el('span', 'sr-only', 'จัดการ'));
-            }
             head.appendChild(th);
         });
         table.appendChild(el('thead')).appendChild(head);
@@ -288,7 +342,9 @@
 
         sections.forEach(function (s) {
             var tr = el('tr');
-            tr.appendChild(el('td', 'nowrap', 'กลุ่ม ' + s.section_no)).style.fontWeight = '700';
+            var noCell = el('td', 'nowrap');
+            noCell.appendChild(el('span', 'cat-code', 'กลุ่ม ' + s.section_no));
+            tr.appendChild(noCell);
 
             var staffCell = el('td');
             var wrap = el('div', 'person-chips');
@@ -302,24 +358,16 @@
             tr.appendChild(staffCell);
 
             var active = (membersBySection[s.id_sections] || []).filter(function (m) { return m.enrollment_status !== 'dropped'; });
-            var memberCell = el('td', 'num nowrap');
-            memberCell.appendChild(document.createTextNode(active.length + ' คน · '));
-            var view = el('button', 'link-btn', 'ดูรายชื่อ');
-            view.type = 'button';
-            view.setAttribute('aria-label', 'ดูรายชื่อนิสิตกลุ่ม ' + s.section_no);
-            view.addEventListener('click', function () { openMembers(view, s); });
-            memberCell.appendChild(view);
-            tr.appendChild(memberCell);
+            tr.appendChild(el('td', 'num nowrap', active.length + ' คน'));
 
-            var actions = el('td', 'nowrap num');
+            var actions = el('td', 'qb-actions');
+            var view = iconBtn('users', 'ดูรายชื่อนิสิตกลุ่ม ' + s.section_no);
+            view.addEventListener('click', function () { openMembers(view, s); });
+            actions.appendChild(view);
             if (canManage) {
-                var edit = el('button', 'link-btn', 'แก้ไข');
-                edit.type = 'button';
-                edit.setAttribute('aria-label', 'แก้ไขกลุ่ม ' + s.section_no);
+                var edit = iconBtn('pencil', 'แก้ไขกลุ่ม ' + s.section_no);
                 edit.addEventListener('click', function () { openSection(edit, s); });
-                var del = el('button', 'link-btn link-btn--danger', 'ลบกลุ่ม');
-                del.type = 'button';
-                del.setAttribute('aria-label', 'ลบกลุ่ม ' + s.section_no);
+                var del = iconBtn('trash', 'ลบกลุ่ม ' + s.section_no, true);
                 del.addEventListener('click', function () { removeSection(del, s); });
                 actions.appendChild(edit);
                 actions.appendChild(del);

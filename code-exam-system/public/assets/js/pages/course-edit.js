@@ -109,23 +109,21 @@
                 Api.get('/courses/' + cid + '/chapters'),
                 loadConcepts(cid),
                 loadSections(o.id_course_offerings),
-                canManage ? loadCandidates(all) : Promise.resolve([]),
                 Api.can('question.manage') ? Api.get('/questions') : Promise.resolve({ ok: false }),
                 Api.get('/courses/' + cid + '/learning-outcomes')
             ]).then(function (x) {
-                data.outcomes = x[6].ok ? x[6].data.learning_outcomes || [] : [];
+                data.outcomes = x[5].ok ? x[5].data.learning_outcomes || [] : [];
                 data.course = (x[0].ok ? x[0].data.courses || [] : []).filter(function (c) { return String(c.id_courses) === String(o.courses_id); })[0] || null;
                 data.chapters = (x[1].ok ? x[1].data.chapters || [] : []).sort(function (a, b) { return a.chapters_no - b.chapters_no; });
                 data.concepts = x[2];
                 data.sections = x[3];
-                data.candidates = x[4];
                 canContent = canManage || data.sections.some(function (s) {
                     return s.staff.some(function (p) { return String(p.user_id) === userId; });
                 });
                 data.qCount = null;
-                if (x[5].ok) {
+                if (x[4].ok) {
                     data.qCount = {};
-                    (x[5].data.questions || []).forEach(function (q) {
+                    (x[4].data.questions || []).forEach(function (q) {
                         if (String(q.courses_id) === String(o.courses_id)) {
                             data.qCount[q.chapters_id] = (data.qCount[q.chapters_id] || 0) + 1;
                         }
@@ -161,21 +159,6 @@
                     return s;
                 });
             }));
-        });
-    }
-
-    function loadCandidates(offerings) {
-        var people = {};
-        return Promise.all(offerings.map(function (o) {
-            return Api.get('/course-offerings/' + encodeURIComponent(o.id_course_offerings) + '/sections').then(function (res) {
-                return Promise.all((res.ok ? res.data.sections || [] : []).map(function (s) {
-                    return Api.get('/sections/' + encodeURIComponent(s.id_sections) + '/staff').then(function (r) {
-                        (r.ok ? r.data.staff || [] : []).forEach(function (p) { people[p.user_id] = { id: p.user_id, name: p.display_name, email: p.email }; });
-                    });
-                }));
-            });
-        })).then(function () {
-            return Object.keys(people).map(function (k) { return people[k]; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
         });
     }
 
@@ -587,62 +570,9 @@
             s.staff.forEach(function (p) {
                 var row = el('div', 'ce-person');
                 row.appendChild(el('span', 'ce-person__name', p.display_name + (String(p.user_id) === userId ? ' (ท่าน)' : '')));
-                if (!canManage) {
-                    row.appendChild(el('span', 'ce-role ce-role--tag ce-role--' + p.staff_role, roleLabels[p.staff_role] || p.staff_role));
-                    card.appendChild(row);
-                    return;
-                }
-                var role = el('select', 'select ce-role ce-role--' + p.staff_role);
-                role.setAttribute('aria-label', 'บทบาทของ ' + p.display_name + ' ในกลุ่ม ' + s.section_no);
-                Object.keys(roleLabels).forEach(function (k) { role.appendChild(option(k, roleLabels[k])); });
-                role.value = p.staff_role;
-                role.addEventListener('change', function () {
-                    var prev = p.staff_role;
-                    save('/section-staff/' + encodeURIComponent(p.id_section_staff), { staff_role: role.value }).then(function () {
-                        p.staff_role = role.value;
-                        role.className = 'select ce-role ce-role--' + role.value;
-                    }, function () { role.value = prev; });
-                });
-                row.appendChild(role);
-                var x = removeButton('นำ ' + p.display_name + ' ออกจากกลุ่ม ' + s.section_no);
-                x.addEventListener('click', function () {
-                    UI.confirm({ title: 'นำ ' + p.display_name + ' ออกจากกลุ่ม ' + s.section_no + '?', text: 'ข้อสอบและชุดสอบที่เคยสร้างยังอยู่', ok: 'นำออก', danger: true }).then(function (yes) {
-                        if (!yes) {
-                            return;
-                        }
-                        save('/section-staff/' + encodeURIComponent(p.id_section_staff) + '/delete', {}).then(function () {
-                            s.staff = s.staff.filter(function (q) { return q !== p; });
-                            renderGroups();
-                        });
-                    });
-                });
-                row.appendChild(x);
+                row.appendChild(el('span', 'ce-role ce-role--tag ce-role--' + p.staff_role, roleLabels[p.staff_role] || p.staff_role));
                 card.appendChild(row);
             });
-            if (!canManage) {
-                box.appendChild(card);
-                return;
-            }
-            var add = el('select', 'select ce-add-person');
-            add.setAttribute('aria-label', 'เพิ่มอาจารย์หรือผู้ช่วยสอนในกลุ่ม ' + s.section_no);
-            add.appendChild(option('', '+ เพิ่มอาจารย์/ผู้ช่วยสอนในกลุ่มนี้…'));
-            var have = s.staff.map(function (p) { return String(p.user_id); });
-            data.candidates.filter(function (c) { return have.indexOf(String(c.id)) === -1; }).forEach(function (c) {
-                add.appendChild(option(c.id, c.name + (c.email ? ' · ' + c.email : '')));
-            });
-            add.disabled = add.options.length === 1;
-            add.addEventListener('change', function () {
-                if (!add.value) {
-                    return;
-                }
-                save('/sections/' + encodeURIComponent(s.id_sections) + '/staff', { user_id: Number(add.value), staff_role: 'teacher' }).then(function () {
-                    return Api.get('/sections/' + encodeURIComponent(s.id_sections) + '/staff').then(function (r) {
-                        s.staff = r.ok ? r.data.staff || [] : s.staff;
-                        renderGroups();
-                    });
-                }, function () { add.value = ''; });
-            });
-            card.appendChild(add);
             box.appendChild(card);
         });
     }

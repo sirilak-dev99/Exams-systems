@@ -224,9 +224,9 @@
         $('cvStatTopicsLabel').textContent = 'หัวข้อหลัก · ' + (data.subsLocked ? 'หัวข้อรองดูได้เฉพาะผู้สอน' : subs + ' หัวข้อรอง');
         $('cvStatBank').textContent = Api.can('question.manage') && !outsider ? data.questions.length : '—';
 
-        var manageUrl = Api.url('/courses?edit=' + encodeURIComponent(o.id_course_offerings) + '#ceGroups');
+        var manageUrl = Api.url('/course-offerings?offering=' + encodeURIComponent(o.id_course_offerings));
         document.querySelectorAll('[data-manage]').forEach(function (a) {
-            a.href = a.dataset.manage === 'edit' ? Api.url('/courses?edit=' + encodeURIComponent(o.id_course_offerings)) : manageUrl;
+            a.href = manageUrl;
             a.hidden = !Api.can('course.manage');
         });
 

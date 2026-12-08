@@ -1,5 +1,5 @@
 <?php
-// ---------- แถบสรุปของหน้าหลักสูตรและรายวิชา: icon, eyebrow, title, sub, stats [[ค่า, ชื่อ, id]], add [id, ชื่อ] ----------
+// ---------- แถบสรุปของหน้าหลักสูตรและรายวิชา: icon, eyebrow, title, sub, stats [[ค่า, ชื่อ, id]], add [id, ชื่อ, แอตทริบิวต์] ----------
 $hero = array_merge(['icon' => 'calendar', 'eyebrow' => '', 'title' => '', 'sub' => '', 'stats' => [], 'add' => null], $hero ?? []);
 ?>
 <section class="at-now cat-hero" aria-labelledby="catHeroTitle">
@@ -17,7 +17,7 @@ $hero = array_merge(['icon' => 'calendar', 'eyebrow' => '', 'title' => '', 'sub'
         </dl>
     <?php endif; ?>
     <?php if ($hero['add']): ?>
-        <button class="btn btn--primary at-now__add" type="button" id="<?= Security::escape($hero['add'][0]) ?>"><?= Security::escape($hero['add'][1]) ?></button>
+        <button class="btn btn--primary at-now__add" type="button" id="<?= Security::escape($hero['add'][0]) ?>"<?= !empty($hero['add'][2]) ? ' ' . Security::escape($hero['add'][2]) : '' ?>><?= Security::escape($hero['add'][1]) ?></button>
     <?php endif; ?>
 </section>
 <?php unset($hero); ?>

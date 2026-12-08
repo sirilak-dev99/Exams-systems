@@ -60,14 +60,14 @@
         box.appendChild(e);
     }
 
-    // ---------- ยังไม่มีงานตรวจในระบบ ----------
+    // ---------- ยังไม่มีคำตอบให้ตรวจ ----------
     function emptyNoQueue() {
         var box = $('grEmpty');
         box.textContent = '';
         var e = el('div', 'ed-panel empty gr-none');
-        e.appendChild(el('b', '', 'ยังไม่มีงานตรวจข้อเขียนในระบบ'));
-        e.appendChild(el('span', 'muted', 'ตอนนี้ระบบยังไม่สร้างงานตรวจให้อัตโนมัติเมื่อนิสิตส่งข้อสอบ จึงยังตรวจข้อเขียนในหน้านี้ไม่ได้ · ระหว่างนี้ดาวน์โหลดคำตอบทั้งหมดไปตรวจก่อนได้'));
-        var a = el('a', 'btn btn--primary', 'ดาวน์โหลดคำตอบข้อเขียน (Word)');
+        e.appendChild(el('b', '', 'ยังไม่มีคำตอบข้อเขียนให้ตรวจ'));
+        e.appendChild(el('span', 'muted', 'คำตอบอัตนัย ตอบสั้น และจับคู่จะขึ้นที่นี่เมื่อนิสิตส่งข้อสอบแล้ว'));
+        var a = el('a', 'btn btn--secondary', 'ดาวน์โหลดคำตอบข้อเขียน (Word)');
         a.href = Api.url('/reports/exams/' + encodeURIComponent(examId) + '/subjective-export');
         e.appendChild(a);
         box.appendChild(e);
@@ -81,14 +81,29 @@
     var detail = null;
     var staff = [];
 
+    var typeNames = { short_answer: 'ตอบสั้น', matching: 'จับคู่' };
+
+    function isMine(a) {
+        return !!a.ga && String(a.ga.grader_id) === me;
+    }
+
+    function graderName(a) {
+        return a.ga ? a.ga.grader_name || 'ผู้ตรวจ' : 'ยังไม่มอบหมายผู้ตรวจ';
+    }
+
     function stateOf(a) {
-        if (a.ga.status === 'completed' || a.score !== null) {
+        if (a.score !== null || (a.ga && a.ga.status === 'completed')) {
             return 'done';
         }
-        if (a.ga.status === 'in_progress' && String(a.ga.grader_id) !== me) {
+        if (a.ga && a.ga.status === 'in_progress' && !isMine(a)) {
             return 'busy';
         }
         return 'wait';
+    }
+
+    function qLabel(i) {
+        var q = questions[i];
+        return 'ข้อเขียน ' + (i + 1) + (typeNames[q.type] ? ' (' + typeNames[q.type] + ')' : '') + ' · ' + num(q.max) + ' คะแนน';
     }
 
     function visible() {
@@ -96,32 +111,39 @@
         if (!q) {
             return [];
         }
-        return q.items.filter(function (a) { return !$('grMine').checked || String(a.ga.grader_id) === me; });
+        return q.items.filter(function (a) { return !$('grMine').checked || isMine(a); });
     }
 
     // ---------- โหลดข้อมูล ----------
     function load(keepId) {
-        return Api.get('/exams/' + encodeURIComponent(examId) + '/grading-assignments').then(function (res) {
+        var base = '/exams/' + encodeURIComponent(examId);
+        return Promise.all([Api.get(base + '/essay-answers'), Api.get(base + '/grading-assignments')]).then(function (rs) {
+            var res = rs[0];
             if (!res.ok) {
                 $('grWork').hidden = true;
-                empty('โหลดงานตรวจไม่สำเร็จ', res.error.message);
+                empty('โหลดคำตอบข้อเขียนไม่สำเร็จ', res.error.message);
                 return;
             }
-            var byAnswer = {};
-            (res.data.assignments || []).forEach(function (ga) {
-                if (ACTIVE.indexOf(ga.status) === -1) {
-                    return;
-                }
+            var gaOf = {};
+            (rs[1].ok ? rs[1].data.assignments || [] : []).forEach(function (ga) {
                 var k = ga.attempt_answer_id;
-                if (!byAnswer[k] || Number(ga.id_grading_assignments) > Number(byAnswer[k].ga.id_grading_assignments)) {
+                if (ACTIVE.indexOf(ga.status) !== -1 && (!gaOf[k] || Number(ga.id_grading_assignments) > Number(gaOf[k].id_grading_assignments))) {
+                    gaOf[k] = ga;
+                }
+            });
+            var byAnswer = {};
+            (res.data.answers || []).forEach(function (r) {
+                var k = r.id_attempt_answers;
+                if (!byAnswer[k]) {
                     byAnswer[k] = {
                         id: k,
-                        ga: ga,
-                        text: ga.answer_text,
-                        score: ga.current_score === null ? null : Number(ga.current_score),
-                        max: Number(ga.max_score),
-                        question: ga.question_text,
-                        type: ga.question_type
+                        ga: gaOf[k] || null,
+                        text: r.answer_text,
+                        score: r.score === null ? null : Number(r.score),
+                        max: Number(r.max_score),
+                        qid: r.exam_question_id,
+                        question: r.question_text,
+                        type: r.question_type
                     };
                 }
             });
@@ -129,11 +151,11 @@
             var groups = {};
             questions = [];
             answers.forEach(function (a) {
-                if (!groups[a.question]) {
-                    groups[a.question] = { text: a.question, max: a.max, items: [] };
-                    questions.push(groups[a.question]);
+                if (!groups[a.qid]) {
+                    groups[a.qid] = { text: a.question || '', max: a.max, type: a.type, items: [] };
+                    questions.push(groups[a.qid]);
                 }
-                groups[a.question].items.push(a);
+                groups[a.qid].items.push(a);
             });
             var waiting = answers.filter(function (a) { return stateOf(a) !== 'done'; }).length;
             Array.prototype.forEach.call(tabBtn.querySelectorAll('.gr-badge'), function (b) { b.remove(); });
@@ -157,7 +179,7 @@
         var box = $('grQs');
         box.textContent = '';
         if (!questions.length) {
-            box.appendChild(el('p', 'muted', 'ยังไม่มีงานตรวจในระบบ'));
+            box.appendChild(el('p', 'muted', 'ยังไม่มีคำตอบข้อเขียน'));
         }
         questions.forEach(function (q, i) {
             var done = q.items.filter(function (a) { return stateOf(a) === 'done'; }).length;
@@ -165,7 +187,7 @@
             b.type = 'button';
             b.dataset.q = i;
             b.setAttribute('aria-pressed', String(i === qIndex));
-            b.appendChild(el('b', '', 'ข้อเขียน ' + (i + 1) + ' · ' + num(q.max) + ' คะแนน'));
+            b.appendChild(el('b', '', qLabel(i)));
             b.appendChild(el('span', 'muted', q.text.length > 60 ? q.text.slice(0, 58) + '…' : q.text));
             b.appendChild(el('small', '', 'ตรวจแล้ว ' + done + ' / ' + q.items.length));
             var bar = el('span', 'rc-meter');
@@ -180,7 +202,7 @@
         var q = questions[qIndex];
         var per = {};
         (q ? q.items : []).forEach(function (a) {
-            var k = a.ga.grader_name;
+            var k = graderName(a);
             per[k] = per[k] || { n: 0, done: 0 };
             per[k].n++;
             if (stateOf(a) === 'done') {
@@ -232,11 +254,12 @@
         $('grWork').hidden = false;
         var q = questions[qIndex];
         var list = visible();
-        $('grQHead').textContent = 'ข้อเขียน ' + (qIndex + 1) + ' · ' + num(q.max) + ' คะแนน';
+        $('grQHead').textContent = qLabel(qIndex);
         $('grStem').textContent = q.text;
         renderGrid(list);
         $('grCur').textContent = 'คำตอบที่ ' + (list.indexOf(a) + 1) + ' จาก ' + list.length;
-        $('grWho').textContent = 'ผู้ตรวจ: ' + a.ga.grader_name + ' · ซ่อนชื่อนิสิตระหว่างตรวจ';
+        $('grWho').textContent = (a.ga ? 'ผู้ตรวจ: ' : '') + graderName(a) + ' · ซ่อนชื่อนิสิตระหว่างตรวจ';
+        $('grReassign').textContent = a.ga ? 'เปลี่ยนผู้ตรวจ' : 'มอบหมายผู้ตรวจ';
         $('grAnswer').textContent = a.text && String(a.text).trim() ? a.text : '(ไม่ได้ตอบ)';
         $('grAnswer').classList.toggle('muted', !(a.text && String(a.text).trim()));
         $('grPrev').disabled = list.indexOf(a) <= 0;
@@ -260,7 +283,7 @@
             $('grSave').textContent = scored ? 'บันทึกการแก้คะแนน ›' : 'บันทึก แล้วไปคำตอบถัดไป ›';
             renderHistory(detail ? detail.score_versions || [] : []);
         });
-        if (a.ga.status === 'assigned' && String(a.ga.grader_id) === me) {
+        if (isMine(a) && a.ga.status === 'assigned') {
             Api.post('/grading-assignments/' + encodeURIComponent(a.ga.id_grading_assignments) + '/status', { status: 'in_progress' }, { quiet: true }).then(function (r) {
                 if (r.ok) {
                     a.ga.status = 'in_progress';
@@ -277,7 +300,7 @@
             var b = el('button', 'gr-cell gr-cell--' + st + (a === cur ? ' is-on' : ''));
             b.type = 'button';
             b.dataset.answer = a.id;
-            var tip = 'คำตอบที่ ' + (i + 1) + ' · ' + (st === 'done' ? 'ตรวจแล้ว ' + num(a.score) + ' คะแนน โดย ' + a.ga.grader_name : st === 'busy' ? a.ga.grader_name + ' กำลังตรวจ' : 'รอตรวจ');
+            var tip = 'คำตอบที่ ' + (i + 1) + ' · ' + (st === 'done' ? 'ตรวจแล้ว ' + num(a.score) + ' คะแนน' + (a.ga ? ' โดย ' + graderName(a) : '') : st === 'busy' ? graderName(a) + ' กำลังตรวจ' : 'รอตรวจ');
             b.title = tip;
             b.setAttribute('aria-label', tip);
             if (a === cur) {
@@ -444,7 +467,7 @@
             reason: reason || null,
             mark_completed: true
         };
-        var mine = String(cur.ga.grader_id) === me;
+        var mine = isMine(cur);
         if (mine) {
             body.grading_assignment_id = Number(cur.ga.id_grading_assignments);
         }
@@ -460,7 +483,7 @@
                 setAlert('grError', res.error.message);
                 return;
             }
-            UI.toast('บันทึกคะแนน ' + num(sum) + ' / ' + num(was.max) + ' แล้ว' + (mine ? '' : ' (ตรวจแทนผู้ตรวจที่ได้รับมอบหมาย)'));
+            UI.toast('บันทึกคะแนน ' + num(sum) + ' / ' + num(was.max) + ' แล้ว' + (mine || !was.ga ? '' : ' (ตรวจแทนผู้ตรวจที่ได้รับมอบหมาย)'));
             var list2 = visible();
             var after = list2.slice(list2.indexOf(was) + 1).filter(function (a) { return stateOf(a) === 'wait'; })[0];
             load(was.score === null && after ? after.id : was.id);
@@ -507,11 +530,15 @@
         }
         lastTrigger = this;
         setAlert('grModalError', '');
+        $('grModalTitle').textContent = cur.ga ? 'เปลี่ยนผู้ตรวจ' : 'มอบหมายผู้ตรวจ';
+        modal.querySelector('.modal__head p').textContent = cur.ga
+            ? 'คำตอบนี้จะย้ายไปให้ผู้ตรวจที่เลือก · ผู้ตรวจเดิมจะไม่เห็นงานนี้อีก'
+            : 'คำตอบนี้จะขึ้นในหน้า "งานตรวจของฉัน" ของผู้ตรวจที่เลือก';
         var sel = $('grGrader');
         sel.textContent = '';
         var fill = function () {
             sel.textContent = '';
-            staff.filter(function (s) { return String(s.user_id) !== String(cur.ga.grader_id); }).forEach(function (s) {
+            staff.filter(function (s) { return !cur.ga || String(s.user_id) !== String(cur.ga.grader_id); }).forEach(function (s) {
                 var o = el('option', '', s.display_name);
                 o.value = s.user_id;
                 sel.appendChild(o);
@@ -571,13 +598,16 @@
                 setAlert('grModalError', res.error.message);
                 return null;
             }
+            if (!old.ga) {
+                return res;
+            }
             return Api.post('/grading-assignments/' + encodeURIComponent(old.ga.id_grading_assignments) + '/status', { status: 'reassigned', note: 'เปลี่ยนผู้ตรวจ' });
         }).then(function (r) {
             if (!r) {
                 return;
             }
             closeModal();
-            UI.toast('เปลี่ยนผู้ตรวจแล้ว');
+            UI.toast(old.ga ? 'เปลี่ยนผู้ตรวจแล้ว' : 'มอบหมายผู้ตรวจแล้ว');
             load(old.id);
         });
     });

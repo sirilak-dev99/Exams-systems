@@ -1,6 +1,7 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle  = 'จัดการรายวิชา';
+$isAcademic  = Security::hasPermission('program.manage');
+$crumbTitle  = $isAcademic ? 'หลักสูตรและรายวิชา' : 'จัดการรายวิชา';
 $pageTitle   = 'แก้ไขรายวิชา';
 $pageScripts = ['/js/pages/course-edit.js'];
 require dirname(__DIR__) . '/includes/header.php';
@@ -11,7 +12,7 @@ $canEdit    = $canManage || Security::hasPermission('course.view');
 ?>
 <div class="ce" id="courseEdit" data-offering="<?= $offeringId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-manage="<?= $canManage ? '1' : '0' ?>">
     <nav class="qf-trail" aria-label="ตำแหน่ง">
-        <a href="<?= Security::escape($appUrl) ?>/courses">← จัดการรายวิชา</a> ›
+        <?php if ($isAcademic): ?><a href="<?= Security::escape($appUrl) ?>/programs">← หลักสูตรและรายวิชา</a> › <a href="<?= Security::escape($appUrl) ?>/course-offerings">เปิดสอนรายวิชา</a> ›<?php else: ?><a href="<?= Security::escape($appUrl) ?>/courses">← จัดการรายวิชา</a> ›<?php endif; ?>
         <a id="ceCrumbCourse" href="<?= Security::escape($appUrl) ?>/courses?offering=<?= $offeringId ?>">รายวิชา</a> › แก้ไขรายวิชา
     </nav>
 
@@ -62,7 +63,7 @@ $canEdit    = $canManage || Security::hasPermission('course.view');
 
         <?php /* ---------- 4. การเปิดสอน ---------- */ ?>
         <section class="ed-panel" aria-labelledby="ceOfTitle">
-            <div class="ce-sec-head"><span class="form-section__num" aria-hidden="true">4</span><div><h2 id="ceOfTitle">การเปิดสอนภาค</h2><p class="qf-hint" id="ceOfHint">เกณฑ์ผ่านและอาจารย์ของแต่ละกลุ่มเรียน · ใช้เฉพาะภาคนี้</p></div></div>
+            <div class="ce-sec-head ce-sec-head--split"><span class="form-section__num" aria-hidden="true">4</span><div class="grow"><h2 id="ceOfTitle">การเปิดสอนภาค</h2><p class="qf-hint" id="ceOfHint">เกณฑ์ผ่านและผู้สอนของแต่ละกลุ่มเรียน · ใช้เฉพาะภาคนี้</p></div><?php if ($canManage): ?><a class="btn btn--secondary btn--sm" href="<?= Security::escape($appUrl) ?>/course-offerings?offering=<?= $offeringId ?>"><?= ui_icon('users', 16) ?> จัดการกลุ่มเรียนและผู้สอน</a><?php endif; ?></div>
             <div class="ce-pass">
                 <label for="cePass">เกณฑ์ผ่านของภาคนี้</label>
                 <input class="input" id="cePass" type="number" min="0" max="100" step="1" aria-describedby="cePassError">

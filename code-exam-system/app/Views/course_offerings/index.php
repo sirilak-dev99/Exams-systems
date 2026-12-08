@@ -42,40 +42,62 @@ $percent = function ($value): string {
 ?>
 <?php if ($detail): ?>
 <?php /* ---------- เส้นทาง ---------- */ ?>
-<nav class="trail" aria-label="ตำแหน่งของหน้า">
-    <a class="trail__back" href="<?= Security::escape($appUrl) ?>/course-offerings?<?= Security::escape(http_build_query(['academic_terms_id' => (int)$detail['academic_terms_id']])) ?>">← กลับ</a>
-    <a href="<?= Security::escape($appUrl) ?>/programs">หลักสูตรและรายวิชา</a>
-    <span aria-hidden="true">›</span>
-    <a href="<?= Security::escape($appUrl) ?>/course-offerings?<?= Security::escape(http_build_query(['academic_terms_id' => (int)$detail['academic_terms_id']])) ?>">เปิดสอน <?= (int)$detail['term_no'] ?>/<?= (int)$detail['academic_year'] ?></a>
-    <span aria-hidden="true">›</span>
-    <b aria-current="page">กลุ่มเรียนและผู้สอน</b>
+<nav class="qf-trail" aria-label="ตำแหน่ง">
+    <?php if (Security::hasPermission('program.manage')): ?>
+        <a href="<?= Security::escape($appUrl) ?>/programs">← หลักสูตรและรายวิชา</a> ›
+        <a href="<?= Security::escape($appUrl) ?>/course-offerings?<?= Security::escape(http_build_query(['academic_terms_id' => (int)$detail['academic_terms_id']])) ?>">เปิดสอนรายวิชา <?= (int)$detail['term_no'] ?>/<?= (int)$detail['academic_year'] ?></a> ›
+    <?php else: ?>
+        <a href="<?= Security::escape($appUrl) ?>/courses">← จัดการรายวิชา</a> ›
+    <?php endif; ?>
+    <a href="<?= Security::escape($appUrl) ?>/courses?offering=<?= (int)$detail['id_course_offerings'] ?>"><?= Security::escape((string)$detail['course_code'] . ' ' . (string)$detail['course_name']) ?></a> ›
+    <span aria-current="page">กลุ่มเรียนและผู้สอน</span>
 </nav>
 
-<?php /* ---------- หัวข้อ ---------- */ ?>
-<div class="page-title">
-    <h1><?= Security::escape((string)$detail['course_code']) ?> <?= Security::escape((string)$detail['course_name']) ?></h1>
-    <p>ภาคการศึกษา <?= (int)$detail['term_no'] ?>/<?= (int)$detail['academic_year'] ?> · <?= Security::escape($statusLabels[$detail['status']] ?? (string)$detail['status']) ?> · ผู้สอนเห็นข้อสอบและผลสอบเฉพาะกลุ่มของตัวเอง</p>
-</div>
+<?php /* ---------- หัวรายวิชา ---------- */ ?>
+<div class="co-detail" id="groupsPanel" data-offering="<?= (int)$detail['id_course_offerings'] ?>" data-can-manage="<?= $canManage ? '1' : '0' ?>">
+<section class="ed-panel ed-hero cv-hero co-hero">
+    <div class="ed-hero__top">
+        <div class="ed-hero__text">
+            <h1><?= Security::escape((string)$detail['course_code']) ?> <?= Security::escape((string)$detail['course_name']) ?> <span class="badge badge--offering-<?= Security::escape((string)$detail['status']) ?>"><?= Security::escape($statusLabels[$detail['status']] ?? (string)$detail['status']) ?></span></h1>
+            <p>ภาคการศึกษา <?= (int)$detail['term_no'] ?>/<?= (int)$detail['academic_year'] ?> · กลุ่มเรียน ผู้สอน และนิสิตของรายวิชานี้</p>
+        </div>
+        <?php if ($canManage): ?>
+            <div class="ed-hero__actions">
+                <button class="btn btn--secondary" type="button" id="sectionAddBtn">+ เพิ่มกลุ่มเรียน</button>
+                <button class="btn btn--primary" type="button" id="enrollBtn" data-pv="<?= (int)($detail['program_versions_id'] ?? 0) ?>" data-course="<?= (int)($detail['courses_id'] ?? 0) ?>"><?= ui_icon('users', 18) ?> ลงทะเบียนนิสิต</button>
+            </div>
+        <?php endif; ?>
+    </div>
+    <div class="ed-stats co-stats">
+        <div><b id="coStatSections">—</b><span>กลุ่มเรียน</span></div>
+        <div><b id="coStatStaff">—</b><span>ผู้สอน</span></div>
+        <div><b id="coStatStudents">—</b><span>นิสิต</span></div>
+        <div><b><?= Security::escape($percent($detail['pass_percent'] ?? null)) ?></b><span>เกณฑ์ผ่าน</span></div>
+    </div>
+</section>
 
-<?php /* ---------- กลุ่มเรียนและผู้สอน ---------- */ ?>
-<section class="card groups" id="groupsPanel" data-offering="<?= (int)$detail['id_course_offerings'] ?>" data-can-manage="<?= $canManage ? '1' : '0' ?>">
-    <div class="field groups__coord">
-        <label class="field__label" for="coordSelect">ผู้ประสานงานรายวิชา</label>
+<?php /* ---------- ผู้ประสานงาน ---------- */ ?>
+<section class="ed-panel co-coord" aria-labelledby="coordTitle">
+    <div class="co-coord__text">
+        <h2 id="coordTitle"><?= ui_icon('user', 22) ?> ผู้ประสานงานรายวิชา</h2>
+        <p>ผู้สอนหลักที่ดูแลรายวิชานี้ เลือกได้จากผู้สอนที่อยู่ในกลุ่มเรียนแล้ว · "ยังไม่กำหนด" คือยังไม่มีผู้ประสานงาน</p>
+    </div>
+    <div class="field co-coord__field">
+        <label class="sr-only" for="coordSelect">ผู้ประสานงานรายวิชา</label>
         <select class="select" id="coordSelect" disabled><option value="">กำลังโหลด…</option></select>
-        <span class="field__hint">ผู้ประสานงานจัดหัวข้อ ออกข้อสอบ และเห็นผลสอบทุกกลุ่ม</span>
         <span class="field__error" id="coordError" role="alert" hidden></span>
     </div>
-
-    <div class="alert alert--danger" id="groupsError" role="alert" hidden><b></b></div>
-    <div id="groupsTable" aria-live="polite"><p class="muted">กำลังโหลด…</p></div>
-
-    <?php if ($canManage): ?>
-        <div class="btn-row">
-            <button class="btn btn--secondary" type="button" id="sectionAddBtn">+ เพิ่มกลุ่มเรียน</button>
-            <button class="btn btn--primary" type="button" id="enrollBtn" data-pv="<?= (int)($detail['program_versions_id'] ?? 0) ?>" data-course="<?= (int)($detail['courses_id'] ?? 0) ?>">ลงทะเบียนนิสิตในวิชานี้</button>
-        </div>
-    <?php endif; ?>
 </section>
+
+<?php /* ---------- กลุ่มเรียนและผู้สอน ---------- */ ?>
+<section class="card card--flush groups" aria-labelledby="groupsTitle">
+    <div class="card__head ex-head"><h2 id="groupsTitle"><?= ui_icon('layers', 24) ?> กลุ่มเรียนและผู้สอน</h2></div>
+    <div class="alert alert--danger co-alert" id="groupsError" role="alert" hidden><b></b></div>
+    <div id="groupsTable" aria-live="polite"><p class="muted co-pad">กำลังโหลด…</p></div>
+    <p class="qf-hint co-pad">ผู้สอนทุกคนในกลุ่มเรียนจัดหัวข้อ ออกข้อสอบ และดูผลสอบของรายวิชานี้ได้ · รายชื่อผู้สอนที่เพิ่มได้มาจากผู้ใช้ที่มีบทบาทอาจารย์</p>
+</section>
+<template id="coIcons"><span data-i="users"><?= ui_icon('users', 20) ?></span><span data-i="pencil"><?= ui_icon('pencil', 20) ?></span><span data-i="trash"><?= ui_icon('trash', 20) ?></span></template>
+</div>
 
 <?php /* ---------- ฟอร์มกลุ่มเรียน ---------- */ ?>
 <div class="modal" id="sectionModal" role="dialog" aria-modal="true" aria-labelledby="sectionModalTitle">
@@ -252,6 +274,7 @@ $heroNoSec = count(array_filter($heroRows, static fn ($o) => (int)$o['sections_c
                             <td class="num"><?= (int)$o['sections_count'] ?></td>
                             <td><span class="badge badge--offering-<?= Security::escape((string)$o['status']) ?>"><?= Security::escape($statusLabels[$o['status']] ?? (string)$o['status']) ?></span></td>
                             <td class="qb-actions">
+                                <a class="qb-act" href="<?= Security::escape($appUrl) ?>/courses?offering=<?= (int)$o['id_course_offerings'] ?>" title="ดูรายวิชา" aria-label="ดูรายวิชา <?= Security::escape((string)$o['course_name']) ?>"><?= ui_icon('eye', 20) ?></a>
                                 <a class="qb-act" href="<?= Security::escape($appUrl) ?>/course-offerings?offering=<?= (int)$o['id_course_offerings'] ?>" title="กลุ่มเรียนและผู้สอน" aria-label="กลุ่มเรียนและผู้สอนของ <?= Security::escape((string)$o['course_name']) ?>"><?= ui_icon('users', 20) ?></a>
                                 <?php if ($canManage): ?>
                                     <?php $coLabel = (string)$o['course_code'] . ' ภาค ' . (int)$o['term_no'] . '/' . (int)$o['academic_year']; ?>

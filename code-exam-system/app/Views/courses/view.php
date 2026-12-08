@@ -1,6 +1,7 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle  = 'จัดการรายวิชา';
+$isAcademic  = Security::hasPermission('program.manage');
+$crumbTitle  = $isAcademic ? 'หลักสูตรและรายวิชา' : 'จัดการรายวิชา';
 $pageTitle   = 'รายละเอียดรายวิชา';
 $pageScripts = ['/js/pages/course-view.js'];
 require dirname(__DIR__) . '/includes/header.php';
@@ -23,7 +24,7 @@ if (Security::hasPermission('exam.manage')) {
 }
 ?>
 <div class="cv" id="courseView" data-offering="<?= $offeringId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
-    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/courses">← จัดการรายวิชา</a> › <span id="cvCrumb">รายละเอียดรายวิชา</span></nav>
+    <nav class="qf-trail" aria-label="ตำแหน่ง"><?php if ($isAcademic): ?><a href="<?= Security::escape($appUrl) ?>/programs">← หลักสูตรและรายวิชา</a> › <a href="<?= Security::escape($appUrl) ?>/course-offerings">เปิดสอนรายวิชา</a><?php else: ?><a href="<?= Security::escape($appUrl) ?>/courses">← จัดการรายวิชา</a><?php endif; ?> › <span id="cvCrumb">รายละเอียดรายวิชา</span></nav>
     <div class="alert alert--danger" id="cvError" role="alert" hidden><b></b></div>
 
     <div id="cvBody" hidden>
@@ -67,15 +68,15 @@ if (Security::hasPermission('exam.manage')) {
 
         <?php /* ---------- ผู้สอน ---------- */ ?>
         <section class="ed-panel ed-panel--flush" role="tabpanel" id="cvPanel-staff" aria-labelledby="cvTab-staff" hidden>
-            <div class="ed-panel__head"><h2 id="cvStaffTitle">ผู้สอนในรายวิชา</h2><a class="btn btn--secondary btn--sm" data-manage="edit" href="#" hidden>จัดการผู้สอน</a></div>
+            <div class="ed-panel__head"><h2 id="cvStaffTitle">ผู้สอนในรายวิชา</h2><a class="btn btn--secondary btn--sm" data-manage href="#" hidden>จัดการกลุ่มเรียนและผู้สอน</a></div>
             <div class="table-wrap"><table class="table"><thead><tr><th scope="col">ชื่อ</th><th scope="col">อีเมล</th><th scope="col">กลุ่มเรียน</th><th scope="col">บทบาท</th></tr></thead><tbody id="cvStaff"></tbody></table></div>
         </section>
 
         <?php /* ---------- กลุ่มเรียน ---------- */ ?>
         <section class="ed-panel ed-panel--flush" role="tabpanel" id="cvPanel-sections" aria-labelledby="cvTab-sections" hidden>
-            <div class="ed-panel__head"><h2 id="cvSecTitle">กลุ่มเรียน</h2><a class="btn btn--secondary btn--sm" data-manage href="#" hidden>จัดการกลุ่มเรียน</a></div>
+            <div class="ed-panel__head"><h2 id="cvSecTitle">กลุ่มเรียน</h2><a class="btn btn--secondary btn--sm" data-manage href="#" hidden>จัดการกลุ่มเรียนและผู้สอน</a></div>
             <div class="table-wrap"><table class="table"><thead><tr><th scope="col">กลุ่มเรียน</th><th scope="col">ผู้สอน</th><th scope="col" class="center">ลงทะเบียน</th><th scope="col" class="center">ถอน</th><th scope="col" class="center">จัดการ</th></tr></thead><tbody id="cvSections"></tbody></table></div>
-            <p class="qf-hint cv-note">นิสิตเข้ากลุ่มเรียนโดยงานวิชาการหรือแอดมิน</p>
+            <p class="qf-hint cv-note">เพิ่มกลุ่มเรียน ผู้สอน และลงทะเบียนนิสิต ทำได้ที่ "จัดการกลุ่มเรียนและผู้สอน" (งานวิชาการหรือแอดมิน)</p>
         </section>
 
         <?php /* ---------- นิสิต ---------- */ ?>
