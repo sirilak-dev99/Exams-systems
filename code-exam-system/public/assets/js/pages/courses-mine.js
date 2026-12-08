@@ -257,9 +257,9 @@
             actions.appendChild(actionLink('eye', 'ดูรายละเอียด ' + label, detailUrl));
             actions.appendChild(actionLink('users', 'รายชื่อนิสิต ' + label, Api.url('/courses?offering=' + encodeURIComponent(o.id_course_offerings) + '#students')));
             if (canEdit || r.role) {
-                actions.appendChild(actionLink('gear', 'แก้ไขรายวิชา ' + label, Api.url('/courses?edit=' + encodeURIComponent(o.id_course_offerings))));
+                actions.appendChild(actionLink('gear', 'จัดการเนื้อหารายวิชา ' + label, Api.url('/courses?edit=' + encodeURIComponent(o.id_course_offerings))));
             } else {
-                var gear = actionButton('gear', 'แก้ไขรายวิชา ' + label + ' (เฉพาะผู้สอนของวิชานี้)', {});
+                var gear = actionButton('gear', 'จัดการเนื้อหารายวิชา ' + label + ' (เฉพาะผู้สอนของวิชานี้)', {});
                 gear.disabled = true;
                 gear.title = 'แก้ไขได้เฉพาะผู้สอนของวิชานี้';
                 actions.appendChild(gear);

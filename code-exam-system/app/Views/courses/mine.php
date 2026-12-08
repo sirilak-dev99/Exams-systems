@@ -77,7 +77,7 @@ $filters = [
             <b>ปุ่มในคอลัมน์จัดการ:</b>
             <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('eye', 16) ?></i> ดูรายละเอียด</span>
             <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('users', 16) ?></i> รายชื่อนิสิต</span>
-            <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('gear', 16) ?></i> แก้ไขรายวิชา</span>
+            <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('gear', 16) ?></i> จัดการเนื้อหารายวิชา</span>
             <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('more', 16) ?></i> เมนูอื่น ๆ</span>
         </div>
     </section>

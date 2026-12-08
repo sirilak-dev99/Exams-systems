@@ -329,7 +329,7 @@
         form.reset();
         clearErrors(form);
         setAlert($('courseFormError'), '');
-        $('courseModalTitle').textContent = editing ? 'แก้ไขรายวิชา' : 'เพิ่มรายวิชา';
+        $('courseModalTitle').textContent = editing ? 'แก้ไขข้อมูลรายวิชา' : 'เพิ่มรายวิชา';
         $('courseModalSub').textContent = editing ? editing.code + ' ' + editing.name : 'รหัสวิชาต้องไม่ซ้ำกับรายวิชาอื่นในระบบ';
         if (editing) {
             $('cCode').value = editing.code;

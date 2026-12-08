@@ -154,7 +154,7 @@ $latest = $latest[0] ?? null;
 <?php if ($canManage): ?>
 <?php /* ---------- ฟอร์มรายวิชา ---------- */ ?>
 <div class="modal" id="courseModal" role="dialog" aria-modal="true" aria-labelledby="courseModalTitle">
-    <form class="modal__box" id="courseForm" novalidate>
+    <form class="modal__box course-form" id="courseForm" novalidate>
         <div class="modal__head">
             <div class="grow">
                 <h2 id="courseModalTitle">เพิ่มรายวิชา</h2>
@@ -164,11 +164,7 @@ $latest = $latest[0] ?? null;
         </div>
         <div class="alert alert--danger" id="courseFormError" role="alert" hidden><b></b></div>
 
-        <div class="field">
-            <label class="field__label" for="cGroup">กลุ่มวิชา<span class="req">*</span></label>
-            <select class="select" id="cGroup" aria-describedby="cGroupError"><option value="">กำลังโหลด…</option></select>
-            <span class="field__error" id="cGroupError" hidden></span>
-        </div>
+        <h3 class="course-form__sec">ข้อมูลรายวิชา <small>ใช้ร่วมกันทุกหลักสูตร</small></h3>
         <div class="form-grid">
             <div class="field">
                 <label class="field__label" for="cCode">รหัสวิชา<span class="req">*</span></label>
@@ -180,6 +176,11 @@ $latest = $latest[0] ?? null;
                 <input class="input" id="cName" maxlength="150" autocomplete="off" aria-describedby="cNameError">
                 <span class="field__error" id="cNameError" hidden></span>
             </div>
+        </div>
+        <div class="field">
+            <label class="field__label" for="cGroup">กลุ่มวิชา<span class="req">*</span></label>
+            <select class="select" id="cGroup" aria-describedby="cGroupError"><option value="">กำลังโหลด…</option></select>
+            <span class="field__error" id="cGroupError" hidden></span>
         </div>
 
         <div class="modal__foot">

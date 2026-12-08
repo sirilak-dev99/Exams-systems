@@ -997,6 +997,7 @@
         $('courseExistingField').hidden = mode !== 'existing';
         $('courseNewFields').hidden = mode === 'existing';
         $('courseGroupField').hidden = mode === 'existing';
+        $('courseInfoHead').hidden = mode === 'existing';
         $('courseRemoveBtn').hidden = !editing;
     }
 
@@ -1016,7 +1017,6 @@
                 if (res.ok) {
                     hideModal();
                     loadCourses();
-                    fillProgramCards();
                     return;
                 }
                 setAlert(courseError, res.error.message);
@@ -1055,10 +1055,12 @@
         courseForm.reset();
         clearForm(courseForm, courseError);
         var version = currentVersion();
-        $('courseModalSub').textContent = panel.dataset.name + (version ? ' · ฉบับที่ ' + version.version_no : '');
+        $('courseModalSub').textContent = binding
+            ? binding.course_code + ' ' + binding.course_name + ' · ' + panel.dataset.name
+            : 'เพิ่มเข้าหลักสูตร ' + panel.dataset.name + (version ? ' · ฉบับที่ ' + version.version_no : '');
         cf.binding_id.value = binding ? binding.id_program_version_courses : '';
         cf.course_id.value  = binding ? binding.courses_id : '';
-        $('courseModalTitle').textContent = binding ? 'แก้ไขรายวิชา' : 'เพิ่มรายวิชา';
+        $('courseModalTitle').textContent = binding ? 'แก้ไขข้อมูลรายวิชา' : 'เพิ่มรายวิชา';
 
         var course = binding ? (courseById[binding.courses_id] || {}) : {};
         fillGroupSelect(course.course_groups_id);
@@ -1146,7 +1148,6 @@
             if (res.ok) {
                 hideModal();
                 loadCatalog().then(loadCourses);
-                fillProgramCards();
                 return;
             }
             showCourseError(res);

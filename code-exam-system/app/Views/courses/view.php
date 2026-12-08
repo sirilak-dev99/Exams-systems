@@ -40,7 +40,7 @@ if (Security::hasPermission('exam.manage')) {
                     <p id="cvMeta"></p>
                 </div>
                 <?php if (Security::hasPermission('course.manage')): ?>
-                    <div class="ed-hero__actions"><a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/courses?edit=<?= $offeringId ?>"><?= ui_icon('pencil', 18) ?> แก้ไขรายวิชา</a></div>
+                    <div class="ed-hero__actions"><a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/courses?edit=<?= $offeringId ?>"><?= ui_icon('list', 18) ?> จัดการเนื้อหารายวิชา</a></div>
                 <?php endif; ?>
             </div>
             <div class="ed-stats">

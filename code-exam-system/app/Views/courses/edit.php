@@ -2,7 +2,7 @@
 // ---------- ค่าพื้นฐาน ----------
 $isAcademic  = Security::hasPermission('program.manage');
 $crumbTitle  = $isAcademic ? 'หลักสูตรและรายวิชา' : 'จัดการรายวิชา';
-$pageTitle   = 'แก้ไขรายวิชา';
+$pageTitle   = 'จัดการเนื้อหารายวิชา';
 $pageScripts = ['/js/pages/course-edit.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
@@ -13,7 +13,7 @@ $canEdit    = $canManage || Security::hasPermission('course.view');
 <div class="ce" id="courseEdit" data-offering="<?= $offeringId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-manage="<?= $canManage ? '1' : '0' ?>">
     <nav class="qf-trail" aria-label="ตำแหน่ง">
         <?php if ($isAcademic): ?><a href="<?= Security::escape($appUrl) ?>/programs">← หลักสูตรและรายวิชา</a> › <a href="<?= Security::escape($appUrl) ?>/course-offerings">เปิดสอนรายวิชา</a> ›<?php else: ?><a href="<?= Security::escape($appUrl) ?>/courses">← จัดการรายวิชา</a> ›<?php endif; ?>
-        <a id="ceCrumbCourse" href="<?= Security::escape($appUrl) ?>/courses?offering=<?= $offeringId ?>">รายวิชา</a> › แก้ไขรายวิชา
+        <a id="ceCrumbCourse" href="<?= Security::escape($appUrl) ?>/courses?offering=<?= $offeringId ?>">รายวิชา</a> › จัดการเนื้อหารายวิชา
     </nav>
 
     <?php if (!$canEdit): ?>
@@ -26,7 +26,7 @@ $canEdit    = $canManage || Security::hasPermission('course.view');
         <section class="ed-panel ce-head">
             <div class="ed-hero__top">
                 <div class="ed-hero__text">
-                    <h1 id="ceTitle">แก้ไขรายวิชา</h1>
+                    <h1 id="ceTitle">จัดการเนื้อหารายวิชา</h1>
                     <p id="ceMeta"></p>
                 </div>
                 <div class="ce-head__side">

@@ -350,7 +350,7 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
 
 <?php /* ---------- ฟอร์มรายวิชา ---------- */ ?>
 <div class="modal" id="courseModal" role="dialog" aria-modal="true" aria-labelledby="courseModalTitle">
-    <form class="modal__box modal__box--lg" id="courseForm" novalidate>
+    <form class="modal__box course-form" id="courseForm" novalidate>
         <div class="modal__head">
             <div class="grow">
                 <h2 id="courseModalTitle">เพิ่มรายวิชา</h2>
@@ -374,6 +374,7 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
             <span class="field__error" id="cExistingError" hidden></span>
         </div>
 
+        <h3 class="course-form__sec" id="courseInfoHead">ข้อมูลรายวิชา <small>ใช้ร่วมกันทุกหลักสูตร</small></h3>
         <div class="form-grid course-form__top" id="courseNewFields">
             <div class="field">
                 <label class="field__label" for="cCode">รหัสวิชา<span class="req">*</span></label>
@@ -387,7 +388,14 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
             </div>
         </div>
 
-        <div class="form-grid form-grid--4">
+        <div class="field" id="courseGroupField">
+            <label class="field__label" for="cGroup">กลุ่มวิชา<span class="req">*</span></label>
+            <select class="select" id="cGroup" name="course_groups_id" aria-describedby="cGroupError"></select>
+            <span class="field__error" id="cGroupError" hidden></span>
+        </div>
+
+        <h3 class="course-form__sec">ในหลักสูตรนี้ <small>ชั้นปีและภาคที่เรียนตามแผนการศึกษา</small></h3>
+        <div class="form-grid">
             <div class="field">
                 <label class="field__label" for="cYear">ชั้นปี</label>
                 <select class="select" id="cYear" name="year_level">
@@ -401,11 +409,6 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
                     <option value="">ไม่ระบุ</option>
                     <?php for ($s = 1; $s <= 3; $s++): ?><option value="<?= $s ?>">ภาค <?= $s ?></option><?php endfor; ?>
                 </select>
-            </div>
-            <div class="field span-2" id="courseGroupField">
-                <label class="field__label" for="cGroup">กลุ่มวิชา<span class="req">*</span></label>
-                <select class="select" id="cGroup" name="course_groups_id" aria-describedby="cGroupError"></select>
-                <span class="field__error" id="cGroupError" hidden></span>
             </div>
         </div>
 

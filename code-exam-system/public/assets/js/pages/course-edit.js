@@ -168,9 +168,9 @@
         var title = o.course_code + ' ' + o.course_name;
         $('ceBody').hidden = false;
         $('ceCrumbCourse').textContent = title;
-        $('ceTitle').textContent = 'แก้ไขรายวิชา ' + title;
+        $('ceTitle').textContent = 'จัดการเนื้อหารายวิชา ' + title;
         $('ceMeta').textContent = [data.course ? data.course.course_group_name : null, 'ภาคการศึกษา ' + o.term_no + '/' + o.academic_year].filter(Boolean).join(' · ');
-        document.title = 'แก้ไข ' + title + ' · ' + document.title.split('·').slice(1).join('·').trim();
+        document.title = 'จัดการเนื้อหา ' + title + ' · ' + document.title.split('·').slice(1).join('·').trim();
         if (!canContent) {
             setAlert('ท่านไม่ได้เป็นผู้สอนของรายวิชานี้ จึงดูได้อย่างเดียว');
         }

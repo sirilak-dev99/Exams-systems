@@ -19781,3 +19781,9 @@ button.qb-act[aria-expanded="true"] {
 .pg-table .course-cell {
   min-width: 220px;
 }
+
+/* ---------- 115. ฟอร์มรายวิชา ---------- */
+.course-form { max-width: 640px; }
+.course-form__sec { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 4px 0 -4px; font-size: 1rem; font-weight: 700; color: var(--ink, #1f2a44); }
+.course-form__sec small { font-size: .82rem; font-weight: 400; color: var(--muted, #6b7385); }
+.course-form__sec[hidden] { display: none; }
