@@ -16,11 +16,13 @@ final class ReportStatisticsController extends Controller
     // GET /reports/exams/{id}/scores (Task 46)
     public function examScores(int|string $id): void
     {
-        Security::requirePermission('exam.manage');
-
+        $this->requireReportReadAccess();
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        if (!$this->canAccessExam($examId)) {
             return;
         }
 
@@ -44,11 +46,14 @@ final class ReportStatisticsController extends Controller
     // GET /reports/courses/{id}/scores (Task 46)
     public function courseScores(int|string $id): void
     {
-        Security::requirePermission('exam.manage');
+        $this->requireReportReadAccess();
 
         $courseId = $this->parsePositiveId($id);
         if ($courseId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสรายวิชาต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        if (!$this->canAccessCourse($courseId)) {
             return;
         }
 
@@ -65,12 +70,20 @@ final class ReportStatisticsController extends Controller
     // POST /exams/{id}/statistics/calculate (Task 47 + Audit Log Task 50)
     public function calculateStatistics(int|string $id): void
     {
-        Security::requirePermission('exam.manage');
+        $this->requireStatisticsManageAccess();
         $this->verifyCsrfIfWeb();
+
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
 
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        if (!$this->canAccessExam($examId)) {
             return;
         }
 
@@ -100,7 +113,6 @@ final class ReportStatisticsController extends Controller
             $passPercent = round((float)$input['pass_percent'], 2);
         }
 
-        $actorId = $this->currentUserId();
         $result = $this->model->calculateAndStoreStatistics(
             $examId,
             $sectionId,
@@ -123,10 +135,10 @@ final class ReportStatisticsController extends Controller
             $result['data']['current']['id_exam_statistics'] ?? $examId,
             null,
             [
-                'exams_id'        => $examId,
-                'run_no'          => $result['data']['current']['run_no'] ?? null,
-                'sample_size'     => $result['data']['current']['sample_size'] ?? 0,
-                'selection_mode'  => $selectionMode,
+                'exams_id'       => $examId,
+                'run_no'         => $result['data']['current']['run_no'] ?? null,
+                'sample_size'    => $result['data']['current']['sample_size'] ?? 0,
+                'selection_mode' => $selectionMode,
             ],
             'คำนวณสถิติชุดข้อสอบและตั้งเป็นรอบปัจจุบัน',
             $this->clientIp(),
@@ -139,11 +151,13 @@ final class ReportStatisticsController extends Controller
     // GET /exams/{id}/statistics (Task 47)
     public function showStatistics(int|string $id): void
     {
-        Security::requirePermission('exam.manage');
-
+        $this->requireReportReadAccess();
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        if (!$this->canAccessExam($examId)) {
             return;
         }
 
@@ -162,16 +176,28 @@ final class ReportStatisticsController extends Controller
     // POST /exam-statistics/{id}/set-current (Task 47 + Audit Log Task 50)
     public function setCurrentRun(int|string $id): void
     {
-        Security::requirePermission('exam.manage');
+        $this->requireStatisticsManageAccess();
         $this->verifyCsrfIfWeb();
+
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
 
         $statId = $this->parsePositiveId($id);
         if ($statId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสรอบสถิติต้องเป็นจำนวนเต็มบวก']);
             return;
         }
+        $examId = $this->model->findExamIdByStatisticsId($statId);
+        if ($examId === null) {
+            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลรอบสถิติที่ระบุ']);
+            return;
+        }
+        if (!$this->canAccessExam($examId)) {
+            return;
+        }
 
-        $actorId = $this->currentUserId();
         $result = $this->model->setCurrentRun($statId);
         if (isset($result['error'])) {
             [$status, $code, $message] = $result['error'];
@@ -197,11 +223,18 @@ final class ReportStatisticsController extends Controller
     // GET /reports/exams/{id}/export (Task 49: ส่งออก CSV และ Excel ตามตัวกรอง)
     public function exportExamScores(int|string $id): void
     {
-        Security::requirePermission('exam.manage');
+        $this->requireReportReadAccess();
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
 
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        if (!$this->canAccessExam($examId)) {
             return;
         }
 
@@ -224,7 +257,7 @@ final class ReportStatisticsController extends Controller
         $filenameBase = 'exam_' . $examId . '_scores_' . date('Ymd_His');
 
         $this->auditModel->record(
-            $this->currentUserId(),
+            $actorId,
             'EXPORT_EXAM_SCORES',
             'exams',
             $examId,
@@ -277,7 +310,7 @@ final class ReportStatisticsController extends Controller
             return;
         }
 
-        // ค่าเริ่มต้น: CSV พร้อม UTF-8 BOM
+        // ค่าเริ่มต้น: CSV พร้อม UTF-8 BOM และกัน Formula Injection
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="' . $filenameBase . '.csv"');
         echo "\xEF\xBB\xBF";
@@ -285,7 +318,7 @@ final class ReportStatisticsController extends Controller
         $out = fopen('php://output', 'w');
         fputcsv($out, ['student_code', 'display_name', 'email', 'section_no', 'participation_status', 'score', 'max_score', 'percent']);
         foreach ($rows as $r) {
-            fputcsv($out, [
+            fputcsv($out, array_map(fn($v) => $this->sanitizeCsvCell($v), [
                 $r['student_code'] ?? '',
                 $r['display_name'] ?? '',
                 $r['email'] ?? '',
@@ -294,7 +327,7 @@ final class ReportStatisticsController extends Controller
                 $r['score'] ?? '',
                 $r['max_score'] ?? '',
                 $r['percent'] ?? '',
-            ]);
+            ]));
         }
         fclose($out);
     }
@@ -302,11 +335,18 @@ final class ReportStatisticsController extends Controller
     // GET /reports/exams/{id}/subjective-export (FR-19: ส่งออกคำตอบอัตนัยเป็นไฟล์ Word)
     public function exportSubjectiveAnswersWord(int|string $id): void
     {
-        Security::requirePermission(['exam.grade', 'exam.manage']);
+        $this->requireReportReadAccess();
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
 
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        if (!$this->canAccessExam($examId)) {
             return;
         }
 
@@ -329,7 +369,7 @@ final class ReportStatisticsController extends Controller
         $items  = $result['data']['items'];
 
         $this->auditModel->record(
-            $this->currentUserId(),
+            $actorId,
             'EXPORT_SUBJECTIVE_WORD',
             'exams',
             $examId,
@@ -409,7 +449,7 @@ final class ReportStatisticsController extends Controller
     // GET /audit-logs (Task 50: หน้า/API ดูประวัติการทำงานสำหรับ Admin)
     public function indexAuditLogs(): void
     {
-        Security::requirePermission('exam.manage');
+        $this->requireStatisticsManageAccess();
 
         $entityTable = isset($_GET['entity_table']) && trim((string)$_GET['entity_table']) !== ''
             ? trim((string)$_GET['entity_table'])
@@ -429,13 +469,33 @@ final class ReportStatisticsController extends Controller
         ], null);
     }
 
-    private function currentUserId(): int
+    private function requireAuthenticatedUserId(): ?int
     {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            @session_start();
+        Security::startSession();
+
+        $uid = $_SESSION['user']['id_users']
+            ?? $_SESSION['user_id']
+            ?? $_SESSION['id_users']
+            ?? null;
+
+        if ($uid === null || (int)$uid <= 0) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return null;
         }
-        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? $_SESSION['user']['id_users'] ?? 1;
-        return max(1, (int)$uid);
+
+        return (int)$uid;
+    }
+
+    private function sanitizeCsvCell(mixed $value): mixed
+    {
+        if (!is_string($value)) {
+            return $value;
+        }
+        $trimmedLeft = ltrim($value);
+        if ($trimmedLeft !== '' && in_array($trimmedLeft[0], ['=', '+', '-', '@'], true)) {
+            return "'" . $value;
+        }
+        return $value;
     }
 
     private function clientIp(): ?string
@@ -499,5 +559,75 @@ final class ReportStatisticsController extends Controller
             'data'  => $data,
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function requireReportReadAccess(): void
+    {
+        Security::requireLogin();
+        if (Security::hasAnyRole(['admin', 'super_admin', 'academic_staff'])) {
+            return;
+        }
+
+        Security::requirePermission(['report.view', 'exam.manage']);
+    }
+
+    private function requireStatisticsManageAccess(): void
+    {
+        Security::requirePermission('exam.manage');
+    }
+
+    private function canAccessCourse(int $courseId): bool
+    {
+        if (Security::hasAnyRole(['admin', 'super_admin', 'academic_staff']) || Security::hasPermission('course.manage')) {
+            return true;
+        }
+
+        $userId = $this->requireAuthenticatedUserId();
+        if ($userId === null) {
+            return false;
+        }
+
+        if ($this->model->userTeachesCourse($userId, $courseId)) {
+            return true;
+        }
+
+        $this->json(403, null, [
+            'code'    => 'FORBIDDEN',
+            'message' => 'คุณไม่มีสิทธิ์เข้าถึงรายงานของรายวิชานี้',
+        ]);
+        return false;
+    }
+
+    private function canAccessExam(int $examId): bool
+    {
+        $exam = $this->model->findExamAccessMeta($examId);
+        if (!$exam) {
+            $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return false;
+        }
+
+        if (Security::hasAnyRole(['admin', 'super_admin', 'academic_staff']) || Security::hasPermission('course.manage')) {
+            return true;
+        }
+
+        $userId = $this->requireAuthenticatedUserId();
+        if ($userId === null) {
+            return false;
+        }
+
+        $courseId = isset($exam['courses_id']) ? (int)$exam['courses_id'] : 0;
+        $createdBy = isset($exam['created_by']) ? (int)$exam['created_by'] : 0;
+
+        if (($courseId > 0 && $this->model->userTeachesCourse($userId, $courseId))
+            || ($createdBy > 0 && $createdBy === $userId)
+        ) {
+            return true;
+        }
+
+        $this->json(403, null, [
+            'code'    => 'FORBIDDEN',
+            'message' => 'คุณไม่มีสิทธิ์เข้าถึงรายงานหรือสถิติของชุดข้อสอบนี้',
+        ]);
+        return false;
     }
 }

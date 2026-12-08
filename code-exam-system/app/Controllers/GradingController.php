@@ -17,13 +17,28 @@ final class GradingController extends Controller
         Security::requirePermission('exam.manage');
         $this->verifyCsrfIfWeb();
 
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
+
         $attemptId = $this->parsePositiveId($id);
         if ($attemptId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสรอบการสอบต้องเป็นจำนวนเต็มบวก']);
             return;
         }
 
-        $result = $this->model->gradeObjectiveAttempt($attemptId, $this->currentUserId());
+        //ตรวจสอบว่ารอบการสอบนี้อยู่ในชุดข้อสอบที่ผู้ใช้มีสิทธิ์เข้าถึงหรือไม่
+        $examId = $this->findExamIdByAttempt($attemptId);
+        if ($examId === null) {
+            $this->json(404, null, ['code' => 'ATTEMPT_NOT_FOUND', 'message' => 'ไม่พบข้อมูลรอบการสอบ']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId($examId)) {
+            return;
+        }
+
+        $result = $this->model->gradeObjectiveAttempt($attemptId, $actorId);
         if (isset($result['error'])) {
             [$status, $code, $message] = $result['error'];
             $this->json($status, null, ['code' => $code, 'message' => $message]);
@@ -48,10 +63,23 @@ final class GradingController extends Controller
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
+        if (!$this->assertCanAccessExamId($examId)) {
+            return;
+        }
 
-        $graderId = isset($_GET['grader_id']) && $_GET['grader_id'] !== ''
-            ? ($this->isSelf($_GET['grader_id']) ? $this->currentUserId() : $this->parsePositiveId($_GET['grader_id']))
-            : null;
+        $graderId = null;
+        if (isset($_GET['grader_id']) && $_GET['grader_id'] !== '') {
+            if ($this->isSelf($_GET['grader_id'])) {
+                $actorId = $this->requireAuthenticatedUserId();
+                if ($actorId === null) {
+                    return;
+                }
+                $graderId = $actorId;
+            } else {
+                $graderId = $this->parsePositiveId($_GET['grader_id']);
+            }
+        }
+
         $status = isset($_GET['status']) && trim((string)$_GET['status']) !== ''
             ? trim((string)$_GET['status'])
             : null;
@@ -68,6 +96,11 @@ final class GradingController extends Controller
         Security::requirePermission('exam.manage');
         $this->verifyCsrfIfWeb();
 
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
+
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
@@ -78,11 +111,14 @@ final class GradingController extends Controller
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
+        if (!$this->assertCanAccessExamId($examId)) {
+            return;
+        }
 
         $input           = $this->readInput();
         $attemptAnswerId = $this->parsePositiveId($input['attempt_answer_id'] ?? '');
         $rawGrader       = $input['grader_id'] ?? '';
-        $graderId        = $this->isSelf($rawGrader) ? $this->currentUserId() : $this->parsePositiveId($rawGrader);
+        $graderId        = $this->isSelf($rawGrader) ? $actorId : $this->parsePositiveId($rawGrader);
         $note            = isset($input['note']) && trim((string)$input['note']) !== '' ? trim((string)$input['note']) : null;
 
         if ($attemptAnswerId === null || $graderId === null) {
@@ -94,7 +130,7 @@ final class GradingController extends Controller
             $examId,
             $attemptAnswerId,
             $graderId,
-            $this->currentUserId(),
+            $actorId,
             $note
         );
 
@@ -116,6 +152,15 @@ final class GradingController extends Controller
         $assignmentId = $this->parsePositiveId($id);
         if ($assignmentId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสรายการมอบหมายต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $examId = $this->findExamIdByAssignment($assignmentId);
+        if ($examId === null) {
+            $this->json(404, null, ['code' => 'ASSIGNMENT_NOT_FOUND', 'message' => 'ไม่พบข้อมูลรายการมอบหมาย']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId($examId)) {
             return;
         }
 
@@ -147,9 +192,22 @@ final class GradingController extends Controller
         Security::requirePermission('exam.manage');
         $this->verifyCsrfIfWeb();
 
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
+
         $attemptAnswerId = $this->parsePositiveId($id);
         if ($attemptAnswerId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสคำตอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        $examId = $this->findExamIdByAttemptAnswer($attemptAnswerId);
+        if ($examId === null) {
+            $this->json(404, null, ['code' => 'ATTEMPT_ANSWER_NOT_FOUND', 'message' => 'ไม่พบคำตอบของนิสิตที่ระบุ']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId($examId)) {
             return;
         }
 
@@ -203,7 +261,7 @@ final class GradingController extends Controller
 
         $result = $this->model->saveRubricGrade(
             $attemptAnswerId,
-            $this->currentUserId(),
+            $actorId,
             $assignmentId,
             $criteria,
             $reason,
@@ -229,6 +287,14 @@ final class GradingController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสคำตอบต้องเป็นจำนวนเต็มบวก']);
             return;
         }
+        $examId = $this->findExamIdByAttemptAnswer($attemptAnswerId);
+        if ($examId === null) {
+            $this->json(404, null, ['code' => 'ATTEMPT_ANSWER_NOT_FOUND', 'message' => 'ไม่พบคำตอบของนิสิตที่ระบุ']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId($examId)) {
+            return;
+        }
 
         $detail = $this->model->getAnswerGradingDetail($attemptAnswerId);
         if (!$detail) {
@@ -239,18 +305,54 @@ final class GradingController extends Controller
         $this->json(200, $detail, null);
     }
 
+    // GET /exams/{id}/essay-answers
+    public function essayAnswers(int|string $id): void
+    {
+        Security::requirePermission('exam.manage');
+
+        $examId = $this->parsePositiveId($id);
+        if ($examId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        if (!$this->model->findExamById($examId)) {
+            $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId($examId)) {
+            return;
+        }
+
+        $status = isset($_GET['status']) && trim((string)$_GET['status']) !== ''
+            ? trim((string)$_GET['status'])
+            : null;
+
+        $this->json(200, [
+            'exams_id' => $examId,
+            'answers'  => $this->model->listEssayAnswersByExam($examId, $status),
+        ], null);
+    }
+
     private function isSelf(mixed $raw): bool
     {
         return is_string($raw) && strtolower(trim($raw)) === 'self';
     }
 
-    private function currentUserId(): int
+    private function requireAuthenticatedUserId(): ?int
     {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            @session_start();
+        Security::startSession();
+        $uid = $_SESSION['user']['id_users']
+            ?? $_SESSION['user_id']
+            ?? $_SESSION['id_users']
+            ?? null;
+
+        if ($uid === null || (int)$uid <= 0) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return null;
         }
-        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? $_SESSION['user']['id_users'] ?? 2;
-        return max(1, (int)$uid);
+
+        return (int)$uid;
     }
 
     private function parsePositiveId(mixed $raw): ?int
@@ -302,5 +404,29 @@ final class GradingController extends Controller
             'data'  => $data,
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function findExamIdByAttempt(int $attemptId): ?int
+    {
+        $stmt = Database::getConnection()->prepare("SELECT exams_id FROM attempts WHERE id_attempts = :id LIMIT 1");
+        $stmt->execute([':id' => $attemptId]);
+        $val = $stmt->fetchColumn();
+        return $val !== false ? (int)$val : null;
+    }
+
+    private function findExamIdByAttemptAnswer(int $attemptAnswerId): ?int
+    {
+        $stmt = Database::getConnection()->prepare("SELECT exams_id FROM attempt_answers WHERE id_attempt_answers = :id LIMIT 1");
+        $stmt->execute([':id' => $attemptAnswerId]);
+        $val = $stmt->fetchColumn();
+        return $val !== false ? (int)$val : null;
+    }
+
+    private function findExamIdByAssignment(int $assignmentId): ?int
+    {
+        $stmt = Database::getConnection()->prepare("SELECT exams_id FROM grading_assignments WHERE id_grading_assignments = :id LIMIT 1");
+        $stmt->execute([':id' => $assignmentId]);
+        $val = $stmt->fetchColumn();
+        return $val !== false ? (int)$val : null;
     }
 }

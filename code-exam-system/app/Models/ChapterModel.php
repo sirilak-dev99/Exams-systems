@@ -6,8 +6,6 @@ final class ChapterModel
 {
     private PDO $db;
 
-    public const ALLOWED_STATUSES = ['active', 'inactive'];
-
     public function __construct()
     {
         $this->db = Database::getConnection();
@@ -27,32 +25,47 @@ final class ChapterModel
         return (bool)$stmt->fetchColumn();
     }
 
-    public function getByCourse(int $courseId, ?string $status = null): array
+    // --- ตรวจสอบว่าผู้ใช้เป็นผู้สอนในรายวิชานี้หรือไม่ ---
+    public function userTeachesCourse(int $userId, int $courseId): bool
     {
-        $sql = "
+        if ($userId <= 0 || $courseId <= 0) {
+            return false;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT 1
+            FROM section_staff ss
+            JOIN sections s ON s.id_sections = ss.section_id
+            JOIN course_offerings co ON co.id_course_offerings = s.course_offerings_id
+            WHERE ss.user_id = :user_id
+              AND co.courses_id = :course_id
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':user_id'   => $userId,
+            ':course_id' => $courseId,
+        ]);
+
+        return (bool)$stmt->fetchColumn();
+    }
+
+    // --- บทเรียน (chapters) ---
+    public function getByCourse(int $courseId): array
+    {
+        $stmt = $this->db->prepare("
             SELECT
                 ch.id_chapters,
                 ch.courses_id,
                 c.code AS course_code,
                 c.name AS course_name,
                 ch.chapters_no,
-                ch.name,
-                ch.status
+                ch.name
             FROM chapters ch
             JOIN courses c ON c.id_courses = ch.courses_id
             WHERE ch.courses_id = :course_id
-        ";
-        $params = [':course_id' => $courseId];
-
-        if ($status !== null && in_array($status, self::ALLOWED_STATUSES, true)) {
-            $sql .= " AND ch.status = :status";
-            $params[':status'] = $status;
-        }
-
-        $sql .= " ORDER BY ch.chapters_no ASC, ch.id_chapters ASC";
-
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute($params);
+            ORDER BY ch.chapters_no ASC, ch.id_chapters ASC
+        ");
+        $stmt->execute([':course_id' => $courseId]);
 
         return $stmt->fetchAll();
     }
@@ -66,8 +79,7 @@ final class ChapterModel
                 c.code AS course_code,
                 c.name AS course_name,
                 ch.chapters_no,
-                ch.name,
-                ch.status
+                ch.name
             FROM chapters ch
             JOIN courses c ON c.id_courses = ch.courses_id
             WHERE ch.id_chapters = :id
@@ -107,14 +119,13 @@ final class ChapterModel
     public function create(array $data): int
     {
         $stmt = $this->db->prepare("
-            INSERT INTO chapters (courses_id, chapters_no, name, status)
-            VALUES (:courses_id, :chapters_no, :name, :status)
+            INSERT INTO chapters (courses_id, chapters_no, name)
+            VALUES (:courses_id, :chapters_no, :name)
         ");
         $stmt->execute([
             ':courses_id'  => $data['courses_id'],
             ':chapters_no' => $data['chapters_no'],
             ':name'        => $data['name'],
-            ':status'      => $data['status'],
         ]);
 
         return (int)$this->db->lastInsertId();
@@ -125,8 +136,7 @@ final class ChapterModel
         $stmt = $this->db->prepare("
             UPDATE chapters
             SET chapters_no = :chapters_no,
-                name = :name,
-                status = :status
+                name = :name
             WHERE id_chapters = :id
         ");
 
@@ -134,15 +144,13 @@ final class ChapterModel
             ':id'          => $id,
             ':chapters_no' => $data['chapters_no'],
             ':name'        => $data['name'],
-            ':status'      => $data['status'],
         ]);
     }
 
-    public function deactivate(int $id): bool
+    public function deleteById(int $id): bool
     {
         $stmt = $this->db->prepare("
-            UPDATE chapters
-            SET status = 'inactive'
+            DELETE FROM chapters
             WHERE id_chapters = :id
         ");
 

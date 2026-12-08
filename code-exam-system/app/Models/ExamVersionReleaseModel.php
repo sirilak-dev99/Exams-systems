@@ -164,15 +164,33 @@ final class ExamVersionReleaseModel
         int $newVersionId,
         int $releaseId
     ): int {
+        // 1. ลบตัวเลือกของเวอร์ชันเก่าที่นิสิตเลือกค้างไว้ก่อน เพื่อไม่ให้ชน FK fk_aao_option
+        $stmtDelOpt = $this->db->prepare("
+            DELETE aao
+            FROM attempt_answer_options aao
+            JOIN attempt_answers aa ON aa.id_attempt_answers = aao.attempt_answers_id
+            JOIN attempts a ON a.id_attempts = aa.attempts_id
+            WHERE a.exams_id = :eid
+            AND a.status = 'in_progress'
+            AND aa.exam_question_id = :eq_id
+            AND aa.question_version_id = :old_vid
+        ");
+        $stmtDelOpt->execute([
+            ':eid'     => $examId,
+            ':eq_id'   => $examQuestionId,
+            ':old_vid' => $oldVersionId,
+        ]);
+
+        // 2. อัปเดต attempt_answers เป็นเวอร์ชันใหม่
         $stmt = $this->db->prepare("
             UPDATE attempt_answers aa
             JOIN attempts a ON a.id_attempts = aa.attempts_id
             SET aa.question_version_id = :new_vid,
                 aa.version_release_id = :release_id
             WHERE a.exams_id = :eid
-              AND a.status = 'in_progress'
-              AND aa.exam_question_id = :eq_id
-              AND aa.question_version_id = :old_vid
+            AND a.status = 'in_progress'
+            AND aa.exam_question_id = :eq_id
+            AND aa.question_version_id = :old_vid
         ");
         $stmt->execute([
             ':new_vid'    => $newVersionId,

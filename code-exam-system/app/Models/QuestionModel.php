@@ -290,7 +290,16 @@ final class QuestionModel
     {
         $this->db->beginTransaction();
         try {
-            $existingQ = $this->findQuestionRow($questionId);
+            $stmtLock = $this->db->prepare("
+                SELECT *
+                FROM questions
+                WHERE id_questions = :id
+                AND deleted_at IS NULL
+                LIMIT 1
+                FOR UPDATE
+                ");
+            $stmtLock->execute([':id' => $questionId]);
+            $existingQ = $stmtLock->fetch();
             if (!$existingQ) {
                 throw new RuntimeException('QUESTION_NOT_FOUND');
             }
@@ -378,17 +387,37 @@ final class QuestionModel
     {
         $this->db->beginTransaction();
         try {
-            $this->db->prepare("
-                DELETE FROM question_options
-                WHERE question_versions_id = :vid
-            ")->execute([':vid' => $versionId]);
+            // 1. ล็อกและยืนยันว่า versionId นี้เป็นของ questionId นี้จริง
+            $stmtCheck = $this->db->prepare("
+            SELECT id_question_versions
+            FROM question_versions
+            WHERE id_question_versions = :vid
+              AND questions_id = :qid
+            LIMIT 1
+            FOR UPDATE
+        ");
+            $stmtCheck->execute([':vid' => $versionId, ':qid' => $questionId]);
+            if (!$stmtCheck->fetchColumn()) {
+                $this->db->rollBack();
+                return false;
+            }
 
-            $stmt = $this->db->prepare("
-                DELETE FROM question_versions
-                WHERE id_question_versions = :vid
-                  AND questions_id = :qid
-            ");
-            $stmt->execute([':vid' => $versionId, ':qid' => $questionId]);
+            // 2. ตรวจซ้ำใน Transaction ว่ายังไม่ถูกนำไปใช้ในชุดข้อสอบ
+            if ($this->isVersionUsedInExam($questionId, $versionId)) {
+                $this->db->rollBack();
+                return false;
+            }
+
+            $this->db->prepare("
+            DELETE FROM question_options
+            WHERE question_versions_id = :vid
+        ")->execute([':vid' => $versionId]);
+
+            $this->db->prepare("
+            DELETE FROM question_versions
+            WHERE id_question_versions = :vid
+              AND questions_id = :qid
+        ")->execute([':vid' => $versionId, ':qid' => $questionId]);
 
             $this->db->commit();
             return true;
@@ -405,11 +434,53 @@ final class QuestionModel
         $stmt = $this->db->prepare("
             UPDATE questions
             SET deleted_at = :deleted_at,
-                updated_at = :updated_at
+            updated_at = :updated_at
             WHERE id_questions = :id
+            AND deleted_at IS NULL
         ");
         $now = date('Y-m-d H:i:s');
         return $stmt->execute([':id' => $questionId, ':deleted_at' => $now, ':updated_at' => $now]);
+    }
+
+    public function userTeachesCourse(int $userId, int $courseId): bool
+    {
+        if ($userId <= 0 || $courseId <= 0) {
+            return false;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT 1
+            FROM section_staff ss
+            JOIN sections s ON s.id_sections = ss.section_id
+            JOIN course_offerings co ON co.id_course_offerings = s.course_offerings_id
+            WHERE ss.user_id = :user_id
+              AND co.courses_id = :course_id
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':user_id'   => $userId,
+            ':course_id' => $courseId,
+        ]);
+
+        return (bool)$stmt->fetchColumn();
+    }
+
+    public function getTaughtCourseIds(int $userId): array
+    {
+        if ($userId <= 0) {
+            return [];
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT DISTINCT co.courses_id
+            FROM section_staff ss
+            JOIN sections s ON s.id_sections = ss.section_id
+            JOIN course_offerings co ON co.id_course_offerings = s.course_offerings_id
+            WHERE ss.user_id = :user_id
+        ");
+        $stmt->execute([':user_id' => $userId]);
+
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 
     private function findQuestionRow(int $questionId): ?array

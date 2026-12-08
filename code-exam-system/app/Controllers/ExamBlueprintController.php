@@ -21,6 +21,9 @@ final class ExamBlueprintController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
             return;
         }
+        if (!$this->assertCanAccessExamId($examId)) {
+            return;
+        }
 
         if (!$this->model->findExamById($examId)) {
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
@@ -45,6 +48,9 @@ final class ExamBlueprintController extends Controller
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId($examId)) {
             return;
         }
 
@@ -79,6 +85,9 @@ final class ExamBlueprintController extends Controller
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId($examId)) {
             return;
         }
 
@@ -131,6 +140,9 @@ final class ExamBlueprintController extends Controller
         $examId = $this->parsePositiveId($id);
         if ($examId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId($examId)) {
             return;
         }
 
@@ -198,13 +210,16 @@ final class ExamBlueprintController extends Controller
         return $clean;
     }
 
-    private function currentUserId(): int
+    private function currentUserId(): ?int
     {
         if (session_status() !== PHP_SESSION_ACTIVE) {
             @session_start();
         }
-        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? $_SESSION['user']['id_users'] ?? 2;
-        return max(1, (int)$uid);
+        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? $_SESSION['user']['id_users'] ?? null;
+        if ($uid === null || !is_numeric((string)$uid) || (int)$uid <= 0) {
+            return null;
+        }
+        return (int)$uid;
     }
 
     private function parsePositiveId(mixed $raw): ?int

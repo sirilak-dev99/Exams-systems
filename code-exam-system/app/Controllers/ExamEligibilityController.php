@@ -27,6 +27,7 @@ final class ExamEligibilityController extends Controller
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
+        if (!$this->assertCanAccessExamId($examId)) { return; }
 
         $this->json(200, [
             'exams_id'            => $examId,
@@ -50,6 +51,7 @@ final class ExamEligibilityController extends Controller
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
+        if (!$this->assertCanAccessExamId($examId)) { return; }
 
         $this->json(200, [
             'exams_id'      => $examId,
@@ -74,6 +76,7 @@ final class ExamEligibilityController extends Controller
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
+        if (!$this->assertCanAccessExamId($examId)) { return; }
 
         $input     = $this->readInput();
         $userId    = $this->parsePositiveId($input['users_id'] ?? $input['user_id'] ?? '');
@@ -151,6 +154,9 @@ final class ExamEligibilityController extends Controller
             $this->json(404, null, ['code' => 'ELIGIBILITY_NOT_FOUND', 'message' => 'ไม่พบสิทธิ์ผู้เข้าสอบที่ระบุ']);
             return;
         }
+        if (!$this->assertCanAccessExamId((int)($elig['exams_id'] ?? 0))) {
+            return;
+        }
 
         if ($elig['status'] !== 'eligible') {
             $this->json(409, null, ['code' => 'ELIGIBILITY_REVOKED', 'message' => 'ไม่สามารถเพิ่ม Grant ให้สิทธิ์ที่ถูกยกเลิกแล้วได้']);
@@ -213,8 +219,12 @@ final class ExamEligibilityController extends Controller
             return;
         }
 
-        if (!$this->model->findEligibilityById($eligibilityId)) {
+        $elig = $this->model->findEligibilityById($eligibilityId);
+        if (!$elig) {
             $this->json(404, null, ['code' => 'ELIGIBILITY_NOT_FOUND', 'message' => 'ไม่พบสิทธิ์ผู้เข้าสอบที่ระบุ']);
+            return;
+        }
+        if (!$this->assertCanAccessExamId((int)($elig['exams_id'] ?? 0))) {
             return;
         }
 
@@ -237,8 +247,18 @@ final class ExamEligibilityController extends Controller
             return;
         }
 
-        if (!$this->model->findGrantById($grantId)) {
+        $grant = $this->model->findGrantById($grantId);
+        if (!$grant) {
             $this->json(404, null, ['code' => 'GRANT_NOT_FOUND', 'message' => 'ไม่พบ Grant ที่ระบุ']);
+            return;
+        }
+
+        $eligId = (int)($grant['exam_eligibilities_id'] ?? $grant['eligibility_id'] ?? 0);
+        $elig = $eligId > 0 ? $this->model->findEligibilityById($eligId) : null;
+        if (!$elig || !$this->assertCanAccessExamId((int)($elig['exams_id'] ?? 0))) {
+            if (!$elig) {
+                $this->json(404, null, ['code' => 'ELIGIBILITY_NOT_FOUND', 'message' => 'ไม่พบสิทธิ์ผู้เข้าสอบที่ผูกกับ Grant นี้']);
+            }
             return;
         }
 
@@ -249,13 +269,16 @@ final class ExamEligibilityController extends Controller
         $this->json(200, ['grant' => $grant], null);
     }
 
-    private function currentUserId(): int
+    private function currentUserId(): ?int
     {
         if (session_status() !== PHP_SESSION_ACTIVE) {
             @session_start();
         }
-        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? $_SESSION['user']['id_users'] ?? 2;
-        return max(1, (int)$uid);
+        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? $_SESSION['user']['id_users'] ?? null;
+        if ($uid === null || !is_numeric((string)$uid) || (int)$uid <= 0) {
+            return null;
+        }
+        return (int)$uid;
     }
 
     private function parsePositiveId(mixed $raw): ?int

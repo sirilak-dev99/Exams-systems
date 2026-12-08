@@ -23,9 +23,22 @@ final class QuestionController extends Controller
             ? trim((string)$_GET['status'])
             : null;
 
-        $this->json(200, [
-            'questions' => $this->model->listQuestions($courseId, $status),
-        ], null);
+        if ($courseId !== null && !$this->canAccessCourse($courseId)) {
+            return;
+        }
+
+        $questions = $this->model->listQuestions($courseId, $status);
+
+        if (!Security::hasPermission('course.manage') && $courseId === null) {
+            $userId = $this->currentUserId();
+            $taughtIds = $userId !== null ? $this->model->getTaughtCourseIds($userId) : [];
+            $questions = array_values(array_filter(
+                $questions,
+                static fn(array $q): bool => isset($q['courses_id']) && in_array((int)$q['courses_id'], $taughtIds, true)
+            ));
+        }
+
+        $this->json(200, ['questions' => $questions], null);
     }
 
     // GET /questions/create
@@ -62,6 +75,11 @@ final class QuestionController extends Controller
             return;
         }
 
+        $qCourseId = isset($detail['question']['courses_id']) ? (int)$detail['question']['courses_id'] : null;
+        if (!$this->canAccessCourse($qCourseId)) {
+            return;
+        }
+
         $this->json(200, $detail, null);
     }
 
@@ -79,6 +97,11 @@ final class QuestionController extends Controller
         $detail = $this->model->findQuestionWithLatestVersion($questionId);
         if (!$detail) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลข้อสอบ']);
+            return;
+        }
+
+        $qCourseId = isset($detail['question']['courses_id']) ? (int)$detail['question']['courses_id'] : null;
+        if (!$this->canAccessCourse($qCourseId)) {
             return;
         }
 
@@ -109,6 +132,9 @@ final class QuestionController extends Controller
 
         if (!$this->model->courseExists($courseId)) {
             $this->json(404, null, ['code' => 'COURSE_NOT_FOUND', 'message' => 'ไม่พบรายวิชาที่ระบุ']);
+            return;
+        }
+        if (!$this->canAccessCourse($courseId)) {
             return;
         }
 
@@ -198,6 +224,10 @@ final class QuestionController extends Controller
         }
 
         $existingQ = $existingDetail['question'];
+        $existingCourseId = $existingQ['courses_id'] !== null ? (int)$existingQ['courses_id'] : null;
+        if (!$this->canAccessCourse($existingCourseId)) {
+            return;
+        }
         $courseId = array_key_exists('courses_id', $input)
             ? ($input['courses_id'] !== null && $input['courses_id'] !== '' ? $this->parsePositiveId($input['courses_id']) : null)
             : ($existingQ['courses_id'] !== null ? (int)$existingQ['courses_id'] : null);
@@ -212,6 +242,9 @@ final class QuestionController extends Controller
 
         if (!$this->model->courseExists($courseId)) {
             $this->json(404, null, ['code' => 'COURSE_NOT_FOUND', 'message' => 'ไม่พบรายวิชาที่ระบุ']);
+            return;
+        }
+        if ($courseId !== $existingCourseId && !$this->canAccessCourse($courseId)) {
             return;
         }
 
@@ -313,6 +346,12 @@ final class QuestionController extends Controller
             return;
         }
 
+        $detail = $this->model->findQuestionWithLatestVersion($qid);
+        $qCourseId = isset($detail['question']['courses_id']) ? (int)$detail['question']['courses_id'] : null;
+        if (!$this->canAccessCourse($qCourseId)) {
+            return;
+        }
+
         if ($this->model->isVersionUsedInExam($qid, $vid)) {
             $this->json(409, null, [
                 'code'    => 'VERSION_IN_USE',
@@ -349,8 +388,14 @@ final class QuestionController extends Controller
             return;
         }
 
-        if (!$this->model->findQuestionWithLatestVersion($qid)) {
+        $detail = $this->model->findQuestionWithLatestVersion($qid);
+        if (!$detail) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลข้อสอบ']);
+            return;
+        }
+
+        $qCourseId = isset($detail['question']['courses_id']) ? (int)$detail['question']['courses_id'] : null;
+        if (!$this->canAccessCourse($qCourseId)) {
             return;
         }
 
@@ -366,13 +411,16 @@ final class QuestionController extends Controller
         $this->json(200, ['deleted_id' => $qid, 'soft_deleted' => true], null);
     }
 
-    private function currentUserId(): int
+    private function currentUserId(): ?int
     {
         if (session_status() !== PHP_SESSION_ACTIVE) {
             @session_start();
         }
-        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? $_SESSION['user']['id_users'] ?? 2;
-        return max(1, (int)$uid);
+        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? $_SESSION['user']['id_users'] ?? null;
+        if ($uid === null || !is_numeric((string)$uid) || (int)$uid <= 0) {
+            return null;
+        }
+        return (int)$uid;
     }
 
     private function parsePositiveId(mixed $raw): ?int
@@ -424,5 +472,28 @@ final class QuestionController extends Controller
             'data'  => $data,
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function canAccessCourse(?int $courseId): bool
+    {
+        if (Security::hasPermission('course.manage')) {
+            return true;
+        }
+
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return false;
+        }
+
+        if ($courseId !== null && $this->model->userTeachesCourse($userId, $courseId)) {
+            return true;
+        }
+
+        $this->json(403, null, [
+            'code'    => 'FORBIDDEN',
+            'message' => 'คุณไม่มีสิทธิ์เข้าถึงหรือจัดการข้อสอบของรายวิชานี้',
+        ]);
+        return false;
     }
 }

@@ -36,7 +36,6 @@ final class ConceptController extends Controller
     // POST /courses/{id}/main-concepts
     public function mainStore(int|string $id): void
     {
-        Security::requirePermission('course.manage');
         $this->verifyCsrfIfWeb();
 
         $courseId = $this->parsePositiveId($id);
@@ -44,6 +43,8 @@ final class ConceptController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสรายวิชาต้องเป็นจำนวนเต็มบวก']);
             return;
         }
+
+        if (!$this->canManageCourseContent($courseId)) { return; }
 
         if (!$this->model->activeCourseExists($courseId)) {
             $this->json(404, null, ['code' => 'COURSE_NOT_FOUND', 'message' => 'ไม่พบรายวิชาที่ระบุ หรือรายวิชาถูกลบไปแล้ว']);
@@ -94,7 +95,6 @@ final class ConceptController extends Controller
     // POST /main-concepts/{id} (รองรับ _method=DELETE)
     public function mainUpdate(int|string $id): void
     {
-        Security::requirePermission('course.manage');
         $this->verifyCsrfIfWeb();
 
         $mainId = $this->parsePositiveId($id);
@@ -113,6 +113,11 @@ final class ConceptController extends Controller
         $existing = $this->model->findMainById($mainId);
         if (!$existing) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลแนวคิดหลัก']);
+            return;
+        }
+
+        $courseId = (int)$existing['courses_id'];
+        if (!$this->canManageCourseContent($courseId)) {
             return;
         }
 
@@ -159,7 +164,6 @@ final class ConceptController extends Controller
     // POST /main-concepts/{id}/delete
     public function mainDestroy(int|string $id): void
     {
-        Security::requirePermission('course.manage');
         $this->verifyCsrfIfWeb();
 
         $mainId = $this->parsePositiveId($id);
@@ -168,8 +172,13 @@ final class ConceptController extends Controller
             return;
         }
 
-        if (!$this->model->findMainById($mainId)) {
+        $main = $this->model->findMainById($mainId);
+        if (!$main) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลแนวคิดหลัก']);
+            return;
+        }
+
+        if (!$this->canManageCourseContent((int)$main['courses_id'])) {
             return;
         }
 
@@ -216,6 +225,8 @@ final class ConceptController extends Controller
             return;
         }
 
+        if (!$this->canManageCourseContent((int)$main['courses_id'])) { return; }
+
         $items = $this->model->getSubByMain($mainId);
         $this->json(200, [
             'main_concepts_id' => $mainId,
@@ -227,7 +238,6 @@ final class ConceptController extends Controller
     // POST /main-concepts/{id}/sub-concepts
     public function subStore(int|string $id): void
     {
-        Security::requirePermission('course.manage');
         $this->verifyCsrfIfWeb();
 
         $mainId = $this->parsePositiveId($id);
@@ -241,6 +251,8 @@ final class ConceptController extends Controller
             $this->json(404, null, ['code' => 'MAIN_CONCEPT_NOT_FOUND', 'message' => 'ไม่พบข้อมูลแนวคิดหลักที่ระบุ']);
             return;
         }
+
+        if (!$this->canManageCourseContent((int)$main['courses_id'])) { return; }
 
         $input       = $this->readInput();
         $code        = trim((string)($input['code'] ?? ''));
@@ -289,7 +301,7 @@ final class ConceptController extends Controller
     // POST /sub-concepts/{id} (รองรับ _method=DELETE และย้าย main_concepts_id ภายในวิชาเดียวกัน)
     public function subUpdate(int|string $id): void
     {
-        Security::requirePermission('course.manage');
+        
         $this->verifyCsrfIfWeb();
 
         $subId = $this->parsePositiveId($id);
@@ -308,6 +320,11 @@ final class ConceptController extends Controller
         $existing = $this->model->findSubById($subId);
         if (!$existing) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลแนวคิดย่อย']);
+            return;
+        }
+
+        $courseId = (int)$existing['courses_id'];
+        if (!$this->canManageCourseContent($courseId)) {
             return;
         }
 
@@ -375,7 +392,6 @@ final class ConceptController extends Controller
     // POST /sub-concepts/{id}/delete
     public function subDestroy(int|string $id): void
     {
-        Security::requirePermission('course.manage');
         $this->verifyCsrfIfWeb();
 
         $subId = $this->parsePositiveId($id);
@@ -384,8 +400,13 @@ final class ConceptController extends Controller
             return;
         }
 
-        if (!$this->model->findSubById($subId)) {
+        $sub = $this->model->findSubById($subId);
+        if (!$sub) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลแนวคิดย่อย']);
+            return;
+        }
+
+        if (!$this->canManageCourseContent((int)$sub['courses_id'])) {
             return;
         }
 
@@ -454,5 +475,40 @@ final class ConceptController extends Controller
             'data'  => $data,
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function currentUserIdForCourseAccess(): ?int
+    {
+        Security::startSession();
+        $user = Security::currentUser();
+        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? ($user['id_users'] ?? null);
+
+        return ($uid !== null && (int)$uid > 0) ? (int)$uid : null;
+    }
+
+    private function canManageCourseContent(int $courseId): bool
+    {
+        if (Security::hasPermission('course.manage')) {
+            return true;
+        }
+
+        $userId = $this->currentUserIdForCourseAccess();
+        if ($userId === null) {
+            $this->json(401, null, [
+                'code'    => 'UNAUTHORIZED',
+                'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน',
+            ]);
+            return false;
+        }
+
+        if ($this->model->userTeachesCourse($userId, $courseId)) {
+            return true;
+        }
+
+        $this->json(403, null, [
+            'code'    => 'FORBIDDEN',
+            'message' => 'คุณไม่มีสิทธิ์จัดการข้อมูลของรายวิชานี้',
+        ]);
+        return false;
     }
 }

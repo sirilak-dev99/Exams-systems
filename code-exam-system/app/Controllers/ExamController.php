@@ -24,6 +24,12 @@ final class ExamController extends Controller
             : null;
 
         $exams = $this->model->listExams($courseId, $offeringId);
+        if (!$this->isCourseManagerOrAdmin()) {
+            $exams = array_values(array_filter(
+                $exams,
+                fn(array $exam): bool => $this->canAccessExam($exam)
+            ));
+        }
 
         if (Security::wantsJson()) {
             $this->json(200, ['exams' => $exams], null);
@@ -44,6 +50,12 @@ final class ExamController extends Controller
         Security::requirePermission('exam.manage');
 
         $exams = $this->model->listExams();
+        if (!$this->isCourseManagerOrAdmin()) {
+            $exams = array_values(array_filter(
+                $exams,
+                fn(array $exam): bool => $this->canAccessExam($exam)
+            ));
+        }
 
         if (Security::wantsJson()) {
             $this->json(200, ['exams' => $exams], null);
@@ -75,8 +87,14 @@ final class ExamController extends Controller
             return;
         }
 
+        if (!$this->assertCanAccessExam($detail)) {
+            return;
+        }
+
         $this->json(200, $detail, null);
     }
+
+
 
     // POST /exams
     public function store(): void
@@ -98,6 +116,9 @@ final class ExamController extends Controller
         }
 
         $courseId = (int)$offering['courses_id'];
+        if (!$this->assertCanAccessCourse($courseId)) {
+            return;
+        }
         if (array_key_exists('courses_id', $input) && $input['courses_id'] !== '' && $input['courses_id'] !== null) {
             $inputCourseId = $this->parsePositiveId($input['courses_id']);
             if ($inputCourseId !== $courseId) {
@@ -121,7 +142,8 @@ final class ExamController extends Controller
             ? trim((string)$input['show_answer'])
             : null;
 
-        if (!in_array($kind, ExamModel::ALLOWED_KINDS, true)
+        if (
+            !in_array($kind, ExamModel::ALLOWED_KINDS, true)
             || !in_array($mode, ExamModel::ALLOWED_MODES, true)
             || !in_array($status, ExamModel::ALLOWED_STATUSES, true)
             || ($showAnswer !== null && !in_array($showAnswer, ExamModel::ALLOWED_SHOW_ANSWER, true))
@@ -181,6 +203,7 @@ final class ExamController extends Controller
     }
 
     // POST /exams/{id} (รองรับ _method=DELETE)
+    // POST /exams/{id} (รองรับ _method=DELETE)
     public function update(int|string $id): void
     {
         Security::requirePermission('exam.manage');
@@ -195,16 +218,36 @@ final class ExamController extends Controller
         $input = $this->readInput();
         $method = strtoupper(trim((string)($input['_method'] ?? ($_SERVER['REQUEST_METHOD'] ?? 'POST'))));
         if ($method === 'DELETE') {
-            if (!$this->model->findExamDetail($examId)) {
-                $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
-                return;
-            }
-            $this->model->softDeleteExam($examId);
-            $this->json(200, ['deleted_id' => $examId, 'soft_deleted' => true], null);
+            $this->destroy($examId);
             return;
         }
 
         $this->json(405, null, ['code' => 'METHOD_NOT_ALLOWED', 'message' => 'ใช้ _method=DELETE หรือ endpoint /sections และ /questions']);
+    }
+
+    // POST /exams/{id}/delete
+    public function destroy(int|string $id): void
+    {
+        Security::requirePermission('exam.manage');
+        $this->verifyCsrfIfWeb();
+
+        $examId = $this->parsePositiveId($id);
+        if ($examId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $detail = $this->model->findExamDetail($examId);
+        if (!$detail) {
+            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return;
+        }
+        if (!$this->assertCanAccessExam($detail)) {
+            return;
+        }
+
+        $this->model->softDeleteExam($examId);
+        $this->json(200, ['deleted_id' => $examId], null);
     }
 
     // POST /exams/{id}/sections
@@ -222,6 +265,9 @@ final class ExamController extends Controller
         $detail = $this->model->findExamDetail($examId);
         if (!$detail) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return;
+        }
+        if (!$this->assertCanAccessExam($detail)) {
             return;
         }
 
@@ -261,6 +307,14 @@ final class ExamController extends Controller
         $detail = $this->model->findExamDetail($examId);
         if (!$detail) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return;
+        }
+        $detail = $this->model->findExamDetail($examId);
+        if (!$detail) {
+            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return;
+        }
+        if (!$this->assertCanAccessExam($detail)) {
             return;
         }
 
@@ -332,13 +386,35 @@ final class ExamController extends Controller
         $this->json(200, $this->model->findExamDetail($examId), null);
     }
 
-    private function currentUserId(): int
+    private function canAccessExam(array $examDetail): bool
+    {
+        if ($this->isCourseManagerOrAdmin()) {
+            return true;
+        }
+
+        $currentUserId = $this->currentUserId();
+        if ($currentUserId === null) {
+            return false;
+        }
+
+        $exam = $examDetail['exam'] ?? $examDetail;
+        $createdBy = isset($exam['created_by']) ? (int)$exam['created_by'] : 0;
+        $courseId  = isset($exam['courses_id']) ? (int)$exam['courses_id'] : 0;
+
+        return ($createdBy > 0 && $createdBy === $currentUserId)
+            || ($courseId > 0 && $this->userTeachesCourseId($currentUserId, $courseId));
+    }
+
+    private function currentUserId(): ?int
     {
         if (session_status() !== PHP_SESSION_ACTIVE) {
             @session_start();
         }
-        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? $_SESSION['user']['id_users'] ?? 2;
-        return max(1, (int)$uid);
+        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? $_SESSION['user']['id_users'] ?? null;
+        if ($uid === null || !is_numeric((string)$uid) || (int)$uid <= 0) {
+            return null;
+        }
+        return (int)$uid;
     }
 
     private function parseIdArray(mixed $raw): ?array
@@ -406,5 +482,18 @@ final class ExamController extends Controller
             'data'  => $data,
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function assertCanAccessExam(array $examDetail): bool
+    {
+        if (!$this->canAccessExam($examDetail)) {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'คุณไม่มีสิทธิ์เข้าถึงหรือแก้ไขชุดข้อสอบของผู้อื่น',
+            ]);
+            return false;
+        }
+
+        return true;
     }
 }

@@ -19,7 +19,7 @@ final class AttemptModel
             SELECT *
             FROM exams
             WHERE id_exams = :id
-              AND deleted_at IS NULL
+            AND deleted_at IS NULL
             LIMIT 1
         ");
         $stmt->execute([':id' => $examId]);
@@ -43,7 +43,7 @@ final class AttemptModel
         return $row ?: null;
     }
 
-    public function getExamQuestionsForPlayer(int $examId): array
+    public function getExamQuestionsForPlayer(int $examId, ?int $attemptId = null, bool $shuffleQuestions = false): array
     {
         $stmt = $this->db->prepare("
             SELECT
@@ -56,7 +56,9 @@ final class AttemptModel
                 q.type,
                 q.text,
                 q.image,
-                q.shuffle_options
+                q.shuffle_options,
+                q.scenario_id,
+                q.scenario_sort_order
             FROM exam_questions eq
             JOIN questions q ON q.id_questions = eq.questions_id
             WHERE eq.exams_id = :eid
@@ -65,8 +67,9 @@ final class AttemptModel
         $stmt->execute([':eid' => $examId]);
         $questions = $stmt->fetchAll();
 
+        // ดึง is_correct มาใช้นับ multi_select ฝั่ง Server เท่านั้น (ไม่ส่งกลับไปให้ Client)
         $optStmt = $this->db->prepare("
-            SELECT id_question_options, label, text, sort_order, image
+            SELECT id_question_options, label, text, sort_order, image, is_correct
             FROM question_options
             WHERE question_versions_id = :vid
             ORDER BY sort_order ASC, id_question_options ASC
@@ -74,14 +77,111 @@ final class AttemptModel
 
         foreach ($questions as &$q) {
             $optStmt->execute([':vid' => (int)$q['question_version_id']]);
-            $q['options'] = $optStmt->fetchAll();
+            $rawOptions = $optStmt->fetchAll();
+
+            $correctCount = 0;
+            $cleanOptions = [];
+            $matchingChoices = [];
+
+            foreach ($rawOptions as $opt) {
+                if ((int)($opt['is_correct'] ?? 0) === 1) {
+                    $correctCount++;
+                }
+
+                $optionText = (string)$opt['text'];
+
+                // กันเฉลยรั่วสำหรับข้อสอบแบบจับคู่ (รองรับ JSON, =>, -> และซ้าย = ขวา)
+                if (($q['type'] ?? '') === 'matching') {
+                    $pair = $this->parseMatchingPair($optionText);
+                    if ($pair !== null) {
+                        $optionText = $pair['left'];
+                        $matchingChoices[] = $pair['right'];
+                    }
+                }
+
+                $cleanOptions[] = [
+                    'id_question_options' => (int)$opt['id_question_options'],
+                    'label'               => $opt['label'],
+                    'text'                => $optionText,
+                    'sort_order'          => (int)$opt['sort_order'],
+                    'image'               => $opt['image'],
+                ];
+            }
+
+            $q['multi_select'] = $correctCount > 1;
+            $q['options'] = $cleanOptions;
+
+            if (!empty($matchingChoices)) {
+                if ($attemptId !== null) {
+                    $seedBase = $attemptId . ':' . (int)$q['id_exam_questions'];
+                    $indexed  = [];
+                    foreach ($matchingChoices as $idx => $choice) {
+                        $indexed[] = [
+                            'key'   => hash('sha256', $seedBase . ':' . $idx . ':' . $choice),
+                            'value' => $choice,
+                        ];
+                    }
+                    usort($indexed, static fn(array $a, array $b): int => strcmp($a['key'], $b['key']));
+                    $matchingChoices = array_column($indexed, 'value');
+                } else {
+                    shuffle($matchingChoices);
+                }
+                $q['matching_choices'] = $matchingChoices;
+            }
+        }
+        unset($q);
+        if ($shuffleQuestions && $attemptId !== null && count($questions) > 1) {
+            $blocks = [];
+            $scenarioIndex = [];
+
+            foreach ($questions as $q) {
+                $sid = $q['scenario_id'] ?? null;
+                if ($sid !== null && (int)$sid > 0) {
+                    $key = 's_' . (int)$sid;
+                    if (!isset($scenarioIndex[$key])) {
+                        $scenarioIndex[$key] = count($blocks);
+                        $blocks[] = ['key' => $key, 'items' => []];
+                    }
+                    $blocks[$scenarioIndex[$key]]['items'][] = $q;
+                } else {
+                    $blocks[] = [
+                        'key'   => 'q_' . (int)$q['id_exam_questions'],
+                        'items' => [$q],
+                    ];
+                }
+            }
+
+            foreach ($blocks as &$block) {
+                if (count($block['items']) > 1) {
+                    usort($block['items'], static function (array $a, array $b): int {
+                        $sa = (int)($a['scenario_sort_order'] ?? PHP_INT_MAX);
+                        $sb = (int)($b['scenario_sort_order'] ?? PHP_INT_MAX);
+                        if ($sa !== $sb) {
+                            return $sa <=> $sb;
+                        }
+                        return (int)$a['sort_order'] <=> (int)$b['sort_order'];
+                    });
+                }
+                $block['hash'] = hash('sha256', $attemptId . ':' . $block['key']);
+            }
+            unset($block);
+
+            usort($blocks, static fn(array $a, array $b): int => strcmp($a['hash'], $b['hash']));
+
+            $questions = [];
+            foreach ($blocks as $block) {
+                foreach ($block['items'] as $item) {
+                    $questions[] = $item;
+                }
+            }
         }
 
         return $questions;
     }
 
-    public function getSavedAnswers(int $attemptId): array
+    public function getSavedAnswers(int $attemptId, bool $includeGrading = false): array
     {
+        $gradingCols = $includeGrading ? ", is_correct, score" : "";
         $stmt = $this->db->prepare("
             SELECT
                 id_attempt_answers,
@@ -89,9 +189,8 @@ final class AttemptModel
                 question_version_id,
                 answer_text,
                 answered_at,
-                is_correct,
-                score,
                 displayed_order
+                {$gradingCols}
             FROM attempt_answers
             WHERE attempts_id = :aid
             ORDER BY id_attempt_answers ASC
@@ -110,9 +209,11 @@ final class AttemptModel
             $optStmt->execute([':aaid' => (int)$r['id_attempt_answers']]);
             $r['selected_option_ids'] = array_map('intval', $optStmt->fetchAll(PDO::FETCH_COLUMN));
         }
+        unset($r);
 
         return $rows;
     }
+
 
     /**
      * [Task 37] เริ่มสอบใน Transaction พร้อม SELECT ... FOR UPDATE ที่ Grant
@@ -271,6 +372,30 @@ final class AttemptModel
             $resumeToken     = bin2hex(random_bytes(24));
             $resumeTokenHash = hash('sha256', $resumeToken);
 
+            $activeConsentId = null;
+            if ((int)$exam['require_location_consent'] === 1) {
+                $stmtConsent = $this->db->prepare("
+                    SELECT id_exam_location_consents
+                    FROM exam_location_consents
+                    WHERE exams_id = :eid
+                    AND users_id = :uid
+                    AND consent_given = 1
+                    AND revoked_at IS NULL
+                    AND attempts_id IS NULL
+                    ORDER BY id_exam_location_consents DESC
+                    LIMIT 1
+                    FOR UPDATE
+                ");
+                $stmtConsent->execute([':eid' => $examId, ':uid' => $userId]);
+                $activeConsentId = $stmtConsent->fetchColumn();
+
+                if (!$activeConsentId) {
+                    $this->db->rollBack();
+                    return ['error' => [422, 'LOCATION_CONSENT_REQUIRED', 'กรุณากดยินยอมการเข้าถึงตำแหน่ง (GPS) ก่อนเริ่มทำข้อสอบ']];
+                }
+            }
+
+
             $stmtIns = $this->db->prepare("
                 INSERT INTO attempts (
                     exams_id, users_id, sections_id, course_offerings_id,
@@ -305,6 +430,18 @@ final class AttemptModel
 
             $attemptId = (int)$this->db->lastInsertId();
 
+            if ($activeConsentId !== false && $activeConsentId !== null) {
+                $this->db->prepare("
+                    UPDATE exam_location_consents
+                    SET attempts_id = :aid
+                    WHERE id_exam_location_consents = :cid
+                    AND attempts_id IS NULL
+                ")->execute([
+                    ':aid' => $attemptId,
+                    ':cid' => (int)$activeConsentId,
+                ]);
+            }
+
             if ($verifiedCodeId !== null) {
                 $this->logAccessCode($attemptId, $examId, $verifiedCodeId, 'start', $ipAddress, $userAgent);
             }
@@ -315,7 +452,12 @@ final class AttemptModel
                 'data' => [
                     'attempt'      => $this->findAttemptForUser($attemptId, $userId),
                     'resume_token' => $resumeToken,
-                    'questions'    => $this->getExamQuestionsForPlayer($examId),
+                    'consent_id' => $activeConsentId ? (int)$activeConsentId : null,
+                    'questions' => $this->getExamQuestionsForPlayer(
+                        $examId,
+                        (int)$attemptId, // ตรวจชื่อตัวแปร ID ที่เพิ่ง insert (เช่น $attemptId หรือ $newAttemptId)
+                        (int)($exam['shuffle_questions'] ?? 0) === 1
+                    ),
                 ],
             ];
         } catch (Throwable $e) {
@@ -414,7 +556,11 @@ final class AttemptModel
             return [
                 'data' => [
                     'attempt'       => $this->findAttemptForUser($attemptId, $userId),
-                    'questions'     => $this->getExamQuestionsForPlayer((int)$attempt['exams_id']),
+                    'questions' => $this->getExamQuestionsForPlayer(
+                        (int)$attempt['exams_id'],
+                        $attemptId,
+                        (int)($exam['shuffle_questions'] ?? 0) === 1
+                    ),
                     'saved_answers' => $this->getSavedAnswers($attemptId),
                 ],
             ];
@@ -461,6 +607,23 @@ final class AttemptModel
             if ($attempt['status'] !== 'in_progress') {
                 $this->db->rollBack();
                 return ['error' => [409, 'ATTEMPT_LOCKED', 'ส่งข้อสอบแล้วหรือหมดเวลา ไม่สามารถแก้ไขคำตอบได้']];
+            }
+
+            if ((int)$attempt['reentry_required'] === 1) {
+                $this->db->rollBack();
+                return ['error' => [403, 'REENTRY_REQUIRED', 'กรุณายืนยันรหัสเข้าสอบเพื่อกลับเข้าทำข้อสอบก่อนบันทึกคำตอบ']];
+            }
+
+            $exam = $this->findExamById((int)$attempt['exams_id']);
+            if (!$exam) {
+                $this->db->rollBack();
+                return ['error' => [404, 'EXAM_NOT_FOUND', 'ไม่พบข้อมูลชุดข้อสอบ']];
+            }
+
+            $graceSec = ((int)$exam['grace_period_min']) * 60;
+            if (time() > (strtotime((string)$attempt['deadline_at']) + $graceSec)) {
+                $this->db->rollBack();
+                return ['error' => [422, 'ATTEMPT_EXPIRED', 'หมดเวลาทำข้อสอบแล้ว ไม่สามารถบันทึกคำตอบได้']];
             }
 
             $examId = (int)$attempt['exams_id'];
@@ -730,20 +893,42 @@ final class AttemptModel
                 $isCorrect = null;
                 $earnedScore = null;
 
-                if ($eq && in_array($eq['type'], self::OBJECTIVE_TYPES, true)) {
-                    $stmtCorrectOpts->execute([':vid' => $vid]);
-                    $correct = array_map('intval', $stmtCorrectOpts->fetchAll(PDO::FETCH_COLUMN));
+                if ($eq && !in_array($eq['type'], self::OBJECTIVE_TYPES, true)) {
+                    $stmtCheckAssign = $this->db->prepare("
+                        SELECT 1
+                        FROM grading_assignments
+                        WHERE attempt_answer_id = :aaid
+                        AND status IN ('assigned', 'in_progress')
+                        LIMIT 1
+                    ");
+                    $stmtCheckAssign->execute([':aaid' => $aaId]);
 
-                    $matched = ($correct !== [] && $selected === $correct);
-                    $isCorrect = $matched ? 1 : 0;
-                    $earnedScore = $matched ? round((float)$eq['score'], 2) : 0.00;
+                    if (!$stmtCheckAssign->fetchColumn()) {
+                        // ดึง id_users ที่ใช้งานได้ (ลำดับแรกจาก users ที่ไม่ใช่ null) เพื่อใช้เป็น grader_id และ assigned_by
+                        $stmtDefaultUser = $this->db->query("
+                            SELECT id_users
+                            FROM users
+                            WHERE deleted_at IS NULL
+                            ORDER BY id_users ASC
+                            LIMIT 1
+                        ");
+                        $defaultUserId = (int)($stmtDefaultUser->fetchColumn() ?: $userId);
 
-                    $stmtGrade->execute([
-                        ':is_correct' => $isCorrect,
-                        ':score'      => $earnedScore,
-                        ':aaid'       => $aaId,
-                    ]);
-                    $totalScore += $earnedScore;
+                        $stmtInsAssign = $this->db->prepare("
+                            INSERT INTO grading_assignments (
+                                attempt_answer_id, exams_id, grader_id, assigned_by, status, assigned_at, note
+                            ) VALUES (
+                                :aaid, :eid, :gid, :assigned_by, 'assigned', NOW(), :note
+                            )
+                        ");
+                        $stmtInsAssign->execute([
+                            ':aaid'        => $aaId,
+                            ':eid'         => $examId,
+                            ':gid'         => $defaultUserId,
+                            ':assigned_by' => $defaultUserId,
+                            ':note'        => 'สร้างอัตโนมัติเมื่อนิสิตส่งข้อสอบ (รอตรวจข้อเขียน)',
+                        ]);
+                    }
                 }
 
                 // บันทึก submit_snapshot และ submit event
@@ -894,6 +1079,7 @@ final class AttemptModel
             return ['error' => [404, 'EXAM_NOT_FOUND', 'ไม่พบข้อมูลชุดข้อสอบ']];
         }
 
+
         $stmt = $this->db->prepare("
             SELECT *
             FROM attempts
@@ -909,6 +1095,7 @@ final class AttemptModel
         if (!$attempt) {
             return [
                 'data' => [
+                    'title'                  => (string)$exam['title'],
                     'has_active_attempt'     => false,
                     'require_code_on_resume' => false,
                     'attempt'                => null,
@@ -920,17 +1107,63 @@ final class AttemptModel
             && ((int)$exam['require_code_on_resume'] === 1 || (int)$attempt['reentry_required'] === 1);
 
         $payload = [
+            'title'                  => (string)$exam['title'],
             'has_active_attempt'     => true,
             'require_code_on_resume' => $needCode,
             'attempt'                => $attempt,
         ];
 
-        // หากไม่ต้องกรอกรหัสเข้าสอบใหม่ ส่งคำถามและคำตอบล่าสุดกลับไปกู้คืนหน้าจอได้ทันที
+        // หากไม่ต้องกรอกรหัสเข้าสอบใหม่ ส่งคำถาม (ตามลำดับเดิมของ attempt) และคำตอบล่าสุดกลับไปกู้คืนหน้าจอได้ทันที
         if (!$needCode) {
-            $payload['questions']     = $this->getExamQuestionsForPlayer($examId);
+            $payload['questions'] = $this->getExamQuestionsForPlayer(
+                $examId,
+                (int)$attempt['id_attempts'],
+                (int)($exam['shuffle_questions'] ?? 0) === 1
+            );
             $payload['saved_answers'] = $this->getSavedAnswers((int)$attempt['id_attempts']);
         }
 
         return ['data' => $payload];
+    }
+
+    private function parseMatchingPair(string $raw): ?array
+    {
+        $trimmed = trim($raw);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        // 1. รองรับรูปแบบ JSON เช่น {"left": "...", "right": "..."}
+        if (str_starts_with($trimmed, '{') && str_ends_with($trimmed, '}')) {
+            $decoded = json_decode($trimmed, true);
+            if (is_array($decoded) && isset($decoded['left'], $decoded['right'])) {
+                return [
+                    'left'  => trim((string)$decoded['left']),
+                    'right' => trim((string)$decoded['right']),
+                ];
+            }
+        }
+
+        // 2. รองรับตัวคั่น => หรือ ->
+        foreach (['=>', '->'] as $sep) {
+            if (str_contains($trimmed, $sep)) {
+                [$left, $right] = array_map('trim', explode($sep, $trimmed, 2));
+                if ($left !== '' && $right !== '') {
+                    return ['left' => $left, 'right' => $right];
+                }
+            }
+        }
+
+        // 3. รองรับ "ซ้าย = ขวา" โดยตัดที่ = ตัวสุดท้าย กันโจทย์ฝั่งซ้ายที่มี =
+        $lastEq = strrpos($trimmed, '=');
+        if ($lastEq !== false) {
+            $left  = trim(substr($trimmed, 0, $lastEq));
+            $right = trim(substr($trimmed, $lastEq + 1));
+            if ($left !== '' && $right !== '') {
+                return ['left' => $left, 'right' => $right];
+            }
+        }
+
+        return null;
     }
 }

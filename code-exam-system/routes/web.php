@@ -8,6 +8,9 @@ $router->get('/login', [AuthController::class, 'showLogin']);
 $router->post('/login', [AuthController::class, 'login']);
 $router->post('/logout', [AuthController::class, 'logout']);
 
+// หน้าฟอร์มสร้างคำถามแยก
+$router->get('/questions/create', [QuestionController::class, 'create']);
+
 // สร้างชุดข้อสอบ (สำหรับอาจารย์ / แอดมิน)
 $router->get('/exams/create', [ExamController::class, 'create']);
 $router->post('/exams/create', [ExamController::class, 'store']);
@@ -70,7 +73,6 @@ $router->post('/section-staff/{id}/delete', [SectionMemberController::class, 'st
 $router->get('/courses/{id}/chapters', [ChapterController::class, 'index']);
 $router->post('/courses/{id}/chapters', [ChapterController::class, 'store']);
 $router->post('/chapters/{id}', [ChapterController::class, 'update']);
-$router->post('/chapters/{id}/deactivate', [ChapterController::class, 'deactivate']);
 
 // แนวคิดหลักและแนวคิดย่อย (Main Concepts & Sub Concepts)
 $router->get('/courses/{id}/main-concepts', [ConceptController::class, 'mainIndex']);
@@ -162,6 +164,7 @@ $router->post('/exams/{id}/grading-assignments', [GradingController::class, 'ass
 $router->post('/grading-assignments/{id}/status', [GradingController::class, 'updateAssignmentStatus']);
 $router->post('/attempt-answers/{id}/rubric-grade', [GradingController::class, 'rubricGrade']);
 $router->get('/attempt-answers/{id}/grading', [GradingController::class, 'showGrading']);
+$router->get('/exams/{id}/essay-answers', [GradingController::class, 'essayAnswers']);
 
 // รายงานคะแนนรายบุคคลและรายวิชา (ลำดับ 46)
 $router->get('/reports/exams/{id}/scores', [ReportStatisticsController::class, 'examScores']);
@@ -195,10 +198,98 @@ $router->get('/student/results', [PageController::class, 'studentResults']);
 $router->get('/student/news',    [PageController::class, 'studentNews']);
 $router->get('/student/profile', [PageController::class, 'studentProfile']);
 
-// 3. หน้าฟอร์มสร้างคำถามแยก
-$router->get('/questions/create', [QuestionController::class, 'create']);
 
 // 4. กลุ่มหน้านำเข้าข้อมูลจาก Excel
 $router->get('/import',          [PageController::class, 'importIndex']);
 $router->get('/import/courses',  [PageController::class, 'importCourses']);
 $router->get('/import/students', [PageController::class, 'importStudents']);
+
+// ความยินยอมและบันทึกพิกัดระหว่างสอบ (FR-04)
+$router->post('/exams/{id}/location-consents', [LocationConsentController::class, 'store']);
+$router->post('/location-consents/{id}/revoke', [LocationConsentController::class, 'revoke']);
+$router->post('/attempts/{id}/locations', [LocationConsentController::class, 'storeLocation']);
+
+// ข้อมูลส่วนตัวของนิสิตที่ล็อกอินอยู่ (Student Self-Service / Me API)
+$router->get('/me/courses', [MeController::class, 'courses']);
+$router->get('/me/courses/{id}/learning-contents', [MeController::class, 'courseLearningContents']);
+$router->get('/me/exams', [MeController::class, 'exams']);
+$router->get('/me/results', [MeController::class, 'results']);
+$router->get('/me/results/{attemptId}', [MeController::class, 'resultDetail']);
+$router->get('/announcements', [MeController::class, 'announcements']);
+$router->get('/me/profile', [MeController::class, 'profile']);
+
+
+// กลุ่ม API จัดการผู้ใช้ บทบาท และสิทธิ์ฝั่งแอดมิน (Admin Users & Roles API)
+$router->get('/api/admin/users', [AdminUserRoleController::class, 'userIndex']);
+$router->post('/api/admin/users', [AdminUserRoleController::class, 'userStore']);
+$router->post('/api/admin/users/{id}', [AdminUserRoleController::class, 'userUpdate']);
+$router->post('/api/admin/users/{id}/toggle-active', [AdminUserRoleController::class, 'userToggleActive']);
+$router->post('/api/admin/users/{id}/delete', [AdminUserRoleController::class, 'userDestroy']);
+$router->post('/api/admin/users/{id}/roles', [AdminUserRoleController::class, 'syncUserRoles']);
+
+$router->get('/api/admin/roles', [AdminUserRoleController::class, 'roleIndex']);
+$router->get('/api/admin/permissions', [AdminUserRoleController::class, 'permissionIndex']);
+$router->post('/api/admin/roles/{id}/permissions', [AdminUserRoleController::class, 'syncRolePermissions']);
+
+// กลุ่ม API จัดการข่าวประกาศฝั่งแอดมิน (Admin Announcements API)
+$router->get('/api/admin/announcements', [AdminAnnouncementController::class, 'index']);
+$router->get('/api/admin/announcements/{id}', [AdminAnnouncementController::class, 'show']);
+$router->post('/api/admin/announcements', [AdminAnnouncementController::class, 'store']);
+$router->post('/api/admin/announcements/{id}', [AdminAnnouncementController::class, 'update']);
+$router->post('/api/admin/announcements/{id}/delete', [AdminAnnouncementController::class, 'destroy']);
+
+// กลุ่ม API ทะเบียนนิสิตและการเลื่อนชั้นปีฝั่งแอดมิน (Admin Students & Promotion API)
+$router->get('/api/admin/students', [AdminStudentController::class, 'index']);
+$router->get('/api/admin/students/promotion-batches', [AdminStudentController::class, 'promotionBatches']);
+$router->post('/api/admin/students/promote', [AdminStudentController::class, 'promoteBatch']);
+$router->get('/api/admin/students/{id}', [AdminStudentController::class, 'show']);
+$router->post('/api/admin/students/{id}/enrollments', [AdminStudentController::class, 'storeEnrollment']);
+$router->post('/api/admin/enrollments/{id}', [AdminStudentController::class, 'updateEnrollment']);
+
+// กลุ่ม API ประวัติการเข้าสู่ระบบและเฝ้าระวัง Rate Limit ฝั่งแอดมิน (Admin Login Logs API)
+$router->get('/api/admin/login-logs/summary', [AdminLoginLogController::class, 'summary']);
+$router->get('/api/admin/login-logs', [AdminLoginLogController::class, 'index']);
+
+// กลุ่ม API นำเข้ารายวิชาและนิสิตจากไฟล์ CSV / Excel (Import API)
+$router->get('/api/import/courses/template', [ImportController::class, 'coursesTemplate']);
+$router->post('/api/import/courses', [ImportController::class, 'importCourses']);
+$router->get('/api/import/students/template', [ImportController::class, 'studentsTemplate']);
+$router->post('/api/import/students', [ImportController::class, 'importStudents']);
+
+// กลุ่ม API คำร้องขอสอบซ่อม (Exam Make-Up Requests API)
+$router->get('/me/make-up-requests', [MakeUpRequestController::class, 'myIndex']);
+$router->post('/me/make-up-requests', [MakeUpRequestController::class, 'myStore']);
+$router->post('/me/make-up-requests/{id}/cancel', [MakeUpRequestController::class, 'myCancel']);
+
+$router->get('/exams/{id}/make-up-requests', [MakeUpRequestController::class, 'examIndex']);
+$router->post('/make-up-requests/{id}/review', [MakeUpRequestController::class, 'review']);
+
+// กลุ่ม API ควบคุมห้องสอบระหว่างดำเนินการ (Exam Control Events API - FR-14)
+$router->get('/exams/{id}/control-events', [ExamControlEventController::class, 'index']);
+$router->post('/exams/{id}/control-events', [ExamControlEventController::class, 'store']);
+
+// กลุ่ม API ผลการเรียนรู้ (Learning Outcomes API)
+$router->get('/courses/{id}/learning-outcomes', [LearningOutcomeController::class, 'index']);
+$router->post('/courses/{id}/learning-outcomes', [LearningOutcomeController::class, 'store']);
+$router->post('/learning-outcomes/{id}', [LearningOutcomeController::class, 'update']);
+$router->post('/learning-outcomes/{id}/delete', [LearningOutcomeController::class, 'destroy']);
+
+$router->get('/questions/{id}/versions/{versionId}/learning-outcomes', [LearningOutcomeController::class, 'getVersionOutcomes']);
+$router->post('/questions/{id}/versions/{versionId}/learning-outcomes', [LearningOutcomeController::class, 'syncVersionOutcomes']);
+
+// กลุ่ม API รีเซ็ตรหัสผ่าน (Password Reset API)
+$router->post('/forgot-password', [PasswordResetController::class, 'forgotPassword']);
+$router->post('/reset-password', [PasswordResetController::class, 'resetPassword']);
+
+// ลบชุดข้อสอบ (รองรับเรียกตรงผ่าน /exams/{id}/delete หรือส่ง _method=DELETE มาที่ /exams/{id})
+$router->post('/exams/{id}/delete', [ExamController::class, 'destroy']);
+
+// ลบสถานการณ์ข้อสอบ (รองรับเรียกตรงผ่าน /question-scenarios/{id}/delete หรือส่ง _method=DELETE มาที่ /question-scenarios/{id})
+$router->post('/question-scenarios/{id}/delete', [QuestionScenarioController::class, 'destroy']);
+
+// อัปโหลดไฟล์เนื้อหาการเรียน (ข้อ 20)
+$router->get('/uploads/learning-contents/{filename}', [LearningContentController::class, 'serveFile']);
+$router->post('/learning-contents/{id}/upload', [LearningContentController::class, 'uploadFile']);
+
+// กลุ่ม API ภาพรวมระบบสำหรับหน้า Dashboard แอดมิน
+$router->get('/api/admin/dashboard/overview', [AdminDashboardController::class, 'overview']);

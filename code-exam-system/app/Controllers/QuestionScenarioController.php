@@ -23,9 +23,22 @@ final class QuestionScenarioController extends Controller
             ? trim((string)$_GET['status'])
             : null;
 
-        $this->json(200, [
-            'scenarios' => $this->model->listScenarios($courseId, $status),
-        ], null);
+        if ($courseId !== null && !$this->canAccessCourse($courseId)) {
+            return;
+        }
+
+        $scenarios = $this->model->listScenarios($courseId, $status);
+
+        if (!Security::hasPermission('course.manage') && $courseId === null) {
+            $userId = $this->currentUserId();
+            $taughtIds = $userId !== null ? $this->model->getTaughtCourseIds($userId) : [];
+            $scenarios = array_values(array_filter(
+                $scenarios,
+                static fn(array $s): bool => isset($s['courses_id']) && in_array((int)$s['courses_id'], $taughtIds, true)
+            ));
+        }
+
+        $this->json(200, ['scenarios' => $scenarios], null);
     }
 
     // GET /question-scenarios/{id}
@@ -42,6 +55,11 @@ final class QuestionScenarioController extends Controller
         $scenario = $this->model->findScenarioById($scenarioId);
         if (!$scenario) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลสถานการณ์']);
+            return;
+        }
+
+        $sCourseId = $scenario['courses_id'] !== null ? (int)$scenario['courses_id'] : null;
+        if (!$this->canAccessCourse($sCourseId)) {
             return;
         }
 
@@ -65,6 +83,10 @@ final class QuestionScenarioController extends Controller
 
         if (!$this->model->activeCourseExists($courseId)) {
             $this->json(404, null, ['code' => 'COURSE_NOT_FOUND', 'message' => 'ไม่พบรายวิชาที่ระบุ']);
+            return;
+        }
+
+        if (!$this->canAccessCourse($courseId)) {
             return;
         }
 
@@ -105,18 +127,18 @@ final class QuestionScenarioController extends Controller
         $input = $this->readInput();
         $method = strtoupper(trim((string)($input['_method'] ?? ($_SERVER['REQUEST_METHOD'] ?? 'POST'))));
         if ($method === 'DELETE') {
-            if (!$this->model->findScenarioById($scenarioId)) {
-                $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลสถานการณ์']);
-                return;
-            }
-            $this->model->softDeleteScenario($scenarioId);
-            $this->json(200, ['deleted_id' => $scenarioId], null);
+            $this->destroy($scenarioId);
             return;
         }
 
         $existing = $this->model->findScenarioById($scenarioId);
         if (!$existing) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลสถานการณ์']);
+            return;
+        }
+
+        $existingCourseId = $existing['courses_id'] !== null ? (int)$existing['courses_id'] : null;
+        if (!$this->canAccessCourse($existingCourseId)) {
             return;
         }
 
@@ -132,6 +154,9 @@ final class QuestionScenarioController extends Controller
 
         if (!$this->model->activeCourseExists($courseId)) {
             $this->json(404, null, ['code' => 'COURSE_NOT_FOUND', 'message' => 'ไม่พบรายวิชาที่ระบุ']);
+            return;
+        }
+        if ($courseId !== $existingCourseId && !$this->canAccessCourse($courseId)) {
             return;
         }
 
@@ -156,6 +181,33 @@ final class QuestionScenarioController extends Controller
         $this->json(200, ['scenario' => $this->model->findScenarioById($scenarioId)], null);
     }
 
+    // POST /question-scenarios/{id}/delete
+    public function destroy(int|string $id): void
+    {
+        Security::requirePermission('question.manage');
+        $this->verifyCsrfIfWeb();
+
+        $scenarioId = $this->parsePositiveId($id);
+        if ($scenarioId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสสถานการณ์ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $scenario = $this->model->findScenarioById($scenarioId);
+        if (!$scenario) {
+            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลสถานการณ์']);
+            return;
+        }
+
+        $sCourseId = $scenario['courses_id'] !== null ? (int)$scenario['courses_id'] : null;
+        if (!$this->canAccessCourse($sCourseId)) {
+            return;
+        }
+
+        $this->model->softDeleteScenario($scenarioId);
+        $this->json(200, ['deleted_id' => $scenarioId], null);
+    }
+
     // GET /questions/{id}/versions/{versionId}/concepts
     public function getVersionConcepts(int|string $id, int|string $versionId): void
     {
@@ -171,6 +223,11 @@ final class QuestionScenarioController extends Controller
         $ver = $this->model->findQuestionVersion($qid, $vid);
         if (!$ver) {
             $this->json(404, null, ['code' => 'VERSION_NOT_FOUND', 'message' => 'ไม่พบเวอร์ชันข้อสอบที่ระบุ']);
+            return;
+        }
+
+        $vCourseId = $ver['courses_id'] !== null ? (int)$ver['courses_id'] : null;
+        if (!$this->canAccessCourse($vCourseId)) {
             return;
         }
 
@@ -200,6 +257,11 @@ final class QuestionScenarioController extends Controller
         $ver = $this->model->findQuestionVersion($qid, $vid);
         if (!$ver) {
             $this->json(404, null, ['code' => 'VERSION_NOT_FOUND', 'message' => 'ไม่พบเวอร์ชันข้อสอบที่ระบุ']);
+            return;
+        }
+
+        $vCourseId = $ver['courses_id'] !== null ? (int)$ver['courses_id'] : null;
+        if (!$this->canAccessCourse($vCourseId)) {
             return;
         }
 
@@ -269,6 +331,11 @@ final class QuestionScenarioController extends Controller
             return;
         }
 
+        $qCourseId = $question['courses_id'] !== null ? (int)$question['courses_id'] : null;
+        if (!$this->canAccessCourse($qCourseId)) {
+            return;
+        }
+
         $input = $this->readInput();
         $scenarioId = array_key_exists('scenario_id', $input) && $input['scenario_id'] !== null && $input['scenario_id'] !== ''
             ? $this->parsePositiveId($input['scenario_id'])
@@ -298,13 +365,16 @@ final class QuestionScenarioController extends Controller
         $this->json(200, ['question' => $this->model->findQuestionById($qid)], null);
     }
 
-    private function currentUserId(): int
+    private function currentUserId(): ?int
     {
         if (session_status() !== PHP_SESSION_ACTIVE) {
             @session_start();
         }
-        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? $_SESSION['user']['id_users'] ?? 2;
-        return max(1, (int)$uid);
+        $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? $_SESSION['user']['id_users'] ?? null;
+        if ($uid === null || !is_numeric((string)$uid) || (int)$uid <= 0) {
+            return null;
+        }
+        return (int)$uid;
     }
 
     private function parseIdArray(mixed $raw): ?array
@@ -372,5 +442,28 @@ final class QuestionScenarioController extends Controller
             'data'  => $data,
             'error' => $error,
         ], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function canAccessCourse(?int $courseId): bool
+    {
+        if (Security::hasPermission('course.manage')) {
+            return true;
+        }
+
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return false;
+        }
+
+        if ($courseId !== null && $this->model->userTeachesCourse($userId, $courseId)) {
+            return true;
+        }
+
+        $this->json(403, null, [
+            'code'    => 'FORBIDDEN',
+            'message' => 'คุณไม่มีสิทธิ์เข้าถึงหรือจัดการสถานการณ์ของรายวิชานี้',
+        ]);
+        return false;
     }
 }

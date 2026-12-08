@@ -14,6 +14,11 @@ D:.
 |   +---app
 |   |   +---Controllers
 |   |   |       AcademicTermController.php
+|   |   |       AdminAnnouncementController.php
+|   |   |       AdminDashboardController.php
+|   |   |       AdminLoginLogController.php
+|   |   |       AdminStudentController.php
+|   |   |       AdminUserRoleController.php
 |   |   |       AttemptController.php
 |   |   |       AuthController.php
 |   |   |       ChapterController.php
@@ -22,14 +27,21 @@ D:.
 |   |   |       CourseOfferingController.php
 |   |   |       ExamAccessCodeController.php
 |   |   |       ExamBlueprintController.php
+|   |   |       ExamControlEventController.php
 |   |   |       ExamController.php
 |   |   |       ExamEligibilityController.php
 |   |   |       ExamScheduleController.php
 |   |   |       ExamVersionReleaseController.php
 |   |   |       GradingController.php
 |   |   |       HomeController.php
+|   |   |       ImportController.php
 |   |   |       LearningContentController.php
+|   |   |       LearningOutcomeController.php
+|   |   |       LocationConsentController.php
+|   |   |       MakeUpRequestController.php
+|   |   |       MeController.php
 |   |   |       PageController.php
+|   |   |       PasswordResetController.php
 |   |   |       ProgramController.php
 |   |   |       ProgramVersionCourseController.php
 |   |   |       QuestionController.php
@@ -39,6 +51,11 @@ D:.
 |   |   |       
 |   |   +---Models
 |   |   |       AcademicTermModel.php
+|   |   |       AdminAnnouncementModel.php
+|   |   |       AdminDashboardModel.php
+|   |   |       AdminLoginLogModel.php
+|   |   |       AdminStudentModel.php
+|   |   |       AdminUserRoleModel.php
 |   |   |       AttemptModel.php
 |   |   |       AuditLogModel.php
 |   |   |       ChapterModel.php
@@ -47,12 +64,19 @@ D:.
 |   |   |       CourseOfferingModel.php
 |   |   |       ExamAccessCodeModel.php
 |   |   |       ExamBlueprintModel.php
+|   |   |       ExamControlEventModel.php
 |   |   |       ExamEligibilityModel.php
 |   |   |       ExamModel.php
 |   |   |       ExamScheduleModel.php
 |   |   |       ExamVersionReleaseModel.php
 |   |   |       GradingModel.php
+|   |   |       ImportModel.php
 |   |   |       LearningContentModel.php
+|   |   |       LearningOutcomeModel.php
+|   |   |       LocationConsentModel.php
+|   |   |       MakeUpRequestModel.php
+|   |   |       MeModel.php
+|   |   |       PasswordResetModel.php
 |   |   |       ProgramModel.php
 |   |   |       ProgramVersionCourseModel.php
 |   |   |       QuestionModel.php
@@ -103,13 +127,14 @@ D:.
 |   |       Controller.php
 |   |       Database.php
 |   |       Logger.php
+|   |       Mailer.php
 |   |       Router.php
 |   |       Security.php
 |   |       
 |   +---database
 |   |       .gitkeep
-|   |       exam_system_db2.sql
-|   |       seed_users.php
+|   |       exam_system_db2-v3.sql
+|   |       seed_test_data.php
 |   |       
 |   +---logs
 |   |       .gitkeep
@@ -119,17 +144,24 @@ D:.
 |   |   |   .htaccess
 |   |   |   index.php
 |   |   |   
-|   |   \---assets
-|   |       +---css
-|   |       |       app.css
-|   |       |       
-|   |       \---js
+|   |   +---assets
+|   |   |   +---css
+|   |   |   |       app.css
+|   |   |   |       
+|   |   |   \---js
+|   |   |           .gitkeep
+|   |   |           
+|   |   \---uploads
+|   |       |   .gitkeep
+|   |       |   
+|   |       \---learning-contents
 |   |               .gitkeep
+|   |               lc_1_20261203141921_d09c8de2.pdf
 |   |               
 |   \---routes
 |           web.php
 |           
 \---docs
-        api_contract.md
-        api_reference_frontend_exam_system.md
+        api_contract_updated.md
+        api_reference_frontend_updated.md
         

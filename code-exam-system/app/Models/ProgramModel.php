@@ -34,8 +34,10 @@ final class ProgramModel
         }
 
         if (!empty($filters['q'])) {
-            $sql .= " AND (p.code LIKE :q OR p.name LIKE :q)";
-            $params[':q'] = '%' . trim((string)$filters['q']) . '%';
+            $kw = '%' . trim((string)$filters['q']) . '%';
+            $sql .= " AND (p.code LIKE :q_code OR p.name LIKE :q_name)";
+            $params[':q_code'] = $kw;
+            $params[':q_name'] = $kw;
         }
 
         $sql .= " GROUP BY p.id_programs, p.code, p.name, p.status ORDER BY p.id_programs DESC";

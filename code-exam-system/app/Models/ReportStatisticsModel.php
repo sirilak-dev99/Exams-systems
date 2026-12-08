@@ -20,7 +20,7 @@ final class ReportStatisticsModel
             SELECT *
             FROM exams
             WHERE id_exams = :id
-              AND deleted_at IS NULL
+            AND deleted_at IS NULL
             LIMIT 1
         ");
         $stmt->execute([':id' => $examId]);
@@ -391,7 +391,7 @@ final class ReportStatisticsModel
 
             $itemStatsPayload[] = [
                 'exam_question_id'   => $eqId,
-                'question_version_id'=> $vid,
+                'question_version_id' => $vid,
                 'bloom_levels_code'  => $bloom,
                 'correct_count'      => $correctCount,
                 'wrong_count'        => $wrongCount,
@@ -416,23 +416,46 @@ final class ReportStatisticsModel
 
         $this->db->beginTransaction();
         try {
+            // ล็อกแถวชุดข้อสอบเพื่อเรียงคิวการคำนวณ run_no และสลับ is_current ไม่ให้ชนกัน
+            $stmtLockExam = $this->db->prepare("
+                SELECT id_exams
+                FROM exams
+                WHERE id_exams = :eid
+                AND deleted_at IS NULL
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $stmtLockExam->execute([':eid' => $examId]);
+            if (!$stmtLockExam->fetchColumn()) {
+                $this->db->rollBack();
+                return ['error' => [404, 'EXAM_NOT_FOUND', 'ไม่พบข้อมูลชุดข้อสอบ']];
+            }
+
             $stmtNextRun = $this->db->prepare("
                 SELECT COALESCE(MAX(run_no), 0) + 1
                 FROM exam_statistics
                 WHERE exams_id = :eid
-                  AND section_scope_key = :scope_key
+                AND section_scope_key = :scope_key
             ");
-            $stmtNextRun->execute([':eid' => $examId, ':scope_key' => $scopeKey]);
+            $stmtNextRun->execute([
+                ':eid'       => $examId,
+                ':scope_key' => $scopeKey,
+            ]);
             $nextRunNo = (int)$stmtNextRun->fetchColumn();
+
+            $this->softDeleteStaleStatisticsRuns(35);
 
             // ปลด is_current เดิมในขอบเขตเดียวกันก่อน (เพื่อให้ผ่าน Unique Index uq_stats_current_run)
             $this->db->prepare("
                 UPDATE exam_statistics
                 SET is_current = 0
                 WHERE exams_id = :eid
-                  AND section_scope_key = :scope_key
-                  AND is_current = 1
-            ")->execute([':eid' => $examId, ':scope_key' => $scopeKey]);
+                AND section_scope_key = :scope_key
+                AND is_current = 1
+            ")->execute([
+                ':eid'       => $examId,
+                ':scope_key' => $scopeKey,
+            ]);
 
             $nowStr = date('Y-m-d H:i:s');
             $stmtIns = $this->db->prepare("
@@ -628,35 +651,60 @@ final class ReportStatisticsModel
      */
     public function setCurrentRun(int $statId): array
     {
-        $stmt = $this->db->prepare("SELECT * FROM exam_statistics WHERE id_exam_statistics = :id LIMIT 1");
-        $stmt->execute([':id' => $statId]);
-        $stat = $stmt->fetch();
-        if (!$stat) {
-            return ['error' => [404, 'STATISTICS_NOT_FOUND', 'ไม่พบรอบการคำนวณสถิติที่ระบุ']];
-        }
-
         $this->db->beginTransaction();
         try {
+            $this->softDeleteStaleStatisticsRuns(35);
+
+            $stmt = $this->db->prepare("
+                SELECT id_exam_statistics, exams_id, section_scope_key
+                FROM exam_statistics
+                WHERE id_exam_statistics = :id
+                LIMIT 1
+            ");
+            $stmt->execute([':id' => $statId]);
+            $stat = $stmt->fetch();
+            if (!$stat) {
+                $this->db->rollBack();
+                return ['error' => [404, 'STATISTICS_NOT_FOUND', 'ไม่พบรอบการคำนวณสถิติที่ระบุ']];
+            }
+
+            $examId   = (int)$stat['exams_id'];
+            $scopeKey = (int)$stat['section_scope_key'];
+
+            // ล็อกแถวแม่ exams เพื่อกันการสลับ is_current ชนกัน
+            $this->db->prepare("
+                SELECT id_exams
+                FROM exams
+                WHERE id_exams = :eid
+                LIMIT 1
+                FOR UPDATE
+            ")->execute([':eid' => $examId]);
+
+            // ปลด is_current เดิมของรอบอื่นในขอบเขตเดียวกัน
             $this->db->prepare("
                 UPDATE exam_statistics
                 SET is_current = 0
                 WHERE exams_id = :eid
-                  AND section_scope_key = :scope_key
-                  AND is_current = 1
+                AND section_scope_key = :scope_key
+                AND is_current = 1
+                AND deleted_at IS NULL
             ")->execute([
-                ':eid'       => (int)$stat['exams_id'],
-                ':scope_key' => (int)$stat['section_scope_key'],
+                ':eid'       => $examId,
+                ':scope_key' => $scopeKey,
             ]);
 
+            // ตั้งรอบที่เลือกเป็น is_current = 1 และอัปเดตเวลาเคลื่อนไหว
             $this->db->prepare("
                 UPDATE exam_statistics
-                SET is_current = 1
+                SET is_current = 1,
+                    calculated_at = NOW()
                 WHERE id_exam_statistics = :id
+                AND deleted_at IS NULL
             ")->execute([':id' => $statId]);
 
             $this->db->commit();
 
-            return ['data' => $this->getStatisticsBundle((int)$stat['exams_id'], $statId)];
+            return ['data' => $this->getStatisticsBundle($examId, $statId)];
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
@@ -736,6 +784,74 @@ final class ReportStatisticsModel
                 'items'  => $rows,
             ],
         ];
+    }
+
+
+    // ลบสถิติที่เก่ากว่า X วัน (default 35 วัน) โดยไม่ลบจริง แต่ตั้ง deleted_at และ is_current = 0
+    public function softDeleteStaleStatisticsRuns(int $inactiveDays = 35): int
+    {
+        $days = max(1, $inactiveDays);
+        $stmt = $this->db->prepare("
+        UPDATE exam_statistics
+        SET is_current = 0
+        WHERE is_current = 1
+        AND TIMESTAMPDIFF(DAY, COALESCE(completed_at, calculated_at, created_at), NOW()) >= :days
+    ");
+        $stmt->execute([':days' => $days]);
+
+        return $stmt->rowCount();
+    }
+
+    public function userTeachesCourse(int $userId, int $courseId): bool
+    {
+        if ($userId <= 0 || $courseId <= 0) {
+            return false;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT 1
+            FROM section_staff ss
+            JOIN sections s ON s.id_sections = ss.section_id
+            JOIN course_offerings co ON co.id_course_offerings = s.course_offerings_id
+            WHERE ss.user_id = :user_id
+              AND co.courses_id = :course_id
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':user_id'   => $userId,
+            ':course_id' => $courseId,
+        ]);
+
+        return (bool)$stmt->fetchColumn();
+    }
+
+    public function findExamAccessMeta(int $examId): ?array
+    {
+        $stmt = $this->db->prepare("
+            SELECT id_exams, courses_id, created_by
+            FROM exams
+            WHERE id_exams = :id
+              AND deleted_at IS NULL
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $examId]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    public function findExamIdByStatisticsId(int $statId): ?int
+    {
+        $stmt = $this->db->prepare("
+            SELECT exams_id
+            FROM exam_statistics
+            WHERE id_exam_statistics = :id
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $statId]);
+        $val = $stmt->fetchColumn();
+
+        return $val !== false ? (int)$val : null;
     }
 
     private function selectAttemptsForRun(int $examId, ?int $sectionId, string $mode): array
