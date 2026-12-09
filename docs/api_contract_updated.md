@@ -1,7 +1,7 @@
 # API Contract — Exam System (อ้างอิง Routes ปัจจุบัน)
 
-> **สถานะเอกสาร:** สร้าง/ปรับปรุงจาก `code-exam-system/routes/web.php` ใน ZIP ที่ได้รับ ณ 3 ธันวาคม 2026  
-> **แหล่งอ้างอิงหลัก:** Route declarations จำนวน **187 routes** ครอบคลุม **34 controllers**. ตารางด้านล่างระบุ Method, Path และ Handler ตามโค้ด ไม่ได้อนุมาน endpoint ที่ไม่มีใน Router.
+> **สถานะเอกสาร:** ปรับปรุงล่าสุด ณ 9 ธันวาคม 2026 (อัปเดตจาก `code-exam-system/routes/web.php` และ Schema v4)  
+> **แหล่งอ้างอิงหลัก:** Route declarations จำนวน **189 routes** ครอบคลุม **34 controllers**. ตารางด้านล่างระบุ Method, Path และ Handler ตามโค้ด ไม่ได้อนุมาน endpoint ที่ไม่มีใน Router.
 
 ## 1. Base URL และการเรียกใช้งาน
 
@@ -11,6 +11,7 @@
 - Permission/Roles: การตรวจสิทธิ์อยู่ใน Controller และ `Security`; **อย่าถือว่า route ที่มีอยู่แปลว่าผู้ใช้ทุก role เรียกได้**. ตรวจ controller action ก่อนกำหนด permission ให้หน้าจอ
 - Request body: Controller ใช้ helper `readInput()` ในแต่ละ action; รูปแบบ JSON/form และชื่อ field ต้องยึดจาก action นั้น ไม่ควรเดาจากชื่อ route
 - CSRF: บาง action เรียก `verifyCsrfIfWeb()`; ตรวจ controller ราย action ก่อนสรุปว่าต้องส่ง token หรือไม่
+- Idempotency-Key: `POST /attempts/{id}/answers` และ `POST /attempts/{id}/submit` รองรับ Header `Idempotency-Key` เพื่อป้องกันการบันทึกซ้ำจากเครือข่ายหรือการกดซ้ำ (คืน `409 IDEMPOTENCY_KEY_CONFLICT` หากใช้คีย์เดิมกับ Payload ที่ต่างกัน)
 - Router ปัจจุบันประกาศรองรับเพียง `GET` และ `POST` (`core/Router.php`). ไม่มีการลงทะเบียน `PUT`, `PATCH`, `DELETE` โดยตรง และ Router ไม่มี method-override dispatch. การลบที่มีอยู่จึงเป็น `POST .../delete`, `POST .../drop`, `POST .../revoke` ฯลฯ ตามตารางจริง
 - Response JSON ที่ helper ของ Controller/Security ใช้เป็น envelope `{ "data": ..., "error": ... }`; แต่ payload ภายใน `data`, HTTP status และ error codes แตกต่างกันตาม action. ห้ามนำตัวอย่าง response เดิมไปใช้แทนสัญญาของทุก endpoint
 - วันที่/เวลา: ตรวจรูปแบบที่ action/model ใช้จริงก่อนส่ง; อย่าบังคับ timezone/format กลางจากเอกสารนี้หาก action ไม่ได้กำหนด
@@ -29,7 +30,7 @@
 {"data": null, "error": {"code": "ERROR_CODE", "message": "รายละเอียด"}}
 ```
 
-ตัวอย่าง status ที่ยืนยันได้จากโค้ดบาง action ได้แก่ `200`, `201`, `400`, `401`, `403`, `404`, `422`; ไม่ควรสรุปว่าแต่ละ endpoint ใช้ status เหล่านี้ทั้งหมดโดยไม่อ่าน action นั้น
+ตัวอย่าง status ที่ยืนยันได้จากโค้ดบาง action ได้แก่ `200`, `201`, `400`, `401`, `403`, `404`, `409`, `422`, `429`; ไม่ควรสรุปว่าแต่ละ endpoint ใช้ status เหล่านี้ทั้งหมดโดยไม่อ่าน action นั้น
 
 ## 3. Route Inventory — Source of Truth
 
@@ -254,6 +255,8 @@
 | `POST` | `/grading-assignments/{id}/status` | `GradingController::updateAssignmentStatus()` |
 | `POST` | `/attempt-answers/{id}/rubric-grade` | `GradingController::rubricGrade()` |
 | `GET` | `/attempt-answers/{id}/grading` | `GradingController::showGrading()` |
+| `GET` | `/exams/{id}/essay-answers` | `GradingController::essayAnswers()` |
+| `GET` | `/exams/{id}/grading-changes` | `GradingController::gradingChanges()` |
 
 ### รายงาน สถิติ และ Audit Logs — `ReportStatisticsController`
 
@@ -392,29 +395,78 @@
 | `POST` | `/forgot-password` | `PasswordResetController::forgotPassword()` |
 | `POST` | `/reset-password` | `PasswordResetController::resetPassword()` |
 
-## 4. จุดที่เอกสารเดิมต้องแก้ (Breaking Documentation Mismatches)
+## 4. รายละเอียด Endpoint ใหม่: `GET /exams/{id}/grading-changes` (Delta Polling)
+
+ใช้สำหรับอัปเดตสถานะงานตรวจข้อเขียนแบบเรียลไทม์ (แนะนำให้ Polling ทุก 10–15 วินาทีขณะเปิดหน้าจัดการผู้ตรวจ, แท็บข้อเขียนในรายงานผล หรือหน้าตรวจข้อเขียน) โดยคืนเฉพาะรายการที่เปลี่ยนแปลงตั้งแต่เวลา `since` และ **ไม่ส่งข้อมูลชื่อ/รหัสนิสิต** (Blind Grading)
+
+- **Permission:** `exam.manage` + `assertCanAccessExamId($examId)`
+- **Query Parameter:**
+  - `since` (optional): เวลาอ้างอิงในรูปแบบ ISO-8601 (`2026-12-09T14:00:31`) หรือ `Y-m-d H:i:s`
+  - หากไม่ส่ง `since` ระบบจะคืน `server_time` ปัจจุบันจากฐานข้อมูลพร้อม array ว่าง เพื่อใช้เป็นค่าเริ่มต้นสำหรับรอบถัดไป
+  - หากรูปแบบเวลาไม่ถูกต้อง คืน `422 INVALID_SINCE`
+- **เงื่อนไขการดึงข้อมูล:** ใช้ `>= :since` เพื่อไม่ให้พลาดเหตุการณ์ที่เกิดขึ้นภายในวินาทีเดียวกันกับ `server_time` (ฝั่งหน้าเว็บสามารถ merge ทับตาม `attempt_answer_id` ได้ปลอดภัย)
+
+**ตัวอย่าง Response (`200 OK`)**
+```json
+{
+  "data": {
+    "exams_id": 25,
+    "server_time": "2026-12-09T14:04:58",
+    "assignments": [
+      {
+        "id_grading_assignments": 10,
+        "attempt_answer_id": 21,
+        "grader_id": 2,
+        "grader_name": "ผศ.ดร.ทดสอบ",
+        "status": "in_progress",
+        "updated_at": "2026-12-09 14:04:55"
+      }
+    ],
+    "graded_answers": [
+      {
+        "attempt_answer_id": 21,
+        "score": "1.00",
+        "max_score": "10.00",
+        "grader_id": 2,
+        "graded_at": "2026-12-09 14:04:57"
+      }
+    ],
+    "new_answers": [
+      {
+        "attempt_answer_id": 25,
+        "grader_id": null,
+        "question_type": "essay",
+        "submitted_at": "2026-12-09 14:04:56"
+      }
+    ]
+  },
+  "error": null
+}
+```
+
+## 5. จุดที่เอกสารเดิมต้องแก้ (Breaking Documentation Mismatches)
 
 รายการต่อไปนี้เป็นความต่างที่ตรวจพบระหว่างเอกสาร API Frontend เดิมกับ `routes/web.php`:
 
 1. เริ่มสอบใช้ `POST /exams/{id}/attempts/start` ไม่ใช่ `POST /exams/{id}/attempts`.
 2. บันทึกคำตอบใช้ `POST /attempts/{id}/answers` ไม่ใช่ `PUT`.
 3. การ resume ใช้ `POST /attempts/{id}/resume` และดู attempt ใช้ `GET /attempts/{id}`.
-4. ไม่มี `GET /exams/{id}/submissions`; รายการตรวจที่ประกาศจริงคือ `GET /exams/{id}/grading-assignments`.
+4. ไม่มี `GET /exams/{id}/submissions`; รายการตรวจที่ประกาศจริงคือ `GET /exams/{id}/grading-assignments`, `GET /exams/{id}/essay-answers` และ `GET /exams/{id}/grading-changes`.
 5. ไม่มี `PATCH /attempt-answers/{id}/score`; ใช้ `POST /attempt-answers/{id}/rubric-grade` และ `GET /attempt-answers/{id}/grading`.
 6. การลบ Exam ใช้ `POST /exams/{id}/delete` หรือ `POST /exams/{id}` ตาม action update (ห้ามอ้าง `_method` ว่า Router รองรับ เพราะ Router ไม่มี method override).
 7. `/forgot-password` และ `/reset-password` เป็น POST routes จริง.
 8. มีโมดูลที่เอกสารเดิมยังไม่ครอบคลุมครบ เช่น Location Consent/Locations, Make-up Requests, Exam Control Events, Learning Outcomes, Admin Users/Roles/Permissions, Admin Students/Promotion, Admin Login Logs, Import API และ Version Releases.
 9. `/questions/create` เป็น `GET` route จริง; `/exams/create` เป็น `GET` และ `POST` route จริง.
 
-## 5. วิธีใช้งานเอกสารนี้กับ Frontend
+## 6. วิธีใช้งานเอกสารนี้กับ Frontend
 
-- ใช้ตาราง Route Inventory เป็นรายการ endpoint ที่เรียกได้จริงใน branch/ZIP นี้
+- ใช้ตาราง Route Inventory เป็นรายการ endpoint ที่เรียกได้จริงใน branch นี้
 - ก่อน implement แต่ละ endpoint ให้เปิด action ที่ระบุในคอลัมน์ Handler แล้วตรวจ: `readInput()`/`$_GET`, validation, permission, model call, status code, `data` shape และ error codes
 - อย่าใช้ HTTP verb แบบ REST ที่คาดเดาเอง: ให้ใช้ Method ที่ระบุในตาราง
 - หากแก้ route หรือเปลี่ยน action ต้องอัปเดตเอกสารนี้พร้อม commit เดียวกัน
 - ถ้าต้องการ OpenAPI/Swagger ที่ระบุ schema request/response ครบ ต้องทำรอบถัดไปโดยไล่ตรวจ Controller + Model ทีละ action; route file เพียงอย่างเดียวไม่สามารถยืนยัน schema เหล่านั้นได้
 
-## 6. ไฟล์อ้างอิงในโครงการ
+## 7. ไฟล์อ้างอิงในโครงการ
 
 - `code-exam-system/routes/web.php` — route declarations
 - `code-exam-system/core/Router.php` — วิธี dispatch และ HTTP methods ที่รองรับ
