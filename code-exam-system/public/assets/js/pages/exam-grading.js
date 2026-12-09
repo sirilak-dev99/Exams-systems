@@ -352,32 +352,73 @@
         $('grWord').href = Api.url('/reports/exams/' + encodeURIComponent(examId) + '/subjective-export');
     }
 
+    // ---------- กันคะแนนที่ยังไม่บันทึกหาย ----------
+    var dirty = false;
+
+    function leaveOk() {
+        if (!dirty) {
+            return Promise.resolve(true);
+        }
+        return UI.ask('คะแนนที่กรอกไว้ของคำตอบนี้ยังไม่ได้บันทึก\nต้องการทิ้งคะแนนนี้แล้วไปต่อหรือไม่?').then(function (yes) {
+            if (yes) {
+                dirty = false;
+            }
+            return yes;
+        });
+    }
+
+    $('grForm').addEventListener('input', function () {
+        if (cur) {
+            dirty = true;
+        }
+    });
+
+    window.addEventListener('beforeunload', function (e) {
+        if (dirty) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+
     $('grQs').addEventListener('click', function (e) {
         var b = e.target.closest('[data-q]');
         if (!b) {
             return;
         }
-        qIndex = Number(b.dataset.q);
-        renderSide();
-        var list = visible();
-        open(list.filter(function (a) { return stateOf(a) === 'wait'; })[0] || list[0] || null);
+        leaveOk().then(function (go) {
+            if (!go) {
+                return;
+            }
+            qIndex = Number(b.dataset.q);
+            renderSide();
+            var list = visible();
+            open(list.filter(function (a) { return stateOf(a) === 'wait'; })[0] || list[0] || null);
+        });
     });
 
     $('grMine').addEventListener('change', function () {
-        var list = visible();
-        open(list.filter(function (a) { return stateOf(a) === 'wait'; })[0] || list[0] || null);
+        var box = this;
+        leaveOk().then(function (go) {
+            if (!go) {
+                box.checked = !box.checked;
+                return;
+            }
+            var list = visible();
+            open(list.filter(function (a) { return stateOf(a) === 'wait'; })[0] || list[0] || null);
+        });
     });
 
     // ---------- เปิดคำตอบ ----------
     function open(a) {
         cur = a;
+        dirty = false;
         setAlert('grError', '');
         if (!a) {
             $('grWork').hidden = true;
             if (!answers.length) {
                 emptyNoQueue();
             } else {
-                empty('ไม่มีคำตอบที่มอบหมายให้คุณในข้อนี้', 'เอาเครื่องหมายออกจาก "เฉพาะงานที่มอบหมายให้ฉัน" เพื่อดูทั้งหมด');
+                empty('ไม่มีคำตอบที่มอบหมายให้คุณในข้อนี้', solo ? 'เลือกข้ออื่นจากรายการด้านซ้ายเพื่อตรวจต่อ' : 'เอาเครื่องหมายออกจาก "เฉพาะงานที่มอบหมายให้ฉัน" เพื่อดูทั้งหมด');
             }
             return;
         }
@@ -446,9 +487,14 @@
 
     $('grGrid').addEventListener('click', function (e) {
         var b = e.target.closest('[data-answer]');
-        if (b) {
-            open(answers.filter(function (a) { return String(a.id) === b.dataset.answer; })[0]);
+        if (!b || (cur && String(cur.id) === b.dataset.answer)) {
+            return;
         }
+        leaveOk().then(function (go) {
+            if (go) {
+                open(answers.filter(function (a) { return String(a.id) === b.dataset.answer; })[0]);
+            }
+        });
     });
 
     // ---------- เกณฑ์คะแนน ----------
@@ -536,6 +582,7 @@
     $('grCrit').addEventListener('click', function (e) {
         var q = e.target.closest('[data-frac]');
         if (q) {
+            dirty = true;
             var row = q.closest('.gr-crit__row');
             var max = Number(row.querySelector('[data-f="max"]').value) || 0;
             row.querySelector('[data-f="score"]').value = Math.round(max * Number(q.dataset.frac) * 2) / 2;
@@ -544,6 +591,7 @@
         }
         var d = e.target.closest('[data-del]');
         if (d) {
+            dirty = true;
             var list = readCrit().map(function (c) { return { name: c.name, max: c.max, score: c.score }; });
             list.splice(Number(d.dataset.del), 1);
             renderCrit(list);
@@ -551,6 +599,7 @@
     });
 
     $('grAddCrit').addEventListener('click', function () {
+        dirty = true;
         var list = readCrit().map(function (c) { return { name: c.name, max: c.max, score: c.score }; });
         list.push({ name: '', max: 1, score: null });
         renderCrit(list);
@@ -661,6 +710,7 @@
                 setAlert('grError', res.error.message);
                 return;
             }
+            dirty = false;
             UI.toast('บันทึกคะแนน ' + num(sum) + ' / ' + num(was.max) + ' แล้ว' + (mine || !was.ga ? '' : ' (ตรวจแทนผู้ตรวจที่ได้รับมอบหมาย)'));
             var list2 = visible();
             var after = list2.slice(list2.indexOf(was) + 1).filter(function (a) { return stateOf(a) === 'wait'; })[0];
@@ -678,7 +728,11 @@
         var list = visible();
         var i = list.indexOf(cur);
         if (i > 0) {
-            open(list[i - 1]);
+            leaveOk().then(function (go) {
+                if (go) {
+                    open(list[i - 1]);
+                }
+            });
         }
     });
 
