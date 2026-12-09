@@ -44,11 +44,21 @@ try {
         ('report.view', 'ดูรายงานสรุปผลสอบและสถิติ')
     ");
 
+    // ลบสิทธิ์ส่วนเกินของ admin ออก (กรณีเคยรัน seed เวอร์ชันเก่าที่แจกครบทุกสิทธิ์)
+    $pdo->exec("
+        DELETE rp
+        FROM role_permissions rp
+        JOIN roles r ON r.id_roles = rp.roles_id
+        JOIN permissions p ON p.id_permissions = rp.permissions_id
+        WHERE r.name = 'admin'
+        AND p.code NOT IN ('user.manage', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view')
+    ");
+
     $pdo->exec("
         INSERT IGNORE INTO role_permissions (roles_id, permissions_id)
         SELECT r.id_roles, p.id_permissions
         FROM roles r
-        CROSS JOIN permissions p
+        JOIN permissions p ON p.code IN ('user.manage', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view')
         WHERE r.name = 'admin'
     ");
 
@@ -56,7 +66,7 @@ try {
         INSERT IGNORE INTO role_permissions (roles_id, permissions_id)
         SELECT r.id_roles, p.id_permissions
         FROM roles r
-        JOIN permissions p ON p.code IN ('program.manage', 'course.manage', 'course.view', 'report.view')
+        JOIN permissions p ON p.code IN ('user.manage', 'program.manage', 'course.manage', 'course.view', 'report.view')
         WHERE r.name = 'academic_staff'
     ");
 
@@ -584,20 +594,13 @@ try {
         $examId = (int)$examId;
     }
 
-    // ผูกกลุ่มเรียนกับชุดข้อสอบ
-    $pdo->prepare("
-        INSERT IGNORE INTO exam_sections (exams_id, sections_id, course_offerings_id)
-        VALUES (:eid, :sid, :oid)
-    ")->execute([
-        ':eid' => $examId,
-        ':sid' => $sectionId,
-        ':oid' => $offeringId,
-    ]);
-
-    // ผูกข้อสอบเข้ากับชุดข้อสอบ
+   // ผูกข้อสอบเข้ากับชุดข้อสอบ
     $stmtFindEq = $pdo->prepare("
         SELECT id_exam_questions FROM exam_questions
         WHERE exams_id = :eid AND question_version_id = :qvid LIMIT 1
+    ");
+    $stmtNextSort = $pdo->prepare("
+        SELECT COALESCE(MAX(sort_order), 0) + 1 FROM exam_questions WHERE exams_id = :eid
     ");
     $stmtInsEq = $pdo->prepare("
         INSERT INTO exam_questions (
@@ -605,18 +608,20 @@ try {
         ) VALUES (:eid, :qid, :qvid, :cid, :sort_ord, :score)
     ");
 
-    foreach ($questionVersionIds as $idx => $qvItem) {
+    foreach ($questionVersionIds as $qvItem) {
         $stmtFindEq->execute([
             ':eid'  => $examId,
             ':qvid' => $qvItem['question_version_id'],
         ]);
         if ($stmtFindEq->fetchColumn() === false) {
+            $stmtNextSort->execute([':eid' => $examId]);
+            $nextSort = (int)$stmtNextSort->fetchColumn();
             $stmtInsEq->execute([
                 ':eid'      => $examId,
                 ':qid'      => $qvItem['questions_id'],
                 ':qvid'     => $qvItem['question_version_id'],
                 ':cid'      => $courseId,
-                ':sort_ord' => $idx + 1,
+                ':sort_ord' => $nextSort,
                 ':score'    => $qvItem['score'],
             ]);
         }
@@ -739,18 +744,20 @@ try {
         ':oid' => $offeringId,
     ]);
 
-    foreach ($questionVersionIds as $idx => $qvItem) {
+    foreach ($questionVersionIds as $qvItem) {
         $stmtFindEq->execute([
             ':eid'  => $gpsExamId,
             ':qvid' => $qvItem['question_version_id'],
         ]);
         if ($stmtFindEq->fetchColumn() === false) {
+            $stmtNextSort->execute([':eid' => $gpsExamId]);
+            $nextSort = (int)$stmtNextSort->fetchColumn();
             $stmtInsEq->execute([
                 ':eid'      => $gpsExamId,
                 ':qid'      => $qvItem['questions_id'],
                 ':qvid'     => $qvItem['question_version_id'],
                 ':cid'      => $courseId,
-                ':sort_ord' => $idx + 1,
+                ':sort_ord' => $nextSort,
                 ':score'    => $qvItem['score'],
             ]);
         }
