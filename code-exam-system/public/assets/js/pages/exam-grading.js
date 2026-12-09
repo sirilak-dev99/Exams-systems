@@ -1,11 +1,12 @@
 (function () {
     'use strict';
 
-    var root = document.getElementById('examReport');
-    var panel = document.getElementById('erPanel-grade');
+    var root = document.getElementById('examReport') || document.getElementById('gradeWork');
+    var panel = document.getElementById('erPanel-grade') || document.getElementById('gradeWork');
     if (!window.Api || !root || !panel) {
         return;
     }
+    var solo = root.id === 'gradeWork';
 
     // ---------- ค่าพื้นฐาน ----------
     var examId = root.dataset.exam;
@@ -71,6 +72,59 @@
         a.href = Api.url('/reports/exams/' + encodeURIComponent(examId) + '/subjective-export');
         e.appendChild(a);
         box.appendChild(e);
+    }
+
+    // ---------- ตรวจครบแล้ว ----------
+    function showDone() {
+        cur = null;
+        $('grWork').hidden = true;
+        var mine = answers.filter(isMine);
+        var box = $('grEmpty');
+        box.textContent = '';
+        var e = el('div', 'ed-panel empty gr-done');
+        e.appendChild(el('span', 'gr-done__icon', '✓'));
+        e.appendChild(el('b', '', 'ตรวจครบแล้ว ' + mine.length + ' คำตอบ'));
+        e.appendChild(el('span', 'muted', 'งานตรวจที่มอบหมายให้คุณในชุดสอบนี้เสร็จทั้งหมดแล้ว · แก้คะแนนได้โดยเลือกคำตอบจากรายการด้านซ้าย'));
+        var acts = el('div', 'gr-done__acts');
+        var back = el('a', 'btn btn--ghost', '← กลับไปงานตรวจของฉัน');
+        back.href = Api.url('/exams?view=grading');
+        acts.appendChild(back);
+        var next = el('a', 'btn btn--primary', 'กำลังหาชุดสอบถัดไป…');
+        next.setAttribute('aria-disabled', 'true');
+        acts.appendChild(next);
+        e.appendChild(acts);
+        box.appendChild(e);
+        findNextExam().then(function (ex) {
+            if (!ex) {
+                next.remove();
+                return;
+            }
+            next.removeAttribute('aria-disabled');
+            next.textContent = 'ตรวจชุดถัดไป: ' + ex.title + ' ›';
+            next.href = Api.url('/exams?view=grading&exam=' + encodeURIComponent(ex.id_exams));
+        });
+    }
+
+    function findNextExam() {
+        return Api.get('/exams').then(function (res) {
+            var list = (res.ok ? res.data.exams || [] : []).filter(function (x) {
+                return String(x.id_exams) !== String(examId) && x.status !== 'draft';
+            });
+            var i = 0;
+            function step() {
+                if (i >= list.length) {
+                    return null;
+                }
+                var ex = list[i++];
+                return Api.get('/exams/' + encodeURIComponent(ex.id_exams) + '/grading-assignments?grader_id=' + encodeURIComponent(me)).then(function (r) {
+                    var left = (r.ok ? r.data.assignments || [] : []).some(function (ga) {
+                        return (ga.status === 'assigned' || ga.status === 'in_progress') && ga.current_score === null;
+                    });
+                    return left ? ex : step();
+                });
+            }
+            return step();
+        });
     }
 
     // ---------- สถานะ ----------
@@ -158,9 +212,11 @@
                 groups[a.qid].items.push(a);
             });
             var waiting = answers.filter(function (a) { return stateOf(a) !== 'done'; }).length;
-            Array.prototype.forEach.call(tabBtn.querySelectorAll('.gr-badge'), function (b) { b.remove(); });
-            tabBtn.removeAttribute('aria-label');
-            if (waiting) {
+            if (tabBtn) {
+                Array.prototype.forEach.call(tabBtn.querySelectorAll('.gr-badge'), function (b) { b.remove(); });
+                tabBtn.removeAttribute('aria-label');
+            }
+            if (tabBtn && waiting) {
                 tabBtn.appendChild(el('span', 'gr-badge', String(waiting)));
                 tabBtn.setAttribute('aria-label', 'ตรวจข้อเขียน รอตรวจ ' + waiting + ' คำตอบ');
             }
@@ -175,6 +231,59 @@
     }
 
     // ---------- แถบซ้าย ----------
+    // ---------- อัปเดตสถานะเอง ไม่รีเซ็ตฟอร์มที่กำลังกรอก ----------
+    var REFRESH_SEC = 20;
+
+    function refreshQuiet() {
+        var base = '/exams/' + encodeURIComponent(examId);
+        Promise.all([Api.get(base + '/essay-answers'), Api.get(base + '/grading-assignments')]).then(function (rs) {
+            if (!rs[0].ok) {
+                return;
+            }
+            var gaOf = {};
+            (rs[1].ok ? rs[1].data.assignments || [] : []).forEach(function (ga) {
+                var k = ga.attempt_answer_id;
+                if (ACTIVE.indexOf(ga.status) !== -1 && (!gaOf[k] || Number(ga.id_grading_assignments) > Number(gaOf[k].id_grading_assignments))) {
+                    gaOf[k] = ga;
+                }
+            });
+            var rows = {};
+            (rs[0].data.answers || []).forEach(function (r) { rows[r.id_attempt_answers] = r; });
+            var fresh = Object.keys(rows).some(function (k) { return !answers.some(function (a) { return String(a.id) === String(k); }); });
+            if (fresh && !cur) {
+                load();
+                return;
+            }
+            answers.forEach(function (a) {
+                var r = rows[a.id];
+                if (!r) {
+                    return;
+                }
+                var score = r.score === null ? null : Number(r.score);
+                if (a === cur && score !== null && a.score === null && a.notified !== score) {
+                    a.notified = score;
+                    var by = gaOf[a.id] && String(gaOf[a.id].grader_id) !== me ? gaOf[a.id].grader_name : 'ผู้ตรวจคนอื่น';
+                    UI.toast(by + ' เพิ่งบันทึกคะแนนคำตอบนี้ ' + num(score) + ' / ' + num(a.max) + ' คะแนน', 'info');
+                }
+                if (a !== cur) {
+                    a.score = score;
+                }
+                a.ga = gaOf[a.id] || null;
+            });
+            renderSide();
+            if (cur) {
+                renderGrid(visible());
+                $('grWho').textContent = (cur.ga ? 'ผู้ตรวจ: ' : '') + graderName(cur) + ' · ซ่อนชื่อนิสิตระหว่างตรวจ';
+            }
+        });
+    }
+
+    window.setInterval(function () {
+        if (!document.hidden && !panel.hidden && !$('grModal').classList.contains('is-open')) {
+            refreshQuiet();
+        }
+    }, REFRESH_SEC * 1000);
+
     function renderSide() {
         var box = $('grQs');
         box.textContent = '';
@@ -270,6 +379,7 @@
                 return;
             }
             detail = res.ok ? res.data : null;
+            a.seen = detail ? (detail.score_versions || []).length : 0;
             var crit = detail && detail.rubric_details && detail.rubric_details.length
                 ? detail.rubric_details.map(function (r) { return { name: r.criterion_name, max: Number(r.max_score), score: Number(r.score_given), comments: r.comments || '' }; })
                 : savedCriteria(q.text, a.max);
@@ -451,6 +561,52 @@
             setAlert('grError', 'คะแนนรวม ' + num(sum) + ' เกินคะแนนเต็มของข้อ (' + num(cur.max) + ')');
             return;
         }
+        var btn = $('grSave');
+        btn.disabled = true;
+        checkFresh(cur).then(function (go) {
+            btn.disabled = false;
+            if (go) {
+                saveScores(list, sum);
+            }
+        });
+    });
+
+    // ---------- กันบันทึกทับคะแนนของผู้ตรวจคนอื่น ----------
+    function checkFresh(a) {
+        return Api.get('/attempt-answers/' + encodeURIComponent(a.id) + '/grading').then(function (res) {
+            if (!res.ok || cur !== a) {
+                return res.ok;
+            }
+            var vs = res.data.score_versions || [];
+            if (vs.length <= (a.seen || 0)) {
+                return true;
+            }
+            var last = vs[0];
+            var now = res.data.answer ? res.data.answer.score : last.new_score;
+            a.seen = vs.length;
+            return UI.ask('ระหว่างที่คุณตรวจ ' + (last.graded_by_name || 'ผู้ตรวจคนอื่น') + ' บันทึกคะแนนคำตอบนี้แล้ว ' + num(now) + ' / ' + num(a.max) + ' คะแนน (' + when(last.created_at) + ')\nต้องการบันทึกคะแนนของคุณทับหรือไม่?').then(function (yes) {
+                if (!yes) {
+                    load(a.id);
+                    return false;
+                }
+                if (a.score === null) {
+                    a.score = Number(now);
+                    $('grReasonBox').hidden = false;
+                    $('grSave').textContent = 'บันทึกการแก้คะแนน ›';
+                }
+                if (!$('grReason').value.trim()) {
+                    $('grReasonError').textContent = 'ระบุเหตุผลที่บันทึกทับคะแนนของ ' + (last.graded_by_name || 'ผู้ตรวจคนอื่น');
+                    $('grReasonError').hidden = false;
+                    $('grReason').setAttribute('aria-invalid', 'true');
+                    $('grReason').focus();
+                    return false;
+                }
+                return true;
+            });
+        });
+    }
+
+    function saveScores(list, sum) {
         var reason = $('grReason').value.trim();
         if (cur.score !== null && !reason) {
             $('grReasonError').textContent = 'ระบุเหตุผลทุกครั้งที่แก้คะแนน';
@@ -486,9 +642,15 @@
             UI.toast('บันทึกคะแนน ' + num(sum) + ' / ' + num(was.max) + ' แล้ว' + (mine || !was.ga ? '' : ' (ตรวจแทนผู้ตรวจที่ได้รับมอบหมาย)'));
             var list2 = visible();
             var after = list2.slice(list2.indexOf(was) + 1).filter(function (a) { return stateOf(a) === 'wait'; })[0];
-            load(was.score === null && after ? after.id : was.id);
+            var first = was.score === null;
+            var left = answers.filter(function (a) { return a !== was && isMine(a) && stateOf(a) !== 'done'; }).length;
+            if (solo && first && !left) {
+                load(was.id).then(showDone);
+                return;
+            }
+            load(first && after ? after.id : was.id);
         });
-    });
+    }
 
     $('grPrev').addEventListener('click', function () {
         var list = visible();
@@ -613,8 +775,20 @@
     });
 
     // ---------- เริ่มต้น: มาจากหน้างานตรวจของฉัน ----------
-    if (new URLSearchParams(window.location.search).get('mine') === '1') {
+    if (solo || new URLSearchParams(window.location.search).get('mine') === '1') {
         $('grMine').checked = true;
+    }
+    if (solo) {
+        $('grMine').closest('label').hidden = true;
+        Api.get('/exams/' + encodeURIComponent(examId)).then(function (res) {
+            var x = res.ok ? res.data.exam || res.data : null;
+            if (!x || !x.title) {
+                return;
+            }
+            $('gwTitle').textContent = x.title;
+            $('gwCrumb').textContent = x.title;
+            document.title = 'ตรวจข้อเขียน ' + x.title + document.title.replace(/^[^·]*/, ' ');
+        });
     }
     load();
 })();

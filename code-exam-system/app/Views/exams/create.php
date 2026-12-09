@@ -5,7 +5,7 @@ if (str_ends_with((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH)
     return;
 }
 if (($_GET['view'] ?? '') === 'grading') {
-    require __DIR__ . '/grading.php';
+    require __DIR__ . (isset($_GET['exam']) ? '/grade.php' : '/grading.php');
     return;
 }
 if (($_GET['view'] ?? '') === 'results') {
