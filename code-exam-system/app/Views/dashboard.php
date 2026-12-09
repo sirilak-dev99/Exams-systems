@@ -244,7 +244,7 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
 <div class="layout-main">
     <?php /* ---------- รายวิชาที่สอน ---------- */ ?>
     <section class="card" aria-label="รายวิชาที่สอน" id="homeCourses" data-user="<?= (int)($user['id_users'] ?? 0) ?>"<?= $courses ? ' data-filled="1"' : '' ?>>
-        <div class="sec-title"><?= ui_icon('book') ?><h2>รายวิชาที่สอน</h2></div>
+        <div class="sec-title home-head"><?= ui_icon('book') ?><h2>รายวิชาที่สอน</h2><a class="home-more" href="<?= Security::escape($appUrl) ?>/courses">รายวิชาทั้งหมด<?= ui_icon('arrow', 18) ?></a></div>
         <?php if ($courses): ?>
             <ul class="course-cards">
                 <?php foreach ($courses as $c): ?>
@@ -321,6 +321,24 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
         <?= $empty('ยังไม่มีเนื้อหาการเรียน') ?>
     <?php endif; ?>
 </section>
+
+<?php /* ---------- ดูเนื้อหา ---------- */ ?>
+<div class="modal" id="hcModal" role="dialog" aria-modal="true" aria-labelledby="hcTitle">
+    <div class="modal__box modal__box--lg">
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="hcTitle">เนื้อหาการเรียน</h2>
+                <p class="muted" id="hcSub"></p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="hc-body" id="hcBody"></div>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
+            <a class="btn btn--primary" id="hcGo" href="#">ไปที่เนื้อหาในหน้ารายวิชา</a>
+        </div>
+    </div>
+</div>
 <?php endif; ?>
 <?php endif; ?>
 <?php endif; ?>

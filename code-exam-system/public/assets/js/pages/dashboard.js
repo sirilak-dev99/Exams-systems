@@ -5,6 +5,8 @@
         return;
     }
 
+    var types = { text: 'ข้อความ', file: 'ไฟล์', video: 'วิดีโอ', link: 'ลิงก์', mixed: 'หลายรูปแบบ' };
+
     // ---------- ตัวช่วย ----------
     function q(selector) {
         return document.querySelector(selector);
@@ -427,33 +429,74 @@
         Api.get('/announcements').then(function (res) {
             var items = res.ok ? (res.data.announcements || []).slice() : [];
             items.sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
-            var a = items[0];
             var body = box.querySelector('.announce__body');
-            if (!a || !body) {
+            if (!items.length || !body) {
                 return;
             }
-            body.textContent = '';
-            var link = document.createElement('a');
-            link.href = Api.url('/?view=news');
-            var title = document.createElement('b');
-            title.textContent = a.title;
-            link.appendChild(title);
-            body.appendChild(link);
-            var text = String(a.content || '').replace(/\s+/g, ' ').trim();
-            if (text) {
-                var span = document.createElement('span');
-                span.textContent = text.length > 140 ? text.slice(0, 140) + '…' : text;
-                body.appendChild(span);
+            var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+            var date = el('span', 'announce__date');
+            var dateText = el('span', '');
+            date.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>';
+            date.appendChild(dateText);
+            box.appendChild(date);
+            var at = 0;
+            var pos = null;
+            var prev = null;
+            var next = null;
+
+            // ---------- แสดงประกาศทีละรายการ ----------
+            function show() {
+                var a = items[at];
+                body.textContent = '';
+                var link = el('a', '');
+                link.href = Api.url('/?view=news');
+                link.appendChild(el('b', '', a.title));
+                body.appendChild(link);
+                var text = String(a.content || '').replace(/\s+/g, ' ').trim();
+                if (text) {
+                    body.appendChild(el('span', '', text.length > 140 ? text.slice(0, 140) + '…' : text));
+                }
+                var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(a.created_at || ''));
+                date.hidden = !m;
+                dateText.textContent = m ? Number(m[3]) + ' ' + months[Number(m[2]) - 1] + ' ' + (Number(m[1]) + 543) : '';
+                if (pos) {
+                    pos.textContent = (at + 1) + ' / ' + items.length;
+                    prev.disabled = at === 0;
+                    next.disabled = at === items.length - 1;
+                }
             }
-            var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(a.created_at || ''));
-            if (m) {
-                var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-                var date = document.createElement('span');
-                date.className = 'announce__date';
-                date.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>';
-                date.appendChild(document.createTextNode(Number(m[3]) + ' ' + months[Number(m[2]) - 1] + ' ' + (Number(m[1]) + 543)));
-                box.appendChild(date);
+
+            var tools = el('div', 'announce__tools');
+            if (items.length > 1) {
+                var pager = el('div', 'announce__pager');
+                pager.setAttribute('role', 'group');
+                pager.setAttribute('aria-label', 'เลื่อนดูประกาศ');
+                var arrow = function (d) {
+                    return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+                };
+                prev = el('button', 'qb-act qb-act--mini');
+                prev.type = 'button';
+                prev.setAttribute('aria-label', 'ประกาศก่อนหน้า (ใหม่กว่า)');
+                prev.innerHTML = arrow('M15 6l-6 6 6 6');
+                next = el('button', 'qb-act qb-act--mini');
+                next.type = 'button';
+                next.setAttribute('aria-label', 'ประกาศถัดไป (เก่ากว่า)');
+                next.innerHTML = arrow('M9 6l6 6-6 6');
+                pos = el('span', 'announce__pos');
+                pos.setAttribute('aria-live', 'polite');
+                prev.addEventListener('click', function () { at = Math.max(0, at - 1); show(); });
+                next.addEventListener('click', function () { at = Math.min(items.length - 1, at + 1); show(); });
+                pager.appendChild(prev);
+                pager.appendChild(pos);
+                pager.appendChild(next);
+                tools.appendChild(pager);
             }
+            var all = el('a', 'home-more', 'ประกาศทั้งหมด (' + items.length + ')');
+            all.href = Api.url('/?view=news');
+            all.insertAdjacentHTML('beforeend', '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');
+            tools.appendChild(all);
+            box.appendChild(tools);
+            show();
         });
     }
 
@@ -509,43 +552,245 @@
                 return;
             }
             clearEmpty(homeCourses);
-            var ul = el('ul', 'course-cards');
-            rows.slice(0, 3).forEach(function (row) {
-                var li = el('li', 'course-card');
-                var img = el('div', 'course-card__img');
-                var icon = el('span', 'course-card__icon');
-                icon.setAttribute('aria-hidden', 'true');
-                icon.innerHTML = bookSvg().replace(/width="30" height="30"/, 'width="22" height="22"');
-                img.appendChild(icon);
-                img.appendChild(el('span', 'course-card__code', row.o.course_code));
-                li.appendChild(img);
-                var body = el('div', 'course-card__body');
-                body.appendChild(el('b', 'course-card__name', row.o.course_name));
-                var tags = el('div', 'course-card__tags');
-                tags.appendChild(el('span', 'tag', 'กลุ่ม ' + row.sections.join(', ')));
-                if (row.current) {
-                    tags.appendChild(el('span', 'tag tag--warm', 'ภาคเรียนปัจจุบัน'));
-                }
-                body.appendChild(tags);
-                var a = el('a', 'course-card__link', 'เข้าสู่รายวิชา');
-                var chev = el('span', 'chev');
-                chev.setAttribute('aria-hidden', 'true');
-                chev.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
-                a.appendChild(chev);
-                a.href = Api.url('/courses?offering=' + encodeURIComponent(row.o.id_course_offerings));
-                body.appendChild(a);
-                li.appendChild(body);
-                ul.appendChild(li);
-            });
-            homeCourses.appendChild(ul);
+            var now = rows.filter(function (row) { return row.current; });
+            var tabs = now.length && now.length < rows.length ? [
+                { label: 'ภาคเรียนปัจจุบัน', items: now },
+                { label: 'ทั้งหมด', items: rows }
+            ] : [{ label: 'ทั้งหมด', items: rows }];
+            homeTabs(homeCourses, tabs, 'course-cards', courseCard, 6, 'รายวิชาที่สอน');
             if (homeContents && !homeContents.dataset.filled) {
                 loadContents(rows);
             }
         });
     }
 
+    function courseCard(row) {
+        var li = el('li', 'course-card');
+        var img = el('div', 'course-card__img');
+        var icon = el('span', 'course-card__icon');
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = bookSvg().replace(/width="30" height="30"/, 'width="22" height="22"');
+        img.appendChild(icon);
+        img.appendChild(el('span', 'course-card__code', row.o.course_code));
+        li.appendChild(img);
+        var body = el('div', 'course-card__body');
+        body.appendChild(el('b', 'course-card__name', row.o.course_name));
+        var tags = el('div', 'course-card__tags');
+        tags.appendChild(el('span', 'tag', 'กลุ่ม ' + row.sections.join(', ')));
+        if (row.current) {
+            tags.appendChild(el('span', 'tag tag--warm', 'ภาคเรียนปัจจุบัน'));
+        }
+        body.appendChild(tags);
+        var a = el('a', 'course-card__link', 'เข้าสู่รายวิชา');
+        var chev = el('span', 'chev');
+        chev.setAttribute('aria-hidden', 'true');
+        chev.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+        a.appendChild(chev);
+        a.href = Api.url('/courses?offering=' + encodeURIComponent(row.o.id_course_offerings));
+        body.appendChild(a);
+        li.appendChild(body);
+        return li;
+    }
+
+    function contentCard(c) {
+        var isVideo = c.content_type === 'video';
+        var li = el('li', 'content-card' + (isVideo ? ' content-card--video' : ''));
+        var img = el('div', 'content-card__img');
+        var icon = el('span', 'content-card__icon');
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = (isVideo ? playSvg() : fileSvg()).replace(/width="30" height="30"/, 'width="24" height="24"');
+        img.appendChild(icon);
+        li.appendChild(img);
+        var body = el('div', 'content-card__body');
+        body.appendChild(el('span', 'tag', types[c.content_type] || 'เนื้อหา'));
+        body.appendChild(el('b', 'content-card__title', c.title));
+        body.appendChild(el('span', 'muted', c.homeRow.o.course_code + ' ' + c.homeRow.o.course_name + (c.created_at ? ' · ' + timeLabel(c.created_at) : '')));
+        var a = el('a', 'content-card__link', 'ดูเนื้อหา');
+        var chev = el('span', 'chev');
+        chev.setAttribute('aria-hidden', 'true');
+        chev.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+        a.appendChild(chev);
+        a.href = contentUrl(c);
+        a.setAttribute('aria-label', 'ดูเนื้อหา ' + c.title);
+        a.addEventListener('click', function (e) {
+            if (e.ctrlKey || e.metaKey || e.shiftKey || !document.getElementById('hcModal')) {
+                return;
+            }
+            e.preventDefault();
+            openContent(c, a);
+        });
+        body.appendChild(a);
+        li.appendChild(body);
+        return li;
+    }
+
+    // ---------- ดูเนื้อหาในหน้าต่าง ----------
+    var hcModal = null;
+
+    function contentUrl(c) {
+        return Api.url('/courses?offering=' + encodeURIComponent(c.homeRow.o.id_course_offerings) + '&content=' + encodeURIComponent(c.id_learning_contents) + '#contents');
+    }
+
+    function mediaUrl(u) {
+        u = String(u || '').trim();
+        if (/^\/uploads\//.test(u)) {
+            return Api.url(u);
+        }
+        return /^https?:\/\//i.test(u) ? u : null;
+    }
+
+    function youtubeId(u) {
+        var m = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/i.exec(String(u || ''));
+        return m ? m[1] : null;
+    }
+
+    function openBtn(href, text, primary, download) {
+        var a = el('a', 'btn ' + (primary ? 'btn--primary' : 'btn--secondary') + ' btn--sm', text);
+        a.href = href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        if (download) {
+            a.setAttribute('download', '');
+        }
+        return a;
+    }
+
+    function openContent(c, trigger) {
+        var box = document.getElementById('hcModal');
+        if (!hcModal) {
+            hcModal = UI.modal(box);
+            hcModal.onclose = function () { document.getElementById('hcBody').textContent = ''; };
+        }
+        document.getElementById('hcTitle').textContent = c.title;
+        var sub = [types[c.content_type] || 'เนื้อหา', c.homeRow.o.course_code + ' ' + c.homeRow.o.course_name];
+        if (c.status === 'draft') {
+            sub.push('ฉบับร่าง (นิสิตยังไม่เห็น)');
+        } else if (c.status === 'archived') {
+            sub.push('เก็บถาวร');
+        }
+        if (c.updated_at || c.created_at) {
+            sub.push('อัปเดต ' + timeLabel(c.updated_at || c.created_at));
+        }
+        document.getElementById('hcSub').textContent = sub.join(' · ');
+        document.getElementById('hcGo').href = contentUrl(c);
+
+        var body = document.getElementById('hcBody');
+        body.textContent = '';
+        if (c.description) {
+            body.appendChild(el('p', 'hc-desc', c.description));
+        }
+        if (c.content_body) {
+            body.appendChild(el('div', 'hc-article', c.content_body));
+        }
+        var url = mediaUrl(c.source_url);
+        if (url) {
+            var yt = youtubeId(c.source_url);
+            var ext = (/\.([a-z0-9]{2,5})(?:[?#]|$)/i.exec(c.source_url) || [])[1];
+            ext = ext ? ext.toLowerCase() : '';
+            var local = /^\/uploads\//.test(c.source_url);
+            if (yt) {
+                var frame = el('iframe', 'hc-video');
+                frame.src = 'https://www.youtube-nocookie.com/embed/' + yt;
+                frame.title = c.title;
+                frame.allow = 'accelerometer; encrypted-media; gyroscope; picture-in-picture';
+                frame.allowFullscreen = true;
+                body.appendChild(frame);
+            } else if (/^(mp4|webm|mov)$/.test(ext)) {
+                var v = el('video', 'hc-video');
+                v.controls = true;
+                v.preload = 'metadata';
+                v.src = url;
+                body.appendChild(v);
+            } else if (/^(jpg|jpeg|png|webp|gif)$/.test(ext)) {
+                var img = el('img', 'hc-img');
+                img.src = url;
+                img.alt = c.title;
+                body.appendChild(img);
+            } else if (ext === 'pdf' && local) {
+                var pdf = el('iframe', 'hc-pdf');
+                pdf.src = url;
+                pdf.title = c.title;
+                body.appendChild(pdf);
+            }
+            var acts = el('div', 'hc-acts');
+            if (local) {
+                acts.appendChild(openBtn(url, ext === 'pdf' ? 'เปิดไฟล์ PDF' : 'เปิดไฟล์', false));
+                acts.appendChild(openBtn(url, 'ดาวน์โหลด', false, true));
+            } else {
+                acts.appendChild(openBtn(url, yt ? 'เปิดใน YouTube' : 'เปิดลิงก์', !yt));
+            }
+            body.appendChild(acts);
+        }
+        if (!body.children.length) {
+            body.appendChild(el('p', 'muted', 'ยังไม่มีรายละเอียดเนื้อหา'));
+        }
+        hcModal.open(trigger, box.querySelector('.modal__close'));
+    }
+
+    // ---------- แท็บและดูทั้งหมดในการ์ด ----------
+    function homeTabs(box, tabs, listClass, card, limit, label) {
+        var bar = box.querySelector('.home-tabs');
+        if (bar) {
+            bar.remove();
+        }
+        var oldList = box.querySelector('ul.' + listClass);
+        if (oldList) {
+            oldList.remove();
+        }
+        var oldMore = box.querySelector('.home-showall');
+        if (oldMore) {
+            oldMore.remove();
+        }
+        var list = el('ul', listClass);
+        var more = el('button', 'btn btn--secondary btn--sm home-showall');
+        more.type = 'button';
+        var pick = 0;
+        var open = false;
+        function draw() {
+            var items = tabs[pick].items;
+            list.textContent = '';
+            (open ? items : items.slice(0, limit)).forEach(function (it) { list.appendChild(card(it)); });
+            more.hidden = items.length <= limit;
+            more.textContent = open ? 'แสดงน้อยลง' : 'ดูทั้งหมด ' + items.length + ' รายการ';
+            more.setAttribute('aria-expanded', String(open));
+            if (bar) {
+                Array.prototype.forEach.call(bar.children, function (b, i) {
+                    b.classList.toggle('is-on', i === pick);
+                    b.setAttribute('aria-pressed', String(i === pick));
+                });
+            }
+        }
+        bar = null;
+        if (tabs.length > 1) {
+            bar = el('div', 'stu-tabs home-tabs');
+            bar.setAttribute('role', 'group');
+            bar.setAttribute('aria-label', 'กรอง' + label);
+            tabs.forEach(function (t, i) {
+                var b = el('button', 'stu-tab', t.label);
+                b.type = 'button';
+                b.appendChild(el('span', 'stu-tab__n', String(t.items.length)));
+                b.addEventListener('click', function () {
+                    pick = i;
+                    open = false;
+                    draw();
+                });
+                bar.appendChild(b);
+            });
+            box.appendChild(bar);
+        }
+        more.addEventListener('click', function () {
+            open = !open;
+            draw();
+            if (!open) {
+                box.scrollIntoView({ block: 'nearest' });
+            }
+        });
+        box.appendChild(list);
+        box.appendChild(more);
+        draw();
+    }
+
     function loadContents(rows) {
-        var types = { text: 'ข้อความ', file: 'ไฟล์', video: 'วิดีโอ', link: 'ลิงก์', mixed: 'หลายรูปแบบ' };
         var seen = {};
         var courses = rows.filter(function (row) {
             if (seen[row.o.courses_id]) {
@@ -567,31 +812,15 @@
                 return;
             }
             clearEmpty(homeContents);
-            var ul = el('ul', 'content-cards');
-            all.slice(0, 2).forEach(function (c) {
-                var isVideo = c.content_type === 'video';
-                var li = el('li', 'content-card' + (isVideo ? ' content-card--video' : ''));
-                var img = el('div', 'content-card__img');
-                var icon = el('span', 'content-card__icon');
-                icon.setAttribute('aria-hidden', 'true');
-                icon.innerHTML = (isVideo ? playSvg() : fileSvg()).replace(/width="30" height="30"/, 'width="24" height="24"');
-                img.appendChild(icon);
-                li.appendChild(img);
-                var body = el('div', 'content-card__body');
-                body.appendChild(el('span', 'tag', types[c.content_type] || 'เนื้อหา'));
-                body.appendChild(el('b', 'content-card__title', c.title));
-                body.appendChild(el('span', 'muted', c.homeRow.o.course_code + ' ' + c.homeRow.o.course_name + (c.created_at ? ' · ' + timeLabel(c.created_at) : '')));
-                var a = el('a', 'content-card__link', 'ดูเนื้อหา');
-                var chev = el('span', 'chev');
-                chev.setAttribute('aria-hidden', 'true');
-                chev.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
-                a.appendChild(chev);
-                a.href = Api.url('/courses?offering=' + encodeURIComponent(c.homeRow.o.id_course_offerings) + '#contents');
-                body.appendChild(a);
-                li.appendChild(body);
-                ul.appendChild(li);
+            var counts = {};
+            all.forEach(function (c) { counts[c.content_type] = (counts[c.content_type] || 0) + 1; });
+            var tabs = [{ label: 'ทั้งหมด', items: all }];
+            Object.keys(types).forEach(function (k) {
+                if (counts[k]) {
+                    tabs.push({ label: types[k], items: all.filter(function (c) { return c.content_type === k; }) });
+                }
             });
-            homeContents.appendChild(ul);
+            homeTabs(homeContents, tabs.length > 2 ? tabs : tabs.slice(0, 1), 'content-cards', contentCard, 4, 'เนื้อหาการเรียน');
         });
     }
 })();

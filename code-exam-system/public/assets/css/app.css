@@ -1721,6 +1721,87 @@ a.dash-tile:hover {
   text-decoration: underline;
 }
 
+.hc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hc-desc {
+  margin: 0;
+  color: var(--c-text-2);
+}
+
+.hc-article {
+  padding: 16px 18px;
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  background: #FFFDF6;
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
+
+.hc-video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 12px;
+  background: #0F172A;
+}
+
+.hc-img {
+  max-width: 100%;
+  max-height: 60vh;
+  align-self: center;
+  border-radius: 12px;
+  border: 1px solid var(--c-line);
+}
+
+.hc-pdf {
+  width: 100%;
+  height: 60vh;
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+}
+
+.hc-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cv-row--hl > td {
+  background: var(--c-primary-soft);
+  transition: background .6s;
+}
+
+.home-head .home-more {
+  margin-left: auto;
+}
+
+.home-tabs {
+  margin-top: 14px;
+}
+
+.home-tabs .stu-tab {
+  min-height: 40px;
+  padding: 0 14px;
+}
+
+#homeCourses .course-cards,
+#homeContents .content-cards {
+  margin-top: 16px;
+}
+
+.home-showall {
+  align-self: center;
+  margin-top: 16px;
+}
+
+.home-showall[hidden] {
+  display: none;
+}
+
 .home-more--center {
   align-self: center;
   margin-top: auto;
@@ -1799,7 +1880,40 @@ a.dash-tile:hover {
   border-right: 1px solid var(--c-line);
 }
 
+.announce__tools {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+}
+
+.announce__pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.announce__pos {
+  min-width: 44px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-text-2);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.announce__pager .qb-act:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
 @media (max-width: 760px) {
+  .announce__tools {
+    flex-basis: 100%;
+    justify-content: space-between;
+    padding-left: 16px;
+  }
+
   .announce {
     flex-wrap: wrap;
     padding: 0 16px 14px 0;

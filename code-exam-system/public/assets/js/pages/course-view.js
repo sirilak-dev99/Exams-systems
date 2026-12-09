@@ -279,6 +279,22 @@
             renderExams();
         }
         selectTab((window.location.hash || '').replace('#', '') || 'overview', false);
+        focusContent();
+    }
+
+    // ---------- เปิดจากหน้าหลัก: ชี้เนื้อหาที่เลือก ----------
+    function focusContent() {
+        var want = new URLSearchParams(window.location.search).get('content');
+        var btn = want ? document.querySelector('#cvContents [data-content="' + want.replace(/[^0-9]/g, '') + '"]') : null;
+        if (!btn) {
+            return;
+        }
+        var tr = btn.closest('tr');
+        tr.classList.add('cv-row--hl');
+        window.setTimeout(function () {
+            tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            btn.focus({ preventScroll: true });
+        }, 150);
     }
 
     function fact(dl, label, value) {
