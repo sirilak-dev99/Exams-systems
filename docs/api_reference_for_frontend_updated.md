@@ -1,18 +1,31 @@
 # API Reference สำหรับทีม Frontend — Exam System
 
-> อัปเดตจาก `code-exam-system/routes/web.php` ณ 3 ธันวาคม 2026. เอกสารนี้เป็น **route index** ไม่ใช่การเดา request/response schema. ตรวจ Controller Handler ก่อนผูก field ใน UI.
+> อัปเดตจาก `code-exam-system/routes/web.php` ณ 9 ธันวาคม 2026 (Schema v4). เอกสารนี้เป็น **route index** พร้อมสรุปการใช้งาน Endpoint อัปเดตงานตรวจแบบเรียลไทม์ (`grading-changes`) และ `Idempotency-Key`. ตรวจ Controller Handler ก่อนผูก field ใน UI.
 
 ## การตั้งค่าเรียก API
 
 - Base URL: `http://localhost/code-exam-system-starter/code-exam-system/public`
 - Headers สำหรับ JSON: `Accept: application/json`, `Content-Type: application/json` (เมื่อส่ง JSON body)
+- Header สำหรับกันบันทึกซ้ำ (Optional แต่แนะนำ): `Idempotency-Key: <unique-key>` ใช้กับ `POST /attempts/{id}/answers` และ `POST /attempts/{id}/submit`
 - Session cookie ต้องถูกส่งต่อเนื่องตาม session ของผู้ใช้
 - Router รองรับ `GET` และ `POST` เท่านั้น. ห้ามเรียก `PUT`, `PATCH`, `DELETE` เว้นแต่มีการเพิ่ม route และ dispatch รองรับในโค้ดก่อน
 - JSON envelope: `{ "data": ..., "error": null }` เมื่อสำเร็จ; `{ "data": null, "error": { "code": "...", "message": "..." } }` เมื่อผิดพลาด. Shape ภายใน `data` ต้องดู Controller action
 
+## การอัปเดตงานตรวจข้อเขียนแบบเรียลไทม์ (`GET /exams/{id}/grading-changes`)
+
+แทนการดึง `essay-answers` และ `grading-assignments` ทั้งชุดซ้ำทุก 20 วินาที ให้เปลี่ยนมาใช้ Delta Polling ดังนี้:
+
+1. **โหลดหน้าครั้งแรก:** ดึงข้อมูลเต็มตามเดิม แล้วเรียก `GET /exams/{id}/grading-changes` (ไม่ส่ง `since`) เพื่อรับค่า `data.server_time` เก็บไว้เป็น `lastSince`
+2. **Polling ทุก 10–15 วินาที:** เรียก `GET /exams/{id}/grading-changes?since={lastSince}` แล้วอัปเดต `lastSince = data.server_time`
+3. **Merge ข้อมูลเข้า State ของหน้าจอ:**
+   - `data.assignments`: อัปเดตสถานะผู้ตรวจ (`assigned`, `in_progress`, `completed`, `reassigned`, `cancelled`) และชื่อผู้ตรวจ (`grader_name`) ตาม `attempt_answer_id`
+   - `data.graded_answers`: อัปเดต `score`, `max_score`, `grader_id`, `graded_at` ตาม `attempt_answer_id`
+   - `data.new_answers`: เพิ่มรายการคำตอบข้อเขียนใหม่ที่นิสิตเพิ่งส่งเข้ามา (`attempt_answer_id`, `grader_id`, `question_type`, `submitted_at`)
+4. **สิทธิ์และความเป็นส่วนตัว:** ใช้สิทธิ์ `exam.manage` + `assertCanAccessExamId` และไม่ส่งชื่อ/รหัสนิสิตใน Response (รองรับ Blind Grading)
+
 ## Route Index
 
-**รวม 187 routes / 34 controllers**
+**รวม 189 routes / 34 controllers**
 
 ### หน้าแรก
 
@@ -233,6 +246,8 @@
 | `POST` | `/grading-assignments/{id}/status` | `GradingController::updateAssignmentStatus()` |
 | `POST` | `/attempt-answers/{id}/rubric-grade` | `GradingController::rubricGrade()` |
 | `GET` | `/attempt-answers/{id}/grading` | `GradingController::showGrading()` |
+| `GET` | `/exams/{id}/essay-answers` | `GradingController::essayAnswers()` |
+| `GET` | `/exams/{id}/grading-changes` | `GradingController::gradingChanges()` |
 
 ### รายงาน สถิติ และ Audit Logs
 
@@ -377,7 +392,7 @@
 |---|---|
 | `POST /exams/{id}/attempts` | `POST /exams/{id}/attempts/start` |
 | `PUT /attempts/{id}/answers` | `POST /attempts/{id}/answers` |
-| `GET /exams/{id}/submissions` | ไม่พบ route นี้; มี `GET /exams/{id}/grading-assignments` |
+| `GET /exams/{id}/submissions` | ไม่พบ route นี้; ใช้ `GET /exams/{id}/grading-assignments`, `GET /exams/{id}/essay-answers` และ `GET /exams/{id}/grading-changes` |
 | `PATCH /attempt-answers/{id}/score` | `POST /attempt-answers/{id}/rubric-grade` |
 | ใช้ `_method=DELETE` | Router ไม่รองรับ method override; ใช้ POST endpoint ที่ระบุ เช่น `/delete`, `/drop`, `/revoke` |
 
