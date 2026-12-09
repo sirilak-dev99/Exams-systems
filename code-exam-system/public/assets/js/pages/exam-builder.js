@@ -126,6 +126,8 @@
     var sourceId = editId || copyId;
     var allOfferings = {};
     var pulledScore = {};
+    var scoreOverride = {};
+    var orderDirty = false;
     var existingElig = [];
     var editStatus = 'draft';
     var lockQuestions = false;
@@ -585,6 +587,112 @@
         return q.manual_max_score !== null && q.manual_max_score !== undefined && q.manual_max_score !== '' ? Number(q.manual_max_score) : 1;
     }
 
+    function scoreOf(id) {
+        if (scoreOverride[id] !== undefined) {
+            return scoreOverride[id];
+        }
+        var q = bank.filter(function (x) { return String(x.id_questions) === id; })[0];
+        return q ? questionScore(q) : 0;
+    }
+
+    // ---------- ลำดับและคะแนนรายข้อ ----------
+    function renderOrder() {
+        var box = $('ebOrderBox');
+        var list = $('ebOrderList');
+        box.hidden = !picked.length;
+        list.textContent = '';
+        picked.forEach(function (id, i) {
+            var q = bank.filter(function (x) { return String(x.id_questions) === id; })[0];
+            var li = el('li', 'eb-order__item');
+            li.dataset.id = id;
+            li.appendChild(el('span', 'eb-order__no', String(i + 1)));
+            var text = el('span', 'eb-order__text');
+            text.appendChild(el('b', '', code(id)));
+            text.appendChild(el('span', '', q ? q.text : 'ข้อนี้ไม่อยู่ในคลังที่เผยแพร่แล้ว'));
+            li.appendChild(text);
+            var sc = el('label', 'eb-order__score');
+            var input = el('input', 'input');
+            input.type = 'number';
+            input.min = '0';
+            input.step = '0.5';
+            input.inputMode = 'decimal';
+            input.value = String(scoreOf(id));
+            input.dataset.score = id;
+            input.setAttribute('aria-label', 'คะแนนข้อที่ ' + (i + 1) + ' ' + code(id));
+            sc.appendChild(input);
+            sc.appendChild(el('span', 'muted', 'คะแนน'));
+            li.appendChild(sc);
+            var acts = el('span', 'eb-order__acts');
+            [['up', '↑', 'เลื่อนข้อที่ ' + (i + 1) + ' ขึ้น', i === 0], ['down', '↓', 'เลื่อนข้อที่ ' + (i + 1) + ' ลง', i === picked.length - 1], ['remove', '✕', 'นำข้อที่ ' + (i + 1) + ' ออก', false]].forEach(function (a) {
+                var b = el('button', 'qb-act qb-act--mini' + (a[0] === 'remove' ? ' qb-act--danger' : ''), a[1]);
+                b.type = 'button';
+                b.dataset.move = a[0];
+                b.disabled = a[3];
+                b.title = a[2];
+                b.setAttribute('aria-label', a[2]);
+                acts.appendChild(b);
+            });
+            li.appendChild(acts);
+            list.appendChild(li);
+        });
+        orderSum();
+    }
+
+    function orderSum() {
+        var total = picked.reduce(function (s, id) { return s + scoreOf(id); }, 0);
+        $('ebOrderSum').textContent = picked.length + ' ข้อ · รวม ' + (Math.round(total * 100) / 100) + ' คะแนน';
+    }
+
+    $('ebOrderList').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-move]');
+        if (!b) {
+            return;
+        }
+        var id = b.closest('li').dataset.id;
+        var i = picked.indexOf(id);
+        if (b.dataset.move === 'remove') {
+            picked.splice(i, 1);
+        } else {
+            var j = b.dataset.move === 'up' ? i - 1 : i + 1;
+            if (j < 0 || j >= picked.length) {
+                return;
+            }
+            picked[i] = picked[j];
+            picked[j] = id;
+        }
+        orderDirty = true;
+        renderPick();
+        renderSummary();
+        var again = $('ebOrderList').querySelector('li[data-id="' + id + '"] [data-move="' + b.dataset.move + '"]');
+        var focusTo = again && !again.disabled ? again : $('ebOrderList').querySelector('li[data-id="' + id + '"] input') || $('ebPickSearch');
+        focusTo.focus();
+        $('ebOrderSum').textContent = (b.dataset.move === 'remove' ? 'นำ ' + code(id) + ' ออกแล้ว · ' : code(id) + ' อยู่ข้อที่ ' + (picked.indexOf(id) + 1) + ' · ') + $('ebOrderSum').textContent;
+    });
+
+    $('ebOrderList').addEventListener('change', function (e) {
+        if (e.target.dataset.score) {
+            var v = e.target.value.trim() === '' ? NaN : Number(e.target.value);
+            e.target.setAttribute('aria-invalid', String(isNaN(v) || v < 0));
+        }
+    });
+
+    $('ebOrderList').addEventListener('input', function (e) {
+        var id = e.target.dataset.score;
+        if (!id) {
+            return;
+        }
+        var v = e.target.value === '' ? NaN : Number(e.target.value);
+        var bad = isNaN(v) || v < 0;
+        e.target.setAttribute('aria-invalid', String(bad));
+        if (bad) {
+            return;
+        }
+        scoreOverride[id] = Math.round(v * 100) / 100;
+        orderDirty = true;
+        orderSum();
+        renderSummary();
+    });
+
     function renderPick() {
         var list = $('ebPickList');
         var term = $('ebPickSearch').value.trim().toLowerCase();
@@ -613,6 +721,7 @@
             list.appendChild(li);
         });
         $('ebPickCount').textContent = 'เลือกแล้ว ' + picked.length + ' จาก ' + bank.length + ' ข้อ';
+        renderOrder();
     }
 
     $('ebPickSearch').addEventListener('input', renderPick);
@@ -624,7 +733,9 @@
         } else {
             picked = picked.filter(function (x) { return x !== id; });
         }
+        orderDirty = true;
         $('ebPickCount').textContent = 'เลือกแล้ว ' + picked.length + ' จาก ' + bank.length + ' ข้อ';
+        renderOrder();
         renderSummary();
     });
 
@@ -887,10 +998,7 @@
     function renderSummary() {
         var mode = radio('mode');
         var n = mode === 'blueprint' ? wantTotal() : picked.length;
-        var score = mode === 'blueprint' ? n : picked.reduce(function (s, id) {
-            var q = bank.filter(function (x) { return String(x.id_questions) === id; })[0];
-            return s + (q ? questionScore(q) : 0);
-        }, 0);
+        var score = mode === 'blueprint' ? n : Math.round(picked.reduce(function (s, id) { return s + scoreOf(id); }, 0) * 100) / 100;
         $('ebQValue').textContent = n + ' ข้อ · ' + score + ' คะแนน · ' + (mode === 'blueprint' ? 'สุ่มตามสัดส่วน' : 'เลือกเอง');
         var short = mode === 'blueprint' ? shortages() : [];
         var note = $('ebQNote');
@@ -976,6 +1084,16 @@
             openCard('t');
             setFieldError($('ebClose'), 'เวลาปิดต้องไม่น้อยกว่าเวลาเริ่ม + เวลาทำข้อสอบ');
             problems.push($('ebClose'));
+        }
+        var badScore = radio('mode') === 'fixed' && !lockQuestions ? Array.prototype.filter.call($('ebOrderList').querySelectorAll('input'), function (n) {
+            var bad = n.value.trim() === '' || isNaN(Number(n.value)) || Number(n.value) < 0;
+            n.setAttribute('aria-invalid', String(bad));
+            return bad;
+        })[0] : null;
+        if (badScore) {
+            openCard('q');
+            problems.push(badScore);
+            toast('คะแนนรายข้อต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป', 'danger');
         }
         var n = 0;
         if (publish) {
@@ -1091,7 +1209,7 @@
                 questions: picked.map(function (id, i) {
                     var q = bank.filter(function (x) { return String(x.id_questions) === id; })[0];
                     var keep = originalQ[id];
-                    return { question_version_id: keep ? keep.version : q.latest_version_id, sort_order: i + 1, score: questionScore(q) };
+                    return { question_version_id: keep ? keep.version : q.latest_version_id, sort_order: i + 1, score: scoreOf(id) };
                 })
             }));
         }).then(function () {
@@ -1133,14 +1251,14 @@
             return step('บันทึกตารางสุ่ม', quietPost(path + '/blueprint', { title: 'Blueprint - ' + $('ebTitle').value.trim(), rules: rules }))
                 .then(function () { return step('สุ่มข้อสอบ', quietPost(path + '/blueprint/generate', {})); });
         }
-        if (editId && picked.join(',') === originalOrder) {
+        if (editId && picked.join(',') === originalOrder && !orderDirty) {
             return Promise.resolve(null);
         }
         return step('บันทึกรายการข้อสอบ', quietPost(path + '/questions', {
             questions: picked.map(function (id, i) {
                 var q = bank.filter(function (x) { return String(x.id_questions) === id; })[0];
                 var o = originalQ[id] || null;
-                return { question_version_id: o ? o.version : q.latest_version_id, sort_order: i + 1, score: o ? o.score : questionScore(q) };
+                return { question_version_id: o ? o.version : q.latest_version_id, sort_order: i + 1, score: scoreOf(id) };
             })
         }));
     }

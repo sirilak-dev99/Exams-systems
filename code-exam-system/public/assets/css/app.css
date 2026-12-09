@@ -6568,6 +6568,126 @@ a.qb-act {
   cursor: pointer;
 }
 
+.eb-order {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--c-line);
+}
+
+.eb-order__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eb-order__head b {
+  font-size: 16px;
+  color: var(--c-ink);
+}
+
+.eb-order .qf-hint {
+  margin: 0;
+}
+
+.eb-order__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.eb-order__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  background: #FFF;
+}
+
+.eb-order__no {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+  font-weight: 700;
+}
+
+.eb-order__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.eb-order__text b {
+  flex: none;
+  white-space: nowrap;
+}
+
+.eb-order__text span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-text-2);
+}
+
+.eb-order__score {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.eb-order__score .input {
+  width: 76px;
+  min-height: 36px;
+  padding: 4px 8px;
+  text-align: right;
+}
+
+.eb-order__score .input[aria-invalid="true"] {
+  border-color: var(--c-danger);
+}
+
+.eb-order__acts {
+  flex: none;
+  display: inline-flex;
+  gap: 4px;
+}
+
+.eb-order__acts .qb-act--mini {
+  cursor: pointer;
+}
+
+.eb-order__acts .qb-act--mini:disabled {
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .eb-order__item {
+    flex-wrap: wrap;
+  }
+
+  .eb-order__text {
+    flex-basis: calc(100% - 42px);
+  }
+}
+
 .eb-pick__item:has(input:checked) {
   border-color: var(--c-primary);
   background: #FFFDF6;
