@@ -38,6 +38,15 @@ final class AttemptController extends Controller
             return;
         }
 
+        $bucket = "attempt_start:u{$userId}:e{$examId}";
+        if (!Security::checkRateLimit($bucket, 10, 60)) {
+            $this->json(429, null, [
+                'code'    => 'TOO_MANY_ATTEMPTS',
+                'message' => 'พยายามเข้าสอบถี่เกินกำหนด กรุณารอ 1 นาทีแล้วลองใหม่อีกครั้ง',
+            ]);
+            return;
+        }
+
         $result = $this->model->startAttempt(
             $examId,
             $userId,
@@ -79,6 +88,15 @@ final class AttemptController extends Controller
 
         $rateKey = 'resume:' . $attemptId;
         if (!$this->checkAccessCodeRateLimit($rateKey)) {
+            return;
+        }
+
+        $bucket = "attempt_resume:u{$userId}:a{$attemptId}";
+        if (!Security::checkRateLimit($bucket, 10, 60)) {
+            $this->json(429, null, [
+                'code'    => 'TOO_MANY_ATTEMPTS',
+                'message' => 'พยายามกลับเข้าสอบถี่เกินกำหนด กรุณารอ 1 นาทีแล้วลองใหม่อีกครั้ง',
+            ]);
             return;
         }
 

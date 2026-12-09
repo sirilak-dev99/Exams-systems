@@ -28,6 +28,16 @@ final class PasswordResetController extends Controller
         }
 
         $ip     = $this->clientIp();
+        $bucket = 'forgot_password:' . $ip . ':' . $identifier;
+
+        if (!Security::checkRateLimit($bucket, 5, 900)) {
+            $this->json(429, null, [
+                'code'    => 'TOO_MANY_ATTEMPTS',
+                'message' => 'คำขอรีเซ็ตรหัสผ่านถี่เกินกำหนด กรุณารอ 15 นาทีแล้วลองใหม่อีกครั้ง',
+            ]);
+            return;
+        }
+
         $result = $this->model->createResetToken($identifier, $ip, 30);
 
         if (isset($result['error'])) {
@@ -45,9 +55,9 @@ final class PasswordResetController extends Controller
             $resetUrl = $appUrl . '/reset-password?token=' . urlencode($token);
 
             $html = "<p>สวัสดีคุณ {$displayName}</p>"
-                  . "<p>คุณได้ขอรีเซ็ตรหัสผ่านสำหรับระบบจัดการข้อสอบ</p>"
-                  . "<p>คลิกลิงก์ด้านล่างเพื่อตั้งรหัสผ่านใหม่ (ลิงก์หมดอายุใน 30 นาที):</p>"
-                  . "<p><a href=\"{$resetUrl}\">{$resetUrl}</a></p>";
+                . "<p>คุณได้ขอรีเซ็ตรหัสผ่านสำหรับระบบจัดการข้อสอบ</p>"
+                . "<p>คลิกลิงก์ด้านล่างเพื่อตั้งรหัสผ่านใหม่ (ลิงก์หมดอายุใน 30 นาที):</p>"
+                . "<p><a href=\"{$resetUrl}\">{$resetUrl}</a></p>";
 
             Mailer::send($email, 'รีเซ็ตรหัสผ่าน - ระบบจัดการข้อสอบ', $html);
         }
@@ -89,5 +99,4 @@ final class PasswordResetController extends Controller
 
         $this->json(200, $result['data'], null);
     }
-
 }

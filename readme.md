@@ -62,9 +62,14 @@ code-exam-system/
 ├── scripts/                  # สคริปต์งานเบื้องหลัง / CLI (ป้องกันการรันซ้อนด้วย CronLock)
 │   ├── auto_submit_expired_attempts.php # ปิดและส่งข้อสอบอัตโนมัติสำหรับรอบสอบที่หมดเวลา
 │   ├── cleanup_location_logs.php        # ลบพิกัด GPS ใน exam_location_logs ที่ปิดสอบครบ 90 วัน (PDPA)
-│   └── cleanup_idempotency_keys.php     # ลบรายการ idempotency_keys ที่หมดอายุแล้วแบบ Batch
+│   ├── cleanup_idempotency_keys.php     # ลบรายการ idempotency_keys ที่หมดอายุแล้วแบบ Batch
+│   ├── rotate_logs.php                  # หมุนเวียน/ตัดไฟล์ Log และลบไฟล์เก่าเกินกำหนด
+│   ├── backup_database.php              # สำรองฐานข้อมูลเป็น .sql.gz และล้างไฟล์ที่เกิน 14 วัน
+│   └── preflight_check.php              # ตรวจความพร้อมของ PHP, .env, โฟลเดอร์เขียนได้ และ Schema v4
 ├── storage/                  # พื้นที่เก็บไฟล์ภายในระบบนอก Document Root
 │   ├── locks/                # ไฟล์ .lock ของ CronLock (ไม่ commit ขึ้น Git)
+│   ├── backups/              # ไฟล์สำรองฐานข้อมูล (ไม่ commit ขึ้น Git)
+│   ├── rate_limits/          # ข้อมูลตัวนับ Rate Limit ชั่วคราว (ไม่ commit ขึ้น Git)
 │   └── uploads/learning-contents/ # ไฟล์สื่อการสอนที่จ่ายผ่าน Controller หลังตรวจสิทธิ์
 ├── .env                      # ค่าตั้งค่าลับเฉพาะเครื่อง (ห้าม commit ขึ้น Git)
 ├── .gitignore                # รายชื่อไฟล์/โฟลเดอร์ที่ยกเว้นไม่ส่งขึ้น Git
@@ -162,6 +167,32 @@ php scripts/cleanup_idempotency_keys.php --dry-run
 
 ---
 
+## การตรวจสุขภาพระบบและการดูแลรักษา (Health Check & Operations)
+
+### 1. Health Check Endpoint (`GET /health`)
+- ใช้ตรวจสอบความพร้อมของระบบแบบรวดเร็วโดยไม่พึ่งพา Session ของผู้ใช้ (`200` เมื่อพร้อมใช้งาน, `503` หากบางส่วนไม่พร้อม)
+- ตรวจสอบการเชื่อมต่อฐานข้อมูล (`SELECT 1`), สิทธิ์การเขียนของ `logs/` และ `storage/locks/` รวมถึงเวอร์ชัน PHP
+
+### 2. สคริปต์ดูแลรักษาและตรวจความพร้อมก่อนใช้งาน
+- `scripts/rotate_logs.php` — ตัดไฟล์ `logs/app.log` เมื่อมีขนาดถึงกำหนด (5 MB) และลบไฟล์ Log เก่าที่เกิน 30 วัน
+- `scripts/backup_database.php` — สำรองฐานข้อมูลเป็นไฟล์ `.sql.gz` (หรือ `.sql`) เก็บไว้ที่ `storage/backups/` และลบไฟล์ที่เก่าเกิน 14 วัน
+- `scripts/preflight_check.php` — ตรวจเวอร์ชัน PHP, Extensions (`pdo_mysql`, `mbstring`, `json`, `openssl`), ไฟล์ `.env`, สิทธิ์เขียนของโฟลเดอร์สำคัญ และโครงสร้างตาราง/คอลัมน์หลักของ Schema v4
+
+ตัวอย่างการรันตรวจสอบและทดสอบ:
+```bash
+php scripts/preflight_check.php
+php scripts/rotate_logs.php --dry-run
+php scripts/backup_database.php --dry-run
+
+
+# สำรองฐานข้อมูลทุกวันเวลา 02:00 น.
+0 2 * * * /usr/bin/php /path/to/code-exam-system/scripts/backup_database.php >> /path/to/code-exam-system/logs/app.log 2>&1
+
+# หมุนเวียนไฟล์ Log ทุกวันเวลา 03:45 น.
+45 3 * * * /usr/bin/php /path/to/code-exam-system/scripts/rotate_logs.php >> /path/to/code-exam-system/logs/app.log 2>&1
+
+---
+
 ## ระบบความปลอดภัย ความเสถียร และสิทธิ์การเข้าถึง (Auth, Security & Concurrency)
 - **การเข้าสู่ระบบ:** รองรับทั้ง `email` หรือ `student_code` คู่กับรหัสผ่าน (อนุญาตเฉพาะบัญชีที่ `active = 1` และ `deleted_at IS NULL`)
 - **Login Rate Limiting:** ป้องกันการเดารหัสผ่าน หากเข้าสู่ระบบผิดเกิน **5 ครั้ง ภายใน 5 นาที** ระบบจะคืนสถานะ `429 Too Many Requests` (`TOO_MANY_ATTEMPTS`) และบันทึกประวัติลง `login_attempt_logs`
@@ -169,6 +200,7 @@ php scripts/cleanup_idempotency_keys.php --dry-run
 - **Session & CSRF:** มีการ `session_regenerate_id(true)` หลังล็อกอินสำเร็จ และตรวจ `csrf_token` ในทุกฟอร์มเว็บแบบ `POST`
 - **Permission-based RBAC:** ตรวจสอบสิทธิ์ระดับ Action ด้วย `Security::requirePermission(...)` ครอบคลุม 4 บทบาท (`admin`, `academic_staff`, `teacher`, `student`)
 - **Idempotency & Concurrency Control:** รองรับ Header `Idempotency-Key` ในการบันทึกคำตอบ (`POST /attempts/{id}/answers`) และส่งข้อสอบ (`POST /attempts/{id}/submit`) ผ่าน `IdempotencyModel` เพื่อป้องกันการบันทึกซ้ำจากเครือข่ายหรือการกดซ้ำ (คืน `409 IDEMPOTENCY_KEY_CONFLICT` หากใช้คีย์เดิมกับ Payload ใหม่) พร้อมควบคุม Transaction และ Row-level Lock ป้องกัน Race Condition และ Deadlock
+- **Endpoint Rate Limiting:** นอกจากการจำกัดการล็อกอินผิดพลาดแล้ว ยังเพิ่ม `Security::checkRateLimit()` ที่ `POST /forgot-password` (จำกัด 5 ครั้ง / 15 นาที) รวมถึง `POST /exams/{id}/attempts/start` และ `POST /attempts/{id}/resume` (จำกัด 10 ครั้ง / 1 นาที) พร้อมตั้งค่า Security Headers และ Session Cookie Flags (`HttpOnly`, `SameSite=Lax`, `Secure` บน HTTPS)
 
 ---
 
