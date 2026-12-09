@@ -15,12 +15,40 @@ final class PasswordResetModel
      * POST /forgot-password
      * สร้างโทเค็นรีเซ็ตรหัสผ่าน (อายุ 30 นาที) หากพบบัญชีผู้ใช้ที่ยังใช้งานอยู่
      */
-    public function createResetToken(string $identifier, ?string $requestIp, int $ttlMinutes = 30): array
-    {
-        $safeTtl = max(5, min(1440, $ttlMinutes));
+    public function createResetToken(
+        string $identifier,
+        ?string $requestIp,
+        int $ttlMinutes = 30,
+        int $rateWindowMinutes = 15,
+        int $maxRequests = 3
+    ): array {
+        $safeTtl    = max(5, min(1440, $ttlMinutes));
+        $safeWindow = max(1, min(60, $rateWindowMinutes));
+        $safeMax    = max(1, min(20, $maxRequests));
 
         $this->db->beginTransaction();
         try {
+            // 1. ตรวจ Rate Limit ราย IP ก่อน (กันยิงสุ่มหลายบัญชีจากเครื่องเดียว)
+            if ($requestIp !== null && $requestIp !== '') {
+                $stmtIp = $this->db->prepare("
+                    SELECT COUNT(*)
+                    FROM password_reset_tokens
+                    WHERE request_ip = :ip
+                      AND created_at >= DATE_SUB(NOW(), INTERVAL {$safeWindow} MINUTE)
+                ");
+                $stmtIp->execute([':ip' => $requestIp]);
+                if ((int)$stmtIp->fetchColumn() >= $safeMax) {
+                    $this->db->rollBack();
+                    return [
+                        'error' => [
+                            429,
+                            'TOO_MANY_REQUESTS',
+                            "ขอรีเซ็ตรหัสผ่านบ่อยเกินกำหนด กรุณารอ {$safeWindow} นาทีแล้วลองใหม่",
+                        ],
+                    ];
+                }
+            }
+
             $stmtUser = $this->db->prepare("
                 SELECT id_users, email, student_code, display_name, active
                 FROM users
@@ -45,6 +73,25 @@ final class PasswordResetModel
             }
 
             $userId = (int)$user['id_users'];
+
+            // 2. ตรวจ Rate Limit รายบัญชีผู้ใช้ (กันยิงอีเมลถล่มบัญชีเดิมจากหลาย IP)
+            $stmtUserCount = $this->db->prepare("
+                SELECT COUNT(*)
+                FROM password_reset_tokens
+                WHERE users_id = :uid
+                  AND created_at >= DATE_SUB(NOW(), INTERVAL {$safeWindow} MINUTE)
+            ");
+            $stmtUserCount->execute([':uid' => $userId]);
+            if ((int)$stmtUserCount->fetchColumn() >= $safeMax) {
+                $this->db->rollBack();
+                return [
+                    'error' => [
+                        429,
+                        'TOO_MANY_REQUESTS',
+                        "ขอรีเซ็ตรหัสผ่านบ่อยเกินกำหนด กรุณารอ {$safeWindow} นาทีแล้วลองใหม่",
+                    ],
+                ];
+            }
 
             // ทำให้โทเค็นเก่าที่ยังไม่ถูกใช้หมดอายุทันทีเพื่อลดความเสี่ยงซ้อนทับ
             $this->db->prepare("

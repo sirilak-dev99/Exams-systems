@@ -5,6 +5,8 @@ declare(strict_types=1);
 final class AttemptController extends Controller
 {
     private AttemptModel $model;
+    private const CODE_RATE_LIMIT_MAX        = 5;   // กรอกผิดได้สูงสุด 5 ครั้ง
+    private const CODE_RATE_LIMIT_WINDOW_SEC = 300; // ภายใน 5 นาที (300 วินาที)
 
     public function __construct()
     {
@@ -29,6 +31,11 @@ final class AttemptController extends Controller
         $input = $this->readInput();
         $accessCode = isset($input['access_code']) ? (string)$input['access_code'] : null;
 
+        $rateKey = 'start:' . $examId;
+        if (!$this->checkAccessCodeRateLimit($rateKey)) {
+            return;
+        }
+
         $result = $this->model->startAttempt(
             $examId,
             $userId,
@@ -39,10 +46,14 @@ final class AttemptController extends Controller
 
         if (isset($result['error'])) {
             [$status, $code, $message] = $result['error'];
+            if ($accessCode !== null && trim($accessCode) !== '' && str_contains(strtoupper((string)$code), 'CODE')) {
+                $this->recordAccessCodeFailure($rateKey);
+            }
             $this->json($status, null, ['code' => $code, 'message' => $message]);
             return;
         }
 
+        $this->clearAccessCodeFailures($rateKey);
         $this->json(201, $result['data'], null);
     }
 
@@ -64,6 +75,11 @@ final class AttemptController extends Controller
         $input = $this->readInput();
         $accessCode = isset($input['access_code']) ? (string)$input['access_code'] : null;
 
+        $rateKey = 'resume:' . $attemptId;
+        if (!$this->checkAccessCodeRateLimit($rateKey)) {
+            return;
+        }
+
         $result = $this->model->resumeAttempt(
             $attemptId,
             $userId,
@@ -74,10 +90,14 @@ final class AttemptController extends Controller
 
         if (isset($result['error'])) {
             [$status, $code, $message] = $result['error'];
+            if ($accessCode !== null && trim($accessCode) !== '' && str_contains(strtoupper((string)$code), 'CODE')) {
+                $this->recordAccessCodeFailure($rateKey);
+            }
             $this->json($status, null, ['code' => $code, 'message' => $message]);
             return;
         }
 
+        $this->clearAccessCodeFailures($rateKey);
         $this->json(200, $result['data'], null);
     }
 
@@ -155,6 +175,48 @@ final class AttemptController extends Controller
             ),
             'saved_answers' => $this->model->getSavedAnswers($attemptId, $canShowGrading),
         ], null);
+    }
+
+    private function checkAccessCodeRateLimit(string $scopeKey): bool
+    {
+        Security::startSession();
+        $now    = time();
+        $cutoff = $now - self::CODE_RATE_LIMIT_WINDOW_SEC;
+
+        $history = $_SESSION['_exam_code_rate_limit'][$scopeKey] ?? [];
+        if (!is_array($history)) {
+            $history = [];
+        }
+
+        $recent = array_values(array_filter(
+            $history,
+            static fn(mixed $ts): bool => is_int($ts) && $ts >= $cutoff
+        ));
+        $_SESSION['_exam_code_rate_limit'][$scopeKey] = $recent;
+
+        if (count($recent) >= self::CODE_RATE_LIMIT_MAX) {
+            $waitSec = max(1, ($recent[0] + self::CODE_RATE_LIMIT_WINDOW_SEC) - $now);
+            $waitMin = (int)ceil($waitSec / 60);
+            $this->json(429, null, [
+                'code'    => 'TOO_MANY_ATTEMPTS',
+                'message' => "กรอกรหัสเข้าสอบผิดเกินกำหนด กรุณารอประมาณ {$waitMin} นาทีแล้วลองใหม่อีกครั้ง",
+            ]);
+            return false;
+        }
+
+        return true;
+    }
+
+    private function recordAccessCodeFailure(string $scopeKey): void
+    {
+        Security::startSession();
+        $_SESSION['_exam_code_rate_limit'][$scopeKey][] = time();
+    }
+
+    private function clearAccessCodeFailures(string $scopeKey): void
+    {
+        Security::startSession();
+        unset($_SESSION['_exam_code_rate_limit'][$scopeKey]);
     }
 
     // POST /attempts/{id}/answers (Task 38: Upsert + Autosave + Draft + Event)
