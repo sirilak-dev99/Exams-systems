@@ -7,7 +7,7 @@ $pageScripts = [$gqTab === 'manage' ? '/js/pages/grading-manage.js' : '/js/pages
 require dirname(__DIR__) . '/includes/header.php';
 
 $gqStatus = ['wait' => 'รอตรวจ', 'doing' => 'กำลังตรวจ', 'done' => 'ตรวจครบแล้ว', '' => 'ทั้งหมด'];
-$gmShow   = ['open' => 'ยังไม่ได้ตรวจ', 'none' => 'ยังไม่มีผู้ตรวจ', 'all' => 'ทั้งหมด'];
+$gmShow   = ['all' => 'ทั้งหมด', 'open' => 'ยังไม่ได้ตรวจ', 'none' => 'ยังไม่มีผู้ตรวจ'];
 ?>
 <div class="gq" id="gradingQueue" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
@@ -20,32 +20,54 @@ $gmShow   = ['open' => 'ยังไม่ได้ตรวจ', 'none' => 'ย
         </div>
     </section>
 
-    <?php /* ---------- แท็บ ---------- */ ?>
-    <nav class="cv-tabbar cat-tabbar" aria-label="มุมมองงานตรวจ">
-        <div class="cv-tabs cat-tabs">
-            <a href="<?= Security::escape($appUrl) ?>/exams?view=grading"<?= $gqTab === 'mine' ? ' aria-current="page"' : '' ?>><?= ui_icon('inbox', 18) ?><span>งานของฉัน</span></a>
-            <a href="<?= Security::escape($appUrl) ?>/exams?view=grading&amp;tab=manage"<?= $gqTab === 'manage' ? ' aria-current="page"' : '' ?>><?= ui_icon('users', 18) ?><span>จัดการผู้ตรวจ</span></a>
-        </div>
-    </nav>
+    <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
+    <section class="card gq-toolbar" aria-label="มุมมองและตัวกรองงานตรวจ">
+        <nav class="cv-tabbar cat-tabbar gq-toolbar__tabs" aria-label="มุมมองงานตรวจ">
+            <div class="cv-tabs cat-tabs">
+                <a href="<?= Security::escape($appUrl) ?>/exams?view=grading"<?= $gqTab === 'mine' ? ' aria-current="page"' : '' ?>><?= ui_icon('inbox', 18) ?><span>งานของฉัน</span></a>
+                <a href="<?= Security::escape($appUrl) ?>/exams?view=grading&amp;tab=manage"<?= $gqTab === 'manage' ? ' aria-current="page"' : '' ?>><?= ui_icon('users', 18) ?><span>จัดการผู้ตรวจ</span></a>
+            </div>
+        </nav>
+
+        <?php if ($gqTab === 'mine'): ?>
+            <div class="qb-filters gq-toolbar__filters" role="group" aria-label="ตัวกรองงานตรวจ">
+                <label class="qb-filter" for="gqStatus">
+                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('check', 22) ?></span>
+                    <span class="qb-filter__text"><b>สถานะ</b><select id="gqStatus">
+                        <?php foreach ($gqStatus as $value => $label): ?>
+                            <option value="<?= $value ?>"<?= $value === 'wait' ? ' selected' : '' ?>><?= $label ?></option>
+                        <?php endforeach; ?>
+                    </select></span>
+                </label>
+                <label class="qb-filter" for="gqCourse">
+                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('school', 22) ?></span>
+                    <span class="qb-filter__text"><b>รายวิชา</b><select id="gqCourse"><option value="">ทุกรายวิชา</option></select></span>
+                </label>
+                <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาชุดสอบหรือโจทย์</span><input type="search" id="gqSearch" placeholder="ค้นหาชุดสอบหรือโจทย์" autocomplete="off"></label>
+            </div>
+        <?php else: ?>
+            <div class="qb-filters gq-toolbar__filters" role="group" aria-label="เลือกชุดสอบ">
+                <label class="qb-filter gm-exam" for="gmExam">
+                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('clip', 22) ?></span>
+                    <span class="qb-filter__text"><b>ชุดสอบ</b><select id="gmExam"><option value="">กำลังโหลดชุดสอบ…</option></select></span>
+                </label>
+                <label class="qb-filter" for="gmQ">
+                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('list', 22) ?></span>
+                    <span class="qb-filter__text"><b>ข้อ</b><select id="gmQ" disabled><option value="">ทุกข้อ</option></select></span>
+                </label>
+                <label class="qb-filter" for="gmShow">
+                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('check', 22) ?></span>
+                    <span class="qb-filter__text"><b>แสดงคำตอบ</b><select id="gmShow" disabled>
+                        <?php foreach ($gmShow as $value => $label): ?>
+                            <option value="<?= $value ?>" data-label="<?= $label ?>"><?= $label ?></option>
+                        <?php endforeach; ?>
+                    </select></span>
+                </label>
+            </div>
+        <?php endif; ?>
+    </section>
 
     <?php if ($gqTab === 'mine'): ?>
-        <?php /* ---------- ตัวกรอง ---------- */ ?>
-        <section class="card qb-filters" aria-label="ตัวกรองงานตรวจ">
-            <label class="qb-filter" for="gqStatus">
-                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('check', 22) ?></span>
-                <span class="qb-filter__text"><b>สถานะ</b><select id="gqStatus">
-                    <?php foreach ($gqStatus as $value => $label): ?>
-                        <option value="<?= $value ?>"<?= $value === 'wait' ? ' selected' : '' ?>><?= $label ?></option>
-                    <?php endforeach; ?>
-                </select></span>
-            </label>
-            <label class="qb-filter" for="gqCourse">
-                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('school', 22) ?></span>
-                <span class="qb-filter__text"><b>รายวิชา</b><select id="gqCourse"><option value="">ทุกรายวิชา</option></select></span>
-            </label>
-            <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาชุดสอบหรือโจทย์</span><input type="search" id="gqSearch" placeholder="ค้นหาชุดสอบหรือโจทย์" autocomplete="off"></label>
-        </section>
-
         <?php /* ---------- สรุป ---------- */ ?>
         <section class="card qb-stats" aria-label="สรุปงานตรวจของฉัน">
             <div class="qb-stat rh-stat--warn"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('inbox', 24) ?></span><span><small>รอตรวจ</small><b id="gqWait">—</b></span></div>
@@ -76,27 +98,41 @@ $gmShow   = ['open' => 'ยังไม่ได้ตรวจ', 'none' => 'ย
             </div>
             <div class="ex-foot"><span id="gqCount" aria-live="polite"></span><span class="muted">ระบบสร้างงานตรวจเมื่อนิสิตส่งข้อสอบที่มีข้ออัตนัย ตอบสั้น หรือจับคู่</span></div>
         </section>
-    <?php else: ?>
-        <?php /* ---------- ตัวกรอง ---------- */ ?>
-        <section class="card qb-filters" aria-label="เลือกชุดสอบ">
-            <label class="qb-filter gm-exam" for="gmExam">
-                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('clip', 22) ?></span>
-                <span class="qb-filter__text"><b>ชุดสอบ</b><select id="gmExam"><option value="">กำลังโหลดชุดสอบ…</option></select></span>
-            </label>
-            <label class="qb-filter" for="gmQ">
-                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('list', 22) ?></span>
-                <span class="qb-filter__text"><b>ข้อ</b><select id="gmQ" disabled><option value="">ทุกข้อ</option></select></span>
-            </label>
-            <label class="qb-filter" for="gmShow">
-                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('check', 22) ?></span>
-                <span class="qb-filter__text"><b>แสดงคำตอบ</b><select id="gmShow" disabled>
-                    <?php foreach ($gmShow as $value => $label): ?>
-                        <option value="<?= $value ?>" data-label="<?= $label ?>"><?= $label ?></option>
-                    <?php endforeach; ?>
-                </select></span>
-            </label>
-        </section>
 
+        <?php /* ---------- หน้าต่างรายละเอียดงานตรวจ ---------- */ ?>
+        <div class="modal" id="gdModal" role="dialog" aria-modal="true" aria-labelledby="gdTitle">
+            <div class="modal__box modal__box--lg">
+                <div class="modal__head">
+                    <div class="grow">
+                        <h2 id="gdTitle">รายละเอียดงานตรวจ</h2>
+                        <p class="muted" id="gdSub"></p>
+                    </div>
+                    <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+                </div>
+                <div class="gd-sum" id="gdSum"></div>
+                <div class="table-wrap">
+                    <table class="table qb-table gd-table">
+                        <caption class="sr-only">คำตอบที่มอบหมายให้คุณในชุดสอบนี้</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">คำตอบ</th>
+                                <th scope="col">ข้อ</th>
+                                <th scope="col">สถานะ</th>
+                                <th scope="col" class="center">คะแนน</th>
+                                <th scope="col">ตรวจเมื่อ</th>
+                                <th scope="col" class="center">รายละเอียด</th>
+                            </tr>
+                        </thead>
+                        <tbody id="gdRows"></tbody>
+                    </table>
+                </div>
+                <div class="modal__foot">
+                    <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
+                    <a class="btn btn--primary" id="gdGo" href="#">ไปหน้าตรวจ</a>
+                </div>
+            </div>
+        </div>
+    <?php else: ?>
         <?php /* ---------- สรุป ---------- */ ?>
         <section class="card qb-stats" aria-label="สรุปงานตรวจของชุดสอบ">
             <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('file', 24) ?></span><span><small>คำตอบข้อเขียน</small><b id="gmStatAll">—</b></span></div>

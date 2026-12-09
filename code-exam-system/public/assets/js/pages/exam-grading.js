@@ -284,7 +284,23 @@
         }
     }, REFRESH_SEC * 1000);
 
+    function renderHeadProgress() {
+        if (!solo) {
+            return;
+        }
+        var mine = answers.filter(isMine);
+        var done = mine.filter(function (a) { return stateOf(a) === 'done'; }).length;
+        var pct = mine.length ? Math.round(done / mine.length * 100) : 0;
+        $('gwProg').hidden = !mine.length;
+        $('gwDone').textContent = done;
+        $('gwAll').textContent = mine.length;
+        $('gwBar').style.width = pct + '%';
+        $('gwBarBox').setAttribute('aria-valuenow', String(pct));
+        $('gwProg').classList.toggle('is-done', mine.length > 0 && done === mine.length);
+    }
+
     function renderSide() {
+        renderHeadProgress();
         var box = $('grQs');
         box.textContent = '';
         if (!questions.length) {
@@ -787,6 +803,12 @@
             }
             $('gwTitle').textContent = x.title;
             $('gwCrumb').textContent = x.title;
+            var kinds = { quiz: 'สอบย่อย', midterm: 'สอบกลางภาค', final: 'สอบปลายภาค', pre_post: 'สอบก่อน/หลังเรียน' };
+            if (x.kind) {
+                var pill = $('gwKind');
+                pill.className = 'qb-pill ex-kind--' + x.kind;
+                pill.textContent = kinds[x.kind] || x.kind;
+            }
             document.title = 'ตรวจข้อเขียน ' + x.title + document.title.replace(/^[^·]*/, ' ');
         });
     }

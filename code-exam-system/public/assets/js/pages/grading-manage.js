@@ -320,7 +320,7 @@
 
     // ---------- รายการคำตอบ ----------
     function showValue() {
-        return $('gmShow').value || 'open';
+        return $('gmShow').value || 'all';
     }
 
     function matchesShow(a, show) {
