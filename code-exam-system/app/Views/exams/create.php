@@ -202,7 +202,8 @@ $stats = [
     <button type="button" role="menuitem" data-act="copy"><?= ui_icon('copy', 18) ?> คัดลอกเป็นชุดใหม่</button>
     <button type="button" role="menuitem" data-act="proctor"><?= ui_icon('users', 18) ?> คุมสอบ</button>
     <button type="button" role="menuitem" data-act="results"><?= ui_icon('chart', 18) ?> ดูผลสอบ</button>
-    <button type="button" role="menuitem" data-act="delete" class="is-danger"><?= ui_icon('trash', 18) ?> ลบชุดสอบ</button>
+    <button type="button" role="menuitem" data-act="delete" class="is-danger" aria-describedby="exMenuDeleteNote"><?= ui_icon('trash', 18) ?> ลบชุดสอบ</button>
+    <p class="ex-menu__note" id="exMenuDeleteNote" hidden></p>
 </div>
 
 <?php /* ---------- เลือกชุดสอบต้นฉบับ ---------- */ ?>

@@ -5485,6 +5485,19 @@ body.layout-auth {
   color: var(--c-danger);
 }
 
+.ex-menu__note {
+  max-width: 240px;
+  margin: 0;
+  padding: 0 12px 8px 40px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--c-muted);
+}
+
+.ex-menu__note[hidden] {
+  display: none;
+}
+
 /* ==================== 27. รายวิชา — courses ==================== */
 
 .course-bindings {

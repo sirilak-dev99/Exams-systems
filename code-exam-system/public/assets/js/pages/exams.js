@@ -687,6 +687,11 @@
         menu.querySelector('[data-act="close"]').disabled = exam.status !== 'published';
         menu.querySelector('[data-act="proctor"]').disabled = exam.status !== 'published';
         menu.querySelector('[data-act="delete"]').disabled = exam.status !== 'draft';
+        var note = $('exMenuDeleteNote');
+        note.hidden = exam.status === 'draft';
+        note.textContent = exam.status === 'published'
+            ? 'ลบได้เฉพาะชุดร่าง · ชุดนี้กำลังเปิดสอบ ใช้ "ปิดการสอบ" แทน'
+            : 'ลบได้เฉพาะชุดร่าง · ชุดที่เปิดสอบแล้วต้องเก็บไว้เพื่อรักษาคะแนนและผลสอบ';
         menu.hidden = false;
         var r = trigger.getBoundingClientRect();
         var top = r.bottom + window.scrollY + 6;
