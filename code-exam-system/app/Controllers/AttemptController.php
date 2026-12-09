@@ -5,12 +5,14 @@ declare(strict_types=1);
 final class AttemptController extends Controller
 {
     private AttemptModel $model;
+    private IdempotencyModel $idempotency;
     private const CODE_RATE_LIMIT_MAX        = 5;   // กรอกผิดได้สูงสุด 5 ครั้ง
     private const CODE_RATE_LIMIT_WINDOW_SEC = 300; // ภายใน 5 นาที (300 วินาที)
 
     public function __construct()
     {
-        $this->model = new AttemptModel();
+        $this->model       = new AttemptModel();
+        $this->idempotency = new IdempotencyModel();
     }
 
     // POST /exams/{id}/attempts/start (Task 37)
@@ -234,6 +236,11 @@ final class AttemptController extends Controller
             return;
         }
 
+        $idemKey = $this->readIdempotencyKey();
+        if ($idemKey === '') {
+            return; // ตอบ 422 ไปแล้วใน readIdempotencyKey()
+        }
+
         $input = $this->readInput();
         $examQuestionId = $this->parsePositiveId($input['exam_question_id'] ?? '');
         if ($examQuestionId === null) {
@@ -270,25 +277,67 @@ final class AttemptController extends Controller
             ? $this->parsePositiveId($input['displayed_order'])
             : null;
 
-        $result = $this->model->upsertAnswer(
-            $attemptId,
-            $userId,
-            $examQuestionId,
-            $answerText,
-            $selectedOptionIds,
-            $saveMode,
-            $displayedOrder,
-            $this->clientIp(),
-            $this->clientUserAgent()
-        );
+        $recordId = 0;
+        if ($idemKey !== null) {
+            $sortedOpts = $selectedOptionIds;
+            sort($sortedOpts);
+            $requestHash = hash('sha256', json_encode([
+                'exam_question_id'    => $examQuestionId,
+                'answer_text'         => $answerText,
+                'selected_option_ids' => $sortedOpts,
+                'save_mode'           => $saveMode,
+                'displayed_order'     => $displayedOrder,
+            ], JSON_UNESCAPED_UNICODE));
 
-        if (isset($result['error'])) {
-            [$status, $code, $message] = $result['error'];
-            $this->json($status, null, ['code' => $code, 'message' => $message]);
-            return;
+            $claim = $this->idempotency->claimOrFetch(
+                $userId,
+                $attemptId,
+                'save_answer',
+                $idemKey,
+                $requestHash
+            );
+
+            if (isset($claim['replay'])) {
+                $rep = $claim['replay'];
+                $this->json($rep['status'], $rep['payload'], $rep['error']);
+                return;
+            }
+            $recordId = (int)($claim['record_id'] ?? 0);
         }
 
-        $this->json(200, $result['data'], null);
+        try {
+            $result = $this->model->upsertAnswer(
+                $attemptId,
+                $userId,
+                $examQuestionId,
+                $answerText,
+                $selectedOptionIds,
+                $saveMode,
+                $displayedOrder,
+                $this->clientIp(),
+                $this->clientUserAgent()
+            );
+
+            if (isset($result['error'])) {
+                [$status, $code, $message] = $result['error'];
+                $errObj = ['code' => $code, 'message' => $message];
+                if ($recordId > 0) {
+                    $this->idempotency->markCompleted($recordId, $status, null, $errObj);
+                }
+                $this->json($status, null, $errObj);
+                return;
+            }
+
+            if ($recordId > 0) {
+                $this->idempotency->markCompleted($recordId, 200, $result['data'], null);
+            }
+            $this->json(200, $result['data'], null);
+        } catch (Throwable $e) {
+            if ($recordId > 0) {
+                $this->idempotency->releaseFailed($recordId);
+            }
+            throw $e;
+        }
     }
 
     // POST /attempts/{id}/submit (Task 39: Lock & Auto-Grade Objective)
@@ -306,20 +355,62 @@ final class AttemptController extends Controller
             return;
         }
 
-        $result = $this->model->submitAttempt(
-            $attemptId,
-            $userId,
-            $this->clientIp(),
-            $this->clientUserAgent()
-        );
-
-        if (isset($result['error'])) {
-            [$status, $code, $message] = $result['error'];
-            $this->json($status, null, ['code' => $code, 'message' => $message]);
-            return;
+        $idemKey = $this->readIdempotencyKey();
+        if ($idemKey === '') {
+            return; // ตอบ 422 ไปแล้วใน readIdempotencyKey()
         }
 
-        $this->json(200, $result['data'], null);
+        $recordId = 0;
+        if ($idemKey !== null) {
+            $requestHash = hash('sha256', json_encode([
+                'attempt_id' => $attemptId,
+                'action'     => 'submit_attempt',
+            ], JSON_UNESCAPED_UNICODE));
+
+            $claim = $this->idempotency->claimOrFetch(
+                $userId,
+                $attemptId,
+                'submit_attempt',
+                $idemKey,
+                $requestHash
+            );
+
+            if (isset($claim['replay'])) {
+                $rep = $claim['replay'];
+                $this->json($rep['status'], $rep['payload'], $rep['error']);
+                return;
+            }
+            $recordId = (int)($claim['record_id'] ?? 0);
+        }
+
+        try {
+            $result = $this->model->submitAttempt(
+                $attemptId,
+                $userId,
+                $this->clientIp(),
+                $this->clientUserAgent()
+            );
+
+            if (isset($result['error'])) {
+                [$status, $code, $message] = $result['error'];
+                $errObj = ['code' => $code, 'message' => $message];
+                if ($recordId > 0) {
+                    $this->idempotency->markCompleted($recordId, $status, null, $errObj);
+                }
+                $this->json($status, null, $errObj);
+                return;
+            }
+
+            if ($recordId > 0) {
+                $this->idempotency->markCompleted($recordId, 200, $result['data'], null);
+            }
+            $this->json(200, $result['data'], null);
+        } catch (Throwable $e) {
+            if ($recordId > 0) {
+                $this->idempotency->releaseFailed($recordId);
+            }
+            throw $e;
+        }
     }
 
     // GET /exams/{id}/attempts/active (Task 41: ตรวจ attempt ค้างอยู่ก่อนแสดงหน้าเข้าสอบ)
@@ -355,5 +446,41 @@ final class AttemptController extends Controller
             return null;
         }
         return (int)$uid;
+    }
+
+    private function readIdempotencyKey(): ?string
+    {
+        $raw = $_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? null;
+        if (($raw === null || $raw === '') && function_exists('getallheaders')) {
+            $headers = getallheaders();
+            if (is_array($headers)) {
+                foreach ($headers as $k => $v) {
+                    if (strtolower((string)$k) === 'idempotency-key') {
+                        $raw = (string)$v;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if ($raw === null) {
+            return null;
+        }
+
+        $key = trim((string)$raw);
+        if ($key === '') {
+            return null;
+        }
+
+        // อนุญาตเฉพาะอักขระปลอดภัย ยาว 1-128 ตัวอักษร
+        if (strlen($key) > 128 || !preg_match('/^[A-Za-z0-9._:-]+$/', $key)) {
+            $this->json(422, null, [
+                'code'    => 'INVALID_IDEMPOTENCY_KEY',
+                'message' => 'รูปแบบ Idempotency-Key ไม่ถูกต้อง (อนุญาตเฉพาะ A-Z, a-z, 0-9, ., _, :, - ความยาวไม่เกิน 128 ตัวอักษร)',
+            ]);
+            return '';
+        }
+
+        return $key;
     }
 }
