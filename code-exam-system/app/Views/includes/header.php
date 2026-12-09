@@ -21,6 +21,10 @@ $scripts   = array_merge(['/js/api.js'], $authUser !== null ? ['/js/topbar.js'] 
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="app-url" content="<?= Security::escape($appUrl) ?>">
 <meta name="csrf-token" content="<?= Security::escape(Security::csrfToken()) ?>">
+<?php if ($authUser !== null): ?>
+<meta name="user-id" content="<?= (int)($authUser['id_users'] ?? 0) ?>">
+<meta name="user-login" content="<?= Security::escape((string)($authUser['email'] ?? '')) ?>">
+<?php endif; ?>
 <meta name="permissions" content="<?= Security::escape(implode(' ', array_filter(
     ['course.view', 'course.manage', 'program.manage', 'question.manage', 'exam.manage', 'exam.grade', 'report.view', 'user.manage', 'system.settings', 'attempt.take', 'attempt.view_own'],
     static fn (string $code): bool => Security::hasPermission($code)

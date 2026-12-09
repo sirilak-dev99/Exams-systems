@@ -1721,6 +1721,17 @@ a.dash-tile:hover {
   text-decoration: underline;
 }
 
+.relogin {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.relogin .input[readonly] {
+  background: var(--c-bg, #F5F7FB);
+  color: var(--c-text-2);
+}
+
 .hc-body {
   display: flex;
   flex-direction: column;

@@ -153,6 +153,112 @@
     }
 
     function send(method, path, body, extra) {
+        return sendOnce(method, path, body, extra).then(function (result) {
+            if (result.status !== 401 || path === '/login' || unauthorized) {
+                return result;
+            }
+            if (!meta('user-id') || !window.UI) {
+                window.location.href = baseUrl + '/login';
+                return result;
+            }
+            return waitForLogin().then(function (ok) {
+                return ok ? send(method, path, body, extra) : result;
+            });
+        });
+    }
+
+    // ---------- หมดเวลาเข้าสู่ระบบ: เข้าใหม่โดยไม่ทิ้งงาน ----------
+    var relogin = null;
+
+    function refreshCsrf() {
+        return fetch(baseUrl + '/?view=profile', { credentials: 'same-origin' }).then(function (res) {
+            return res.text();
+        }).then(function (html) {
+            var m = /<meta name="csrf-token" content="([^"]+)"/.exec(html);
+            if (!m) {
+                return;
+            }
+            document.querySelector('meta[name="csrf-token"]').setAttribute('content', m[1]);
+            document.querySelectorAll('input[name="_csrf"], input[name="csrf_token"]').forEach(function (i) { i.value = m[1]; });
+        }).catch(function () { /* ใช้ค่าเดิม */ });
+    }
+
+    function waitForLogin() {
+        if (relogin) {
+            return relogin;
+        }
+        relogin = new Promise(function (resolve) {
+            var box = document.createElement('div');
+            box.className = 'modal';
+            box.setAttribute('role', 'dialog');
+            box.setAttribute('aria-modal', 'true');
+            box.setAttribute('aria-labelledby', 'reloginTitle');
+            box.innerHTML =
+                '<div class="modal__box">' +
+                    '<div class="modal__head"><div class="grow"><h2 id="reloginTitle">หมดเวลาเข้าสู่ระบบ</h2>' +
+                    '<p class="muted">งานที่ทำค้างไว้ยังอยู่ครบ เข้าสู่ระบบอีกครั้งแล้วระบบจะบันทึกต่อให้</p></div>' +
+                    '<button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button></div>' +
+                    '<form class="relogin" novalidate>' +
+                        '<div class="alert alert--danger" role="alert" hidden><b></b></div>' +
+                        '<div class="field"><label class="field__label" for="reloginId">อีเมลหรือรหัสผู้ใช้</label>' +
+                        '<input class="input" id="reloginId" type="text" autocomplete="username" readonly></div>' +
+                        '<div class="field"><label class="field__label" for="reloginPw">รหัสผ่าน</label>' +
+                        '<input class="input" id="reloginPw" type="password" autocomplete="current-password" required></div>' +
+                        '<div class="modal__foot">' +
+                            '<a class="btn btn--ghost" href="' + baseUrl + '/login">ไปหน้าเข้าสู่ระบบ</a>' +
+                            '<button class="btn btn--primary" type="submit">เข้าสู่ระบบ</button>' +
+                        '</div>' +
+                    '</form>' +
+                '</div>';
+            document.body.appendChild(box);
+            var form = box.querySelector('form');
+            var pw = box.querySelector('#reloginPw');
+            var alertBox = box.querySelector('.alert');
+            var ok = false;
+            box.querySelector('#reloginId').value = meta('user-login');
+            var dialog = window.UI.modal(box);
+            dialog.onclose = function () {
+                box.remove();
+                relogin = null;
+                resolve(ok);
+            };
+            function fail(text) {
+                alertBox.querySelector('b').textContent = text;
+                alertBox.hidden = false;
+                pw.setAttribute('aria-invalid', 'true');
+                pw.select();
+            }
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                if (!pw.value) {
+                    fail('กรุณากรอกรหัสผ่าน');
+                    return;
+                }
+                var btn = form.querySelector('[type="submit"]');
+                btn.disabled = true;
+                sendOnce('POST', '/login', { identifier: meta('user-login'), password: pw.value }).then(function (res) {
+                    btn.disabled = false;
+                    if (!res.ok) {
+                        fail(res.error.code === 'INVALID_CREDENTIALS' ? 'รหัสผ่านไม่ถูกต้อง ลองอีกครั้ง' : res.error.message);
+                        return;
+                    }
+                    if (String(res.data.user.id_users) !== meta('user-id')) {
+                        window.location.href = baseUrl + '/';
+                        return;
+                    }
+                    ok = true;
+                    refreshCsrf().then(function () {
+                        dialog.close();
+                        window.UI.toast('เข้าสู่ระบบแล้ว ทำงานต่อได้เลย');
+                    });
+                });
+            });
+            dialog.open(null, pw);
+        });
+        return relogin;
+    }
+
+    function sendOnce(method, path, body, extra) {
         var headers = {
             'Accept': 'application/json',
             'X-Requested-With': 'XMLHttpRequest'
@@ -179,12 +285,8 @@
                     var json = null;
                     try { json = text ? JSON.parse(text) : null; } catch (e) { json = null; }
 
-                    if (res.status === 401 && path !== '/login') {
-                        if (unauthorized) {
-                            unauthorized();
-                        } else {
-                            window.location.href = baseUrl + '/login';
-                        }
+                    if (res.status === 401 && path !== '/login' && unauthorized) {
+                        unauthorized();
                     }
 
                     if (json && typeof json === 'object' && 'data' in json) {
