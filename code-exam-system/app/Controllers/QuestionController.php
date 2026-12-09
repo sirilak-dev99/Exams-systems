@@ -175,6 +175,12 @@ final class QuestionController extends Controller
             return;
         }
 
+        $imgCheck = $this->validateImageField($input['image'] ?? null);
+        if ($imgCheck['error'] !== null) {
+            $this->json(422, null, ['code' => 'INVALID_IMAGE', 'message' => $imgCheck['error']]);
+            return;
+        }
+
         $qData = [
             'chapters_id'         => $chapterId,
             'courses_id'          => $courseId,
@@ -183,7 +189,7 @@ final class QuestionController extends Controller
             'bloom_levels_code'   => $bloomCode,
             'type'                => $type,
             'text'                => $text,
-            'image'               => isset($input['image']) && trim((string)$input['image']) !== '' ? trim((string)$input['image']) : null,
+            'image'               => $imgCheck['value'],
             'explanation'         => isset($input['explanation']) && trim((string)$input['explanation']) !== '' ? trim((string)$input['explanation']) : null,
             'manual_max_score'    => isset($input['manual_max_score']) && $input['manual_max_score'] !== '' ? (float)$input['manual_max_score'] : null,
             'shuffle_options'     => !empty($input['shuffle_options']) ? 1 : 0,
@@ -287,6 +293,16 @@ final class QuestionController extends Controller
             ? $input['options']
             : null;
 
+        $imageValue = $existingQ['image'];
+        if (array_key_exists('image', $input)) {
+            $imgCheck = $this->validateImageField($input['image']);
+            if ($imgCheck['error'] !== null) {
+                $this->json(422, null, ['code' => 'INVALID_IMAGE', 'message' => $imgCheck['error']]);
+                return;
+            }
+            $imageValue = $imgCheck['value'];
+        }
+
         $qData = [
             'chapters_id'         => $chapterId,
             'courses_id'          => $courseId,
@@ -299,9 +315,7 @@ final class QuestionController extends Controller
             'bloom_levels_code'   => $bloomCode,
             'type'                => $type,
             'text'                => $text,
-            'image'               => array_key_exists('image', $input)
-                ? (trim((string)$input['image']) !== '' ? trim((string)$input['image']) : null)
-                : $existingQ['image'],
+            'image'               => $imageValue,
             'explanation'         => array_key_exists('explanation', $input)
                 ? (trim((string)$input['explanation']) !== '' ? trim((string)$input['explanation']) : null)
                 : $existingQ['explanation'],

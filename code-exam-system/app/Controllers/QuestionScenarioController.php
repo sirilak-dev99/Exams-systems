@@ -78,7 +78,12 @@ final class QuestionScenarioController extends Controller
             : null;
         $title   = trim((string)($input['title'] ?? ''));
         $content = trim((string)($input['content'] ?? ''));
-        $image   = isset($input['image']) && trim((string)$input['image']) !== '' ? trim((string)$input['image']) : null;
+        $imgCheck = $this->validateImageField($input['image'] ?? null);
+        if ($imgCheck['error'] !== null) {
+            $this->json(422, null, ['code' => 'INVALID_IMAGE', 'message' => $imgCheck['error']]);
+            return;
+        }
+        $image = $imgCheck['value'];
         $status  = trim((string)($input['status'] ?? 'draft'));
 
         if (!$this->model->activeCourseExists($courseId)) {
@@ -147,9 +152,15 @@ final class QuestionScenarioController extends Controller
             : ($existing['courses_id'] !== null ? (int)$existing['courses_id'] : null);
         $title   = array_key_exists('title', $input) ? trim((string)$input['title']) : (string)$existing['title'];
         $content = array_key_exists('content', $input) ? trim((string)$input['content']) : (string)$existing['content'];
-        $image   = array_key_exists('image', $input)
-            ? (trim((string)$input['image']) !== '' ? trim((string)$input['image']) : null)
-            : $existing['image'];
+        $image = $existing['image'];
+        if (array_key_exists('image', $input)) {
+            $imgCheck = $this->validateImageField($input['image']);
+            if ($imgCheck['error'] !== null) {
+                $this->json(422, null, ['code' => 'INVALID_IMAGE', 'message' => $imgCheck['error']]);
+                return;
+            }
+            $image = $imgCheck['value'];
+        }
         $status  = trim((string)($input['status'] ?? $existing['status']));
 
         if (!$this->model->activeCourseExists($courseId)) {
