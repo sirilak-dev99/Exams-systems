@@ -5,12 +5,6 @@ if (isset($_GET['view'])) {
     return;
 }
 
-// ---------- ตรวจข้อสอบซ้ำ ----------
-if (isset($_GET['duplicates'])) {
-    require __DIR__ . '/duplicates.php';
-    return;
-}
-
 // ---------- จัดการสถานการณ์ ----------
 if (isset($_GET['scenarios'])) {
     require __DIR__ . '/scenarios.php';
@@ -65,7 +59,6 @@ $stats = [
         <a class="btn btn--primary" href="<?= Security::escape($appUrl) ?>/questions/create">+ เพิ่มข้อสอบ</a>
         <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import/questions"><?= ui_icon('upload', 20) ?> นำเข้าข้อสอบ</a>
         <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/questions?scenarios=1"><?= ui_icon('file', 20) ?> จัดการสถานการณ์</a>
-        <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/questions?duplicates=1"><?= ui_icon('copy', 20) ?> ตรวจข้อสอบซ้ำ</a>
     </div>
 </section>
 

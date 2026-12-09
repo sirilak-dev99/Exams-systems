@@ -72,11 +72,7 @@
     }
 
     function code(id) {
-        return 'Q-' + pad4(id);
-    }
-
-    function pad4(n) {
-        return String(n).padStart(4, '0');
+        return Api.questionCode(id);
     }
 
     function dateKey(d) {
@@ -1510,6 +1506,7 @@
     setDefaultClose();
     $('ebPinBox').hidden = radio('pin') !== '1';
     renderAll();
+    Api.loadQuestionCodes().then(renderAll);
     if (sourceId) {
         loadCopy();
     }

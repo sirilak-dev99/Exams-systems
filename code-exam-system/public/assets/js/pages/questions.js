@@ -56,7 +56,7 @@
     }
 
     function code(id) {
-        return 'Q-' + String(id).padStart(4, '0');
+        return Api.questionCode(id);
     }
 
     function bloomKey(value) {
@@ -329,6 +329,7 @@
                 return false;
             }
             questions = res.data.questions || [];
+            Api.setQuestionList(questions);
             Object.keys(selected).forEach(function (id) {
                 if (!findQuestion(id)) {
                     delete selected[id];

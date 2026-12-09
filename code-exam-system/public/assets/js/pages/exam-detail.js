@@ -105,7 +105,7 @@
     }
 
     function code(id) {
-        return 'Q-' + String(id).padStart(4, '0');
+        return Api.questionCode(id);
     }
 
     function num(v) {
@@ -1368,5 +1368,5 @@
     });
 
     // ---------- เริ่มต้น ----------
-    load().then(loadMakeUps);
+    Api.loadQuestionCodes().then(load).then(loadMakeUps);
 })();

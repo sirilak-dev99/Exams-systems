@@ -230,8 +230,50 @@
         return /^บทที่\s*\d/.test(name) ? name : ('บทที่ ' + (ch ? ch.chapters_no : '') + ' ' + name).trim();
     }
 
+    // ---------- รหัสข้อสอบที่แสดงบนหน้าจอ ----------
+    var qSeq = null;
+    var qSeqLoad = null;
+
+    function setQuestionList(list) {
+        qSeq = {};
+        var groups = {};
+        (list || []).forEach(function (q) {
+            var key = q.courses_id || 'central';
+            (groups[key] = groups[key] || []).push(q);
+        });
+        Object.keys(groups).forEach(function (key) {
+            groups[key].sort(function (a, b) {
+                return String(a.created_at || '').localeCompare(String(b.created_at || '')) || a.id_questions - b.id_questions;
+            }).forEach(function (q, i) { qSeq[q.id_questions] = i + 1; });
+        });
+        qSeqLoad = Promise.resolve(qSeq);
+    }
+
+    function loadQuestionCodes(force) {
+        if (!qSeqLoad || force) {
+            qSeqLoad = (permissions.indexOf('question.manage') !== -1 ? request('GET', '/questions') : Promise.resolve({ ok: false }))
+                .then(function (res) {
+                    if (res.ok) {
+                        setQuestionList(res.data.questions);
+                    }
+                    return qSeq;
+                });
+        }
+        return qSeqLoad;
+    }
+
+    function questionCode(id) {
+        if (qSeq && qSeq[id]) {
+            return 'Q-' + String(qSeq[id]).padStart(4, '0');
+        }
+        return qSeq ? 'ข้อที่ไม่อยู่ในคลัง' : 'Q-' + String(id).padStart(4, '0');
+    }
+
     // ---------- ใช้งาน ----------
     window.Api = {
+        questionCode: questionCode,
+        loadQuestionCodes: loadQuestionCodes,
+        setQuestionList: setQuestionList,
         chapterLabel: chapterLabel,
         bloomKey: bloomKey,
         bloomCode: bloomCode,

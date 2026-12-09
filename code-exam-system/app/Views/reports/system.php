@@ -9,7 +9,7 @@ require dirname(__DIR__) . '/includes/header.php';
 $reports = [
     ['users',      'แสดงรายชื่อผู้ใช้งานทั้งหมด (แยกกลุ่มตามผู้ใช้)', ''],
     ['courses',    'แสดงรายชื่อวิชาทั้งหมด (แยกกลุ่มตามกลุ่มวิชา)', ''],
-    ['duplicates', 'รายงานข้อสอบที่ซ้ำกัน', 'teacher'],
+    ['duplicates', 'รายงานข้อสอบที่ซ้ำกัน', 'pending'],
     ['q-course',   'จำนวนข้อสอบทั้งหมดแยกตามวิชา', 'pending'],
     ['q-concept',  'จำนวนข้อสอบทั้งหมดแยกตามแนวคิดหลัก', 'pending'],
     ['q-author',   'จำนวนข้อสอบในคลังที่อาจารย์เป็นผู้ออก', 'pending'],
@@ -17,7 +17,7 @@ $reports = [
     ['concepts',   'จำนวนแนวคิดหลักที่สร้าง', ''],
     ['usage',      'ประวัติการใช้งาน', ''],
 ];
-$tagLabels = ['pending' => 'รอข้อมูลจากระบบ', 'teacher' => 'ฝั่งอาจารย์'];
+$tagLabels = ['pending' => 'รอข้อมูลจากระบบ'];
 ?>
 <div class="sr" id="systemReports" data-users="<?= Security::hasPermission('user.manage') ? '1' : '0' ?>" data-settings="<?= Security::hasPermission('system.settings') ? '1' : '0' ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>

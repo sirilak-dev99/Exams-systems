@@ -66,7 +66,7 @@
     }
 
     function code(id) {
-        return 'Q-' + String(id).padStart(4, '0');
+        return Api.questionCode(id);
     }
 
     function empty(box, text) {
@@ -904,5 +904,5 @@
     });
 
     // ---------- เริ่มต้น ----------
-    load();
+    Api.loadQuestionCodes().then(load);
 })();

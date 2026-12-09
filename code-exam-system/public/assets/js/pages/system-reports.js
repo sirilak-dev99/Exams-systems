@@ -340,22 +340,17 @@
         box.appendChild(links);
     }
 
-    // ---------- รายงานที่รอข้อมูล / ฝั่งอาจารย์ ----------
+    // ---------- รายงานที่รอข้อมูล ----------
     function reportPending(box, what) {
         $('srSub').textContent = 'ผู้ดูแลระบบดูได้เฉพาะตัวเลขภาพรวม ไม่เห็นเนื้อหาข้อสอบ';
         box.appendChild(note('รอข้อมูลจากระบบ', 'รายงานนี้ต้องใช้ API นับจำนวน' + what + ' (ส่งเฉพาะตัวเลข ไม่ส่งเนื้อหาข้อสอบ) ซึ่งฝั่งระบบกำลังจัดทำ', 'wait'));
-    }
-
-    function reportDuplicates(box) {
-        $('srSub').textContent = 'รายงานนี้ต้องแสดงเนื้อหาข้อสอบ จึงอยู่ในฝั่งอาจารย์';
-        box.appendChild(note('ดูได้ในคลังข้อสอบของอาจารย์', 'อาจารย์ผู้สอนตรวจข้อสอบที่ซ้ำหรือคล้ายกันได้จากเมนู "คลังข้อสอบ" → "ตรวจข้อสอบซ้ำ" เฉพาะวิชาที่ตนสอน', 'wait'));
     }
 
     // ---------- สลับรายงาน ----------
     var handlers = {
         users: reportUsers,
         courses: reportCourses,
-        duplicates: reportDuplicates,
+        duplicates: function (b) { reportPending(b, 'ข้อสอบที่ซ้ำกันแยกตามวิชา'); },
         'q-course': function (b) { reportPending(b, 'ข้อสอบแยกตามวิชา'); },
         'q-concept': function (b) { reportPending(b, 'ข้อสอบแยกตามแนวคิดหลัก'); },
         'q-author': function (b) { reportPending(b, 'ข้อสอบในคลังแยกตามอาจารย์ผู้ออก'); },

@@ -28,7 +28,7 @@
     }
 
     function code(id) {
-        return 'Q-' + String(id).padStart(4, '0');
+        return Api.questionCode(id);
     }
 
     // ---------- หน้าต่าง ----------

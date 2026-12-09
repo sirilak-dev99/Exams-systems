@@ -790,11 +790,14 @@
     }
 
     function loadForEdit() {
-        var label = 'Q-' + String(editId).padStart(4, '0');
         var buttons = form.querySelectorAll('button[type="submit"]');
-        document.title = 'แก้ไขข้อสอบ ' + label + document.title.replace(/^[^·]*/, ' ');
-        $('qfTitle').textContent = 'แก้ไขข้อสอบ ' + label;
-        $('qfCrumb').textContent = 'แก้ไข ' + label;
+        var baseTitle = document.title.replace(/^[^·]*/, ' ');
+        Api.loadQuestionCodes().then(function () {
+            var label = Api.questionCode(editId);
+            document.title = 'แก้ไขข้อสอบ ' + label + baseTitle;
+            $('qfTitle').textContent = 'แก้ไขข้อสอบ ' + label;
+            $('qfCrumb').textContent = 'แก้ไข ' + label;
+        });
         $('qfDest').textContent = 'บันทึกเป็นฉบับใหม่ · ชุดสอบเดิมยังใช้ฉบับเดิม';
         $('qPasteBox').hidden = true;
         form.querySelector('[data-after="next"]').hidden = true;

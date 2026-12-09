@@ -40,7 +40,7 @@
     }
 
     function qCode(id) {
-        return 'Q-' + String(id).padStart(4, '0');
+        return Api.questionCode(id);
     }
 
     function short(text, n) {
@@ -302,5 +302,5 @@
     $('scSearch').addEventListener('input', render);
 
     // ---------- เริ่มต้น ----------
-    load();
+    Api.loadQuestionCodes().then(load);
 })();
