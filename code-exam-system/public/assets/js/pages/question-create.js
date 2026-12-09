@@ -367,6 +367,10 @@
                 mark.nextElementSibling.textContent = on ? '✓ ถูก' : 'ถูก?';
             }
         });
+        var right = currentType() === 'multiple_choice' ? list.querySelectorAll('input[name="correct"]:checked').length : 0;
+        var note = $('qMultiNote');
+        note.hidden = right < 2;
+        note.textContent = right < 2 ? '' : 'ข้อนี้มีคำตอบถูก ' + right + ' ตัวเลือก นิสิตจะเห็นว่า "เลือกได้มากกว่า 1 ข้อ" · ได้คะแนนเต็มเมื่อเลือกถูกครบทุกตัวและไม่เลือกตัวที่ผิด ถ้าขาดหรือเกินแม้ข้อเดียวได้ 0 คะแนน (ไม่มีคะแนนบางส่วน)';
         updatePreview();
     }
 

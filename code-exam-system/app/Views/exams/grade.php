@@ -15,7 +15,7 @@ $examId = (int)($_GET['exam'] ?? 0);
         <span class="gw-head__icon" aria-hidden="true"><?= ui_icon('pencil', 22) ?></span>
         <div class="gw-head__text">
             <h1 id="gwTitle">ตรวจข้อเขียน</h1>
-            <p class="muted" id="gwMeta"><span id="gwKind"></span>แสดงเฉพาะคำตอบที่มอบหมายให้คุณ · ระบบซ่อนชื่อนิสิตระหว่างตรวจ</p>
+            <p class="muted" id="gwMeta"><span id="gwKind"></span>ดูได้ทุกคำตอบ · แก้คะแนนได้เฉพาะงานที่มอบหมายให้คุณ · ระบบซ่อนชื่อนิสิตระหว่างตรวจ</p>
         </div>
         <div class="gw-head__prog" id="gwProg" hidden>
             <span class="gw-head__count"><b id="gwDone">0</b> / <span id="gwAll">0</span> คำตอบ</span>

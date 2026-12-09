@@ -22,21 +22,27 @@
                 <p class="gr-stem" id="grStem"></p>
             </section>
             <section class="ed-panel" aria-label="สถานะคำตอบ">
+                <div class="gr-grid-head">
+                    <h2 class="gr-grid-head__title">คำตอบของนิสิต <span class="muted" id="grCount"></span></h2>
+                    <ul class="gr-legend" id="grLegend" aria-label="สถานะคำตอบ"></ul>
+                </div>
+                <div class="gr-bar" id="grBar" aria-hidden="true"><i class="gr-bar__done"></i><i class="gr-bar__busy"></i></div>
                 <div class="gr-grid" id="grGrid"></div>
-                <div class="gr-legend"><span><i class="gr-dot gr-dot--done"></i> ตรวจแล้ว</span><span><i class="gr-dot gr-dot--busy"></i> คนอื่นกำลังตรวจ</span><span><i class="gr-dot gr-dot--wait"></i> รอตรวจ</span></div>
             </section>
             <section class="ed-panel" aria-labelledby="grCur">
                 <div class="gr-ans-head"><b id="grCur"></b><span class="muted" id="grWho"></span><button class="btn btn--ghost btn--sm" type="button" id="grReassign">เปลี่ยนผู้ตรวจ</button></div>
                 <div class="gr-answer" id="grAnswer"></div>
             </section>
             <form class="ed-panel gr-score" id="grForm" novalidate>
-                <div class="gr-score__head"><h2>ให้คะแนนตามเกณฑ์</h2><b id="grSum"></b></div>
+                <div class="gr-score__head"><h2>ให้คะแนนตามเกณฑ์</h2><span class="gr-total"><small>คะแนนรวม</small><b id="grSum"></b></span></div>
+                <p class="gr-lock" id="grLock" role="status" hidden></p>
                 <div class="gr-crit" id="grCrit"></div>
-                <button class="er-link" type="button" id="grAddCrit">+ เพิ่มเกณฑ์</button>
+                <button class="gr-add" type="button" id="grAddCrit">+ เพิ่มเกณฑ์การให้คะแนน</button>
                 <div class="field"><label class="field__label" for="grComment">ความเห็นถึงนิสิต <span class="muted">(ไม่บังคับ)</span></label><textarea class="textarea" id="grComment" rows="3"></textarea></div>
                 <div class="field" id="grReasonBox" hidden><label class="field__label" for="grReason">เหตุผลที่แก้คะแนน <span class="req">*</span></label><input class="input" id="grReason" maxlength="255" aria-describedby="grReasonError"><small class="field__error" id="grReasonError" hidden></small></div>
                 <div class="gr-actions"><button class="btn btn--secondary" type="button" id="grPrev">‹ ก่อนหน้า</button><button class="btn btn--primary" type="submit" id="grSave">บันทึก แล้วไปคำตอบถัดไป ›</button></div>
                 <p class="qf-hint">กดบันทึกแล้วคะแนนเข้าระบบทันที · แก้ได้ภายหลัง ระบบเก็บประวัติคะแนนเดิมไว้</p>
+                <p class="gr-keys" id="grKeys"><span>ทางลัด:</span> <kbd>Ctrl</kbd>+<kbd>Enter</kbd> บันทึก · <kbd>←</kbd> <kbd>→</kbd> คำตอบก่อนหน้า/ถัดไป <span class="muted">(เมื่อไม่ได้พิมพ์ในช่อง)</span></p>
                 <details class="er-explain" id="grHistBox" hidden><summary>ประวัติคะแนนของคำตอบนี้</summary><ul class="er-history" id="grHist"></ul></details>
             </form>
         </div>

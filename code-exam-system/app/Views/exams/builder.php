@@ -242,7 +242,7 @@ $editIcon = static fn (string $key, string $label): string =>
     <?php /* ---------- เสร็จแล้ว ---------- */ ?>
     <section class="eb-panel eb-done" id="ebDone" hidden tabindex="-1" aria-labelledby="ebDoneTitle">
         <span class="eb-done__icon" aria-hidden="true">✓</span>
-        <h1 id="ebDoneTitle">เปิดสอบแล้ว</h1>
+        <h2 id="ebDoneTitle">เปิดสอบแล้ว</h2>
         <p id="ebDoneText"></p>
         <div class="alert" id="ebDoneNote" hidden><b></b></div>
         <div class="eb-share" id="ebShare" hidden>

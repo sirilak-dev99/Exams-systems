@@ -143,6 +143,7 @@ $scenarioNew = ($_GET['scenario'] ?? '') === 'new' && empty($_GET['edit']);
             <span class="qf-hint" id="qOptionsHint"></span>
             <div class="alert alert--danger" id="qOptionsError" role="alert" hidden><b></b></div>
             <ol class="qf-options" id="qOptions"></ol>
+            <p class="alert alert--warning qf-multi" id="qMultiNote" role="status" hidden></p>
             <button class="qf-add" type="button" id="qOptionAdd">+ เพิ่มตัวเลือก</button>
             <div class="field" id="qScoringField">
                 <label class="field__label" for="qScoring">ให้คะแนนอย่างไร</label>

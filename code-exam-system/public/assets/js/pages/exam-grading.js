@@ -141,6 +141,71 @@
         return !!a.ga && String(a.ga.grader_id) === me;
     }
 
+    // ---------- สิทธิ์แก้คะแนน: ผู้ตรวจที่ได้รับมอบหมาย เจ้าของชุดสอบ ผู้ประสานรายวิชา ----------
+    var lead = false;
+    var orderOf = {};
+
+    function canEdit(a) {
+        return !!a && (lead || isMine(a));
+    }
+
+    function lockForm() {
+        var ro = !!cur && !canEdit(cur);
+        Array.prototype.forEach.call($('grForm').querySelectorAll('input, textarea, button'), function (n) {
+            if (n.id !== 'grPrev') {
+                n.disabled = ro;
+            }
+        });
+        $('grAddCrit').hidden = ro;
+        $('grSave').hidden = ro;
+        $('grKeys').hidden = ro;
+        $('grForm').querySelector('.qf-hint').hidden = ro;
+        if (ro) {
+            $('grReasonBox').hidden = true;
+        }
+        $('grReassign').hidden = !lead;
+        var note = $('grLock');
+        note.hidden = !ro;
+        note.textContent = ro
+            ? 'อ่านอย่างเดียว · ' + (cur.ga ? 'คำตอบนี้รับผิดชอบโดย ' + graderName(cur) : 'คำตอบนี้ยังไม่มอบหมายผู้ตรวจ') + ' · แก้คะแนนได้เฉพาะผู้ตรวจที่ได้รับมอบหมาย เจ้าของชุดสอบ และผู้ประสานรายวิชา'
+            : '';
+    }
+
+    function loadRole() {
+        return Api.get('/exams/' + encodeURIComponent(examId)).then(function (res) {
+            if (!res.ok) {
+                return null;
+            }
+            var x = res.data.exam || res.data;
+            (res.data.questions || []).forEach(function (q) {
+                orderOf[q.id_exam_questions] = Number(q.sort_order);
+            });
+            if (String(x.created_by) === me) {
+                lead = true;
+                return x;
+            }
+            return Promise.all((res.data.sections || []).map(function (s) {
+                return Api.get('/sections/' + encodeURIComponent(s.sections_id) + '/staff');
+            })).then(function (rs) {
+                lead = rs.some(function (r) {
+                    return r.ok && (r.data.staff || []).some(function (s) { return String(s.user_id) === me && s.staff_role === 'coordinator'; });
+                });
+                return x;
+            });
+        }).then(function (x) {
+            if (cur) {
+                lockForm();
+                renderGrid(visible());
+            }
+            return x;
+        });
+    }
+
+    function firstToOpen(list) {
+        var wait = list.filter(function (a) { return stateOf(a) === 'wait'; });
+        return wait.filter(canEdit)[0] || wait[0] || list[0] || null;
+    }
+
     function graderName(a) {
         return a.ga ? a.ga.grader_name || 'ผู้ตรวจ' : 'ยังไม่มอบหมายผู้ตรวจ';
     }
@@ -157,7 +222,8 @@
 
     function qLabel(i) {
         var q = questions[i];
-        return 'ข้อเขียน ' + (i + 1) + (typeNames[q.type] ? ' (' + typeNames[q.type] + ')' : '') + ' · ' + num(q.max) + ' คะแนน';
+        var no = orderOf[q.qid];
+        return (no ? 'ข้อ ' + no : 'ข้อเขียน ' + (i + 1)) + (typeNames[q.type] ? ' (' + typeNames[q.type] + ')' : '') + ' · ' + num(q.max) + ' คะแนน';
     }
 
     function visible() {
@@ -171,7 +237,7 @@
     // ---------- โหลดข้อมูล ----------
     function load(keepId) {
         var base = '/exams/' + encodeURIComponent(examId);
-        return Promise.all([Api.get(base + '/essay-answers'), Api.get(base + '/grading-assignments')]).then(function (rs) {
+        return Promise.all([Api.get(base + '/essay-answers'), Api.get(base + '/grading-assignments'), role]).then(function (rs) {
             var res = rs[0];
             if (!res.ok) {
                 $('grWork').hidden = true;
@@ -206,11 +272,12 @@
             questions = [];
             answers.forEach(function (a) {
                 if (!groups[a.qid]) {
-                    groups[a.qid] = { text: a.question || '', max: a.max, type: a.type, items: [] };
+                    groups[a.qid] = { qid: a.qid, text: a.question || '', max: a.max, type: a.type, items: [] };
                     questions.push(groups[a.qid]);
                 }
                 groups[a.qid].items.push(a);
             });
+            questions.sort(function (x, y) { return (orderOf[x.qid] || 0) - (orderOf[y.qid] || 0); });
             var waiting = answers.filter(function (a) { return stateOf(a) !== 'done'; }).length;
             if (tabBtn) {
                 Array.prototype.forEach.call(tabBtn.querySelectorAll('.gr-badge'), function (b) { b.remove(); });
@@ -226,7 +293,7 @@
             renderSide();
             var list = visible();
             var next = keepId ? list.filter(function (a) { return String(a.id) === String(keepId); })[0] : null;
-            open(next || list.filter(function (a) { return stateOf(a) === 'wait'; })[0] || list[0] || null);
+            open(next || firstToOpen(list));
         });
     }
 
@@ -391,8 +458,7 @@
             }
             qIndex = Number(b.dataset.q);
             renderSide();
-            var list = visible();
-            open(list.filter(function (a) { return stateOf(a) === 'wait'; })[0] || list[0] || null);
+            open(firstToOpen(visible()));
         });
     });
 
@@ -403,8 +469,7 @@
                 box.checked = !box.checked;
                 return;
             }
-            var list = visible();
-            open(list.filter(function (a) { return stateOf(a) === 'wait'; })[0] || list[0] || null);
+            open(firstToOpen(visible()));
         });
     });
 
@@ -432,6 +497,7 @@
         $('grCur').textContent = 'คำตอบที่ ' + (list.indexOf(a) + 1) + ' จาก ' + list.length;
         $('grWho').textContent = (a.ga ? 'ผู้ตรวจ: ' : '') + graderName(a) + ' · ซ่อนชื่อนิสิตระหว่างตรวจ';
         $('grReassign').textContent = a.ga ? 'เปลี่ยนผู้ตรวจ' : 'มอบหมายผู้ตรวจ';
+        lockForm();
         $('grAnswer').textContent = a.text && String(a.text).trim() ? a.text : '(ไม่ได้ตอบ)';
         $('grAnswer').classList.toggle('muted', !(a.text && String(a.text).trim()));
         $('grPrev').disabled = list.indexOf(a) <= 0;
@@ -447,9 +513,10 @@
                 ? detail.rubric_details.map(function (r) { return { name: r.criterion_name, max: Number(r.max_score), score: Number(r.score_given), comments: r.comments || '' }; })
                 : savedCriteria(q.text, a.max);
             renderCrit(crit);
+            lockForm();
             $('grComment').value = crit[0] && crit[0].comments ? crit[0].comments : '';
             var scored = a.score !== null;
-            $('grReasonBox').hidden = !scored;
+            $('grReasonBox').hidden = !scored || !canEdit(a);
             $('grReason').value = '';
             $('grReasonError').hidden = true;
             $('grReason').removeAttribute('aria-invalid');
@@ -468,21 +535,57 @@
     function renderGrid(list) {
         var box = $('grGrid');
         box.textContent = '';
+        var count = { done: 0, busy: 0, wait: 0 };
+        var mine = 0;
         list.forEach(function (a, i) {
             var st = stateOf(a);
-            var b = el('button', 'gr-cell gr-cell--' + st + (a === cur ? ' is-on' : ''));
+            count[st]++;
+            var own = isMine(a);
+            if (own) {
+                mine++;
+            }
+            var b = el('button', 'gr-cell gr-cell--' + st + (own ? ' gr-cell--mine' : '') + (a === cur ? ' is-on' : ''));
             b.type = 'button';
             b.dataset.answer = a.id;
-            var tip = 'คำตอบที่ ' + (i + 1) + ' · ' + (st === 'done' ? 'ตรวจแล้ว ' + num(a.score) + ' คะแนน' + (a.ga ? ' โดย ' + graderName(a) : '') : st === 'busy' ? graderName(a) + ' กำลังตรวจ' : 'รอตรวจ');
+            var tip = 'คำตอบที่ ' + (i + 1) + ' · ' + (st === 'done' ? 'ตรวจแล้ว ได้ ' + num(a.score) + ' จาก ' + num(a.max) + ' คะแนน' + (a.ga ? ' โดย ' + graderName(a) : '') : st === 'busy' ? graderName(a) + ' กำลังตรวจ' : 'รอตรวจ') + (own ? ' · งานของฉัน' : '');
             b.title = tip;
             b.setAttribute('aria-label', tip);
             if (a === cur) {
                 b.setAttribute('aria-current', 'true');
             }
-            b.appendChild(el('b', '', String(i + 1)));
-            b.appendChild(el('span', '', st === 'done' ? num(a.score) : st === 'busy' ? 'กำลังตรวจ' : 'รอ'));
+            b.appendChild(el('span', 'gr-cell__no', '#' + (i + 1)));
+            var s = el('span', 'gr-cell__st');
+            if (st === 'done') {
+                s.appendChild(el('b', '', num(a.score)));
+                s.appendChild(el('small', '', '/' + num(a.max)));
+            } else {
+                s.textContent = st === 'busy' ? 'กำลังตรวจ' : 'รอตรวจ';
+            }
+            b.appendChild(s);
             box.appendChild(b);
         });
+        var total = list.length;
+        $('grCount').textContent = total ? '· ' + total + ' คำตอบ' : '';
+        var lg = $('grLegend');
+        lg.textContent = '';
+        [['done', 'ตรวจแล้ว'], ['busy', 'คนอื่นกำลังตรวจ'], ['wait', 'รอตรวจ']].forEach(function (k) {
+            var li = el('li', 'gr-legend__item' + (count[k[0]] ? '' : ' is-zero'));
+            li.appendChild(el('i', 'gr-dot gr-dot--' + k[0]));
+            li.appendChild(document.createTextNode(k[1] + ' '));
+            li.appendChild(el('b', '', String(count[k[0]])));
+            lg.appendChild(li);
+        });
+        if (mine) {
+            var li = el('li', 'gr-legend__item');
+            li.appendChild(el('i', 'gr-dot gr-dot--mine'));
+            li.appendChild(document.createTextNode('งานของฉัน '));
+            li.appendChild(el('b', '', String(mine)));
+            lg.appendChild(li);
+        }
+        var bar = $('grBar');
+        bar.hidden = !total;
+        bar.querySelector('.gr-bar__done').style.width = total ? count.done / total * 100 + '%' : '0';
+        bar.querySelector('.gr-bar__busy').style.width = total ? count.busy / total * 100 + '%' : '0';
     }
 
     $('grGrid').addEventListener('click', function (e) {
@@ -517,47 +620,62 @@
         box.textContent = '';
         list.forEach(function (c, i) {
             var row = el('div', 'gr-crit__row');
-            var name = el('input', 'input');
+            var top = el('div', 'gr-crit__top');
+            top.appendChild(el('span', 'gr-crit__no', String(i + 1)));
+            var name = el('input', 'input gr-crit__input');
             name.value = c.name;
             name.maxLength = 155;
+            name.placeholder = 'ชื่อเกณฑ์ เช่น ความถูกต้องของเนื้อหา';
             name.dataset.f = 'name';
             name.setAttribute('aria-label', 'ชื่อเกณฑ์ที่ ' + (i + 1));
-            var max = el('input', 'input gr-num');
-            max.type = 'number';
-            max.min = '0';
-            max.step = '0.5';
-            max.value = c.max;
-            max.dataset.f = 'max';
-            max.setAttribute('aria-label', 'คะแนนเต็มเกณฑ์ที่ ' + (i + 1));
+            top.appendChild(name);
+            var del = el('button', 'gr-del');
+            del.type = 'button';
+            del.dataset.del = i;
+            del.title = 'ลบเกณฑ์';
+            del.setAttribute('aria-label', 'ลบเกณฑ์ที่ ' + (i + 1));
+            del.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+            del.hidden = list.length === 1;
+            top.appendChild(del);
+            row.appendChild(top);
+
+            var bottom = el('div', 'gr-crit__bottom');
+            var pts = el('div', 'gr-pts');
             var score = el('input', 'input gr-num gr-num--score');
             score.type = 'number';
             score.min = '0';
             score.step = '0.5';
+            score.inputMode = 'decimal';
             score.value = c.score === null ? '' : c.score;
             score.dataset.f = 'score';
-            score.setAttribute('aria-label', 'คะแนนที่ได้ เกณฑ์ที่ ' + (i + 1));
-            var quick = el('span', 'gr-quick');
-            [0, 0.5, 1].forEach(function (f) {
-                var b = el('button', 'gr-chip', f === 0 ? '0' : f === 1 ? 'เต็ม' : 'ครึ่ง');
-                b.type = 'button';
-                b.dataset.frac = f;
-                quick.appendChild(b);
+            score.setAttribute('aria-label', 'คะแนนที่ให้ เกณฑ์ที่ ' + (i + 1));
+            var max = el('input', 'input gr-num gr-num--max');
+            max.type = 'number';
+            max.min = '0';
+            max.step = '0.5';
+            max.inputMode = 'decimal';
+            max.value = c.max;
+            max.dataset.f = 'max';
+            max.setAttribute('aria-label', 'คะแนนเต็ม เกณฑ์ที่ ' + (i + 1));
+            pts.appendChild(el('span', 'gr-pts__label', 'ให้'));
+            pts.appendChild(score);
+            pts.appendChild(el('span', 'gr-pts__sep', '/'));
+            pts.appendChild(el('span', 'gr-pts__label', 'เต็ม'));
+            pts.appendChild(max);
+            pts.appendChild(el('span', 'gr-pts__label', 'คะแนน'));
+            bottom.appendChild(pts);
+            var quick = el('div', 'gr-seg');
+            quick.setAttribute('role', 'group');
+            quick.setAttribute('aria-label', 'ให้คะแนนเร็ว เกณฑ์ที่ ' + (i + 1));
+            [[0, '0'], [0.5, 'ครึ่ง'], [1, 'เต็ม']].forEach(function (q) {
+                var btn = el('button', 'gr-seg__btn', q[1]);
+                btn.type = 'button';
+                btn.dataset.frac = q[0];
+                btn.setAttribute('aria-pressed', 'false');
+                quick.appendChild(btn);
             });
-            var del = el('button', 'gr-del', '✕');
-            del.type = 'button';
-            del.dataset.del = i;
-            del.setAttribute('aria-label', 'ลบเกณฑ์ที่ ' + (i + 1));
-            del.hidden = list.length === 1;
-            var label = el('div', 'gr-crit__name');
-            label.appendChild(name);
-            row.appendChild(label);
-            var nums = el('div', 'gr-crit__nums');
-            nums.appendChild(score);
-            nums.appendChild(el('span', 'muted', '/'));
-            nums.appendChild(max);
-            nums.appendChild(quick);
-            nums.appendChild(del);
-            row.appendChild(nums);
+            bottom.appendChild(quick);
+            row.appendChild(bottom);
             box.appendChild(row);
         });
         updateSum();
@@ -576,6 +694,13 @@
         var max = list.reduce(function (s, c) { return s + (isNaN(c.max) ? 0 : c.max); }, 0);
         $('grSum').textContent = num(sum) + ' / ' + num(cur ? cur.max : max);
         $('grSum').classList.toggle('is-bad', !!cur && sum > cur.max);
+        list.forEach(function (c) {
+            Array.prototype.forEach.call(c.row.querySelectorAll('[data-frac]'), function (b) {
+                var on = c.score !== null && !isNaN(c.max) && Math.abs(c.score - Math.round(c.max * Number(b.dataset.frac) * 2) / 2) < 0.001;
+                b.classList.toggle('is-on', on);
+                b.setAttribute('aria-pressed', String(on));
+            });
+        });
     }
 
     $('grCrit').addEventListener('input', updateSum);
@@ -610,7 +735,7 @@
     // ---------- บันทึก ----------
     $('grForm').addEventListener('submit', function (e) {
         e.preventDefault();
-        if (!cur) {
+        if (!cur || !canEdit(cur)) {
             return;
         }
         setAlert('grError', '');
@@ -711,6 +836,13 @@
                 return;
             }
             dirty = false;
+            try {
+                Object.keys(window.sessionStorage).forEach(function (k) {
+                    if (k.indexOf('topBell:') === 0) {
+                        window.sessionStorage.removeItem(k);
+                    }
+                });
+            } catch (err) { /* ไม่มีที่เก็บ */ }
             UI.toast('บันทึกคะแนน ' + num(sum) + ' / ' + num(was.max) + ' แล้ว' + (mine || !was.ga ? '' : ' (ตรวจแทนผู้ตรวจที่ได้รับมอบหมาย)'));
             var list2 = visible();
             var after = list2.slice(list2.indexOf(was) + 1).filter(function (a) { return stateOf(a) === 'wait'; })[0];
@@ -733,6 +865,57 @@
                     open(list[i - 1]);
                 }
             });
+        }
+    });
+
+    // ---------- ทางลัดคีย์บอร์ด ----------
+    function step(dir) {
+        var list = visible();
+        var i = list.indexOf(cur);
+        var next = list[i + dir];
+        if (!next) {
+            return;
+        }
+        leaveOk().then(function (go) {
+            if (go) {
+                open(next);
+                var cell = $('grGrid').querySelector('[aria-current="true"]');
+                if (cell) {
+                    cell.focus();
+                }
+            }
+        });
+    }
+
+    if (/Mac/i.test(navigator.platform || '')) {
+        var ctrlKey = $('grKeys').querySelector('kbd');
+        ctrlKey.textContent = '⌘';
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if (!cur || panel.hidden || $('grWork').hidden || document.querySelector('.modal.is-open')) {
+            return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            if (!$('grSave').disabled && !$('grSave').hidden) {
+                $('grSave').click();
+            }
+            return;
+        }
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) {
+            return;
+        }
+        var t = e.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) {
+            return;
+        }
+        if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            step(1);
+        } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            step(-1);
         }
     });
 
@@ -851,13 +1034,12 @@
     });
 
     // ---------- เริ่มต้น: มาจากหน้างานตรวจของฉัน ----------
-    if (solo || new URLSearchParams(window.location.search).get('mine') === '1') {
+    if (new URLSearchParams(window.location.search).get('mine') === '1') {
         $('grMine').checked = true;
     }
+    var role = loadRole();
     if (solo) {
-        $('grMine').closest('label').hidden = true;
-        Api.get('/exams/' + encodeURIComponent(examId)).then(function (res) {
-            var x = res.ok ? res.data.exam || res.data : null;
+        role.then(function (x) {
             if (!x || !x.title) {
                 return;
             }

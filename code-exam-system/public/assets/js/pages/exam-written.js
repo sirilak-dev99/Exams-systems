@@ -96,10 +96,18 @@
         }
     }
 
+    // ---------- ลำดับข้อในชุดสอบ ----------
+    var orderOf = {};
+    var order = Api.get('/exams/' + encodeURIComponent(examId)).then(function (res) {
+        (res.ok ? res.data.questions || [] : []).forEach(function (q) {
+            orderOf[q.id_exam_questions] = Number(q.sort_order);
+        });
+    });
+
     // ---------- โหลดข้อมูล ----------
     function load() {
         var base = '/exams/' + encodeURIComponent(examId);
-        Promise.all([Api.get(base + '/essay-answers'), Api.get(base + '/grading-assignments')]).then(function (rs) {
+        Promise.all([Api.get(base + '/essay-answers'), Api.get(base + '/grading-assignments'), order]).then(function (rs) {
             if (!rs[0].ok) {
                 setAlert(rs[0].error.message);
                 return;
@@ -185,18 +193,19 @@
         var list = [];
         answers.slice().sort(function (a, b) { return a.qid - b.qid; }).forEach(function (a) {
             if (!byQ[a.qid]) {
-                byQ[a.qid] = { text: a.question, type: a.type, max: a.max, items: [] };
+                byQ[a.qid] = { qid: a.qid, text: a.question, type: a.type, max: a.max, items: [] };
                 list.push(byQ[a.qid]);
             }
             byQ[a.qid].items.push(a);
         });
+        list.sort(function (x, y) { return (orderOf[x.qid] || 0) - (orderOf[y.qid] || 0); });
         var body = $('wrQs');
         body.textContent = '';
         list.forEach(function (q, i) {
             var scored = q.items.filter(function (a) { return a.score !== null; }).map(function (a) { return a.score; });
             var tr = el('tr');
             var c = cell(tr, '', 'wr-q');
-            c.appendChild(el('b', '', 'ข้อเขียน ' + (i + 1)));
+            c.appendChild(el('b', '', orderOf[q.qid] ? 'ข้อ ' + orderOf[q.qid] : 'ข้อเขียน ' + (i + 1)));
             c.appendChild(el('span', 'wr-q__text', q.text || '—'));
             cell(tr, typeNames[q.type] || q.type || '—');
             cell(tr, num(q.max), 'num');

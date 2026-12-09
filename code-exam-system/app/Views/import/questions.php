@@ -106,7 +106,7 @@ $bloomLevels = ['remember' => 'จำ', 'understand' => 'เข้าใจ', 'a
     <?php /* ---------- เสร็จแล้ว ---------- */ ?>
     <section class="ed-panel eb-done" id="iqDone" hidden tabindex="-1">
         <span class="eb-done__icon" aria-hidden="true">✓</span>
-        <h1>บันทึกเรียบร้อยแล้ว</h1>
+        <h2>บันทึกเรียบร้อยแล้ว</h2>
         <p id="iqDoneText"></p>
         <p class="iq-skipped" id="iqDoneSkip" hidden></p>
         <div class="alert alert--success" id="iqDonePub" hidden><b>เผยแพร่แล้ว ข้อสอบพร้อมสุ่มลงชุดสอบได้ทันที</b></div>
