@@ -1,5 +1,8 @@
 -- MySQL Workbench Forward Engineering v15
--- exam_system_db2-v3
+-- exam_system_db2-v4
+-- การเปลี่ยนแปลงจาก v3:
+--   1) เพิ่มตาราง idempotency_keys สำหรับป้องกันการบันทึกคำตอบและส่งข้อสอบซ้ำ (Idempotency-Key)
+--      พร้อม FK เชื่อม users/attempts และ Index expires_at สำหรับ Cron ล้างข้อมูลหมดอายุ
 -- การเปลี่ยนแปลงจาก v2:
 --   1) academic_terms: start_date, end_date เป็น NOT NULL
 --   2) exam_access_codes: เพิ่มคอลัมน์ ttl_minutes (คำนวณจาก valid_until - valid_from)
@@ -1415,6 +1418,29 @@ CREATE TABLE IF NOT EXISTS `attempt_answer_options` (
         `question_versions_id`
     ) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
+
+-- -----------------------------------------------------
+-- Table `idempotency_keys` (ป้องกันการบันทึกคำตอบและส่งข้อสอบซ้ำด้วย Idempotency-Key)
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS `idempotency_keys` (
+    `id_idempotency_keys` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `users_id` INT UNSIGNED NOT NULL,
+    `attempts_id` INT UNSIGNED NOT NULL,
+    `action_type` ENUM('save_answer', 'submit_attempt') COLLATE utf8mb4_unicode_ci NOT NULL,
+    `idempotency_key` VARCHAR(128) COLLATE utf8mb4_unicode_ci NOT NULL,
+    `request_hash` CHAR(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+    `status` ENUM('processing', 'completed', 'failed') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'processing',
+    `http_status` SMALLINT UNSIGNED DEFAULT NULL,
+    `response_body` LONGTEXT COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `expires_at` DATETIME NOT NULL,
+    PRIMARY KEY (`id_idempotency_keys`),
+    UNIQUE KEY `uq_idempotency_scope_key` (`users_id`, `attempts_id`, `action_type`, `idempotency_key`),
+    KEY `idx_idempotency_expires_at` (`expires_at`),
+    CONSTRAINT `fk_idempotency_users` FOREIGN KEY (`users_id`) REFERENCES `users` (`id_users`) ON DELETE CASCADE,
+    CONSTRAINT `fk_idempotency_attempts` FOREIGN KEY (`attempts_id`) REFERENCES `attempts` (`id_attempts`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -----------------------------------------------------
 -- Table `score_versions` (เก็บประวัติการแก้ไขคะแนน)

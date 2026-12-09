@@ -94,10 +94,6 @@ abstract class Controller
             return false;
         }
 
-        if ($this->isCourseManagerOrAdmin()) {
-            return true;
-        }
-
         $userId = $this->authUserId();
         $courseId = isset($exam['courses_id']) ? (int)$exam['courses_id'] : 0;
         $createdBy = isset($exam['created_by']) ? (int)$exam['created_by'] : 0;
@@ -203,5 +199,46 @@ abstract class Controller
     {
         $ua = $_SERVER['HTTP_USER_AGENT'] ?? null;
         return is_string($ua) ? substr($ua, 0, 255) : null;
+    }
+
+    /**
+     * ตรวจสอบความปลอดภัยของฟิลด์ image (URL หรือ Path)
+     * คืนค่า ['value' => ?string, 'error' => ?string]
+     */
+    protected function validateImageField(mixed $raw): array
+    {
+        if ($raw === null) {
+            return ['value' => null, 'error' => null];
+        }
+
+        $val = trim((string)$raw);
+        if ($val === '') {
+            return ['value' => null, 'error' => null];
+        }
+
+        if (mb_strlen($val) > 255) {
+            return ['value' => null, 'error' => 'ความยาวของ image ต้องไม่เกิน 255 ตัวอักษร'];
+        }
+
+        // กัน control characters, ช่องว่างแปลกปลอม, Path Traversal และ backslash
+        if (preg_match('/[\x00-\x1F\x7F\s\\\\]/', $val) || str_contains($val, '..')) {
+            return ['value' => null, 'error' => 'รูปแบบ path หรือ URL ของ image ไม่ปลอดภัย'];
+        }
+
+        // กรณีเป็น URL เต็ม: อนุญาตเฉพาะ http / https
+        if (preg_match('/^[a-zA-Z][a-zA-Z0-9+.-]*:/', $val)) {
+            $scheme = strtolower((string)parse_url($val, PHP_URL_SCHEME));
+            if (!in_array($scheme, ['http', 'https'], true) || filter_var($val, FILTER_VALIDATE_URL) === false) {
+                return ['value' => null, 'error' => 'URL ของ image ต้องเป็น http หรือ https ที่ถูกต้องเท่านั้น'];
+            }
+            return ['value' => $val, 'error' => null];
+        }
+
+        // กรณีเป็น Relative Path: ต้องเป็นอักขระปลอดภัยและนามสกุลรูปภาพที่อนุญาต
+        if (!preg_match('/^[a-zA-Z0-9\/._-]+\.(jpg|jpeg|png|gif|webp)$/i', $val)) {
+            return ['value' => null, 'error' => 'รองรับเฉพาะไฟล์รูปภาพนามสกุล .jpg, .jpeg, .png, .gif หรือ .webp เท่านั้น'];
+        }
+
+        return ['value' => $val, 'error' => null];
     }
 }

@@ -3,6 +3,8 @@ Volume serial number is 4467-7BB4
 D:.
 |   layout.txt
 |   readme.md
+|   test_attempt_deadlock.mjs
+|   test_attempt_idempotency.mjs
 |   
 +---.vscode
 |       settings.json
@@ -70,6 +72,7 @@ D:.
 |   |   |       ExamScheduleModel.php
 |   |   |       ExamVersionReleaseModel.php
 |   |   |       GradingModel.php
+|   |   |       IdempotencyModel.php
 |   |   |       ImportModel.php
 |   |   |       LearningContentModel.php
 |   |   |       LearningOutcomeModel.php
@@ -125,6 +128,7 @@ D:.
 |   +---core
 |   |       App.php
 |   |       Controller.php
+|   |       CronLock.php
 |   |       Database.php
 |   |       Logger.php
 |   |       Mailer.php
@@ -133,7 +137,7 @@ D:.
 |   |       
 |   +---database
 |   |       .gitkeep
-|   |       exam_system_db2-v3.sql
+|   |       exam_system_db2-v4.sql
 |   |       seed_test_data.php
 |   |       
 |   +---logs
@@ -155,9 +159,15 @@ D:.
 |   |       web.php
 |   |       
 |   +---scripts
+|   |       auto_submit_expired_attempts.php
+|   |       cleanup_idempotency_keys.php
 |   |       cleanup_location_logs.php
 |   |       
 |   \---storage
+|       +---locks
+|       |       auto_submit_expired_attempts.lock
+|       |       cleanup_location_logs.lock
+|       |       
 |       \---uploads
 |           |   .gitkeep
 |           |   

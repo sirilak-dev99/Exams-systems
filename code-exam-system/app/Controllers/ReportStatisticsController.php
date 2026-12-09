@@ -83,7 +83,7 @@ final class ReportStatisticsController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
             return;
         }
-        if (!$this->canAccessExam($examId)) {
+        if (!$this->canAccessExam($examId, false)) {
             return;
         }
 
@@ -194,7 +194,7 @@ final class ReportStatisticsController extends Controller
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลรอบสถิติที่ระบุ']);
             return;
         }
-        if (!$this->canAccessExam($examId)) {
+        if (!$this->canAccessExam($examId, false)) {
             return;
         }
 
@@ -512,11 +512,6 @@ final class ReportStatisticsController extends Controller
 
     private function requireReportReadAccess(): void
     {
-        Security::requireLogin();
-        if (Security::hasAnyRole(['admin', 'super_admin', 'academic_staff'])) {
-            return;
-        }
-
         Security::requirePermission(['report.view', 'exam.manage']);
     }
 
@@ -527,7 +522,7 @@ final class ReportStatisticsController extends Controller
 
     private function canAccessCourse(int $courseId): bool
     {
-        if (Security::hasAnyRole(['admin', 'super_admin', 'academic_staff']) || Security::hasPermission('course.manage')) {
+        if (Security::hasPermission('report.view') && Security::hasPermission('course.manage')) {
             return true;
         }
 
@@ -547,7 +542,7 @@ final class ReportStatisticsController extends Controller
         return false;
     }
 
-    private function canAccessExam(int $examId): bool
+    private function canAccessExam(int $examId, bool $allowReportManager = true): bool
     {
         $exam = $this->model->findExamAccessMeta($examId);
         if (!$exam) {
@@ -555,7 +550,7 @@ final class ReportStatisticsController extends Controller
             return false;
         }
 
-        if (Security::hasAnyRole(['admin', 'super_admin', 'academic_staff']) || Security::hasPermission('course.manage')) {
+        if ($allowReportManager && Security::hasPermission('report.view') && Security::hasPermission('course.manage')) {
             return true;
         }
 
@@ -579,6 +574,7 @@ final class ReportStatisticsController extends Controller
         ]);
         return false;
     }
+
     private function canExportSubjectiveAnswers(int $examId): bool
     {
         $exam = $this->model->findExamAccessMeta($examId);

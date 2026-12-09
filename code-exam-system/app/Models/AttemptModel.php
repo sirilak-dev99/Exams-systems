@@ -810,7 +810,8 @@ final class AttemptModel
         int $attemptId,
         int $userId,
         ?string $ipAddress,
-        ?string $userAgent
+        ?string $userAgent,
+        bool $isAutoSubmit = false
     ): array {
         $this->db->beginTransaction();
         try {
@@ -836,7 +837,10 @@ final class AttemptModel
             }
 
             // ตั้งค่าตัวแปร Session MySQL เพื่อให้ Trigger trg_attempt_answers_score_history บันทึก score_versions ได้
-            $this->db->exec("SET @current_user_id = " . (int)$userId . ", @score_change_reason = 'Auto-graded on submit'");
+            $reason = $isAutoSubmit ? 'Auto-graded on auto-submit (expired)' : 'Auto-graded on submit';
+            $this->db->exec(
+                "SET @current_user_id = " . (int)$userId . ", @score_change_reason = " . $this->db->quote($reason)
+            );
 
             $examId = (int)$attempt['exams_id'];
             $exam   = $this->findExamById($examId);
@@ -1036,14 +1040,17 @@ final class AttemptModel
             $totalScore = round($totalScore, 2);
 
             // ล็อกสถานะ attempt เป็น submitted พร้อมบันทึกเวลาส่งและคะแนนรวม
+            $finalStatus = $isAutoSubmit ? 'auto_submitted' : 'submitted';
+
             $this->db->prepare("
                 UPDATE attempts
-                SET status = 'submitted',
+                SET status = :status,
                     submitted_at = NOW(),
                     score = :score,
                     max_score = :max_score
                 WHERE id_attempts = :id
             ")->execute([
+                ':status'    => $finalStatus,
                 ':id'        => $attemptId,
                 ':score'     => $totalScore,
                 ':max_score' => $maxScore,

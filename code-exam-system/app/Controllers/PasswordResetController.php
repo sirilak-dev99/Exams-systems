@@ -27,11 +27,14 @@ final class PasswordResetController extends Controller
             return;
         }
 
-        $ip = isset($_SERVER['REMOTE_ADDR']) && is_string($_SERVER['REMOTE_ADDR'])
-            ? substr($_SERVER['REMOTE_ADDR'], 0, 45)
-            : null;
-
+        $ip     = $this->clientIp();
         $result = $this->model->createResetToken($identifier, $ip, 30);
+
+        if (isset($result['error'])) {
+            [$status, $code, $message] = $result['error'];
+            $this->json($status, null, ['code' => $code, 'message' => $message]);
+            return;
+        }
 
         if (!empty($result['mail']['email']) && !empty($result['mail']['token'])) {
             $email       = (string)$result['mail']['email'];

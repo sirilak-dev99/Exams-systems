@@ -9,3 +9,4 @@
 Thumbs.db
 /public/uploads/*
 !/public/uploads/.gitkeep
+storage/locks/
