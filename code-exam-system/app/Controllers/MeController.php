@@ -327,4 +327,53 @@ final class MeController extends Controller
         return (int)$uid;
     }
 
+    // 9. GET /me/notifications
+    public function notifications(): void
+    {
+        $userId = $this->requireAuthenticatedUserId();
+        if ($userId === null) {
+            return;
+        }
+
+        $unreadOnly = isset($_GET['unread_only'])
+            && in_array(strtolower(trim((string)$_GET['unread_only'])), ['1', 'true', 'yes'], true);
+        $limit = isset($_GET['limit']) && is_numeric($_GET['limit'])
+            ? (int)$_GET['limit']
+            : 30;
+
+        $data = $this->model->getMyNotifications($userId, $unreadOnly, $limit);
+        $this->json(200, $data, null);
+    }
+
+    // 10. POST /me/notifications/{id}/read
+    public function markNotificationRead(int|string $id): void
+    {
+        $userId = $this->requireAuthenticatedUserId();
+        if ($userId === null) {
+            return;
+        }
+        $this->verifyCsrfIfWeb();
+
+        $notificationId = $this->parsePositiveId($id);
+        if ($notificationId === null) {
+            $this->json(400, null, [
+                'code'    => 'INVALID_ID',
+                'message' => 'รหัสการแจ้งเตือนต้องเป็นจำนวนเต็มบวก',
+            ]);
+            return;
+        }
+
+        $result = $this->model->markNotificationRead($userId, $notificationId);
+        if (isset($result['error'])) {
+            [$status, $code, $message] = $result['error'];
+            $this->json($status, null, [
+                'code'    => $code,
+                'message' => $message,
+            ]);
+            return;
+        }
+
+        $this->json(200, $result['data'], null);
+    }
+
 }

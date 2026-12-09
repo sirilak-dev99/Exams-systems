@@ -1152,4 +1152,169 @@ final class MeModel
             ],
         ];
     }
+
+    /**
+     * 9. GET /me/notifications
+     * ดึงรายการแจ้งเตือนของผู้ใช้ที่ล็อกอินอยู่ พร้อมจำนวนที่ยังไม่อ่าน
+     */
+    public function getMyNotifications(int $userId, bool $unreadOnly = false, int $limit = 30): array
+    {
+        $safeLimit = max(1, min(100, $limit));
+
+        $sql = "
+            SELECT
+                id_notifications,
+                users_id,
+                type,
+                title,
+                message,
+                target_url,
+                ref_table,
+                ref_id,
+                is_read,
+                read_at,
+                created_at
+            FROM notifications
+            WHERE users_id = :uid
+        ";
+
+        if ($unreadOnly) {
+            $sql .= " AND is_read = 0";
+        }
+
+        $sql .= " ORDER BY is_read ASC, created_at DESC, id_notifications DESC LIMIT {$safeLimit}";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([':uid' => $userId]);
+
+        $items = [];
+        foreach ($stmt->fetchAll() as $r) {
+            $items[] = [
+                'id_notifications' => (int)$r['id_notifications'],
+                'type'             => (string)$r['type'],
+                'title'            => (string)$r['title'],
+                'message'          => (string)$r['message'],
+                'target_url'       => $r['target_url'],
+                'ref_table'        => $r['ref_table'],
+                'ref_id'           => $r['ref_id'] !== null ? (int)$r['ref_id'] : null,
+                'is_read'          => (int)$r['is_read'] === 1,
+                'read_at'          => $r['read_at'],
+                'created_at'       => $r['created_at'],
+            ];
+        }
+
+        $stmtUnread = $this->db->prepare("
+            SELECT COUNT(*)
+            FROM notifications
+            WHERE users_id = :uid
+              AND is_read = 0
+        ");
+        $stmtUnread->execute([':uid' => $userId]);
+
+        return [
+            'unread_count'  => (int)$stmtUnread->fetchColumn(),
+            'notifications' => $items,
+        ];
+    }
+
+    /**
+     * 10. POST /me/notifications/{id}/read
+     * ทำเครื่องหมายว่าอ่านแล้วเฉพาะแจ้งเตือนที่เป็นของผู้ใช้คนนั้น
+     */
+    public function markNotificationRead(int $userId, int $notificationId): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT id_notifications, users_id, is_read, read_at
+            FROM notifications
+            WHERE id_notifications = :nid
+            LIMIT 1
+        ");
+        $stmt->execute([':nid' => $notificationId]);
+        $row = $stmt->fetch();
+
+        if (!$row) {
+            return ['error' => [404, 'NOTIFICATION_NOT_FOUND', 'ไม่พบรายการแจ้งเตือนที่ระบุ']];
+        }
+
+        if ((int)$row['users_id'] !== $userId) {
+            return ['error' => [403, 'FORBIDDEN', 'ไม่มีสิทธิ์แก้ไขสถานะการแจ้งเตือนของผู้อื่น']];
+        }
+
+        if ((int)$row['is_read'] === 0) {
+            $this->db->prepare("
+                UPDATE notifications
+                SET is_read = 1,
+                    read_at = NOW()
+                WHERE id_notifications = :nid
+                  AND users_id = :uid
+            ")->execute([
+                ':nid' => $notificationId,
+                ':uid' => $userId,
+            ]);
+        }
+
+        $stmtAfter = $this->db->prepare("
+            SELECT id_notifications, is_read, read_at
+            FROM notifications
+            WHERE id_notifications = :nid
+            LIMIT 1
+        ");
+        $stmtAfter->execute([':nid' => $notificationId]);
+        $after = $stmtAfter->fetch() ?: [];
+
+        $stmtUnread = $this->db->prepare("
+            SELECT COUNT(*)
+            FROM notifications
+            WHERE users_id = :uid
+              AND is_read = 0
+        ");
+        $stmtUnread->execute([':uid' => $userId]);
+
+        return [
+            'data' => [
+                'id_notifications' => (int)($after['id_notifications'] ?? $notificationId),
+                'is_read'          => (int)($after['is_read'] ?? 1) === 1,
+                'read_at'          => $after['read_at'] ?? null,
+                'unread_count'     => (int)$stmtUnread->fetchColumn(),
+            ],
+        ];
+    }
+
+    /**
+     * ตัวช่วยสร้างแจ้งเตือนให้ผู้รับ (เรียกใช้จาก Model อื่นได้โดยไม่ขัดจังหวะ flow หลัก)
+     */
+    public function createNotification(
+        int $recipientUserId,
+        string $type,
+        string $title,
+        string $message,
+        ?string $targetUrl = null,
+        ?string $refTable = null,
+        ?int $refId = null
+    ): void {
+        if ($recipientUserId <= 0) {
+            return;
+        }
+
+        try {
+            $stmt = $this->db->prepare("
+                INSERT INTO notifications (
+                    users_id, type, title, message, target_url, ref_table, ref_id, is_read, created_at
+                ) VALUES (
+                    :uid, :type, :title, :message, :url, :ref_table, :ref_id, 0, NOW()
+                )
+            ");
+            $stmt->execute([
+                ':uid'       => $recipientUserId,
+                ':type'      => $type,
+                ':title'     => mb_substr($title, 0, 200),
+                ':message'   => mb_substr($message, 0, 500),
+                ':url'       => $targetUrl,
+                ':ref_table' => $refTable,
+                ':ref_id'    => $refId,
+            ]);
+        } catch (Throwable $e) {
+            error_log('[Notification] create failed: ' . $e->getMessage());
+        }
+    }
 }

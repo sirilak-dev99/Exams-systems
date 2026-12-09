@@ -941,6 +941,7 @@ final class AttemptModel
                 )
             ");
 
+            $hasNewGradingAssignment = false;
             $totalScore = 0.0;
             $gradedItems = [];
 
@@ -985,6 +986,7 @@ final class AttemptModel
                             ':assigned_by' => $assignedBy,
                             ':note'        => 'สร้างอัตโนมัติเมื่อนิสิตส่งข้อสอบ (รอตรวจข้อเขียน)',
                         ]);
+                        $hasNewGradingAssignment = true;
                     }
                 }
 
@@ -1057,6 +1059,32 @@ final class AttemptModel
             ]);
 
             $this->db->commit();
+
+            // แจ้งเตือนหลัง commit transaction สำเร็จ
+            if ($graderId > 0) {
+                $meModel = new MeModel();
+                $meModel->createNotification(
+                    $graderId,
+                    'new_submission',
+                    'มีนิสิตส่งข้อสอบแล้ว',
+                    "รอบการสอบ #{$attemptId} ในชุดข้อสอบ #{$examId} ส่งข้อสอบเรียบร้อยแล้ว",
+                    "/exams/{$examId}/grading-assignments",
+                    'attempts',
+                    $attemptId
+                );
+
+                if ($hasNewGradingAssignment) {
+                    $meModel->createNotification(
+                        $graderId,
+                        'grading_assigned',
+                        'มีงานตรวจข้อเขียนใหม่',
+                        "ได้รับมอบหมายตรวจคำตอบข้อเขียนจากรอบการสอบ #{$attemptId} ในชุดข้อสอบ #{$examId}",
+                        "/exams/{$examId}/grading-assignments",
+                        'attempts',
+                        $attemptId
+                    );
+                }
+            }
 
             // คำนวณสถิติชุดข้อสอบอัตโนมัติหลังส่งข้อสอบสำเร็จ
             (new ReportStatisticsModel())->recalculateAutoStatistics($examId, $userId);

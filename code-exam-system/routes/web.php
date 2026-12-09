@@ -63,6 +63,8 @@ $router->get('/sections/{id}/members', [SectionMemberController::class, 'memberI
 $router->post('/sections/{id}/members', [SectionMemberController::class, 'memberStore']);
 $router->post('/course-members/{id}', [SectionMemberController::class, 'memberUpdate']);
 $router->post('/course-members/{id}/drop', [SectionMemberController::class, 'memberDrop']);
+$router->get('/me/notifications', [MeController::class, 'notifications']);
+$router->post('/me/notifications/{id}/read', [MeController::class, 'markNotificationRead']);
 
 $router->get('/sections/{id}/staff', [SectionMemberController::class, 'staffIndex']);
 $router->post('/sections/{id}/staff', [SectionMemberController::class, 'staffStore']);
