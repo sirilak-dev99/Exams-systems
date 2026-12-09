@@ -8,7 +8,7 @@ final class Security
 
     public static function startSession(): void
     {
-        self::sendSecurityHeaders();
+        self::applySecurityHeaders();
 
         if (session_status() === PHP_SESSION_ACTIVE) {
             self::enforceIdleTimeout();
@@ -64,14 +64,24 @@ final class Security
         }
     }
 
-    public static function sendSecurityHeaders(): void
+    public static function applySecurityHeaders(): void
     {
         if (headers_sent()) {
             return;
         }
+
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: SAMEORIGIN');
         header('Referrer-Policy: strict-origin-when-cross-origin');
+        header('Permissions-Policy: geolocation=(self), camera=(), microphone=()');
+
+        $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
+            || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
+            || ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443);
+
+        if ($isHttps) {
+            header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+        }
     }
 
     private static function enforceIdleTimeout(): void
@@ -254,5 +264,49 @@ final class Security
     public static function escape(?string $value): string
     {
         return htmlspecialchars($value ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    public static function checkRateLimit(string $bucketKey, int $maxAttempts, int $windowSeconds): bool
+    {
+        $dir = dirname(__DIR__) . '/storage/rate_limits';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+
+        $file = $dir . '/' . hash('sha256', $bucketKey) . '.json';
+        $now  = time();
+        $fp   = @fopen($file, 'c+');
+        if ($fp === false) {
+            return true; // ไม่บล็อกการทำงานหากเปิดไฟล์ไม่ได้ แต่ควรเช็กสิทธิ์โฟลเดอร์
+        }
+
+        flock($fp, LOCK_EX);
+        $raw = stream_get_contents($fp);
+        $timestamps = json_decode($raw ?: '[]', true);
+        if (!is_array($timestamps)) {
+            $timestamps = [];
+        }
+
+        // เก็บเฉพาะ timestamp ที่ยังอยู่ในช่วงเวลา windowSeconds
+        $timestamps = array_values(array_filter(
+            $timestamps,
+            static fn($ts): bool => is_int($ts) && ($now - $ts) < $windowSeconds
+        ));
+
+        if (count($timestamps) >= $maxAttempts) {
+            flock($fp, LOCK_UN);
+            fclose($fp);
+            return false;
+        }
+
+        $timestamps[] = $now;
+        ftruncate($fp, 0);
+        rewind($fp);
+        fwrite($fp, json_encode($timestamps));
+        fflush($fp);
+        flock($fp, LOCK_UN);
+        fclose($fp);
+
+        return true;
     }
 }

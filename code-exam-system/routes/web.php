@@ -296,3 +296,6 @@ $router->post('/learning-contents/{id}/upload', [LearningContentController::clas
 
 // กลุ่ม API ภาพรวมระบบสำหรับหน้า Dashboard แอดมิน
 $router->get('/api/admin/dashboard/overview', [AdminDashboardController::class, 'overview']);
+
+// health check endpoint สำหรับตรวจสอบสถานะของระบบ (FR-20)
+$router->get('/health', [HomeController::class, 'health']);

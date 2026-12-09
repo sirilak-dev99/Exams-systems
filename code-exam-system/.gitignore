@@ -10,3 +10,5 @@ Thumbs.db
 /public/uploads/*
 !/public/uploads/.gitkeep
 storage/locks/
+storage/backups/
+storage/rate_limits/
