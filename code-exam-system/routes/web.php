@@ -229,6 +229,8 @@ $router->post('/api/admin/users/{id}', [AdminUserRoleController::class, 'userUpd
 $router->post('/api/admin/users/{id}/toggle-active', [AdminUserRoleController::class, 'userToggleActive']);
 $router->post('/api/admin/users/{id}/delete', [AdminUserRoleController::class, 'userDestroy']);
 $router->post('/api/admin/users/{id}/roles', [AdminUserRoleController::class, 'syncUserRoles']);
+$router->get('/api/admin/students/graduation-batches', [AdminStudentController::class, 'graduationBatches']);
+$router->post('/api/admin/students/graduate', [AdminStudentController::class, 'graduateBatch']);
 
 $router->get('/api/admin/roles', [AdminUserRoleController::class, 'roleIndex']);
 $router->get('/api/admin/permissions', [AdminUserRoleController::class, 'permissionIndex']);
@@ -296,6 +298,7 @@ $router->post('/learning-contents/{id}/upload', [LearningContentController::clas
 
 // กลุ่ม API ภาพรวมระบบสำหรับหน้า Dashboard แอดมิน
 $router->get('/api/admin/dashboard/overview', [AdminDashboardController::class, 'overview']);
+$router->get('/api/admin/dashboard/question-bank-summary', [AdminDashboardController::class, 'questionBankSummary']);
 
 // health check endpoint สำหรับตรวจสอบสถานะของระบบ (FR-20)
 $router->get('/health', [HomeController::class, 'health']);

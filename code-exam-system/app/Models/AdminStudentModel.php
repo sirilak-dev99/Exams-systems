@@ -705,4 +705,224 @@ final class AdminStudentModel
         $stmt->execute([':id' => $termId]);
         return (bool)$stmt->fetchColumn();
     }
+
+    public function graduateBatch(
+        int $academicTermId,
+        string $graduatedDate,
+        ?int $programVersionId,
+        ?string $note,
+        ?array $enrollmentIds,
+        int $actorUserId
+    ): array {
+        $this->db->beginTransaction();
+        try {
+            if ($programVersionId !== null && !$this->programVersionExists($programVersionId)) {
+                $this->db->rollBack();
+                return ['error' => [404, 'PROGRAM_VERSION_NOT_FOUND', 'ไม่พบข้อมูลรุ่นหลักสูตรที่ระบุ']];
+            }
+
+            if (!$this->academicTermExists($academicTermId)) {
+                $this->db->rollBack();
+                return ['error' => [404, 'ACADEMIC_TERM_NOT_FOUND', 'ไม่พบข้อมูลภาคเรียนที่ระบุ']];
+            }
+
+            $sqlTargets = "
+                SELECT id_enrollments, users_id, started_at
+                FROM student_program_enrollments
+                WHERE status = 'studying'
+            ";
+            $params = [];
+
+            if ($programVersionId !== null) {
+                $sqlTargets .= " AND program_versions_id = ?";
+                $params[] = $programVersionId;
+            }
+
+            if ($enrollmentIds !== null && $enrollmentIds !== []) {
+                $uniqueIds = array_values(array_unique($enrollmentIds));
+                $ph = implode(',', array_fill(0, count($uniqueIds), '?'));
+                $sqlTargets .= " AND id_enrollments IN ({$ph})";
+                $params = array_merge($params, $uniqueIds);
+            }
+
+            $sqlTargets .= " ORDER BY id_enrollments ASC FOR UPDATE";
+
+            $stmtTargets = $this->db->prepare($sqlTargets);
+            $stmtTargets->execute($params);
+            $targets = $stmtTargets->fetchAll();
+
+            if ($targets === []) {
+                $this->db->rollBack();
+                return [
+                    'error' => [
+                        422,
+                        'NO_ELIGIBLE_STUDENTS',
+                        'ไม่พบนิสิตสถานะกำลังศึกษาที่ตรงตามเงื่อนไขสำหรับบันทึกจบการศึกษา',
+                    ],
+                ];
+            }
+
+            foreach ($targets as $t) {
+                if (!empty($t['started_at']) && $graduatedDate < (string)$t['started_at']) {
+                    $this->db->rollBack();
+                    return [
+                        'error' => [
+                            422,
+                            'INVALID_GRADUATED_DATE',
+                            'graduated_date ต้องไม่น้อยกว่าวันที่เริ่มเข้าศึกษา (started_at) ของนิสิตในรายการ',
+                        ],
+                    ];
+                }
+            }
+
+            $affectedCount = count($targets);
+
+            $stmtBatch = $this->db->prepare("
+                INSERT INTO student_graduation_batches (
+                    program_versions_id, academic_terms_id,
+                    graduated_date, affected_count, note,
+                    graduated_by, graduated_at
+                ) VALUES (
+                    :pv_id, :term_id,
+                    :grad_date, :affected, :note,
+                    :graduated_by, NOW()
+                )
+            ");
+            $stmtBatch->execute([
+                ':pv_id'        => $programVersionId,
+                ':term_id'      => $academicTermId,
+                ':grad_date'    => $graduatedDate,
+                ':affected'     => $affectedCount,
+                ':note'         => $note,
+                ':graduated_by' => $actorUserId,
+            ]);
+            $batchId = (int)$this->db->lastInsertId();
+
+            $stmtUpd = $this->db->prepare("
+                UPDATE student_program_enrollments
+                SET status = 'graduated',
+                    graduated_at = :grad_date,
+                    graduation_batch_id = :batch_id
+                WHERE id_enrollments = :eid
+            ");
+
+            $graduatedEnrollmentIds = [];
+            foreach ($targets as $t) {
+                $eid = (int)$t['id_enrollments'];
+                $graduatedEnrollmentIds[] = $eid;
+                $stmtUpd->execute([
+                    ':grad_date' => $graduatedDate,
+                    ':batch_id'  => $batchId,
+                    ':eid'       => $eid,
+                ]);
+            }
+
+            $this->db->commit();
+
+            return [
+                'data' => [
+                    'batch'                    => $this->findGraduationBatchById($batchId),
+                    'graduated_enrollment_ids' => $graduatedEnrollmentIds,
+                ],
+            ];
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function listGraduationBatches(int $limit = 30): array
+    {
+        $safeLimit = max(1, min(100, $limit));
+
+        $stmt = $this->db->prepare("
+            SELECT
+                b.id_student_graduation_batches,
+                b.program_versions_id,
+                b.academic_terms_id,
+                b.graduated_date,
+                b.affected_count,
+                b.note,
+                b.graduated_by,
+                b.graduated_at,
+                u.display_name AS graduated_by_name,
+                p.code AS program_code,
+                p.name AS program_name,
+                pv.version_no,
+                at.academic_year,
+                at.term_no
+            FROM student_graduation_batches b
+            LEFT JOIN users u ON u.id_users = b.graduated_by
+            LEFT JOIN program_versions pv ON pv.id_program_versions = b.program_versions_id
+            LEFT JOIN programs p ON p.id_programs = pv.programs_id
+            JOIN academic_terms at ON at.id_academic_terms = b.academic_terms_id
+            ORDER BY b.graduated_at DESC, b.id_student_graduation_batches DESC
+            LIMIT {$safeLimit}
+        ");
+        $stmt->execute();
+
+        $result = [];
+        foreach ($stmt->fetchAll() as $b) {
+            $result[] = [
+                'id_student_graduation_batches' => (int)$b['id_student_graduation_batches'],
+                'program_versions_id'            => $b['program_versions_id'] !== null ? (int)$b['program_versions_id'] : null,
+                'program_code'                   => $b['program_code'],
+                'program_name'                   => $b['program_name'],
+                'version_no'                     => $b['version_no'] !== null ? (int)$b['version_no'] : null,
+                'academic_terms_id'              => (int)$b['academic_terms_id'],
+                'term_label'                     => $b['term_no'] . '/' . $b['academic_year'],
+                'graduated_date'                 => $b['graduated_date'],
+                'affected_count'                 => (int)$b['affected_count'],
+                'note'                           => $b['note'],
+                'graduated_by'                   => (int)$b['graduated_by'],
+                'graduated_by_name'              => $b['graduated_by_name'],
+                'graduated_at'                   => $b['graduated_at'],
+            ];
+        }
+
+        return $result;
+    }
+
+    private function findGraduationBatchById(int $batchId): ?array
+    {
+        $stmt = $this->db->prepare("
+            SELECT
+                b.*,
+                u.display_name AS graduated_by_name,
+                p.code AS program_code,
+                pv.version_no,
+                at.academic_year,
+                at.term_no
+            FROM student_graduation_batches b
+            LEFT JOIN users u ON u.id_users = b.graduated_by
+            LEFT JOIN program_versions pv ON pv.id_program_versions = b.program_versions_id
+            LEFT JOIN programs p ON p.id_programs = pv.programs_id
+            JOIN academic_terms at ON at.id_academic_terms = b.academic_terms_id
+            WHERE b.id_student_graduation_batches = :bid
+            LIMIT 1
+        ");
+        $stmt->execute([':bid' => $batchId]);
+        $b = $stmt->fetch();
+
+        if (!$b) {
+            return null;
+        }
+
+        return [
+            'id_student_graduation_batches' => (int)$b['id_student_graduation_batches'],
+            'program_versions_id'            => $b['program_versions_id'] !== null ? (int)$b['program_versions_id'] : null,
+            'program_code'                   => $b['program_code'],
+            'version_no'                     => $b['version_no'] !== null ? (int)$b['version_no'] : null,
+            'academic_terms_id'              => (int)$b['academic_terms_id'],
+            'term_label'                     => $b['term_no'] . '/' . $b['academic_year'],
+            'graduated_date'                 => $b['graduated_date'],
+            'affected_count'                 => (int)$b['affected_count'],
+            'note'                           => $b['note'],
+            'graduated_by'                   => (int)$b['graduated_by'],
+            'graduated_by_name'              => $b['graduated_by_name'],
+            'graduated_at'                   => $b['graduated_at'],
+        ];
+    }
 }

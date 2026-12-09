@@ -7,6 +7,7 @@ final class ProgramModel
     private PDO $db;
 
     public const ALLOWED_STATUSES = ['active', 'inactive', 'archived'];
+    public const DEFAULT_DURATION_YEARS = 4;
 
     public function __construct()
     {
@@ -20,6 +21,7 @@ final class ProgramModel
                 p.id_programs,
                 p.code,
                 p.name,
+                p.duration_years,
                 p.status,
                 COUNT(pv.id_program_versions) AS versions_count
             FROM programs p
@@ -40,7 +42,7 @@ final class ProgramModel
             $params[':q_name'] = $kw;
         }
 
-        $sql .= " GROUP BY p.id_programs, p.code, p.name, p.status ORDER BY p.id_programs DESC";
+        $sql .= " GROUP BY p.id_programs, p.code, p.name, p.duration_years, p.status ORDER BY p.id_programs DESC";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
@@ -51,7 +53,7 @@ final class ProgramModel
     public function findById(int $id): ?array
     {
         $sql = "
-            SELECT id_programs, code, name, status
+            SELECT id_programs, code, name, duration_years, status
             FROM programs
             WHERE id_programs = :id
             LIMIT 1
@@ -82,15 +84,20 @@ final class ProgramModel
 
     public function create(array $data): int
     {
+        $durationYears = (isset($data['duration_years']) && $data['duration_years'] !== '')
+            ? (int)$data['duration_years']
+            : self::DEFAULT_DURATION_YEARS;
+
         $sql = "
-            INSERT INTO programs (code, name, status)
-            VALUES (:code, :name, :status)
+            INSERT INTO programs (code, name, duration_years, status)
+            VALUES (:code, :name, :duration_years, :status)
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
-            ':code'   => $data['code'],
-            ':name'   => $data['name'],
-            ':status' => $data['status'] ?? 'active',
+            ':code'           => $data['code'],
+            ':name'           => $data['name'],
+            ':duration_years' => $durationYears,
+            ':status'         => $data['status'] ?? 'active',
         ]);
 
         return (int)$this->db->lastInsertId();
@@ -98,20 +105,26 @@ final class ProgramModel
 
     public function update(int $id, array $data): bool
     {
+        $durationYears = (isset($data['duration_years']) && $data['duration_years'] !== '')
+            ? (int)$data['duration_years']
+            : self::DEFAULT_DURATION_YEARS;
+
         $sql = "
             UPDATE programs
             SET code = :code,
                 name = :name,
+                duration_years = :duration_years,
                 status = :status
             WHERE id_programs = :id
         ";
         $stmt = $this->db->prepare($sql);
 
         return $stmt->execute([
-            ':id'     => $id,
-            ':code'   => $data['code'],
-            ':name'   => $data['name'],
-            ':status' => $data['status'],
+            ':id'             => $id,
+            ':code'           => $data['code'],
+            ':name'           => $data['name'],
+            ':duration_years' => $durationYears,
+            ':status'         => $data['status'],
         ]);
     }
 

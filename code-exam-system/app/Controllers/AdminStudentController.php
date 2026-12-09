@@ -368,7 +368,7 @@ final class AdminStudentController extends Controller
         $this->json(200, ['promotion_batches' => $batches], null);
     }
 
-    private function isValidDate(string $date): bool
+private function isValidDate(string $date): bool
     {
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
             return false;
@@ -405,6 +405,110 @@ final class AdminStudentController extends Controller
         }
 
         Security::requirePermission('user.manage');
+    }
+
+    // POST /api/admin/students/graduate
+    public function graduateBatch(): void
+    {
+        $this->requireStudentAdminAccess();
+        $this->verifyCsrfIfWeb();
+
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
+
+        $input = $this->readInput();
+        $termId = $this->parsePositiveId($input['academic_terms_id'] ?? null);
+        $gradDate = isset($input['graduated_date']) && trim((string)$input['graduated_date']) !== ''
+            ? trim((string)$input['graduated_date'])
+            : date('Y-m-d');
+
+        $pvId = null;
+        if (array_key_exists('program_versions_id', $input) && $input['program_versions_id'] !== null && $input['program_versions_id'] !== '') {
+            $pvId = $this->parsePositiveId($input['program_versions_id']);
+            if ($pvId === null) {
+                $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'program_versions_id ต้องเป็นจำนวนเต็มบวก']);
+                return;
+            }
+        }
+
+        $note = isset($input['note']) && trim((string)$input['note']) !== ''
+            ? trim((string)$input['note'])
+            : null;
+
+        if ($termId === null) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณาระบุ academic_terms_id']);
+            return;
+        }
+
+        if (!$this->isValidDate($gradDate)) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'graduated_date ต้องอยู่ในรูปแบบ YYYY-MM-DD']);
+            return;
+        }
+
+        if ($note !== null && mb_strlen($note) > 255) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'note ต้องไม่เกิน 255 ตัวอักษร']);
+            return;
+        }
+
+        $enrollmentIds = null;
+        if (array_key_exists('enrollment_ids', $input) && $input['enrollment_ids'] !== null) {
+            $enrollmentIds = $this->parseIdArray($input['enrollment_ids']);
+            if ($enrollmentIds === null || $enrollmentIds === []) {
+                $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'enrollment_ids ต้องเป็นอาร์เรย์ของจำนวนเต็มบวกที่ไม่ว่าง']);
+                return;
+            }
+        }
+
+        $result = $this->model->graduateBatch(
+            $termId,
+            $gradDate,
+            $pvId,
+            $note,
+            $enrollmentIds,
+            $actorId
+        );
+
+        if (isset($result['error'])) {
+            [$statusCode, $code, $message] = $result['error'];
+            $this->json($statusCode, null, ['code' => $code, 'message' => $message]);
+            return;
+        }
+
+        $batch = $result['data']['batch'] ?? [];
+        $batchId = $batch['id_student_graduation_batches'] ?? null;
+
+        $this->auditModel->record(
+            $actorId,
+            'GRADUATE_STUDENTS_BATCH',
+            'student_graduation_batches',
+            $batchId !== null ? (int)$batchId : null,
+            null,
+            [
+                'program_versions_id' => $pvId,
+                'academic_terms_id'   => $termId,
+                'graduated_date'      => $gradDate,
+                'affected_count'      => $batch['affected_count'] ?? 0,
+                'enrollment_ids'      => $result['data']['graduated_enrollment_ids'] ?? [],
+            ],
+            'บันทึกการจบการศึกษาของนิสิตแบบกลุ่ม',
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
+
+        $this->json(201, $result['data'], null);
+    }
+
+    // GET /api/admin/students/graduation-batches
+    public function graduationBatches(): void
+    {
+        $this->requireStudentAdminAccess();
+
+        $limit = isset($_GET['limit']) && is_numeric($_GET['limit']) ? max(1, min(100, (int)$_GET['limit'])) : 30;
+        $batches = $this->model->listGraduationBatches($limit);
+
+        $this->json(200, ['graduation_batches' => $batches], null);
     }
 
 }
