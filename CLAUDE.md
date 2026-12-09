@@ -28,7 +28,7 @@
 - ข้อความบน UI เป็นภาษาไทย
 
 ## API
-- ดู `docs/api_reference_frontend_updated.md`, `docs/api_contract_updated.md`, `docs/student_api_spec.md` ก่อนเดา endpoint
+- ดู `docs/api_reference_for_frontend_updated.md`, `docs/api_contract_updated.md`, `docs/student_api_spec.md` ก่อนเดา endpoint
 - ดู route จริงได้ที่ `code-exam-system/routes/web.php` (อ่านอย่างเดียว)
 - response JSON อยู่ในรูป `{data, error}` เมื่อส่ง `Accept: application/json`
 
