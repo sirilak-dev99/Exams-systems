@@ -77,7 +77,7 @@
                 setAlert(res.error.message || 'โหลดรายการชุดสอบไม่สำเร็จ');
                 return;
             }
-            var exams = (res.data.exams || []).filter(function (x) { return x.status !== 'draft' && x.status !== 'template'; });
+            var exams = (res.data.exams || []).filter(function (x) { return x.status !== 'draft'; });
             var done = 0;
             $('gqProgress').textContent = 'กำลังตรวจหางานจาก ' + exams.length + ' ชุดสอบ…';
             return eachLimited(exams, function (x) {

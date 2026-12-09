@@ -71,7 +71,7 @@
             var q = detail.question;
             var versions = r[1].ok ? r[1].data.versions || [] : [];
             var course = (r[2].ok ? r[2].data.courses || [] : []).filter(function (c) { return String(c.id_courses) === String(q.courses_id); })[0] || null;
-            var exams = (r[3].ok ? r[3].data.exams || [] : []).filter(function (e) { return e.status !== 'template'; });
+            var exams = r[3].ok ? r[3].data.exams || [] : [];
             var cid = q.courses_id ? encodeURIComponent(q.courses_id) : null;
             return Promise.all([
                 cid ? Api.get('/courses/' + cid + '/chapters') : Promise.resolve({ ok: false }),

@@ -8,7 +8,6 @@
     // ---------- ข้อความ ----------
     var kindLabels   = { quiz: 'Quiz เก็บคะแนน', midterm: 'กลางภาค', final: 'ปลายภาค', pre_post: 'Pre/Post-test' };
     var statusLabels = { live: 'กำลังสอบ', ended: 'หมดเวลาสอบ', published: 'เผยแพร่', draft: 'ฉบับร่าง', closed: 'ปิดการสอบ', archived: 'เก็บถาวร' };
-    var modeLabels   = { fixed: 'กำหนดข้อสอบเอง', blueprint: 'สุ่มตามสัดส่วน' };
     var showLabels   = { never: 'ไม่แสดงเฉลย', after_submit: 'หลังส่งข้อสอบ', after_close: 'หลังปิดการสอบ', after_announce: 'หลังประกาศผล' };
     var missingLabels = {
         NO_QUESTIONS: 'ยังไม่มีข้อสอบในชุด',
@@ -203,8 +202,6 @@
 
     // ---------- สถานะ ----------
     var exams     = [];
-    var papers    = [];
-    var parentOf  = {};
     var offerings = {};
     var sections  = {};
     var page      = 1;
@@ -378,14 +375,9 @@
                 emptyRow(res.error.message, 'error');
                 return;
             }
-            var all = res.data.exams || [];
-            exams = all.filter(function (e) { return e.status !== 'template'; });
-            papers = all.filter(function (e) { return e.status === 'template'; });
-            $('tabRoundsCount').textContent = exams.length ? '(' + exams.length + ')' : '';
-            $('tabPapersCount').textContent = papers.length ? '(' + papers.length + ')' : '';
+            exams = res.data.exams || [];
             renderStats();
             render();
-            renderPapers();
         });
     }
 
@@ -403,7 +395,6 @@
         Promise.all(missing.map(function (e) {
             return Api.get('/exams/' + encodeURIComponent(e.id_exams)).then(function (r) {
                 sections[e.id_exams] = r.ok ? (r.data.sections || []) : [];
-                parentOf[e.id_exams] = r.ok ? String(r.data.exam.parent_exam_id || '') : '';
                 delete loadingSections[e.id_exams];
             });
         })).then(render);
@@ -429,9 +420,6 @@
 
         return loadExams().then(function () {
             fillFilters();
-            if ($('tabPapers').getAttribute('aria-selected') === 'true') {
-                loadUsage();
-            }
             var editParam = new URLSearchParams(window.location.search).get('edit');
             var target = editParam ? findExam(editParam) : null;
             if (target && target.status === 'draft') {
@@ -450,216 +438,6 @@
         page = 1;
         render();
     });
-
-    // ---------- แท็บ ----------
-    var tabs = [$('tabRounds'), $('tabPapers')];
-
-    function selectTab(tab, focus) {
-        tabs.forEach(function (t) {
-            var on = t === tab;
-            t.setAttribute('aria-selected', String(on));
-            t.tabIndex = on ? 0 : -1;
-        });
-        var pane = tab === tabs[1] ? 'papers' : 'rounds';
-        document.querySelectorAll('[data-pane]').forEach(function (n) { n.hidden = n.dataset.pane !== pane; });
-        var url = new URL(window.location.href);
-        if (pane === 'papers') {
-            url.searchParams.set('tab', 'papers');
-        } else {
-            url.searchParams.delete('tab');
-        }
-        window.history.replaceState(null, '', url);
-        if (focus) {
-            tab.focus();
-        }
-        if (pane === 'papers') {
-            loadUsage();
-        }
-    }
-
-    tabs.forEach(function (t, i) {
-        t.addEventListener('click', function () { selectTab(t, false); });
-        t.addEventListener('keydown', function (e) {
-            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                e.preventDefault();
-                selectTab(tabs[(i + 1) % tabs.length], true);
-            }
-        });
-    });
-
-    // ---------- ชุดข้อสอบ ----------
-    var paperRows = $('exPaperRows');
-    var usageLoading = false;
-
-    function roundsOf(paper) {
-        return exams.filter(function (e) { return parentOf[e.id_exams] === String(paper.id_exams); });
-    }
-
-    function usageReady(paper) {
-        return exams.every(function (e) {
-            return String(e.courses_id) !== String(paper.courses_id) || Number(e.id_exams) < Number(paper.id_exams) || parentOf[e.id_exams] !== undefined;
-        });
-    }
-
-    function loadUsage() {
-        if (usageLoading || !papers.length) {
-            return;
-        }
-        var need = exams.filter(function (e) {
-            return parentOf[e.id_exams] === undefined && papers.some(function (p) {
-                return String(p.courses_id) === String(e.courses_id) && Number(e.id_exams) > Number(p.id_exams);
-            });
-        });
-        if (!need.length) {
-            renderPapers();
-            return;
-        }
-        usageLoading = true;
-        var i = 0;
-        function next() {
-            var e = need[i++];
-            if (!e) {
-                return Promise.resolve();
-            }
-            return Api.get('/exams/' + encodeURIComponent(e.id_exams)).then(function (r) {
-                parentOf[e.id_exams] = r.ok ? String(r.data.exam.parent_exam_id || '') : '';
-                if (r.ok && !sections[e.id_exams]) {
-                    sections[e.id_exams] = r.data.sections || [];
-                }
-                return next();
-            });
-        }
-        Promise.all([next(), next(), next(), next()]).then(function () {
-            usageLoading = false;
-            renderPapers();
-        });
-    }
-
-    function paperEmpty(text) {
-        paperRows.textContent = '';
-        var tr = el('tr');
-        var td = el('td');
-        td.colSpan = 6;
-        var box = el('div', 'empty');
-        box.appendChild(el('b', '', text));
-        if (!papers.length) {
-            box.appendChild(el('span', '', 'สร้างชุดข้อสอบครั้งเดียว แล้วเปิดสอบซ้ำได้ทุกภาคโดยไม่ต้องจัดข้อใหม่'));
-        }
-        td.appendChild(box);
-        tr.appendChild(td);
-        paperRows.appendChild(tr);
-    }
-
-    function renderPapers() {
-        var term = $('exPaperSearch').value.trim().toLowerCase();
-        var list = papers.filter(function (p) {
-            var o = offerings[p.course_offerings_id] || {};
-            return term === '' || (p.title + ' ' + (o.course_code || '') + ' ' + (o.course_name || '')).toLowerCase().indexOf(term) !== -1;
-        });
-        if (!list.length) {
-            paperEmpty(papers.length ? 'ไม่พบชุดข้อสอบตามคำค้น' : 'ยังไม่มีชุดข้อสอบ');
-            return;
-        }
-        paperRows.textContent = '';
-        list.forEach(function (p) {
-            var tr = el('tr');
-            var o = offerings[p.course_offerings_id];
-            var name = el('td', 'ex-title');
-            name.appendChild(el('span', 'exam-title', p.title));
-            tr.appendChild(name);
-            tr.appendChild(el('td', 'ex-course', o ? o.course_code + ' ' + o.course_name : '—'));
-            var kind = el('td');
-            kind.appendChild(el('span', 'qb-pill ex-kind--' + p.kind, kindLabels[p.kind] || p.kind));
-            tr.appendChild(kind);
-            var qs = el('td', 'ex-paper__qs');
-            qs.appendChild(el('span', '', Number(p.total_questions) + ' ข้อ · ' + Number(p.total_score) + ' คะแนน'));
-            qs.appendChild(el('small', '', (modeLabels[p.mode] || p.mode) + ' · ' + p.duration_min + ' นาที'));
-            tr.appendChild(qs);
-            var used = el('td', 'ex-paper__used');
-            if (!usageReady(p)) {
-                used.appendChild(el('span', 'muted', 'กำลังนับ…'));
-            } else {
-                var rounds = roundsOf(p);
-                if (!rounds.length) {
-                    used.appendChild(el('span', 'muted', 'ยังไม่เคยเปิดสอบ'));
-                } else {
-                    used.appendChild(el('b', '', rounds.length + ' ครั้ง'));
-                    var last = rounds[0];
-                    var lo = offerings[last.course_offerings_id];
-                    var link = el('a', '', 'ล่าสุด: ' + (lo ? 'ภาค ' + lo.term_no + '/' + lo.academic_year : last.title));
-                    link.href = Api.url('/exams?exam=' + encodeURIComponent(last.id_exams));
-                    link.title = last.title;
-                    used.appendChild(link);
-                }
-            }
-            tr.appendChild(used);
-            var actions = el('td', 'qb-actions');
-            var open = el('a', 'btn btn--primary btn--sm ex-paper__open', 'เปิดสอบ');
-            open.href = Api.url('/exams/create?from=' + encodeURIComponent(p.id_exams));
-            open.setAttribute('aria-label', 'เปิดสอบจาก ' + p.title);
-            open.classList.toggle('is-disabled', !Number(p.total_questions));
-            if (!Number(p.total_questions)) {
-                open.removeAttribute('href');
-                open.setAttribute('aria-disabled', 'true');
-                open.title = 'ยังไม่มีข้อสอบในชุด';
-            }
-            actions.appendChild(open);
-            var edit = actionButton('pencil', 'แก้ไข ' + p.title, { 'data-paper-edit': p.id_exams });
-            edit.title = 'แก้ไขชุดข้อสอบ';
-            actions.appendChild(edit);
-            var del = el('button', 'qb-act qb-act--danger');
-            del.type = 'button';
-            del.setAttribute('aria-label', 'ลบ ' + p.title);
-            del.title = 'ลบชุดข้อสอบ';
-            del.dataset.paperDelete = p.id_exams;
-            del.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
-            actions.appendChild(del);
-            tr.appendChild(actions);
-            paperRows.appendChild(tr);
-        });
-    }
-
-    $('exPaperSearch').addEventListener('input', renderPapers);
-
-    paperRows.addEventListener('click', function (e) {
-        var edit = e.target.closest('[data-paper-edit]');
-        if (edit) {
-            window.location.href = Api.url('/exams/create?edit=' + encodeURIComponent(edit.dataset.paperEdit));
-            return;
-        }
-        var del = e.target.closest('[data-paper-delete]');
-        if (!del) {
-            return;
-        }
-        var paper = papers.filter(function (p) { return String(p.id_exams) === del.dataset.paperDelete; })[0];
-        if (!paper) {
-            return;
-        }
-        var count = usageReady(paper) ? roundsOf(paper).length : 0;
-        UI.confirm({
-            title: 'ลบชุดข้อสอบ "' + paper.title + '"?',
-            text: count ? 'การสอบ ' + count + ' ครั้งที่เปิดจากชุดนี้ยังอยู่ครบ คะแนนและผลสอบไม่หาย · แต่จะเปิดสอบจากชุดนี้อีกไม่ได้' : 'ลบแล้วกู้คืนไม่ได้',
-            ok: 'ลบชุดข้อสอบ',
-            danger: true
-        }).then(function (yes) {
-            if (!yes) {
-                return;
-            }
-            Api.post('/exams/' + encodeURIComponent(paper.id_exams), { _method: 'DELETE' }).then(function (res) {
-                if (!res.ok) {
-                    return;
-                }
-                UI.toast('ลบชุดข้อสอบ "' + paper.title + '" แล้ว');
-                papers = papers.filter(function (x) { return x.id_exams !== paper.id_exams; });
-                $('tabPapersCount').textContent = papers.length ? '(' + papers.length + ')' : '';
-                renderPapers();
-            });
-        });
-    });
-
-    if (new URLSearchParams(window.location.search).get('tab') === 'papers') {
-        selectTab(tabs[1], false);
-    }
 
     // ---------- เมนูเพิ่มเติม ----------
     var menu = $('exMenu');

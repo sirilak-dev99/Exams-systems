@@ -276,7 +276,7 @@ $editIcon = static fn (string $key, string $label): string =>
         <div class="modal__head">
             <div class="grow">
                 <h2 id="ebPullTitle">ดึงข้อจากชุดเดิม</h2>
-                <p class="muted">เลือกชุดสอบหรือชุดข้อสอบของรายวิชานี้ แล้วเลือกข้อที่ต้องการ · ข้อที่เพิ่มจะต่อท้ายรายการเดิม</p>
+                <p class="muted">เลือกชุดสอบเดิมของรายวิชานี้ แล้วเลือกข้อที่ต้องการ · ข้อที่เพิ่มจะต่อท้ายรายการเดิม</p>
             </div>
             <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
         </div>

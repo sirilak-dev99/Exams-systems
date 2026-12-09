@@ -74,7 +74,7 @@ $stats = [
     <span class="dash-hero__icon"><svg width="72" height="72" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2.5h6a1 1 0 0 1 1 1V5h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2V3.5a1 1 0 0 1 1-1z" fill="currentColor"/><path d="m8 13.5 3 3 5-6" stroke="#FFFFFF" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     <div class="greet__text">
         <h1>จัดการชุดสอบ</h1>
-        <p>เก็บชุดข้อสอบไว้ใช้ซ้ำ เปิดสอบแต่ละภาค และติดตามการสอบในรายวิชาที่รับผิดชอบ</p>
+        <p>สร้าง เปิดสอบ และติดตามการสอบในรายวิชาที่รับผิดชอบ · ใช้ "คัดลอกจากชุดสอบเดิม" เพื่อเปิดสอบซ้ำในภาคใหม่</p>
     </div>
     <div class="hub-hero__actions">
         <a class="btn btn--primary" id="examNewBtn" href="<?= Security::escape($appUrl) ?>/exams/create">+ สร้างชุดสอบ</a>
@@ -82,16 +82,8 @@ $stats = [
     </div>
 </section>
 
-<?php /* ---------- แท็บ ---------- */ ?>
-<div class="card card--flush pg-tabs ex-tabs">
-    <div class="pg-tabs__list" role="tablist" aria-label="ส่วนของหน้าชุดสอบ">
-        <button type="button" role="tab" id="tabRounds" aria-controls="exRoundsCard" aria-selected="true"><?= ui_icon('calendar', 18) ?><span>การสอบ <span class="ex-tabs__n" id="tabRoundsCount"></span></span></button>
-        <button type="button" role="tab" id="tabPapers" aria-controls="exPapersCard" aria-selected="false" tabindex="-1"><?= ui_icon('file', 18) ?><span>ชุดข้อสอบ <span class="ex-tabs__n" id="tabPapersCount"></span></span></button>
-    </div>
-</div>
-
 <?php /* ---------- ตัวกรอง ---------- */ ?>
-<section class="card qb-filters" data-pane="rounds" aria-label="ตัวกรองชุดสอบ">
+<section class="card qb-filters" aria-label="ตัวกรองชุดสอบ">
     <?php foreach ($filters as [$id, $icon, $label, $options]): ?>
         <label class="qb-filter" for="<?= $id ?>">
             <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon($icon, 22) ?></span>
@@ -114,7 +106,7 @@ $stats = [
 </section>
 
 <?php /* ---------- สรุป ---------- */ ?>
-<section class="card qb-stats" data-pane="rounds" aria-label="สรุปจำนวนชุดสอบ">
+<section class="card qb-stats" aria-label="สรุปจำนวนชุดสอบ">
     <?php foreach ($stats as [$key, $icon, $label, $mod]): ?>
         <div class="qb-stat <?= $mod ?>">
             <span class="qb-stat__icon" aria-hidden="true"><?= ui_icon($icon, 24) ?></span>
@@ -124,7 +116,7 @@ $stats = [
 </section>
 
 <?php /* ---------- รายการ ---------- */ ?>
-<section class="card card--flush" id="exRoundsCard" data-pane="rounds" role="tabpanel" aria-labelledby="tabRounds">
+<section class="card card--flush" id="exRoundsCard">
     <div class="card__head ex-head"><h2><?= ui_icon('list', 24) ?> รายการการสอบ</h2></div>
     <div class="table-wrap">
         <table class="table qb-table">
@@ -153,45 +145,6 @@ $stats = [
         <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('eye', 16) ?></i> ดูรายละเอียด</span>
         <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('pencil', 16) ?></i> แก้ไข (เฉพาะฉบับร่าง)</span>
         <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('more', 16) ?></i> เผยแพร่ · ปิดการสอบ · ดูผลสอบ · คัดลอก · ลบ</span>
-    </div>
-</section>
-
-<?php /* ---------- ชุดข้อสอบ ---------- */ ?>
-<section class="card card--flush" id="exPapersCard" data-pane="papers" role="tabpanel" aria-labelledby="tabPapers" hidden>
-    <div class="card__head ex-head ex-papers__head">
-        <div class="grow">
-            <h2><?= ui_icon('file', 24) ?> ชุดข้อสอบ</h2>
-            <p class="muted">ชุดข้อและกติกาที่เก็บไว้ใช้ซ้ำ · นิสิตไม่เห็นจนกว่าจะกด "เปิดสอบ" · แก้ชุดข้อสอบภายหลังไม่กระทบการสอบที่เปิดไปแล้ว</p>
-        </div>
-        <label class="qb-search ex-papers__search">
-            <?= ui_icon('search', 20) ?>
-            <span class="sr-only">ค้นหาชุดข้อสอบ</span>
-            <input type="search" id="exPaperSearch" placeholder="ค้นหาชื่อหรือรหัสวิชา" autocomplete="off">
-        </label>
-        <a class="btn btn--primary" id="exPaperNew" href="<?= Security::escape($appUrl) ?>/exams/create?paper=1">+ สร้างชุดข้อสอบ</a>
-    </div>
-    <div class="table-wrap">
-        <table class="table qb-table">
-            <thead>
-                <tr>
-                    <th scope="col">ชื่อชุดข้อสอบ</th>
-                    <th scope="col">รายวิชา</th>
-                    <th scope="col">ประเภทการสอบ</th>
-                    <th scope="col">ข้อสอบ</th>
-                    <th scope="col">เปิดสอบแล้ว</th>
-                    <th scope="col" class="center">จัดการ</th>
-                </tr>
-            </thead>
-            <tbody id="exPaperRows">
-                <tr><td colspan="6"><div class="empty"><b>กำลังโหลด…</b></div></td></tr>
-            </tbody>
-        </table>
-    </div>
-    <div class="ex-legend">
-        <b>วิธีใช้:</b>
-        <span>1. สร้างชุดข้อสอบ (เลือกข้อเองหรือสุ่มตามตาราง)</span>
-        <span>2. กด "เปิดสอบ" แล้วเลือกภาค กลุ่มเรียน และเวลา</span>
-        <span>3. ภาคถัดไปเปิดสอบจากชุดเดิมได้ทันที</span>
     </div>
 </section>
 
