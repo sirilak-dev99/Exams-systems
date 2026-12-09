@@ -3,6 +3,7 @@
 -- การเปลี่ยนแปลงจาก v3:
 --   1) เพิ่มตาราง idempotency_keys สำหรับป้องกันการบันทึกคำตอบและส่งข้อสอบซ้ำ (Idempotency-Key)
 --      พร้อม FK เชื่อม users/attempts และ Index expires_at สำหรับ Cron ล้างข้อมูลหมดอายุ
+--   2) เพิ่ม attempt_answers.updated_at และ Index idx_aa_exam_updated, idx_ga_exam_updated
 -- การเปลี่ยนแปลงจาก v2:
 --   1) academic_terms: start_date, end_date เป็น NOT NULL
 --   2) exam_access_codes: เพิ่มคอลัมน์ ttl_minutes (คำนวณจาก valid_until - valid_from)
@@ -1322,6 +1323,11 @@ CREATE TABLE IF NOT EXISTS `attempt_answers` (
     `is_correct` TINYINT(1) NULL,
     `score` DECIMAL(7, 2) NULL,
     `displayed_order` INT UNSIGNED NULL,
+    `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id_attempt_answers`),
+    INDEX `idx_aa_question_version` (`question_version_id` ASC),
+    INDEX `idx_aa_version_release` (`version_release_id` ASC, `exam_question_id` ASC, `question_version_id` ASC),
+    INDEX `idx_aa_exam_updated` (`exams_id` ASC, `updated_at` ASC),
     PRIMARY KEY (`id_attempt_answers`),
     INDEX `idx_aa_question_version` (`question_version_id` ASC),
     INDEX `idx_aa_version_release` (`version_release_id` ASC, `exam_question_id` ASC, `question_version_id` ASC),
@@ -1520,6 +1526,7 @@ CREATE TABLE IF NOT EXISTS `grading_assignments` (
     UNIQUE INDEX `uq_ga_id_answer_grader` (`id_grading_assignments` ASC, `attempt_answer_id` ASC, `grader_id` ASC),
     UNIQUE INDEX `uq_ga_active_grader` (`attempt_answer_id` ASC, `grader_id` ASC, `active_grader_key` ASC),
     INDEX `idx_ga_exam_grader_status` (`exams_id` ASC, `grader_id` ASC, `status` ASC),
+    INDEX `idx_ga_exam_updated` (`exams_id` ASC, `updated_at` ASC),
     INDEX `idx_ga_assigned_by` (`assigned_by` ASC),
     CONSTRAINT `fk_ga_attempt_answer` FOREIGN KEY (`attempt_answer_id`) REFERENCES `attempt_answers` (`id_attempt_answers`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_ga_exam` FOREIGN KEY (`exams_id`) REFERENCES `exams` (`id_exams`) ON DELETE RESTRICT ON UPDATE CASCADE,

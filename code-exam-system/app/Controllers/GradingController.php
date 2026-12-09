@@ -340,6 +340,44 @@ final class GradingController extends Controller
         ], null);
     }
 
+    // GET /exams/{id}/grading-changes?since=2026-12-09T10:42:15
+    public function gradingChanges(int|string $id): void
+    {
+        Security::requirePermission('exam.manage');
+
+        $examId = $this->parsePositiveId($id);
+        if ($examId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        if (!$this->assertCanAccessExamId($examId)) {
+            return;
+        }
+        if (!$this->model->findExamById($examId)) {
+            $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return;
+        }
+
+        $sinceSql = null;
+        if (isset($_GET['since']) && trim((string)$_GET['since']) !== '') {
+            $rawSince = trim((string)$_GET['since']);
+            try {
+                $dt = new DateTimeImmutable($rawSince);
+                $sinceSql = $dt->format('Y-m-d H:i:s');
+            } catch (Throwable) {
+                $this->json(422, null, [
+                    'code'    => 'INVALID_SINCE',
+                    'message' => 'รูปแบบเวลา since ไม่ถูกต้อง (ตัวอย่าง: 2026-12-09T10:42:15)',
+                ]);
+                return;
+            }
+        }
+
+        $changes = $this->model->getGradingChanges($examId, $sinceSql);
+        $this->json(200, $changes, null);
+    }
+
     private function isSelf(mixed $raw): bool
     {
         return is_string($raw) && strtolower(trim($raw)) === 'self';

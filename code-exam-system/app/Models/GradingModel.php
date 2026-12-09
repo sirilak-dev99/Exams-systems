@@ -251,6 +251,107 @@ final class GradingModel
     }
 
     /**
+     * ดึงรายการเปลี่ยนแปลงงานตรวจข้อเขียนหลังเวลา since (ไม่ส่งข้อมูลชื่อนิสิต)
+     * หากไม่ส่ง since มา จะคืนเฉพาะ server_time สำหรับใช้เป็นจุดเริ่มต้นรอบถัดไป
+     */
+    public function getGradingChanges(int $examId, ?string $since): array
+    {
+        $serverTime = (string)$this->db
+            ->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%dT%H:%i:%s')")
+            ->fetchColumn();
+
+        if ($since === null) {
+            return [
+                'exams_id'       => $examId,
+                'server_time'    => $serverTime,
+                'assignments'    => [],
+                'graded_answers' => [],
+                'new_answers'    => [],
+            ];
+        }
+
+        // 1. งานมอบหมาย / โอนงาน / เริ่มตรวจ / เสร็จสิ้น / ยกเลิก
+        $stmtAssign = $this->db->prepare("
+            SELECT
+                ga.id_grading_assignments,
+                ga.attempt_answer_id,
+                ga.grader_id,
+                u.display_name AS grader_name,
+                ga.status,
+                ga.updated_at
+            FROM grading_assignments ga
+            JOIN users u ON u.id_users = ga.grader_id
+            WHERE ga.exams_id = :eid
+                AND ga.updated_at >= :since
+            ORDER BY ga.updated_at ASC, ga.id_grading_assignments ASC
+        ");
+        $stmtAssign->execute([':eid' => $examId, ':since' => $since]);
+        $assignments = $stmtAssign->fetchAll();
+
+        // 2. คำตอบข้อเขียนที่ถูกให้คะแนนหรือแก้คะแนนแล้ว
+        $stmtGraded = $this->db->prepare("
+            SELECT
+                aa.id_attempt_answers AS attempt_answer_id,
+                aa.score,
+                eq.score AS max_score,
+                (
+                    SELECT sv.graded_by
+                    FROM score_versions sv
+                    WHERE sv.attempt_answer_id = aa.id_attempt_answers
+                    ORDER BY sv.id_score_versions DESC
+                    LIMIT 1
+                ) AS grader_id,
+                aa.updated_at AS graded_at
+            FROM attempt_answers aa
+            JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
+            JOIN questions q ON q.id_questions = eq.questions_id
+            WHERE aa.exams_id = :eid
+                AND q.type NOT IN ('multiple_choice', 'true_false')
+                AND aa.score IS NOT NULL
+                AND aa.updated_at >= :since
+            ORDER BY aa.updated_at ASC, aa.id_attempt_answers ASC
+        ");
+        $stmtGraded->execute([':eid' => $examId, ':since' => $since]);
+        $gradedAnswers = $stmtGraded->fetchAll();
+
+        // 3. คำตอบข้อเขียนใหม่จากนิสิตที่เพิ่งส่งข้อสอบ (ยังไม่ได้ให้คะแนน)
+        $stmtNew = $this->db->prepare("
+            SELECT
+                aa.id_attempt_answers AS attempt_answer_id,
+                ga.grader_id,
+                q.type AS question_type,
+                COALESCE(a.submitted_at, aa.answered_at) AS submitted_at
+            FROM attempt_answers aa
+            JOIN attempts a ON a.id_attempts = aa.attempts_id
+            JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
+            JOIN questions q ON q.id_questions = eq.questions_id
+            LEFT JOIN grading_assignments ga
+                ON ga.attempt_answer_id = aa.id_attempt_answers
+                AND ga.status IN ('assigned', 'in_progress')
+            WHERE aa.exams_id = :eid
+                AND q.type NOT IN ('multiple_choice', 'true_false')
+                AND a.status IN ('submitted', 'auto_submitted', 'graded')
+                AND aa.score IS NULL
+                AND (a.submitted_at >= :since1 OR aa.updated_at >= :since2)
+            ORDER BY aa.id_attempt_answers ASC
+        ");
+        $stmtNew->execute([
+            ':eid'    => $examId,
+            ':since1' => $since,
+            ':since2' => $since,
+        ]);
+        $newAnswers = $stmtNew->fetchAll();
+
+        return [
+            'exams_id'       => $examId,
+            'server_time'    => $serverTime,
+            'assignments'    => $assignments,
+            'graded_answers' => $gradedAnswers,
+            'new_answers'    => $newAnswers,
+        ];
+    }
+
+    /**
      * [Task 43] มอบหมายผู้ตรวจอัตนัยรายข้อ พร้อมกันมอบหมายซ้ำในงานที่ยังไม่เสร็จ
      */
     public function createGradingAssignment(
@@ -443,10 +544,11 @@ final class GradingModel
 
             $stmt = $this->db->prepare("
                 UPDATE grading_assignments
-                SET status = :status,
+                    SET status = :status,
                     started_at = {$startedSql},
                     completed_at = {$completedSql},
-                    note = COALESCE(:note, note)
+                    note = COALESCE(:note, note),
+                    updated_at = NOW()
                 WHERE id_grading_assignments = :id
             ");
             $stmt->execute([
@@ -468,7 +570,7 @@ final class GradingModel
                 $this->db->rollBack();
             }
             throw $e;
-        } 
+        }
     }
 
 
@@ -631,7 +733,8 @@ final class GradingModel
             $this->db->prepare("
                 UPDATE attempt_answers
                 SET score = :score,
-                    is_correct = :is_correct
+                    is_correct = :is_correct,
+                    updated_at = NOW()
                 WHERE id_attempt_answers = :aaid
             ")->execute([
                 ':score'      => $rubricTotalScore,
