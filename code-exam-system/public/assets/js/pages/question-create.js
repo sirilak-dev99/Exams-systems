@@ -226,7 +226,9 @@
             if (courseSel.value !== id) {
                 return;
             }
-            var items = res.ok ? res.data.scenarios || [] : [];
+            var items = (res.ok ? res.data.scenarios || [] : []).filter(function (s) {
+                return s.status !== 'archived' || (editScenario && String(editScenario.id) === String(s.id_question_scenarios));
+            });
             resetSelect(scPick, items.length ? 'เลือกกลุ่มสถานการณ์' : 'รายวิชานี้ยังไม่มีกลุ่มสถานการณ์');
             items.forEach(function (s) {
                 scenarios[s.id_question_scenarios] = s;

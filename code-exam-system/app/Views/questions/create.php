@@ -21,6 +21,7 @@ $bloomLevels = [
     'create'     => ['สร้างสรรค์', 'วางแผน ออกแบบแนวทางใหม่'],
 ];
 $authorName = (string)($authUser['display_name'] ?? '');
+$scenarioNew = ($_GET['scenario'] ?? '') === 'new' && empty($_GET['edit']);
 ?>
 <?php /* ---------- หัวข้อ ---------- */ ?>
 <div class="qf-head">
@@ -102,8 +103,8 @@ $authorName = (string)($authUser['display_name'] ?? '');
         <fieldset class="qf-block">
             <legend class="qf-label qf-label--lg">ข้อนี้ใช้โจทย์สถานการณ์ร่วมกับข้ออื่นไหม?</legend>
             <div class="qf-chips">
-                <label class="qf-chip"><input type="radio" name="scenarioMode" value="none" checked><span>ข้อเดี่ยว</span></label>
-                <label class="qf-chip"><input type="radio" name="scenarioMode" value="new"><span>สร้างกลุ่มสถานการณ์ใหม่</span></label>
+                <label class="qf-chip"><input type="radio" name="scenarioMode" value="none"<?= $scenarioNew ? '' : ' checked' ?>><span>ข้อเดี่ยว</span></label>
+                <label class="qf-chip"><input type="radio" name="scenarioMode" value="new"<?= $scenarioNew ? ' checked' : '' ?>><span>สร้างกลุ่มสถานการณ์ใหม่</span></label>
                 <label class="qf-chip"><input type="radio" name="scenarioMode" value="old"><span>ต่อในกลุ่มเดิม</span></label>
             </div>
             <div class="qf-scenario" id="qScenarioNew" hidden>

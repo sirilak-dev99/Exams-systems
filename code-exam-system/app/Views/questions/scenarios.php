@@ -21,7 +21,7 @@ $statusLabels = ['draft' => 'ฉบับร่าง', 'published' => 'เผ�
             <p>โจทย์สถานการณ์ที่ใช้ร่วมกันหลายข้อ · แก้ไขโจทย์ เปลี่ยนสถานะ หรือนำข้อออกจากกลุ่ม</p>
         </div>
         <div class="hub-hero__actions">
-            <a class="btn btn--primary" href="<?= Security::escape($appUrl) ?>/questions/create">+ สร้างสถานการณ์พร้อมข้อแรก</a>
+            <a class="btn btn--primary" href="<?= Security::escape($appUrl) ?>/questions/create?scenario=new">+ สร้างสถานการณ์พร้อมข้อแรก</a>
         </div>
     </section>
 

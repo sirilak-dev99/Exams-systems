@@ -167,7 +167,9 @@
             var actions = el('div', 'sc-card__actions');
             var add = el('a', 'btn btn--secondary btn--sm', '+ เพิ่มข้อในกลุ่มนี้');
             add.href = Api.url('/questions/create?course=' + encodeURIComponent(s.courses_id || '') + '&scenario=' + encodeURIComponent(s.id_question_scenarios));
-            actions.appendChild(add);
+            if (s.status !== 'archived') {
+                actions.appendChild(add);
+            }
             var edit = el('button', 'btn btn--secondary btn--sm', 'แก้ไขโจทย์');
             edit.type = 'button';
             edit.addEventListener('click', function () {
