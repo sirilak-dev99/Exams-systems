@@ -2,7 +2,7 @@
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'ผลสอบและรายงาน';
 $pageTitle   = 'รายงานผลสอบ';
-$pageScripts = ['/js/pages/report-charts.js', '/js/pages/exam-report.js', '/js/pages/exam-grading.js'];
+$pageScripts = ['/js/pages/report-charts.js', '/js/pages/exam-report.js', '/js/pages/exam-written.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 $examId = (int)($_GET['report'] ?? 0);
@@ -12,7 +12,7 @@ $tabs = [
     'students' => ['ผลรายคน', 'users'],
     'topics'   => ['ตามบทและระดับ', 'layers'],
     'analysis' => ['วิเคราะห์ข้อสอบ', 'chart'],
-    'grade'    => ['ตรวจข้อเขียน', 'pencil'],
+    'grade'    => ['ข้อเขียน', 'pencil'],
     'export'   => ['ส่งออกรายงาน', 'upload'],
 ];
 ?>
@@ -145,60 +145,61 @@ $tabs = [
             </section>
         </div>
 
-        <?php /* ---------- ตรวจข้อเขียน ---------- */ ?>
-        <div role="tabpanel" id="erPanel-grade" aria-labelledby="erTab-grade" class="er-panel" hidden>
-            <div class="gr">
-                <aside class="ed-panel gr-side" aria-label="ข้อเขียนในชุดนี้">
-                    <h2>ข้อเขียนในชุดนี้</h2>
-                    <div class="gr-qs" id="grQs"></div>
-                    <label class="qf-check"><input type="checkbox" id="grMine"> <span>เฉพาะงานที่มอบหมายให้ฉัน</span></label>
-                    <div class="gr-graders">
-                        <b>ผู้ตรวจข้อนี้</b>
-                        <ul id="grGraders"></ul>
+        <?php /* ---------- คะแนนข้อเขียน ---------- */ ?>
+        <div role="tabpanel" id="erPanel-grade" aria-labelledby="erTab-grade" class="er-panel wr" hidden>
+            <section class="ed-panel">
+                <div class="wr-head">
+                    <div>
+                        <h2>คะแนนข้อเขียน</h2>
+                        <p class="muted">คำตอบอัตนัย ตอบสั้น และจับคู่ของชุดสอบนี้ · ตรวจและมอบหมายผู้ตรวจได้ที่เมนูงานตรวจของฉัน</p>
+                        <p class="gq-live wr-live"><span class="gq-live__dot" aria-hidden="true"></span><span id="wrUpdated">กำลังโหลด…</span></p>
                     </div>
-                    <div class="gr-offline">
-                        <b>ตรวจนอกระบบ</b>
-                        <a class="btn btn--secondary btn--sm btn--block" id="grWord" href="#">ดาวน์โหลดคำตอบทั้งหมด (Word)</a>
-                    </div>
-                </aside>
-                <div class="gr-main">
-                    <div class="alert alert--danger" id="grError" role="alert" hidden><b></b></div>
-                    <div id="grEmpty"></div>
-                    <div id="grWork" hidden>
-                        <section class="ed-panel" aria-labelledby="grQHead">
-                            <span class="muted" id="grQHead"></span>
-                            <p class="gr-stem" id="grStem"></p>
-                        </section>
-                        <section class="ed-panel" aria-label="สถานะคำตอบ">
-                            <div class="gr-grid" id="grGrid"></div>
-                            <div class="gr-legend"><span><i class="gr-dot gr-dot--done"></i> ตรวจแล้ว</span><span><i class="gr-dot gr-dot--busy"></i> คนอื่นกำลังตรวจ</span><span><i class="gr-dot gr-dot--wait"></i> รอตรวจ</span></div>
-                        </section>
-                        <section class="ed-panel" aria-labelledby="grCur">
-                            <div class="gr-ans-head"><b id="grCur"></b><span class="muted" id="grWho"></span><button class="btn btn--ghost btn--sm" type="button" id="grReassign">เปลี่ยนผู้ตรวจ</button></div>
-                            <div class="gr-answer" id="grAnswer"></div>
-                        </section>
-                        <form class="ed-panel gr-score" id="grForm" novalidate>
-                            <div class="gr-score__head"><h2>ให้คะแนนตามเกณฑ์</h2><b id="grSum"></b></div>
-                            <div class="gr-crit" id="grCrit"></div>
-                            <button class="er-link" type="button" id="grAddCrit">+ เพิ่มเกณฑ์</button>
-                            <div class="field"><label class="field__label" for="grComment">ความเห็นถึงนิสิต <span class="muted">(ไม่บังคับ)</span></label><textarea class="textarea" id="grComment" rows="3"></textarea></div>
-                            <div class="field" id="grReasonBox" hidden><label class="field__label" for="grReason">เหตุผลที่แก้คะแนน <span class="req">*</span></label><input class="input" id="grReason" maxlength="255" aria-describedby="grReasonError"><small class="field__error" id="grReasonError" hidden></small></div>
-                            <div class="gr-actions"><button class="btn btn--secondary" type="button" id="grPrev">‹ ก่อนหน้า</button><button class="btn btn--primary" type="submit" id="grSave">บันทึก แล้วไปคำตอบถัดไป ›</button></div>
-                            <p class="qf-hint">กดบันทึกแล้วคะแนนเข้าระบบทันที · แก้ได้ภายหลัง ระบบเก็บประวัติคะแนนเดิมไว้</p>
-                            <details class="er-explain" id="grHistBox" hidden><summary>ประวัติคะแนนของคำตอบนี้</summary><ul class="er-history" id="grHist"></ul></details>
-                        </form>
+                    <div class="wr-head__actions">
+                        <a class="btn btn--secondary" id="wrManage" href="#"><?= ui_icon('users', 18) ?> จัดการผู้ตรวจ</a>
+                        <a class="btn btn--primary" id="wrWord" href="#"><?= ui_icon('upload', 18) ?> ดาวน์โหลดคำตอบ (Word)</a>
                     </div>
                 </div>
+                <div class="alert alert--danger" id="wrError" role="alert" hidden><b></b></div>
+                <div class="ed-stats wr-stats">
+                    <div><b id="wrStatAll">—</b><span>คำตอบข้อเขียน</span></div>
+                    <div><b id="wrStatDone">—</b><span>ตรวจแล้ว</span></div>
+                    <div><b id="wrStatWait">—</b><span>รอตรวจ</span></div>
+                    <div><b id="wrStatMean">—</b><span>คะแนนเฉลี่ย (ที่ตรวจแล้ว)</span></div>
+                </div>
+            </section>
+            <div id="wrEmpty"></div>
+            <div id="wrBody" hidden>
+                <section class="ed-panel" aria-labelledby="wrQsHead">
+                    <h3 id="wrQsHead">แยกตามข้อ</h3>
+                    <div class="table-wrap">
+                        <table class="table qb-table wr-table">
+                            <thead><tr><th scope="col">ข้อ</th><th scope="col">ประเภท</th><th scope="col" class="num">คะแนนเต็ม</th><th scope="col">ตรวจแล้ว</th><th scope="col" class="num">เฉลี่ย</th><th scope="col" class="num">ต่ำสุด – สูงสุด</th></tr></thead>
+                            <tbody id="wrQs"></tbody>
+                        </table>
+                    </div>
+                </section>
+                <section class="ed-panel" aria-labelledby="wrGradersHead">
+                    <h3 id="wrGradersHead">ความคืบหน้าแยกตามผู้ตรวจ</h3>
+                    <div class="table-wrap">
+                        <table class="table qb-table wr-table">
+                            <thead><tr><th scope="col">ผู้ตรวจ</th><th scope="col" class="num">ได้รับมอบหมาย</th><th scope="col" class="num">ตรวจแล้ว</th><th scope="col" class="num">ค้าง</th><th scope="col">ความคืบหน้า</th></tr></thead>
+                            <tbody id="wrGraders"></tbody>
+                        </table>
+                    </div>
+                </section>
+                <section class="ed-panel" aria-labelledby="wrStuHead">
+                    <div class="wr-head">
+                        <h3 id="wrStuHead">แยกตามนิสิต</h3>
+                        <label class="qb-search wr-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="wrSearch" placeholder="ค้นหารหัสหรือชื่อนิสิต" autocomplete="off"></label>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="table qb-table wr-table">
+                            <thead><tr><th scope="col">รหัสนิสิต</th><th scope="col">ชื่อ – สกุล</th><th scope="col" class="num">คะแนนข้อเขียน</th><th scope="col">สถานะ</th></tr></thead>
+                            <tbody id="wrStudents"></tbody>
+                        </table>
+                    </div>
+                </section>
             </div>
-        </div>
-
-        <div class="modal" id="grModal" role="dialog" aria-modal="true" aria-labelledby="grModalTitle">
-            <form class="modal__box" id="grModalForm" novalidate>
-                <div class="modal__head"><div class="grow"><h2 id="grModalTitle">เปลี่ยนผู้ตรวจ</h2><p class="muted">คำตอบนี้จะย้ายไปให้ผู้ตรวจที่เลือก · ผู้ตรวจเดิมจะไม่เห็นงานนี้อีก</p></div><button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button></div>
-                                    <div class="alert alert--danger" id="grModalError" role="alert" hidden><b></b></div>
-                    <div class="field"><label class="field__label" for="grGrader">ผู้ตรวจ</label><select class="select" id="grGrader"></select></div>
-                <div class="modal__foot"><button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button><button class="btn btn--primary" type="submit">มอบหมาย</button></div>
-            </form>
         </div>
 
         <?php /* ---------- ส่งออก ---------- */ ?>
