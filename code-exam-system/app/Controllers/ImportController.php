@@ -267,64 +267,11 @@ final class ImportController extends Controller
         return (int)$uid;
     }
 
-    private function parsePositiveId(mixed $raw): ?int
+    private function cleanupTempFile(string $path): void
     {
-        if (is_int($raw)) {
-            return $raw > 0 ? $raw : null;
-        }
-        if (!is_string($raw) && !is_numeric($raw)) {
-            return null;
-        }
-        $trimmed = trim((string)$raw);
-        if ($trimmed === '' || !ctype_digit($trimmed)) {
-            return null;
-        }
-        $val = (int)$trimmed;
-        return $val > 0 ? $val : null;
-    }
-
-    private function verifyCsrfIfWeb(): void
-    {
-        if (Security::wantsJson()) {
-            return;
-        }
-        $token = $_POST['csrf_token'] ?? $_POST['_csrf'] ?? null;
-        if (!Security::verifyCsrf(is_string($token) ? $token : null)) {
-            http_response_code(419);
-            echo '419 Page Expired - Invalid CSRF token';
-            exit;
+        if ($path !== '' && is_file($path)) {
+            @unlink($path);
         }
     }
 
-    private function json(int $statusCode, mixed $data, ?array $error): void
-    {
-        while (ob_get_level() > 0) {
-            ob_end_clean();
-        }
-        http_response_code($statusCode);
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode([
-            'data'  => $data,
-            'error' => $error,
-        ], JSON_UNESCAPED_UNICODE);
-    }
-
-    private function cleanupTempFile(?string $tmpPath): void
-    {
-        if ($tmpPath !== null && $tmpPath !== '' && is_file($tmpPath)) {
-            @unlink($tmpPath);
-        }
-    }
-
-    private function clientIp(): ?string
-    {
-        $ip = $_SERVER['REMOTE_ADDR'] ?? null;
-        return is_string($ip) ? substr($ip, 0, 45) : null;
-    }
-
-    private function clientUserAgent(): ?string
-    {
-        $ua = $_SERVER['HTTP_USER_AGENT'] ?? null;
-        return is_string($ua) ? substr($ua, 0, 255) : null;
-    }
 }

@@ -361,57 +361,6 @@ final class GradingController extends Controller
         return (int)$uid;
     }
 
-    private function parsePositiveId(mixed $raw): ?int
-    {
-        if (is_int($raw)) {
-            return $raw > 0 ? $raw : null;
-        }
-        if (!is_string($raw) && !is_numeric($raw)) {
-            return null;
-        }
-        $trimmed = trim((string)$raw);
-        if ($trimmed === '' || !ctype_digit($trimmed)) {
-            return null;
-        }
-        $val = (int)$trimmed;
-        return $val > 0 ? $val : null;
-    }
-
-    private function readInput(): array
-    {
-        $raw = file_get_contents('php://input');
-        if (is_string($raw) && $raw !== '') {
-            $decoded = json_decode($raw, true);
-            if (is_array($decoded)) {
-                return $decoded;
-            }
-        }
-        return $_POST;
-    }
-
-    private function verifyCsrfIfWeb(): void
-    {
-        if (Security::wantsJson()) {
-            return;
-        }
-        $token = $_POST['csrf_token'] ?? $_POST['_csrf'] ?? null;
-        if (!Security::verifyCsrf(is_string($token) ? $token : null)) {
-            http_response_code(419);
-            echo '419 Page Expired - Invalid CSRF token';
-            exit;
-        }
-    }
-
-    private function json(int $statusCode, mixed $data, ?array $error): void
-    {
-        http_response_code($statusCode);
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode([
-            'data'  => $data,
-            'error' => $error,
-        ], JSON_UNESCAPED_UNICODE);
-    }
-
     private function findExamIdByAttempt(int $attemptId): ?int
     {
         $stmt = Database::getConnection()->prepare("SELECT exams_id FROM attempts WHERE id_attempts = :id LIMIT 1");

@@ -37,10 +37,6 @@ final class LearningOutcomeController extends Controller
     // POST /courses/{id}/learning-outcomes
     public function store(int|string $id): void
     {
-<<<<<<< HEAD
-        Security::requirePermission(['course.manage', 'course.view']);
-=======
->>>>>>> 59d2a2d880b547c2fd2e17000f38ab60d9e5a8f9
         $this->verifyCsrfIfWeb();
 
         $courseId = $this->parsePositiveId($id);
@@ -80,10 +76,6 @@ final class LearningOutcomeController extends Controller
     // POST /learning-outcomes/{id}
     public function update(int|string $id): void
     {
-<<<<<<< HEAD
-        Security::requirePermission(['course.manage', 'course.view']);
-=======
->>>>>>> 59d2a2d880b547c2fd2e17000f38ab60d9e5a8f9
         $this->verifyCsrfIfWeb();
 
         $outcomeId = $this->parsePositiveId($id);
@@ -92,9 +84,6 @@ final class LearningOutcomeController extends Controller
             return;
         }
 
-<<<<<<< HEAD
-        if (!$this->canManageOutcome($outcomeId)) {
-=======
         $courseId = $this->model->findCourseIdByOutcomeId($outcomeId);
         if ($courseId === null) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลผลการเรียนรู้']);
@@ -102,7 +91,6 @@ final class LearningOutcomeController extends Controller
         }
 
         if (!$this->canManageCourseContent($courseId)) {
->>>>>>> 59d2a2d880b547c2fd2e17000f38ab60d9e5a8f9
             return;
         }
 
@@ -140,10 +128,6 @@ final class LearningOutcomeController extends Controller
     // POST /learning-outcomes/{id}/delete
     public function destroy(int|string $id): void
     {
-<<<<<<< HEAD
-        Security::requirePermission(['course.manage', 'course.view']);
-=======
->>>>>>> 59d2a2d880b547c2fd2e17000f38ab60d9e5a8f9
         $this->verifyCsrfIfWeb();
 
         $outcomeId = $this->parsePositiveId($id);
@@ -152,9 +136,6 @@ final class LearningOutcomeController extends Controller
             return;
         }
 
-<<<<<<< HEAD
-        if (!$this->canManageOutcome($outcomeId)) {
-=======
         $courseId = $this->model->findCourseIdByOutcomeId($outcomeId);
         if ($courseId === null) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลผลการเรียนรู้']);
@@ -162,7 +143,6 @@ final class LearningOutcomeController extends Controller
         }
 
         if (!$this->canManageCourseContent($courseId)) {
->>>>>>> 59d2a2d880b547c2fd2e17000f38ab60d9e5a8f9
             return;
         }
 
@@ -232,87 +212,6 @@ final class LearningOutcomeController extends Controller
         $this->json(200, $result['data'], null);
     }
 
-    private function parseIdArray(mixed $raw): ?array
-    {
-        if (!is_array($raw)) {
-            return null;
-        }
-        $result = [];
-        foreach ($raw as $v) {
-            $pid = $this->parsePositiveId($v);
-            if ($pid === null) {
-                return null;
-            }
-            $result[] = $pid;
-        }
-        return $result;
-    }
-
-    private function parsePositiveId(mixed $raw): ?int
-    {
-        if (is_int($raw)) {
-            return $raw > 0 ? $raw : null;
-        }
-        if (!is_string($raw) && !is_numeric($raw)) {
-            return null;
-        }
-        $trimmed = trim((string)$raw);
-        if ($trimmed === '' || !ctype_digit($trimmed)) {
-            return null;
-        }
-        $val = (int)$trimmed;
-        return $val > 0 ? $val : null;
-    }
-
-    private function readInput(): array
-    {
-        $raw = file_get_contents('php://input');
-        if (is_string($raw) && $raw !== '') {
-            $decoded = json_decode($raw, true);
-            if (is_array($decoded)) {
-                return $decoded;
-            }
-        }
-        return $_POST;
-    }
-
-    private function verifyCsrfIfWeb(): void
-    {
-        if (Security::wantsJson()) {
-            return;
-        }
-        $token = $_POST['csrf_token'] ?? $_POST['_csrf'] ?? null;
-        if (!Security::verifyCsrf(is_string($token) ? $token : null)) {
-            http_response_code(419);
-            echo '419 Page Expired - Invalid CSRF token';
-            exit;
-        }
-    }
-
-    private function json(int $statusCode, mixed $data, ?array $error): void
-    {
-        while (ob_get_level() > 0) {
-            ob_end_clean();
-        }
-        http_response_code($statusCode);
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode([
-            'data'  => $data,
-            'error' => $error,
-        ], JSON_UNESCAPED_UNICODE);
-    }
-<<<<<<< HEAD
-    private function canManageOutcome(int $outcomeId): bool
-    {
-        $outcome = $this->model->findById($outcomeId);
-        if (!$outcome) {
-            $this->json(404, null, ['code' => 'LEARNING_OUTCOME_NOT_FOUND', 'message' => 'ไม่พบผลการเรียนรู้']);
-            return false;
-        }
-
-        return $this->canManageCourseContent((int)$outcome['courses_id']);
-=======
-
     private function currentUserIdForCourseAccess(): ?int
     {
         Security::startSession();
@@ -320,28 +219,10 @@ final class LearningOutcomeController extends Controller
         $uid = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? ($user['id_users'] ?? null);
 
         return ($uid !== null && (int)$uid > 0) ? (int)$uid : null;
->>>>>>> 59d2a2d880b547c2fd2e17000f38ab60d9e5a8f9
     }
 
     private function canManageCourseContent(int $courseId): bool
     {
-<<<<<<< HEAD
-        if (Security::hasPermission('course.manage')) {
-            return true;
-        }
-
-        Security::startSession();
-        $user   = Security::currentUser();
-        $userId = (int)($_SESSION['user_id'] ?? $_SESSION['id_users'] ?? ($user['id_users'] ?? 0));
-        if ($userId > 0 && (new ChapterModel())->userTeachesCourse($userId, $courseId)) {
-            return true;
-        }
-
-        $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'คุณไม่มีสิทธิ์จัดการข้อมูลของรายวิชานี้']);
-        return false;
-    }
-}
-=======
         $userId = $this->currentUserIdForCourseAccess();
         if ($userId === null) {
             $this->json(401, null, [
@@ -362,4 +243,3 @@ final class LearningOutcomeController extends Controller
         return false;
     }
 }
->>>>>>> 59d2a2d880b547c2fd2e17000f38ab60d9e5a8f9

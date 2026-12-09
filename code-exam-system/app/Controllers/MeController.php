@@ -245,29 +245,4 @@ final class MeController extends Controller
         return (int)$uid;
     }
 
-    private function parsePositiveId(mixed $raw): ?int
-    {
-        if (is_int($raw)) {
-            return $raw > 0 ? $raw : null;
-        }
-        if (!is_string($raw) && !is_numeric($raw)) {
-            return null;
-        }
-        $trimmed = trim((string)$raw);
-        if ($trimmed === '' || !ctype_digit($trimmed)) {
-            return null;
-        }
-        $val = (int)$trimmed;
-        return $val > 0 ? $val : null;
-    }
-
-    private function json(int $statusCode, mixed $data, ?array $error): void
-    {
-        http_response_code($statusCode);
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode([
-            'data'  => $data,
-            'error' => $error,
-        ], JSON_UNESCAPED_UNICODE);
-    }
 }
