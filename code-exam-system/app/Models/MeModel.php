@@ -701,6 +701,86 @@ final class MeModel
     }
 
     /**
+     * 7. GET /me/teaching-sections
+     * รายวิชา กลุ่มเรียน และภาคเรียนที่อาจารย์ผู้สอนรับผิดชอบในครั้งเดียว
+     */
+    public function getMyTeachingSections(int $userId, ?int $termId = null, ?int $courseId = null): array
+    {
+        $sql = "
+            SELECT
+                at.id_academic_terms,
+                at.academic_year,
+                at.term_no,
+                at.start_date,
+                at.end_date,
+                at.status AS term_status,
+                c.id_courses,
+                c.code AS course_code,
+                c.name AS course_name,
+                co.id_course_offerings,
+                co.status AS offering_status,
+                co.pass_percent,
+                s.id_sections,
+                s.section_no,
+                ss.staff_role,
+                (
+                    SELECT COUNT(*)
+                    FROM course_members cm
+                    WHERE cm.section_id = s.id_sections
+                      AND cm.enrollment_status = 'enrolled'
+                ) AS enrolled_students_count
+            FROM section_staff ss
+            JOIN sections s ON s.id_sections = ss.section_id
+            JOIN course_offerings co ON co.id_course_offerings = s.course_offerings_id
+            JOIN courses c ON c.id_courses = co.courses_id
+            JOIN academic_terms at ON at.id_academic_terms = co.academic_terms_id
+            WHERE ss.user_id = :uid
+              AND c.deleted_at IS NULL
+        ";
+
+        $params = [':uid' => $userId];
+
+        if ($termId !== null) {
+            $sql .= " AND at.id_academic_terms = :term_id";
+            $params[':term_id'] = $termId;
+        }
+
+        if ($courseId !== null) {
+            $sql .= " AND c.id_courses = :course_id";
+            $params[':course_id'] = $courseId;
+        }
+
+        $sql .= " ORDER BY at.academic_year DESC, at.term_no DESC, c.code ASC, s.section_no ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+
+        $items = [];
+        foreach ($rows as $r) {
+            $items[] = [
+                'id_academic_terms'       => (int)$r['id_academic_terms'],
+                'academic_year'           => (int)$r['academic_year'],
+                'term_no'                 => (int)$r['term_no'],
+                'term_label'              => $r['term_no'] . '/' . $r['academic_year'],
+                'term_status'             => $r['term_status'],
+                'id_courses'              => (int)$r['id_courses'],
+                'course_code'             => $r['course_code'],
+                'course_name'             => $r['course_name'],
+                'id_course_offerings'     => (int)$r['id_course_offerings'],
+                'offering_status'         => $r['offering_status'],
+                'pass_percent'            => $r['pass_percent'] !== null ? (float)$r['pass_percent'] : null,
+                'id_sections'             => (int)$r['id_sections'],
+                'section_no'              => $r['section_no'],
+                'staff_role'              => $r['staff_role'],
+                'enrolled_students_count' => (int)$r['enrolled_students_count'],
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
      * 5. GET /announcements
      * ข่าวประกาศที่ target_role เป็น student หรือ all (สำหรับนิสิต) และ teacher หรือ all (สำหรับอาจารย์) 
      */
@@ -1016,5 +1096,60 @@ final class MeModel
         }
 
         return $map;
+    }
+
+    /**
+     * 8. POST /me/password
+     * ตรวจสอบรหัสผ่านเดิมก่อนอัปเดต password_hash ใหม่
+     */
+    public function changePassword(int $userId, string $currentPassword, string $newPassword): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT id_users, password_hash, active
+            FROM users
+            WHERE id_users = :uid
+              AND deleted_at IS NULL
+            LIMIT 1
+        ");
+        $stmt->execute([':uid' => $userId]);
+        $user = $stmt->fetch();
+
+        if (!$user) {
+            return ['error' => [404, 'USER_NOT_FOUND', 'ไม่พบข้อมูลผู้ใช้งาน']];
+        }
+
+        if ((int)($user['active'] ?? 0) !== 1) {
+            return ['error' => [403, 'ACCOUNT_INACTIVE', 'บัญชีผู้ใช้งานถูกระงับการใช้งาน']];
+        }
+
+        $hash = (string)($user['password_hash'] ?? '');
+        if ($hash === '' || !password_verify($currentPassword, $hash)) {
+            return ['error' => [422, 'INVALID_CURRENT_PASSWORD', 'รหัสผ่านเดิมไม่ถูกต้อง']];
+        }
+
+        $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
+        if ($newHash === false) {
+            return ['error' => [500, 'PASSWORD_HASH_FAILED', 'ไม่สามารถเข้ารหัสรหัสผ่านใหม่ได้']];
+        }
+
+        $upd = $this->db->prepare("
+            UPDATE users
+            SET password_hash = :hash,
+                updated_at = NOW()
+            WHERE id_users = :uid
+              AND deleted_at IS NULL
+        ");
+        $upd->execute([
+            ':hash' => $newHash,
+            ':uid'  => $userId,
+        ]);
+
+        return [
+            'data' => [
+                'id_users'   => $userId,
+                'updated_at' => date('Y-m-d\TH:i:sP'),
+                'message'    => 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว',
+            ],
+        ];
     }
 }

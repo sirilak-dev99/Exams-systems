@@ -342,6 +342,18 @@ final class ExamModel
         return $stmt->fetchAll();
     }
 
+    public function countExamAttempts(int $examId): int
+    {
+        $stmt = $this->db->prepare("
+            SELECT COUNT(*)
+            FROM attempts
+            WHERE exams_id = :eid
+        ");
+        $stmt->execute([':eid' => $examId]);
+
+        return (int)$stmt->fetchColumn();
+    }
+
     private function insertExamSections(int $examId, int $offeringId, array $sectionIds): void
     {
         $stmt = $this->db->prepare("

@@ -107,7 +107,8 @@ final class MeController extends Controller
         $exams = $this->model->getMyExams($userId, $statusFilter, $courseId);
 
         $this->json(200, [
-            'exams' => $exams,
+            'server_time' => date('Y-m-d\TH:i:sP'),
+            'exams'       => $exams,
         ], null);
     }
 
@@ -215,6 +216,95 @@ final class MeController extends Controller
         }
 
         $this->json(200, $profile, null);
+    }
+
+    // 7. GET /me/teaching-sections
+    public function teachingSections(): void
+    {
+        $userId = $this->requireAuthenticatedUserId();
+        if ($userId === null) {
+            return;
+        }
+
+        $termId = null;
+        if (isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== '') {
+            $termId = $this->parsePositiveId($_GET['academic_terms_id']);
+            if ($termId === null) {
+                $this->json(400, null, [
+                    'code'    => 'INVALID_ID',
+                    'message' => 'academic_terms_id ต้องเป็นจำนวนเต็มบวก',
+                ]);
+                return;
+            }
+        }
+
+        $courseId = null;
+        if (isset($_GET['courses_id']) && $_GET['courses_id'] !== '') {
+            $courseId = $this->parsePositiveId($_GET['courses_id']);
+            if ($courseId === null) {
+                $this->json(400, null, [
+                    'code'    => 'INVALID_ID',
+                    'message' => 'courses_id ต้องเป็นจำนวนเต็มบวก',
+                ]);
+                return;
+            }
+        }
+
+        $sections = $this->model->getMyTeachingSections($userId, $termId, $courseId);
+
+        $this->json(200, [
+            'sections' => $sections,
+        ], null);
+    }
+
+    // 8. POST /me/password
+    public function changePassword(): void
+    {
+        $userId = $this->requireAuthenticatedUserId();
+        if ($userId === null) {
+            return;
+        }
+        $this->verifyCsrfIfWeb();
+
+        $input           = $this->readInput();
+        $currentPassword = (string)($input['current_password'] ?? '');
+        $newPassword     = (string)($input['new_password'] ?? '');
+
+        if ($currentPassword === '' || $newPassword === '') {
+            $this->json(422, null, [
+                'code'    => 'VALIDATION_ERROR',
+                'message' => 'กรุณาระบุ current_password และ new_password',
+            ]);
+            return;
+        }
+
+        if (strlen($newPassword) < 6) {
+            $this->json(422, null, [
+                'code'    => 'VALIDATION_ERROR',
+                'message' => 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร',
+            ]);
+            return;
+        }
+
+        if (hash_equals($currentPassword, $newPassword)) {
+            $this->json(422, null, [
+                'code'    => 'SAME_PASSWORD',
+                'message' => 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม',
+            ]);
+            return;
+        }
+
+        $result = $this->model->changePassword($userId, $currentPassword, $newPassword);
+        if (isset($result['error'])) {
+            [$status, $code, $message] = $result['error'];
+            $this->json($status, null, [
+                'code'    => $code,
+                'message' => $message,
+            ]);
+            return;
+        }
+
+        $this->json(200, $result['data'], null);
     }
 
     private function requireAuthenticatedUserId(): ?int
