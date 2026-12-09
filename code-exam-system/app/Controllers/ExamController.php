@@ -23,13 +23,10 @@ final class ExamController extends Controller
             ? $this->parsePositiveId($_GET['course_offerings_id'])
             : null;
 
-        $exams = $this->model->listExams($courseId, $offeringId);
-        if (!$this->isCourseManagerOrAdmin()) {
-            $exams = array_values(array_filter(
-                $exams,
-                fn(array $exam): bool => $this->canAccessExam($exam)
-            ));
-        }
+        $exams = array_values(array_filter(
+            $this->model->listExams($courseId, $offeringId),
+            fn(array $exam): bool => $this->canAccessExam($exam)
+        ));
 
         if (Security::wantsJson()) {
             $this->json(200, ['exams' => $exams], null);
@@ -49,13 +46,10 @@ final class ExamController extends Controller
     {
         Security::requirePermission('exam.manage');
 
-        $exams = $this->model->listExams();
-        if (!$this->isCourseManagerOrAdmin()) {
-            $exams = array_values(array_filter(
-                $exams,
-                fn(array $exam): bool => $this->canAccessExam($exam)
-            ));
-        }
+        $exams = array_values(array_filter(
+            $this->model->listExams(),
+            fn(array $exam): bool => $this->canAccessExam($exam)
+        ));
 
         if (Security::wantsJson()) {
             $this->json(200, ['exams' => $exams], null);
@@ -116,7 +110,9 @@ final class ExamController extends Controller
         }
 
         $courseId = (int)$offering['courses_id'];
-        if (!$this->assertCanAccessCourse($courseId)) {
+        $currentUserId = $this->currentUserId();
+        if ($currentUserId === null || !$this->userTeachesCourseId($currentUserId, $courseId)) {
+            $this->sendForbiddenJson('คุณไม่มีสิทธิ์สร้างชุดข้อสอบในรายวิชาที่ไม่ได้สอน');
             return;
         }
         if (array_key_exists('courses_id', $input) && $input['courses_id'] !== '' && $input['courses_id'] !== null) {
@@ -309,11 +305,6 @@ final class ExamController extends Controller
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
-        $detail = $this->model->findExamDetail($examId);
-        if (!$detail) {
-            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
-            return;
-        }
         if (!$this->assertCanAccessExam($detail)) {
             return;
         }
@@ -388,10 +379,6 @@ final class ExamController extends Controller
 
     private function canAccessExam(array $examDetail): bool
     {
-        if ($this->isCourseManagerOrAdmin()) {
-            return true;
-        }
-
         $currentUserId = $this->currentUserId();
         if ($currentUserId === null) {
             return false;

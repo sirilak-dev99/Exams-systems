@@ -94,10 +94,6 @@ abstract class Controller
             return false;
         }
 
-        if ($this->isCourseManagerOrAdmin()) {
-            return true;
-        }
-
         $userId = $this->authUserId();
         $courseId = isset($exam['courses_id']) ? (int)$exam['courses_id'] : 0;
         $createdBy = isset($exam['created_by']) ? (int)$exam['created_by'] : 0;

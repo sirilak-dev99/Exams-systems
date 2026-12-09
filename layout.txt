@@ -163,7 +163,7 @@ D:.
 |           |   
 |           \---learning-contents
 |                   .gitkeep
-|                   
+|                   lc_1_20261203141921_d09c8de2.pdf
 |                   
 \---docs
         api_contract_updated.md
