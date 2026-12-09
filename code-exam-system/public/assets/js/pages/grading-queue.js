@@ -165,6 +165,10 @@
                 });
             }).then(function () {
                 fillCourses();
+                var pending = groups.some(function (g) { return g.counts.wait; });
+                if (!pending && groups.length && $('gqStatus').value === 'wait') {
+                    $('gqStatus').value = '';
+                }
                 groups.sort(function (a, b) {
                     var la = a.counts.wait + a.counts.doing;
                     var lb = b.counts.wait + b.counts.doing;
