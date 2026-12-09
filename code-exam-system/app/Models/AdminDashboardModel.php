@@ -157,4 +157,141 @@ final class AdminDashboardModel
         $stmt->execute();
         return $stmt->fetchAll();
     }
+
+    public function getQuestionBankSummary(): array
+    {
+        return [
+            'by_course'           => $this->getQuestionsByCourse(),
+            'by_chapter'          => $this->getQuestionsByChapter(),
+            'by_creator'          => $this->getCountsByCreator(),
+            'duplicate_questions' => $this->getDuplicateQuestionsSummary(),
+        ];
+    }
+
+    private function getQuestionsByCourse(): array
+    {
+        $sql = "
+            SELECT
+                c.id_courses AS courses_id,
+                c.code AS course_code,
+                c.name AS course_name,
+                COUNT(q.id_questions) AS question_count
+            FROM courses c
+            LEFT JOIN questions q
+                ON q.courses_id = c.id_courses
+               AND q.deleted_at IS NULL
+            WHERE c.deleted_at IS NULL
+            GROUP BY c.id_courses, c.code, c.name
+            ORDER BY question_count DESC, c.code ASC
+        ";
+        $rows = $this->db->query($sql)->fetchAll();
+
+        return array_map(static fn(array $r): array => [
+            'courses_id'     => (int)$r['courses_id'],
+            'course_code'    => (string)$r['course_code'],
+            'course_name'    => (string)$r['course_name'],
+            'question_count' => (int)$r['question_count'],
+        ], $rows);
+    }
+
+    private function getQuestionsByChapter(): array
+    {
+        $sql = "
+            SELECT
+                ch.id_chapters AS chapters_id,
+                ch.courses_id,
+                c.code AS course_code,
+                ch.title AS chapter_title,
+                COUNT(q.id_questions) AS question_count
+            FROM chapters ch
+            JOIN courses c
+                ON c.id_courses = ch.courses_id
+               AND c.deleted_at IS NULL
+            LEFT JOIN questions q
+                ON q.chapters_id = ch.id_chapters
+               AND q.deleted_at IS NULL
+            GROUP BY ch.id_chapters, ch.courses_id, c.code, ch.title
+            ORDER BY question_count DESC, ch.id_chapters ASC
+        ";
+        $rows = $this->db->query($sql)->fetchAll();
+
+        return array_map(static fn(array $r): array => [
+            'chapters_id'    => (int)$r['chapters_id'],
+            'courses_id'     => (int)$r['courses_id'],
+            'course_code'    => (string)$r['course_code'],
+            'chapter_title'  => (string)$r['chapter_title'],
+            'question_count' => (int)$r['question_count'],
+        ], $rows);
+    }
+
+    private function getCountsByCreator(): array
+    {
+        $sql = "
+            SELECT
+                u.id_users AS user_id,
+                u.display_name,
+                u.email,
+                COALESCE(q_cnt.question_count, 0) AS question_count,
+                COALESCE(e_cnt.exam_count, 0) AS exam_count
+            FROM users u
+            LEFT JOIN (
+                SELECT
+                    qv.created_by AS user_id,
+                    COUNT(DISTINCT qv.questions_id) AS question_count
+                FROM question_versions qv
+                JOIN questions q
+                    ON q.id_questions = qv.questions_id
+                   AND q.deleted_at IS NULL
+                WHERE qv.created_by IS NOT NULL
+                GROUP BY qv.created_by
+            ) q_cnt ON q_cnt.user_id = u.id_users
+            LEFT JOIN (
+                SELECT
+                    e.created_by AS user_id,
+                    COUNT(*) AS exam_count
+                FROM exams e
+                WHERE e.deleted_at IS NULL
+                  AND e.created_by IS NOT NULL
+                GROUP BY e.created_by
+            ) e_cnt ON e_cnt.user_id = u.id_users
+            WHERE u.deleted_at IS NULL
+              AND (COALESCE(q_cnt.question_count, 0) > 0 OR COALESCE(e_cnt.exam_count, 0) > 0)
+            ORDER BY question_count DESC, exam_count DESC, u.id_users ASC
+        ";
+        $rows = $this->db->query($sql)->fetchAll();
+
+        return array_map(static fn(array $r): array => [
+            'user_id'        => (int)$r['user_id'],
+            'display_name'   => (string)$r['display_name'],
+            'email'          => (string)$r['email'],
+            'question_count' => (int)$r['question_count'],
+            'exam_count'     => (int)$r['exam_count'],
+        ], $rows);
+    }
+
+    private function getDuplicateQuestionsSummary(): array
+    {
+        $sql = "
+            SELECT
+                COUNT(*) AS duplicate_groups_count,
+                COALESCE(SUM(dup_cnt - 1), 0) AS duplicate_extra_count
+            FROM (
+                SELECT
+                    COALESCE(courses_id, 0) AS course_key,
+                    LOWER(TRIM(text)) AS norm_text,
+                    COUNT(*) AS dup_cnt
+                FROM questions
+                WHERE deleted_at IS NULL
+                    AND TRIM(COALESCE(text, '')) <> ''
+                GROUP BY COALESCE(courses_id, 0), LOWER(TRIM(text))
+                HAVING COUNT(*) > 1
+            ) dup
+        ";
+        $row = $this->db->query($sql)->fetch() ?: [];
+
+        return [
+            'duplicate_groups_count' => (int)($row['duplicate_groups_count'] ?? 0),
+            'duplicate_extra_count'  => (int)($row['duplicate_extra_count'] ?? 0),
+        ];
+    }
 }

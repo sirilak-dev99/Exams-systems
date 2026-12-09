@@ -43,8 +43,17 @@ final class ProgramController extends Controller
         $name   = trim((string)($input['name'] ?? ''));
         $status = trim((string)($input['status'] ?? 'active'));
 
+        $durationYears = array_key_exists('duration_years', $input) && $input['duration_years'] !== ''
+            ? $this->parsePositiveId($input['duration_years'])
+            : 4;
+
         if ($code === '' || $name === '') {
             $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณากรอกรหัสหลักสูตรและชื่อหลักสูตร']);
+            return;
+        }
+
+        if ($durationYears === null || $durationYears < 1 || $durationYears > 8) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'duration_years ต้องอยู่ระหว่าง 1 ถึง 8']);
             return;
         }
 
@@ -59,9 +68,10 @@ final class ProgramController extends Controller
         }
 
         $newId   = $this->programModel->create([
-            'code'   => $code,
-            'name'   => $name,
-            'status' => $status,
+            'code'           => $code,
+            'name'           => $name,
+            'duration_years' => $durationYears,
+            'status'         => $status,
         ]);
         $program = $this->programModel->findById($newId);
 
@@ -97,8 +107,18 @@ final class ProgramController extends Controller
         $name   = trim((string)($input['name'] ?? $existing['name']));
         $status = trim((string)($input['status'] ?? $existing['status']));
 
+        $hasDurationInput = array_key_exists('duration_years', $input) && $input['duration_years'] !== '';
+        $durationYears = $hasDurationInput
+            ? $this->parsePositiveId($input['duration_years'])
+            : (int)($existing['duration_years'] ?? 4);
+
         if ($code === '' || $name === '') {
             $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รหัสหลักสูตรและชื่อหลักสูตรห้ามว่าง']);
+            return;
+        }
+
+        if ($durationYears === null || $durationYears < 1 || $durationYears > 8) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'duration_years ต้องอยู่ระหว่าง 1 ถึง 8']);
             return;
         }
 
@@ -113,9 +133,10 @@ final class ProgramController extends Controller
         }
 
         $this->programModel->update($programId, [
-            'code'   => $code,
-            'name'   => $name,
-            'status' => $status,
+            'code'           => $code,
+            'name'           => $name,
+            'duration_years' => $durationYears,
+            'status'         => $status,
         ]);
 
         $this->json(200, ['program' => $this->programModel->findById($programId)], null);
@@ -235,5 +256,4 @@ final class ProgramController extends Controller
             'status'              => $status,
         ], null);
     }
-
 }

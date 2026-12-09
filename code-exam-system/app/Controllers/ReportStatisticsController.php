@@ -220,7 +220,7 @@ final class ReportStatisticsController extends Controller
         $this->json(200, $result['data'], null);
     }
 
-    // GET /reports/exams/{id}/export (Task 49: ส่งออก CSV และ Excel ตามตัวกรอง)
+    // GET /reports/exams/{id}/export (Task 49: ส่งออก CSV และ Excel ตามสิทธิ์และบทบาท)
     public function exportExamScores(int|string $id): void
     {
         $this->requireReportReadAccess();
@@ -234,9 +234,29 @@ final class ReportStatisticsController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
             return;
         }
-        if (!$this->canAccessExam($examId)) {
+
+        $exam = $this->model->findExamAccessMeta($examId);
+        if (!$exam) {
+            $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
+
+        $courseId  = isset($exam['courses_id']) ? (int)$exam['courses_id'] : 0;
+        $createdBy = isset($exam['created_by']) ? (int)$exam['created_by'] : 0;
+
+        $isCourseOwnerOrStaff = ($courseId > 0 && $this->model->userTeachesCourse($actorId, $courseId))
+            || ($createdBy > 0 && $createdBy === $actorId);
+        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
+
+        if (!$isCourseOwnerOrStaff && !$isAdmin) {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'คุณไม่มีสิทธิ์เข้าถึงรายงานหรือสถิติของชุดข้อสอบนี้',
+            ]);
+            return;
+        }
+
+        $summaryOnly = (!$isCourseOwnerOrStaff && $isAdmin);
 
         $sectionId = isset($_GET['sections_id']) && $_GET['sections_id'] !== ''
             ? $this->parsePositiveId($_GET['sections_id'])
@@ -252,9 +272,14 @@ final class ReportStatisticsController extends Controller
             return;
         }
 
-        $format = strtolower(trim((string)($_GET['format'] ?? 'csv')));
-        $rows   = $report['data']['students'];
-        $filenameBase = 'exam_' . $examId . '_scores_' . date('Ymd_His');
+        $format       = strtolower(trim((string)($_GET['format'] ?? 'csv')));
+        $reportData   = $report['data'] ?? [];
+        $rows         = $summaryOnly ? [] : ($reportData['students'] ?? []);
+        $filenameBase = $summaryOnly
+            ? 'exam_' . $examId . '_summary_' . date('Ymd_His')
+            : 'exam_' . $examId . '_scores_' . date('Ymd_His');
+
+        $summaryMetrics = $this->buildExportSummaryMetrics($examId, $reportData);
 
         $this->auditModel->record(
             $actorId,
@@ -264,11 +289,12 @@ final class ReportStatisticsController extends Controller
             null,
             [
                 'format'       => $format,
+                'scope'        => $summaryOnly ? 'summary_only' : 'student_detail',
                 'sections_id'  => $sectionId,
                 'status'       => $statusFilter,
-                'exported_row' => count($rows),
+                'exported_row' => $summaryOnly ? count($summaryMetrics) : count($rows),
             ],
-            'ส่งออกรายงานคะแนนชุดข้อสอบ',
+            $summaryOnly ? 'ส่งออกรายงานสรุปภาพรวมชุดข้อสอบ (Admin)' : 'ส่งออกรายงานคะแนนรายบุคคลชุดข้อสอบ',
             $this->clientIp(),
             $this->clientUserAgent()
         );
@@ -280,32 +306,50 @@ final class ReportStatisticsController extends Controller
             header('Pragma: no-cache');
             echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
             echo '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' . "\n";
-            echo '<Worksheet ss:Name="Scores"><Table>' . "\n";
+            echo '<Worksheet ss:Name="' . ($summaryOnly ? 'Summary' : 'Scores') . '"><Table>' . "\n";
 
-            $headers = ['student_code', 'display_name', 'email', 'section_no', 'participation_status', 'score', 'max_score', 'percent'];
-            echo '<Row>';
-            foreach ($headers as $h) {
-                echo '<Cell><Data ss:Type="String">' . htmlspecialchars($h, ENT_XML1, 'UTF-8') . '</Data></Cell>';
-            }
-            echo "</Row>\n";
-
-            foreach ($rows as $r) {
-                $cells = [
-                    (string)$this->sanitizeCsvCell((string)($r['student_code'] ?? '')),
-                    (string)$this->sanitizeCsvCell((string)($r['display_name'] ?? '')),
-                    (string)$this->sanitizeCsvCell((string)($r['email'] ?? '')),
-                    (string)$this->sanitizeCsvCell((string)($r['section_no'] ?? '')),
-                    (string)$this->sanitizeCsvCell((string)($r['participation_status'] ?? '')),
-                    $r['score'] !== null ? (string)$r['score'] : '',
-                    $r['max_score'] !== null ? (string)$r['max_score'] : '',
-                    $r['percent'] !== null ? (string)$r['percent'] : '',
-                ];
+            if ($summaryOnly) {
+                $headers = ['metric', 'value'];
                 echo '<Row>';
-                foreach ($cells as $idx => $val) {
-                    $type = ($idx >= 5 && $val !== '' && is_numeric($val)) ? 'Number' : 'String';
-                    echo '<Cell><Data ss:Type="' . $type . '">' . htmlspecialchars($val, ENT_XML1, 'UTF-8') . '</Data></Cell>';
+                foreach ($headers as $h) {
+                    echo '<Cell><Data ss:Type="String">' . htmlspecialchars($h, ENT_XML1, 'UTF-8') . '</Data></Cell>';
                 }
                 echo "</Row>\n";
+
+                foreach ($summaryMetrics as $m) {
+                    $metricVal = (string)$this->sanitizeCsvCell((string)($m['value'] ?? ''));
+                    $type = ($metricVal !== '' && is_numeric($metricVal)) ? 'Number' : 'String';
+                    echo '<Row>';
+                    echo '<Cell><Data ss:Type="String">' . htmlspecialchars((string)$m['metric'], ENT_XML1, 'UTF-8') . '</Data></Cell>';
+                    echo '<Cell><Data ss:Type="' . $type . '">' . htmlspecialchars($metricVal, ENT_XML1, 'UTF-8') . '</Data></Cell>';
+                    echo "</Row>\n";
+                }
+            } else {
+                $headers = ['student_code', 'display_name', 'email', 'section_no', 'participation_status', 'score', 'max_score', 'percent'];
+                echo '<Row>';
+                foreach ($headers as $h) {
+                    echo '<Cell><Data ss:Type="String">' . htmlspecialchars($h, ENT_XML1, 'UTF-8') . '</Data></Cell>';
+                }
+                echo "</Row>\n";
+
+                foreach ($rows as $r) {
+                    $cells = [
+                        (string)$this->sanitizeCsvCell((string)($r['student_code'] ?? '')),
+                        (string)$this->sanitizeCsvCell((string)($r['display_name'] ?? '')),
+                        (string)$this->sanitizeCsvCell((string)($r['email'] ?? '')),
+                        (string)$this->sanitizeCsvCell((string)($r['section_no'] ?? '')),
+                        (string)$this->sanitizeCsvCell((string)($r['participation_status'] ?? '')),
+                        $r['score'] !== null ? (string)$r['score'] : '',
+                        $r['max_score'] !== null ? (string)$r['max_score'] : '',
+                        $r['percent'] !== null ? (string)$r['percent'] : '',
+                    ];
+                    echo '<Row>';
+                    foreach ($cells as $idx => $val) {
+                        $type = ($idx >= 5 && $val !== '' && is_numeric($val)) ? 'Number' : 'String';
+                        echo '<Cell><Data ss:Type="' . $type . '">' . htmlspecialchars($val, ENT_XML1, 'UTF-8') . '</Data></Cell>';
+                    }
+                    echo "</Row>\n";
+                }
             }
 
             echo "</Table></Worksheet></Workbook>\n";
@@ -320,21 +364,69 @@ final class ReportStatisticsController extends Controller
         echo "\xEF\xBB\xBF";
 
         $out = fopen('php://output', 'w');
-        fputcsv($out, ['student_code', 'display_name', 'email', 'section_no', 'participation_status', 'score', 'max_score', 'percent']);
-        foreach ($rows as $r) {
-            fputcsv($out, array_map(fn($v) => $this->sanitizeCsvCell($v), [
-
-                $r['student_code'] ?? '',
-                $r['display_name'] ?? '',
-                $r['email'] ?? '',
-                $r['section_no'] ?? '',
-                $r['participation_status'] ?? '',
-                $r['score'] ?? '',
-                $r['max_score'] ?? '',
-                $r['percent'] ?? '',
-            ]));
+        if ($summaryOnly) {
+            fputcsv($out, ['metric', 'value']);
+            foreach ($summaryMetrics as $m) {
+                fputcsv($out, [
+                    $this->sanitizeCsvCell((string)$m['metric']),
+                    $this->sanitizeCsvCell((string)$m['value']),
+                ]);
+            }
+        } else {
+            fputcsv($out, ['student_code', 'display_name', 'email', 'section_no', 'participation_status', 'score', 'max_score', 'percent']);
+            foreach ($rows as $r) {
+                fputcsv($out, array_map(fn($v) => $this->sanitizeCsvCell($v), [
+                    $r['student_code'] ?? '',
+                    $r['display_name'] ?? '',
+                    $r['email'] ?? '',
+                    $r['section_no'] ?? '',
+                    $r['participation_status'] ?? '',
+                    $r['score'] ?? '',
+                    $r['max_score'] ?? '',
+                    $r['percent'] ?? '',
+                ]));
+            }
         }
         fclose($out);
+    }
+
+    private function buildExportSummaryMetrics(int $examId, array $reportData): array
+    {
+        $students = is_array($reportData['students'] ?? null) ? $reportData['students'] : [];
+        $summary  = is_array($reportData['summary'] ?? null) ? $reportData['summary'] : [];
+
+        $totalStudents = count($students);
+        $submittedCount = 0;
+        $scores = [];
+        $percents = [];
+
+        foreach ($students as $st) {
+            $status = (string)($st['participation_status'] ?? '');
+            if (in_array($status, ['submitted', 'auto_submitted', 'graded'], true)) {
+                $submittedCount++;
+            }
+            if (isset($st['score']) && is_numeric($st['score'])) {
+                $scores[] = (float)$st['score'];
+            }
+            if (isset($st['percent']) && is_numeric($st['percent'])) {
+                $percents[] = (float)$st['percent'];
+            }
+        }
+
+        $avgScore   = $summary['mean_score'] ?? ($scores !== [] ? round(array_sum($scores) / count($scores), 2) : null);
+        $maxScore   = $summary['max_score_val'] ?? ($scores !== [] ? round(max($scores), 2) : null);
+        $minScore   = $summary['min_score_val'] ?? ($scores !== [] ? round(min($scores), 2) : null);
+        $avgPercent = $summary['mean_percent'] ?? ($percents !== [] ? round(array_sum($percents) / count($percents), 2) : null);
+
+        return [
+            ['metric' => 'exams_id', 'value' => (string)$examId],
+            ['metric' => 'total_students', 'value' => (string)($summary['total_students'] ?? $totalStudents)],
+            ['metric' => 'submitted_count', 'value' => (string)($summary['submitted_count'] ?? $submittedCount)],
+            ['metric' => 'mean_score', 'value' => $avgScore !== null ? (string)$avgScore : ''],
+            ['metric' => 'max_score', 'value' => $maxScore !== null ? (string)$maxScore : ''],
+            ['metric' => 'min_score', 'value' => $minScore !== null ? (string)$minScore : ''],
+            ['metric' => 'mean_percent', 'value' => $avgPercent !== null ? (string)$avgPercent : ''],
+        ];
     }
 
     // GET /reports/exams/{id}/subjective-export (FR-19: ส่งออกคำตอบอัตนัยเป็นไฟล์ Word)

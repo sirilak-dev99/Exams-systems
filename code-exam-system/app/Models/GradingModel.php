@@ -441,6 +441,8 @@ final class GradingModel
             SELECT
                 ga.*,
                 u.display_name AS grader_name,
+                aa.exam_question_id,
+                eq.questions_id,
                 aa.answer_text,
                 aa.score AS current_score,
                 eq.score AS max_score,
@@ -841,6 +843,48 @@ final class GradingModel
             'rubric_max_score'   => round($rubricMax, 2),
             'score_versions'     => $stmtVersions->fetchAll(),
         ];
+    }
+
+    public function listAssignmentsByGrader(int $graderId, ?string $status = null): array
+    {
+        $sql = "
+            SELECT
+                ga.*,
+                u.display_name AS grader_name,
+                e.title AS exam_title,
+                e.status AS exam_status,
+                c.id_courses,
+                c.code AS course_code,
+                c.name AS course_name,
+                aa.exam_question_id,
+                eq.questions_id,
+                aa.answer_text,
+                aa.score AS current_score,
+                eq.score AS max_score,
+                q.text AS question_text,
+                q.type AS question_type
+            FROM grading_assignments ga
+            JOIN users u ON u.id_users = ga.grader_id
+            JOIN exams e ON e.id_exams = ga.exams_id
+            JOIN courses c ON c.id_courses = e.courses_id
+            JOIN attempt_answers aa ON aa.id_attempt_answers = ga.attempt_answer_id
+            JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
+            JOIN questions q ON q.id_questions = eq.questions_id
+            WHERE ga.grader_id = :gid
+              AND e.deleted_at IS NULL
+        ";
+        $params = [':gid' => $graderId];
+
+        if ($status !== null && in_array($status, self::ALLOWED_ASSIGNMENT_STATUSES, true)) {
+            $sql .= " AND ga.status = :status";
+            $params[':status'] = $status;
+        }
+
+        $sql .= " ORDER BY ga.id_grading_assignments DESC";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
     }
 
     private function calculateObjectiveScore(array $correctIds, array $selectedIds, float $maxScore, string $logic): array

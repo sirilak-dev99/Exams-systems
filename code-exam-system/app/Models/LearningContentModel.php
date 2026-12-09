@@ -108,29 +108,41 @@ final class LearningContentModel
     public function getByCourse(int $courseId): array
     {
         $stmt = $this->db->prepare("
-            SELECT
-                id_learning_contents,
-                courses_id,
-                title,
-                content_type,
-                content_body,
-                source_url,
-                description,
-                status,
-                created_at,
-                updated_at
-            FROM learning_contents
-            WHERE courses_id = :course_id
-            ORDER BY id_learning_contents DESC
+        SELECT
+            id_learning_contents,
+            courses_id,
+            title,
+            content_type,
+            content_body,
+            source_url,
+            description,
+            status,
+            created_at,
+            updated_at
+        FROM learning_contents
+        WHERE courses_id = :course_id
+        ORDER BY id_learning_contents DESC
         ");
         $stmt->execute([':course_id' => $courseId]);
         $rows = $stmt->fetchAll();
+
+        if ($rows === []) {
+            return [];
+        }
+
+        $contentIds = array_map(
+            static fn(array $row): int => (int)$row['id_learning_contents'],
+            $rows
+        );
+        $attMap = $this->getAttachmentsByContentIds($contentIds);
 
         foreach ($rows as &$row) {
             $cid = (int)$row['id_learning_contents'];
             $row['main_concept_ids'] = $this->getMainConceptIds($cid);
             $row['sub_concept_ids']  = $this->getSubConceptIds($cid);
+            $row['attachments']      = $attMap[$cid] ?? [];
         }
+        unset($row);
 
         return $rows;
     }
@@ -138,20 +150,20 @@ final class LearningContentModel
     public function findById(int $contentId): ?array
     {
         $stmt = $this->db->prepare("
-            SELECT
-                id_learning_contents,
-                courses_id,
-                title,
-                content_type,
-                content_body,
-                source_url,
-                description,
-                status,
-                created_at,
-                updated_at
-            FROM learning_contents
-            WHERE id_learning_contents = :id
-            LIMIT 1
+        SELECT
+            id_learning_contents,
+            courses_id,
+            title,
+            content_type,
+            content_body,
+            source_url,
+            description,
+            status,
+            created_at,
+            updated_at
+        FROM learning_contents
+        WHERE id_learning_contents = :id
+        LIMIT 1
         ");
         $stmt->execute([':id' => $contentId]);
         $row = $stmt->fetch();
@@ -159,8 +171,11 @@ final class LearningContentModel
             return null;
         }
 
+        $attMap = $this->getAttachmentsByContentIds([$contentId]);
+
         $row['main_concept_ids'] = $this->getMainConceptIds($contentId);
         $row['sub_concept_ids']  = $this->getSubConceptIds($contentId);
+        $row['attachments']      = $attMap[$contentId] ?? [];
 
         return $row;
     }
@@ -386,5 +401,41 @@ final class LearningContentModel
         $stmt->execute([':id' => $contentId]);
 
         return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    private function getAttachmentsByContentIds(array $contentIds): array
+    {
+        if ($contentIds === []) {
+            return [];
+        }
+
+        $ph = implode(',', array_fill(0, count($contentIds), '?'));
+        $stmt = $this->db->prepare("
+            SELECT
+                id_learning_content_attachments,
+                learning_content_id,
+                file_name,
+                file_url,
+                file_type,
+                sort_order
+            FROM learning_content_attachments
+            WHERE learning_content_id IN ({$ph})
+            ORDER BY sort_order ASC, id_learning_content_attachments ASC
+        ");
+        $stmt->execute($contentIds);
+
+        $map = [];
+        foreach ($stmt->fetchAll() as $a) {
+            $cid = (int)$a['learning_content_id'];
+            $map[$cid][] = [
+                'id_learning_content_attachments' => (int)$a['id_learning_content_attachments'],
+                'file_name'                       => $a['file_name'],
+                'file_url'                        => $a['file_url'],
+                'file_type'                       => $a['file_type'],
+                'sort_order'                      => (int)$a['sort_order'],
+            ];
+        }
+
+        return $map;
     }
 }

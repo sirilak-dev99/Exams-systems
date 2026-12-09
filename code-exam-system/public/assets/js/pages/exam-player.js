@@ -289,8 +289,44 @@
 
     function busy(on) {
         var b = $('xpStartBtn');
-        b.disabled = on;
+        b.disabled = on || !!coolTimer;
         b.setAttribute('aria-busy', on ? 'true' : 'false');
+    }
+
+    // ---------- พักก่อนลองใหม่เมื่อกดถี่เกิน ----------
+    var coolTimer = null;
+
+    function cooldown(sec, text) {
+        var b = $('xpStartBtn');
+        var label = b.dataset.label || b.textContent;
+        b.dataset.label = label;
+        clearInterval(coolTimer);
+        setAlert(text);
+        var left = sec;
+        function tick() {
+            if (left <= 0) {
+                clearInterval(coolTimer);
+                coolTimer = null;
+                b.disabled = false;
+                b.textContent = label;
+                delete b.dataset.label;
+                setAlert('');
+                return;
+            }
+            b.disabled = true;
+            b.textContent = 'ลองใหม่ได้ใน ' + left + ' วินาที';
+            left--;
+        }
+        coolTimer = setInterval(tick, 1000);
+        tick();
+    }
+
+    function tooFast(res) {
+        if (res.status !== 429) {
+            return false;
+        }
+        cooldown(60, res.error.message || 'กดถี่เกินกำหนด กรุณารอ 1 นาทีแล้วลองใหม่');
+        return true;
     }
 
     $('xpCode').addEventListener('input', function () {
@@ -324,8 +360,11 @@
 
     function start(code) {
         busy(true);
-        Api.post('/exams/' + encodeURIComponent(examId) + '/attempts/start', code ? { access_code: code } : {}).then(function (res) {
+        Api.post('/exams/' + encodeURIComponent(examId) + '/attempts/start', code ? { access_code: code } : {}, { quiet: true }).then(function (res) {
             busy(false);
+            if (tooFast(res)) {
+                return;
+            }
             if (res.ok) {
                 attempt = res.data.attempt;
                 syncClock(attempt.started_at);
@@ -367,8 +406,11 @@
 
     function resume(code) {
         busy(true);
-        Api.post('/attempts/' + encodeURIComponent(attempt.id_attempts) + '/resume', { access_code: code }).then(function (res) {
+        Api.post('/attempts/' + encodeURIComponent(attempt.id_attempts) + '/resume', { access_code: code }, { quiet: true }).then(function (res) {
             busy(false);
+            if (tooFast(res)) {
+                return;
+            }
             if (res.ok) {
                 resumeMode = null;
                 attempt = res.data.attempt;

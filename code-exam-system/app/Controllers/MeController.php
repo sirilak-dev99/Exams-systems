@@ -107,7 +107,8 @@ final class MeController extends Controller
         $exams = $this->model->getMyExams($userId, $statusFilter, $courseId);
 
         $this->json(200, [
-            'exams' => $exams,
+            'server_time' => date('Y-m-d\TH:i:sP'),
+            'exams'       => $exams,
         ], null);
     }
 
@@ -217,7 +218,100 @@ final class MeController extends Controller
         $this->json(200, $profile, null);
     }
 
+<<<<<<< HEAD
     private function requireAuthenticatedUserId(?string $permission = 'attempt.view_own'): ?int
+=======
+    // 7. GET /me/teaching-sections
+    public function teachingSections(): void
+    {
+        $userId = $this->requireAuthenticatedUserId();
+        if ($userId === null) {
+            return;
+        }
+
+        $termId = null;
+        if (isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== '') {
+            $termId = $this->parsePositiveId($_GET['academic_terms_id']);
+            if ($termId === null) {
+                $this->json(400, null, [
+                    'code'    => 'INVALID_ID',
+                    'message' => 'academic_terms_id ต้องเป็นจำนวนเต็มบวก',
+                ]);
+                return;
+            }
+        }
+
+        $courseId = null;
+        if (isset($_GET['courses_id']) && $_GET['courses_id'] !== '') {
+            $courseId = $this->parsePositiveId($_GET['courses_id']);
+            if ($courseId === null) {
+                $this->json(400, null, [
+                    'code'    => 'INVALID_ID',
+                    'message' => 'courses_id ต้องเป็นจำนวนเต็มบวก',
+                ]);
+                return;
+            }
+        }
+
+        $sections = $this->model->getMyTeachingSections($userId, $termId, $courseId);
+
+        $this->json(200, [
+            'sections' => $sections,
+        ], null);
+    }
+
+    // 8. POST /me/password
+    public function changePassword(): void
+    {
+        $userId = $this->requireAuthenticatedUserId();
+        if ($userId === null) {
+            return;
+        }
+        $this->verifyCsrfIfWeb();
+
+        $input           = $this->readInput();
+        $currentPassword = (string)($input['current_password'] ?? '');
+        $newPassword     = (string)($input['new_password'] ?? '');
+
+        if ($currentPassword === '' || $newPassword === '') {
+            $this->json(422, null, [
+                'code'    => 'VALIDATION_ERROR',
+                'message' => 'กรุณาระบุ current_password และ new_password',
+            ]);
+            return;
+        }
+
+        if (strlen($newPassword) < 6) {
+            $this->json(422, null, [
+                'code'    => 'VALIDATION_ERROR',
+                'message' => 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร',
+            ]);
+            return;
+        }
+
+        if (hash_equals($currentPassword, $newPassword)) {
+            $this->json(422, null, [
+                'code'    => 'SAME_PASSWORD',
+                'message' => 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม',
+            ]);
+            return;
+        }
+
+        $result = $this->model->changePassword($userId, $currentPassword, $newPassword);
+        if (isset($result['error'])) {
+            [$status, $code, $message] = $result['error'];
+            $this->json($status, null, [
+                'code'    => $code,
+                'message' => $message,
+            ]);
+            return;
+        }
+
+        $this->json(200, $result['data'], null);
+    }
+
+    private function requireAuthenticatedUserId(): ?int
+>>>>>>> 1d22cac0583be245dc431081bdbacdcc632bff9b
     {
         Security::startSession();
 
@@ -243,6 +337,55 @@ final class MeController extends Controller
         }
 
         return (int)$uid;
+    }
+
+    // 9. GET /me/notifications
+    public function notifications(): void
+    {
+        $userId = $this->requireAuthenticatedUserId();
+        if ($userId === null) {
+            return;
+        }
+
+        $unreadOnly = isset($_GET['unread_only'])
+            && in_array(strtolower(trim((string)$_GET['unread_only'])), ['1', 'true', 'yes'], true);
+        $limit = isset($_GET['limit']) && is_numeric($_GET['limit'])
+            ? (int)$_GET['limit']
+            : 30;
+
+        $data = $this->model->getMyNotifications($userId, $unreadOnly, $limit);
+        $this->json(200, $data, null);
+    }
+
+    // 10. POST /me/notifications/{id}/read
+    public function markNotificationRead(int|string $id): void
+    {
+        $userId = $this->requireAuthenticatedUserId();
+        if ($userId === null) {
+            return;
+        }
+        $this->verifyCsrfIfWeb();
+
+        $notificationId = $this->parsePositiveId($id);
+        if ($notificationId === null) {
+            $this->json(400, null, [
+                'code'    => 'INVALID_ID',
+                'message' => 'รหัสการแจ้งเตือนต้องเป็นจำนวนเต็มบวก',
+            ]);
+            return;
+        }
+
+        $result = $this->model->markNotificationRead($userId, $notificationId);
+        if (isset($result['error'])) {
+            [$status, $code, $message] = $result['error'];
+            $this->json($status, null, [
+                'code'    => $code,
+                'message' => $message,
+            ]);
+            return;
+        }
+
+        $this->json(200, $result['data'], null);
     }
 
 }

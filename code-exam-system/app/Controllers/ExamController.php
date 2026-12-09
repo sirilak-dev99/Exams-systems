@@ -238,7 +238,20 @@ final class ExamController extends Controller
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
-        if (!$this->assertCanAccessExam($detail)) {
+        $examStatus = (string)($detail['exam']['status'] ?? '');
+        if ($examStatus !== 'draft') {
+            $this->json(409, null, [
+                'code'    => 'EXAM_NOT_DRAFT',
+                'message' => 'สามารถลบชุดข้อสอบได้เฉพาะสถานะ draft เท่านั้น',
+            ]);
+            return;
+        }
+
+        if ($this->model->countExamAttempts($examId) > 0) {
+            $this->json(409, null, [
+                'code'    => 'EXAM_HAS_ATTEMPTS',
+                'message' => 'ไม่สามารถลบชุดข้อสอบได้เนื่องจากมีผู้เข้าสอบหรือประวัติการสอบในระบบแล้ว',
+            ]);
             return;
         }
 

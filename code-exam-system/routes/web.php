@@ -63,6 +63,8 @@ $router->get('/sections/{id}/members', [SectionMemberController::class, 'memberI
 $router->post('/sections/{id}/members', [SectionMemberController::class, 'memberStore']);
 $router->post('/course-members/{id}', [SectionMemberController::class, 'memberUpdate']);
 $router->post('/course-members/{id}/drop', [SectionMemberController::class, 'memberDrop']);
+$router->get('/me/notifications', [MeController::class, 'notifications']);
+$router->post('/me/notifications/{id}/read', [MeController::class, 'markNotificationRead']);
 
 $router->get('/sections/{id}/staff', [SectionMemberController::class, 'staffIndex']);
 $router->post('/sections/{id}/staff', [SectionMemberController::class, 'staffStore']);
@@ -212,7 +214,7 @@ $router->post('/exams/{id}/location-consents', [LocationConsentController::class
 $router->post('/location-consents/{id}/revoke', [LocationConsentController::class, 'revoke']);
 $router->post('/attempts/{id}/locations', [LocationConsentController::class, 'storeLocation']);
 
-// ข้อมูลส่วนตัวของนิสิตที่ล็อกอินอยู่ (Student Self-Service / Me API)
+// ข้อมูลส่วนตัวของผู้ใช้ที่ล็อกอินอยู่ (Self-Service / Me API)
 $router->get('/me/courses', [MeController::class, 'courses']);
 $router->get('/me/courses/{id}/learning-contents', [MeController::class, 'courseLearningContents']);
 $router->get('/me/exams', [MeController::class, 'exams']);
@@ -220,6 +222,8 @@ $router->get('/me/results', [MeController::class, 'results']);
 $router->get('/me/results/{attemptId}', [MeController::class, 'resultDetail']);
 $router->get('/announcements', [MeController::class, 'announcements']);
 $router->get('/me/profile', [MeController::class, 'profile']);
+$router->get('/me/teaching-sections', [MeController::class, 'teachingSections']);
+$router->post('/me/password', [MeController::class, 'changePassword']);
 
 
 // กลุ่ม API จัดการผู้ใช้ บทบาท และสิทธิ์ฝั่งแอดมิน (Admin Users & Roles API)
@@ -229,6 +233,8 @@ $router->post('/api/admin/users/{id}', [AdminUserRoleController::class, 'userUpd
 $router->post('/api/admin/users/{id}/toggle-active', [AdminUserRoleController::class, 'userToggleActive']);
 $router->post('/api/admin/users/{id}/delete', [AdminUserRoleController::class, 'userDestroy']);
 $router->post('/api/admin/users/{id}/roles', [AdminUserRoleController::class, 'syncUserRoles']);
+$router->get('/api/admin/students/graduation-batches', [AdminStudentController::class, 'graduationBatches']);
+$router->post('/api/admin/students/graduate', [AdminStudentController::class, 'graduateBatch']);
 
 $router->get('/api/admin/roles', [AdminUserRoleController::class, 'roleIndex']);
 $router->get('/api/admin/permissions', [AdminUserRoleController::class, 'permissionIndex']);
@@ -296,6 +302,7 @@ $router->post('/learning-contents/{id}/upload', [LearningContentController::clas
 
 // กลุ่ม API ภาพรวมระบบสำหรับหน้า Dashboard แอดมิน
 $router->get('/api/admin/dashboard/overview', [AdminDashboardController::class, 'overview']);
+$router->get('/api/admin/dashboard/question-bank-summary', [AdminDashboardController::class, 'questionBankSummary']);
 
 // health check endpoint สำหรับตรวจสอบสถานะของระบบ (FR-20)
 $router->get('/health', [HomeController::class, 'health']);

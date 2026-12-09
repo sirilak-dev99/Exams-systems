@@ -68,6 +68,7 @@ final class GradingController extends Controller
         }
 
         $graderId = null;
+        $isSelfGrader = false;
         if (isset($_GET['grader_id']) && $_GET['grader_id'] !== '') {
             if ($this->isSelf($_GET['grader_id'])) {
                 $actorId = $this->requireAuthenticatedUserId();
@@ -75,6 +76,7 @@ final class GradingController extends Controller
                     return;
                 }
                 $graderId = $actorId;
+                $isSelfGrader = true;
             } else {
                 $graderId = $this->parsePositiveId($_GET['grader_id']);
             }
@@ -83,6 +85,14 @@ final class GradingController extends Controller
         $status = isset($_GET['status']) && trim((string)$_GET['status']) !== ''
             ? trim((string)$_GET['status'])
             : null;
+
+        if ($isSelfGrader && $graderId !== null) {
+            $this->json(200, [
+                'grader_id'   => $graderId,
+                'assignments' => $this->model->listAssignmentsByGrader($graderId, $status),
+            ], null);
+            return;
+        }
 
         $this->json(200, [
             'exams_id'    => $examId,
