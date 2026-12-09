@@ -161,6 +161,7 @@ $router->get('/exams/{id}/attempts/active', [AttemptController::class, 'activeAt
 // ตรวจปรนัย มอบหมายงานตรวจอัตนัย ให้คะแนน Rubric และประวัติแก้คะแนน (ลำดับ 42, 43, 45)
 $router->post('/attempts/{id}/grade-objective', [GradingController::class, 'gradeObjective']);
 $router->get('/exams/{id}/grading-assignments', [GradingController::class, 'indexAssignments']);
+$router->get('/exams/{id}/grading-changes', [GradingController::class, 'gradingChanges']);
 $router->post('/exams/{id}/grading-assignments', [GradingController::class, 'assignGrader']);
 $router->post('/grading-assignments/{id}/status', [GradingController::class, 'updateAssignmentStatus']);
 $router->post('/attempt-answers/{id}/rubric-grade', [GradingController::class, 'rubricGrade']);
