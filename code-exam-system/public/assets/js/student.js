@@ -139,8 +139,7 @@
                         sections_id: c.sections_id || c.id_sections,
                         academic_year: t.academic_year,
                         term_no: t.term_no,
-                        term_status: t.status,
-                        exam_count: c.exam_count !== undefined ? c.exam_count : null
+                        term_status: t.status
                     }));
                 });
             });

@@ -105,7 +105,6 @@
             meta.appendChild(li2);
             card.appendChild(meta);
             var foot = el('div', 'stu-course__foot');
-            foot.appendChild(el('span', 'muted', c.exam_count !== null && c.exam_count !== undefined ? 'ชุดสอบ ' + c.exam_count + ' ชุด' : ''));
             var links = el('div', 'stu-course__links');
             var lc = el('a', 'btn btn--secondary btn--sm', 'เนื้อหาบทเรียน');
             lc.href = Api.url('/student/courses?course=' + encodeURIComponent(c.courses_id));

@@ -11799,7 +11799,7 @@ body.is-exam .toast-zone {
   border-top: 1px solid var(--c-line-2);
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   font-size: 14px;
 }
