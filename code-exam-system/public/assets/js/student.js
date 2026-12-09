@@ -113,30 +113,26 @@
 
     function result(r) {
         var visible = r.score_visible !== false;
-        var total = r.total_score !== undefined ? r.total_score : r.score;
         return Object.assign({}, r, {
-            kind: r.kind || r.exam_kind,
-            courses_id: r.courses_id || r.id_courses,
+            kind: r.exam_kind,
+            courses_id: r.id_courses,
             score_visible: visible,
-            answers_visible: r.answers_visible !== undefined ? r.answers_visible : visible,
-            total_score: visible && total !== undefined ? total : null,
+            answers_visible: visible,
+            total_score: visible ? r.score : null,
             percent: visible ? r.percent : null,
-            release_note: r.release_note || (visible ? null : releaseNotes[r.visibility_reason] || null)
+            release_note: visible ? null : releaseNotes[r.visibility_reason] || null
         });
     }
 
     var adapters = {
         '/me/courses': function (d) {
-            if (d.courses) {
-                return d;
-            }
             var list = [];
             (d.terms || []).forEach(function (t) {
                 (t.courses || []).forEach(function (c) {
                     list.push(Object.assign({}, c, {
-                        course_offerings_id: c.course_offerings_id || c.id_course_offerings,
-                        courses_id: c.courses_id || c.id_courses,
-                        sections_id: c.sections_id || c.id_sections,
+                        course_offerings_id: c.id_course_offerings,
+                        courses_id: c.id_courses,
+                        sections_id: c.id_sections,
                         academic_year: t.academic_year,
                         term_no: t.term_no,
                         term_status: t.status
@@ -149,8 +145,8 @@
             return Object.assign({}, d, {
                 exams: (d.exams || []).map(function (x) {
                     return Object.assign({}, x, {
-                        status: x.status || x.exam_status,
-                        sections_id: x.sections_id || x.id_sections,
+                        status: x.exam_status,
+                        sections_id: x.id_sections,
                         require_exam_code: bool(x.require_exam_code),
                         require_location_consent: bool(x.require_location_consent)
                     });
@@ -161,7 +157,7 @@
             return Object.assign({}, d, { results: (d.results || []).map(result) });
         },
         '/me/results/': function (d) {
-            var head = result(d.result || d.attempt || {});
+            var head = result(d.attempt || {});
             if (!head.answers_visible) {
                 return { result: head, items: null };
             }
@@ -170,18 +166,17 @@
                 items: (d.items || []).map(function (i) {
                     return {
                         sort_order: i.sort_order,
-                        type: i.type || i.question_type,
-                        text: i.text !== undefined ? i.text : i.question_text,
-                        score: i.score !== undefined ? i.score : i.question_max_score,
-                        earned: i.earned !== undefined ? i.earned : i.earned_score,
+                        type: i.question_type,
+                        text: i.question_text,
+                        score: i.question_max_score,
+                        earned: i.earned_score,
                         is_correct: bool(i.is_correct),
                         answer_text: i.answer_text,
                         selected_option_ids: i.selected_option_ids || [],
-                        options: (i.options || i.options_with_answer || []).map(function (o) {
+                        options: (i.options_with_answer || []).map(function (o) {
                             return Object.assign({}, o, { is_correct: bool(o.is_correct) });
                         }),
-                        explanation: i.explanation || null,
-                        feedback: i.feedback || null
+                        explanation: i.explanation || null
                     };
                 })
             };
@@ -189,20 +184,17 @@
         '/announcements': function (d) {
             return Object.assign({}, d, {
                 announcements: (d.announcements || []).map(function (a) {
-                    return Object.assign({}, a, { created_by_name: a.created_by_name || a.author_name });
+                    return Object.assign({}, a, { created_by_name: a.author_name });
                 })
             });
         },
         '/me/profile': function (d) {
-            if (d.enrollment !== undefined) {
-                return d;
-            }
             var s = d.academic_summary;
             return Object.assign({}, d, {
                 enrollment: s ? {
                     program_code: s.program_code,
                     program_name: s.program_name,
-                    program_version_no: s.version_no,
+                    version_no: s.version_no,
                     admission_year: s.admission_year,
                     current_year_level: s.current_year_level,
                     status: s.enrollment_status

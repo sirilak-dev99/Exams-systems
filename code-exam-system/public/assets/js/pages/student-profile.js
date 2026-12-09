@@ -28,7 +28,7 @@
             box.textContent = '';
             var dl = el('dl', 'info-list');
             [
-                ['หลักสูตร', [e.program_code, e.program_name].filter(Boolean).join(' · ') + (e.program_version_no ? ' (ฉบับที่ ' + e.program_version_no + ')' : '')],
+                ['หลักสูตร', [e.program_code, e.program_name].filter(Boolean).join(' · ') + (e.version_no ? ' (ฉบับที่ ' + e.version_no + ')' : '')],
                 ['ชั้นปี', e.current_year_level ? 'ปี ' + e.current_year_level : '—'],
                 ['ปีที่เข้าศึกษา', e.admission_year ? String(e.admission_year) : '—'],
                 ['สถานะ', statusLabels[e.status] || e.status || '—']

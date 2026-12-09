@@ -232,7 +232,9 @@
 
     // ---------- แถบซ้าย ----------
     // ---------- อัปเดตสถานะเอง ไม่รีเซ็ตฟอร์มที่กำลังกรอก ----------
-    var REFRESH_SEC = 20;
+    var REFRESH_SEC = 10;
+    var watcher = Api.gradingWatcher(examId);
+    watcher.prime();
 
     function refreshQuiet() {
         var base = '/exams/' + encodeURIComponent(examId);
@@ -280,7 +282,11 @@
 
     window.setInterval(function () {
         if (!document.hidden && !panel.hidden && !$('grModal').classList.contains('is-open')) {
-            refreshQuiet();
+            watcher.check().then(function (hasChange) {
+                if (hasChange) {
+                    refreshQuiet();
+                }
+            });
         }
     }, REFRESH_SEC * 1000);
 

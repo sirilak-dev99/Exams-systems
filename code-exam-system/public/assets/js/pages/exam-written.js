@@ -12,7 +12,9 @@
     var ACTIVE = ['assigned', 'in_progress', 'completed'];
     var typeNames = { essay: 'อัตนัย', short_answer: 'ตอบสั้น', matching: 'จับคู่' };
     var students = [];
-    var REFRESH_SEC = 20;
+    var REFRESH_SEC = 10;
+    var watcher = Api.gradingWatcher(examId);
+    watcher.prime();
 
     // ---------- ตัวช่วย ----------
     function $(id) {
@@ -142,9 +144,16 @@
     }
 
     window.setInterval(function () {
-        if (!document.hidden && !panel.hidden) {
-            load();
+        if (document.hidden || panel.hidden) {
+            return;
         }
+        watcher.check().then(function (hasChange) {
+            if (hasChange) {
+                load();
+            } else {
+                stamp();
+            }
+        });
     }, REFRESH_SEC * 1000);
 
     // ---------- วาดรายงาน ----------

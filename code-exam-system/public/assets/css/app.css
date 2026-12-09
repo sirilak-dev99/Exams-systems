@@ -12214,11 +12214,6 @@ body.is-exam .toast-zone {
   white-space: pre-wrap;
 }
 
-.stu-item__note--fb {
-  border-left-color: #D97706;
-  background: var(--c-warning-bg);
-}
-
 .stu-news {
   flex-direction: row;
   align-items: flex-start;

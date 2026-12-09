@@ -212,12 +212,6 @@
             ex.appendChild(el('p', '', it.explanation));
             card.appendChild(ex);
         }
-        if (it.feedback) {
-            var fb = el('div', 'stu-item__note stu-item__note--fb');
-            fb.appendChild(el('b', '', 'ความเห็นจากผู้ตรวจ'));
-            fb.appendChild(el('p', '', it.feedback));
-            card.appendChild(fb);
-        }
         return card;
     }
 

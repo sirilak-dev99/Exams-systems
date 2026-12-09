@@ -139,6 +139,7 @@
     var pending = {};
     var inflight = {};
     var timers = {};
+    var saveKeys = {};
     var retryTimer = null;
     var locationTimer = null;
     var resumeMode = null;
@@ -1083,15 +1084,26 @@
         var a = answers[id];
         pending[id] = false;
         savedState('busy');
-        inflight[id] = Api.post('/attempts/' + encodeURIComponent(attempt.id_attempts) + '/answers', {
+        var body = {
             exam_question_id: Number(id),
             answer_text: a.text === null || a.text === undefined ? null : String(a.text),
             selected_option_ids: a.options || [],
             save_mode: 'autosave',
             displayed_order: q ? questions.indexOf(q) + 1 : null
+        };
+        var sig = JSON.stringify(body);
+        if (!saveKeys[id] || saveKeys[id].sig !== sig) {
+            saveKeys[id] = { sig: sig, key: Api.newKey() };
+        }
+        inflight[id] = Api.post('/attempts/' + encodeURIComponent(attempt.id_attempts) + '/answers', body, {
+            headers: { 'Idempotency-Key': saveKeys[id].key }
         }).then(function (res) {
             inflight[id] = null;
+            if (!res.ok && res.error.code === 'IDEMPOTENCY_KEY_CONFLICT') {
+                delete saveKeys[id];
+            }
             if (res.ok) {
+                delete saveKeys[id];
                 if (res.data.answer && res.data.answer.answered_at) {
                     syncClock(res.data.answer.answered_at);
                 }
@@ -1131,6 +1143,12 @@
         }
         if (c === 'REENTRY_REQUIRED') {
             lockForReentry();
+            return null;
+        }
+        if (c === 'IDEMPOTENCY_IN_PROGRESS' || c === 'IDEMPOTENCY_KEY_CONFLICT') {
+            savedState('busy');
+            clearTimeout(retryTimer);
+            retryTimer = setTimeout(flushAll, 1500);
             return null;
         }
         savedState('error');
@@ -1221,7 +1239,14 @@
             if (!auto && waiting().length) {
                 return { ok: false, status: 0, error: { code: 'UNSAVED', message: 'ยังบันทึกคำตอบบางข้อไม่ได้' } };
             }
-            return Api.post('/attempts/' + encodeURIComponent(attempt.id_attempts) + '/submit', {});
+            var submitKey = store(key('submitKey'));
+            if (!submitKey) {
+                submitKey = Api.newKey();
+                store(key('submitKey'), submitKey);
+            }
+            return Api.post('/attempts/' + encodeURIComponent(attempt.id_attempts) + '/submit', {}, {
+                headers: { 'Idempotency-Key': submitKey }
+            });
         }).then(function (res) {
             btn.disabled = false;
             if (res.ok) {
@@ -1230,6 +1255,12 @@
             }
             if (res.error.code === 'ATTEMPT_ALREADY_SUBMITTED') {
                 finish(null, 'รอบสอบนี้ส่งไปแล้ว');
+                return;
+            }
+            if (res.error.code === 'IDEMPOTENCY_IN_PROGRESS') {
+                submitting = false;
+                clearTimeout(retryTimer);
+                retryTimer = setTimeout(function () { submit(auto); }, 1500);
                 return;
             }
             submitting = false;
@@ -1256,7 +1287,7 @@
         window.removeEventListener('beforeunload', guard);
         closeModal();
         $('xpLowTime').hidden = true;
-        ['pending', 'flags', 'at', 'consent', 'mode'].forEach(function (k) { store(key(k), null); });
+        ['pending', 'flags', 'at', 'consent', 'mode', 'submitKey'].forEach(function (k) { store(key(k), null); });
         var done = questions.filter(answered).length;
         var a = data && data.attempt ? data.attempt : attempt;
         $('xpDoneText').textContent = note || 'คำตอบของคุณถูกบันทึกและส่งให้อาจารย์เรียบร้อย';

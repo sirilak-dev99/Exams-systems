@@ -16,7 +16,8 @@
     var staff = [];
     var selected = {};
     var changed = {};
-    var REFRESH_SEC = 20;
+    var REFRESH_SEC = 10;
+    var watcher = null;
 
     // ---------- ตัวช่วย ----------
     function $(id) {
@@ -137,6 +138,10 @@
     // ---------- โหลดคำตอบของชุดสอบ ----------
     function pick() {
         examId = $('gmExam').value;
+        watcher = examId ? Api.gradingWatcher(examId) : null;
+        if (watcher) {
+            watcher.prime();
+        }
         selected = {};
         changed = {};
         setAlert('');
@@ -268,9 +273,20 @@
     }
 
     window.setInterval(function () {
-        if (!busyNow()) {
-            loadAnswers(true);
+        if (busyNow() || !watcher) {
+            return;
         }
+        var mine = examId;
+        watcher.check().then(function (hasChange) {
+            if (mine !== examId) {
+                return;
+            }
+            if (hasChange) {
+                loadAnswers(true);
+            } else {
+                stamp();
+            }
+        });
     }, REFRESH_SEC * 1000);
 
     function fillQuestions(count) {

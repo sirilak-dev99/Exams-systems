@@ -144,7 +144,7 @@
     function request(method, path, body, opts) {
         opts = opts || {};
         if (method !== 'GET') {
-            return send(method, path, body).then(function (result) {
+            return send(method, path, body, opts.headers).then(function (result) {
                 autoNotify(path, body, opts, result);
                 return result;
             });
@@ -152,11 +152,16 @@
         return send(method, path, body);
     }
 
-    function send(method, path, body) {
+    function send(method, path, body, extra) {
         var headers = {
             'Accept': 'application/json',
             'X-Requested-With': 'XMLHttpRequest'
         };
+        Object.keys(extra || {}).forEach(function (k) {
+            if (extra[k]) {
+                headers[k] = extra[k];
+            }
+        });
         var options = { method: method, headers: headers, credentials: 'same-origin' };
 
         if (body instanceof FormData) {
@@ -270,7 +275,52 @@
     }
 
     // ---------- ใช้งาน ----------
+    // ---------- คีย์กันส่งซ้ำ ----------
+    function newKey() {
+        var c = window.crypto;
+        if (c && typeof c.randomUUID === 'function') {
+            return c.randomUUID();
+        }
+        var buf = new Uint8Array(16);
+        if (c && c.getRandomValues) {
+            c.getRandomValues(buf);
+        } else {
+            for (var i = 0; i < 16; i++) {
+                buf[i] = Math.floor(Math.random() * 256);
+            }
+        }
+        return Array.prototype.map.call(buf, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('') + '.' + Date.now().toString(36);
+    }
+
+    // ---------- ติดตามการเปลี่ยนแปลงงานตรวจ ----------
+    function gradingWatcher(examId) {
+        var since = null;
+        var path = '/exams/' + encodeURIComponent(examId) + '/grading-changes';
+        function prime() {
+            return request('GET', path).then(function (res) {
+                since = res.ok ? res.data.server_time : null;
+                return res.ok;
+            });
+        }
+        function check() {
+            if (!since) {
+                return prime().then(function () { return true; });
+            }
+            return request('GET', path + '?since=' + encodeURIComponent(since)).then(function (res) {
+                if (!res.ok) {
+                    since = null;
+                    return true;
+                }
+                since = res.data.server_time || since;
+                return ['assignments', 'graded_answers', 'new_answers'].some(function (k) { return (res.data[k] || []).length > 0; });
+            });
+        }
+        return { prime: prime, check: check };
+    }
+
     window.Api = {
+        newKey: newKey,
+        gradingWatcher: gradingWatcher,
         questionCode: questionCode,
         loadQuestionCodes: loadQuestionCodes,
         setQuestionList: setQuestionList,
