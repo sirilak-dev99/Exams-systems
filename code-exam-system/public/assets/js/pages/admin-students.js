@@ -84,7 +84,7 @@
             return q === '' || (m.display_name || '').toLowerCase().indexOf(q) !== -1 || (m.student_code || '').indexOf(q) !== -1;
         });
         if (!rows.length) {
-            message(members.length ? 'ไม่พบนิสิตตามคำค้น' : 'ยังไม่มีนิสิตในรายวิชานี้');
+            message(members.length ? 'ไม่พบนิสิตตามคำค้น' : 'ยังไม่มีนิสิตในรายวิชานี้' + ($('sEnroll') ? ' · กด "ลงทะเบียนนิสิตเข้ารายวิชา" เพื่อเพิ่มนิสิต' : ''));
             return;
         }
 
@@ -221,6 +221,30 @@
     // ---------- เหตุการณ์ ----------
     term.addEventListener('change', loadOfferings);
     offering.addEventListener('change', loadSections);
+    offering.addEventListener('change', syncEnroll);
+
+    // ---------- ปุ่มลงทะเบียนนิสิตเข้ารายวิชา ----------
+    function syncEnroll() {
+        var a = $('sEnroll');
+        if (!a) {
+            return;
+        }
+        var on = !!offering.value;
+        a.href = on ? Api.url('/course-offerings?offering=' + encodeURIComponent(offering.value) + '&enroll=1') : '#';
+        a.setAttribute('aria-disabled', String(!on));
+        a.title = on ? '' : 'เลือกภาคการศึกษาและรายวิชาก่อน';
+    }
+
+    if ($('sEnroll')) {
+        $('sEnroll').addEventListener('click', function (e) {
+            if (this.getAttribute('aria-disabled') === 'true') {
+                e.preventDefault();
+                UI.toast('เลือกภาคการศึกษาและรายวิชาก่อน', 'info');
+                offering.disabled ? term.focus() : offering.focus();
+            }
+        });
+        syncEnroll();
+    }
     section.addEventListener('change', loadMembers);
     search.addEventListener('input', render);
 })();

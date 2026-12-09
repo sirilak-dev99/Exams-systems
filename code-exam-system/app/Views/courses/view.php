@@ -91,6 +91,7 @@ if (Security::hasPermission('exam.manage')) {
         <?php /* ---------- นิสิต ---------- */ ?>
         <section class="ed-panel ed-panel--flush" role="tabpanel" id="cvPanel-students" aria-labelledby="cvTab-students" hidden>
             <div class="ed-panel__head cv-tools">
+                <a class="btn btn--primary btn--sm cv-enroll" data-enroll href="#" hidden><?= ui_icon('users', 16) ?> ลงทะเบียนนิสิต</a>
                 <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="cvStuSearch" placeholder="ค้นหารหัสหรือชื่อนิสิต" autocomplete="off"></label>
                 <label class="cv-select"><span>กลุ่ม</span><select class="select" id="cvStuSection"><option value="">ทุกกลุ่ม</option></select></label>
                 <label class="cv-select"><span>สถานะ</span><select class="select" id="cvStuStatus"><option value="">ทั้งหมด</option><option value="enrolled">ลงทะเบียน</option><option value="dropped">ถอน</option></select></label>

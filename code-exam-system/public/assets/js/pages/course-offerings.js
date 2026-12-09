@@ -782,5 +782,8 @@
         if (canManage) {
             loadPeople().then(render);
         }
+        if (enrollBtn && new URLSearchParams(window.location.search).get('enroll') === '1') {
+            enrollBtn.click();
+        }
     });
 })();

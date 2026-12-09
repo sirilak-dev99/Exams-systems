@@ -18707,6 +18707,21 @@ button.qb-act[aria-expanded="true"] {
   padding: 14px 20px;
 }
 
+.as-roster-enroll {
+  flex: none;
+  margin-left: auto;
+}
+
+.as-roster-enroll .btn[aria-disabled="true"] {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.cv-enroll {
+  order: 99;
+  margin-left: auto;
+}
+
 .gw-head__icon {
   flex: none;
   display: grid;

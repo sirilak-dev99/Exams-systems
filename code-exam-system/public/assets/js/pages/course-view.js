@@ -255,6 +255,10 @@
             a.href = manageUrl;
             a.hidden = !Api.can('course.manage');
         });
+        document.querySelectorAll('[data-enroll]').forEach(function (a) {
+            a.href = manageUrl + '&enroll=1';
+            a.hidden = !Api.can('course.manage');
+        });
 
         renderOverview();
         renderStaff();

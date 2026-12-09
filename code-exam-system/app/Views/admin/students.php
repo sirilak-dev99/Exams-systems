@@ -104,6 +104,11 @@ $canManage = Security::hasPermission('user.manage');
                     <label class="field__label" for="sSearch">ค้นหา</label>
                     <input class="input" id="sSearch" type="search" placeholder="ชื่อหรือรหัสนิสิต" autocomplete="off">
                 </div>
+                <?php if (Security::hasPermission('course.manage')): ?>
+                    <div class="as-roster-enroll">
+                        <a class="btn btn--primary" id="sEnroll" href="#" aria-disabled="true"><?= ui_icon('users', 18) ?> ลงทะเบียนนิสิตเข้ารายวิชา</a>
+                    </div>
+                <?php endif; ?>
             </div>
             <div id="studentList" aria-live="polite"><div class="empty"><?= ui_icon('users', 40) ?><b>เลือกรายวิชาเพื่อดูรายชื่อนิสิต</b></div></div>
         </div>
