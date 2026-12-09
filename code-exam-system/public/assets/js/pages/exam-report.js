@@ -10,7 +10,7 @@
     var examId = root.dataset.exam;
     var bloom = JSON.parse(root.dataset.bloom || '{}');
     var bloomCodes = Object.keys(bloom);
-    var statusLabels = { draft: 'ร่าง', published: 'เปิดสอบ', live: 'กำลังสอบ', ended: 'หมดเวลาสอบ', closed: 'ปิดการสอบแล้ว', archived: 'เก็บถาวร' };
+    var statusLabels = { draft: 'ฉบับร่าง', published: 'เผยแพร่', live: 'กำลังสอบ', ended: 'หมดเวลาสอบ', closed: 'ปิดการสอบ', archived: 'เก็บถาวร' };
     var resultLabels = { pass: 'ผ่าน', fail: 'ไม่ผ่าน', progress: 'กำลังทำ', absent: 'ไม่ได้เข้าสอบ' };
     var resultClass = { pass: 'published', fail: 'closed', progress: 'live', absent: 'archived' };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];

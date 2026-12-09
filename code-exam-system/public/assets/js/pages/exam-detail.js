@@ -11,7 +11,7 @@
     var bloom = JSON.parse(root.dataset.bloom || '{}');
     var bloomCodes = Object.keys(bloom);
     var kindLabels = { quiz: 'Quiz เก็บคะแนน', midterm: 'กลางภาค', final: 'ปลายภาค', pre_post: 'Pre/Post-test' };
-    var statusLabels = { live: 'กำลังสอบ', published: 'เผยแพร่', draft: 'ร่าง', closed: 'ปิดการสอบ', archived: 'เก็บถาวร' };
+    var statusLabels = { live: 'กำลังสอบ', ended: 'หมดเวลาสอบ', published: 'เผยแพร่', draft: 'ฉบับร่าง', closed: 'ปิดการสอบ', archived: 'เก็บถาวร' };
     var showLabels = { never: 'ไม่แสดงเฉลย', after_submit: 'ทันทีหลังส่ง', after_close: 'หลังปิดการสอบ', after_announce: 'เมื่ออาจารย์ประกาศผล' };
     var grantLabels = { normal: 'ปกติ', make_up: 'สอบซ่อม', late: 'สอบช้า', legacy: 'สอบย้อนหลัง' };
     var missingLabels = {
@@ -119,6 +119,9 @@
             var close = parseSql(exam.close_at);
             if (open && close && now >= open && now <= close) {
                 return 'live';
+            }
+            if (close && now > close) {
+                return 'ended';
             }
         }
         return exam.status;

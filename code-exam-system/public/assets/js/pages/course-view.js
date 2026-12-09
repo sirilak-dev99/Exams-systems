@@ -15,7 +15,7 @@
     var contentTypes = { text: 'ข้อความ', file: 'ไฟล์', video: 'วิดีโอ', link: 'ลิงก์', mixed: 'หลายรูปแบบ' };
     var contentStatus = { draft: 'ร่าง', published: 'เผยแพร่', archived: 'เก็บถาวร' };
     var qStatus = { draft: 'ฉบับร่าง', published: 'เผยแพร่', archived: 'เก็บถาวร' };
-    var examStatus = { draft: 'ร่าง', published: 'เผยแพร่', closed: 'ปิดการสอบ', archived: 'เก็บถาวร', live: 'กำลังสอบ' };
+    var examStatus = { draft: 'ฉบับร่าง', published: 'เผยแพร่', closed: 'ปิดการสอบ', archived: 'เก็บถาวร', live: 'กำลังสอบ', ended: 'หมดเวลาสอบ' };
     var bloom = { remember: 'จำ', understand: 'เข้าใจ', apply: 'นำไปใช้', analyze: 'วิเคราะห์', evaluate: 'ประเมินค่า', create: 'สร้างสรรค์' };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     var actIcons = {
@@ -669,7 +669,7 @@
         data.exams.forEach(function (e) {
             var open = parseSql(e.open_at);
             var close = parseSql(e.close_at);
-            var status = e.status === 'published' && open && close && now >= open && now <= close ? 'live' : e.status;
+            var status = e.status !== 'published' ? e.status : open && close && now >= open && now <= close ? 'live' : close && now > close ? 'ended' : e.status;
             var tr = el('tr');
             var t = el('td');
             t.appendChild(el('b', 'block', e.title));

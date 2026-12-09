@@ -10,7 +10,7 @@
     var examId = root.dataset.exam;
     var stLabels = { in_progress: 'กำลังทำ', submitted: 'ส่งแล้ว', not_taken: 'ยังไม่เข้าสอบ' };
     var stClass = { in_progress: 'live', submitted: 'published', not_taken: 'archived' };
-    var examLabels = { live: 'กำลังสอบ', before: 'รอเริ่มสอบ', ended: 'หมดเวลาสอบ', closed: 'ปิดการสอบแล้ว', archived: 'เก็บถาวร', draft: 'ฉบับร่าง' };
+    var examLabels = { live: 'กำลังสอบ', before: 'รอเริ่มสอบ', ended: 'หมดเวลาสอบ', closed: 'ปิดการสอบ', archived: 'เก็บถาวร', draft: 'ฉบับร่าง' };
     var examClass = { live: 'live', before: 'draft', ended: 'archived', closed: 'closed', archived: 'archived', draft: 'draft' };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     var REFRESH_MS = 10000;
