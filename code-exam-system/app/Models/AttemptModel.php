@@ -214,7 +214,6 @@ final class AttemptModel
         return $rows;
     }
 
-
     /**
      * [Task 37] เริ่มสอบใน Transaction พร้อม SELECT ... FOR UPDATE ที่ Grant
      */
@@ -395,7 +394,6 @@ final class AttemptModel
                 }
             }
 
-
             $stmtIns = $this->db->prepare("
                 INSERT INTO attempts (
                     exams_id, users_id, sections_id, course_offerings_id,
@@ -448,7 +446,6 @@ final class AttemptModel
 
             $this->db->commit();
 
-
             return [
                 'data' => [
                     'attempt'      => $this->sanitizeAttemptForClient($this->findAttemptForUser($attemptId, $userId)),
@@ -456,7 +453,7 @@ final class AttemptModel
                     'consent_id'   => $activeConsentId ? (int)$activeConsentId : null,
                     'questions'    => $this->getExamQuestionsForPlayer(
                         $examId,
-                        (int)$attemptId,
+                        $attemptId,
                         (int)($exam['shuffle_questions'] ?? 0) === 1
                     ),
                 ],
@@ -833,275 +830,178 @@ final class AttemptModel
 
             if ($attempt['status'] !== 'in_progress') {
                 $this->db->rollBack();
-                return ['error' => [409, 'ATTEMPT_ALREADY_SUBMITTED', 'รอบการสอบนี้ถูกส่งและล็อกสถานะเรียบร้อยแล้ว']];
+                return ['error' => [409, 'ATTEMPT_ALREADY_SUBMITTED', 'รอบการสอบนี้ถูกส่งหรือสิ้นสุดไปแล้ว']];
             }
 
-            // ตั้งค่าตัวแปร Session MySQL เพื่อให้ Trigger trg_attempt_answers_score_history บันทึก score_versions ได้
-            $reason = $isAutoSubmit ? 'Auto-graded on auto-submit (expired)' : 'Auto-graded on submit';
-            $this->db->exec(
-                "SET @current_user_id = " . (int)$userId . ", @score_change_reason = " . $this->db->quote($reason)
-            );
+            if ((int)$attempt['reentry_required'] === 1 && !$isAutoSubmit) {
+                $this->db->rollBack();
+                return ['error' => [403, 'REENTRY_REQUIRED', 'กรุณายืนยันรหัสเข้าสอบก่อนส่งข้อสอบ']];
+            }
 
-            $examId = (int)$attempt['exams_id'];
-            $exam   = $this->findExamById($examId);
+            $exam = $this->findExamById((int)$attempt['exams_id']);
+            if (!$exam) {
+                $this->db->rollBack();
+                return ['error' => [404, 'EXAM_NOT_FOUND', 'ไม่พบข้อมูลชุดข้อสอบ']];
+            }
 
-            // ดึงข้อสอบทั้งหมดในชุดสอบ
+            $nowTs = time();
+            $nowStr = date('Y-m-d H:i:s', $nowTs);
+            $graceSec = ((int)$exam['grace_period_min']) * 60;
+            $deadlineTs = strtotime((string)$attempt['deadline_at']);
+
+            if ($nowTs > ($deadlineTs + $graceSec) && !$isAutoSubmit) {
+                $this->db->rollBack();
+                return ['error' => [422, 'ATTEMPT_EXPIRED', 'เกินระยะเวลาผ่อนผันหลังหมดเวลาทำข้อสอบแล้ว']];
+            }
+
             $stmtEq = $this->db->prepare("
-                SELECT eq.id_exam_questions, eq.question_version_id, eq.score, q.type
+                SELECT
+                    eq.id_exam_questions,
+                    eq.question_version_id,
+                    eq.score AS max_q_score,
+                    q.type,
+                    q.scoring_logic
                 FROM exam_questions eq
                 JOIN questions q ON q.id_questions = eq.questions_id
                 WHERE eq.exams_id = :eid
             ");
-            $stmtEq->execute([':eid' => $examId]);
-            $examQuestions = [];
-            $maxScore = 0.0;
-            foreach ($stmtEq->fetchAll() as $row) {
-                $examQuestions[(int)$row['id_exam_questions']] = $row;
-                $maxScore += (float)$row['score'];
-            }
-            $maxScore = round($maxScore, 2);
+            $stmtEq->execute([':eid' => (int)$attempt['exams_id']]);
+            $examQuestions = $stmtEq->fetchAll();
 
-            // ดึงคำตอบทั้งหมดที่นิสิตบันทึกไว้
             $stmtAns = $this->db->prepare("
-                SELECT *
+                SELECT id_attempt_answers, exam_question_id, question_version_id, answer_text
                 FROM attempt_answers
                 WHERE attempts_id = :aid
             ");
             $stmtAns->execute([':aid' => $attemptId]);
-            $answers = $stmtAns->fetchAll();
+            $answersByEq = [];
+            foreach ($stmtAns->fetchAll() as $ansRow) {
+                $answersByEq[(int)$ansRow['exam_question_id']] = $ansRow;
+            }
 
+            $stmtSelOpts = $this->db->prepare("
+                SELECT question_options_id
+                FROM attempt_answer_options
+                WHERE attempt_answers_id = :aaid
+            ");
             $stmtCorrectOpts = $this->db->prepare("
                 SELECT id_question_options
                 FROM question_options
                 WHERE question_versions_id = :vid
                   AND is_correct = 1
-                ORDER BY id_question_options ASC
             ");
-            $stmtSelectedOpts = $this->db->prepare("
-                SELECT question_options_id
-                FROM attempt_answer_options
-                WHERE attempt_answers_id = :aaid
-                ORDER BY question_options_id ASC
-            ");
-            $stmtGrade = $this->db->prepare("
+            $stmtGradeAns = $this->db->prepare("
                 UPDATE attempt_answers
                 SET is_correct = :is_correct,
                     score = :score
                 WHERE id_attempt_answers = :aaid
             ");
 
-            // [Fix #2] หาอาจารย์ประจำกลุ่มเรียนจาก section_staff ก่อน -> fallback เป็นผู้สร้างชุดสอบ -> fallback เป็นผู้ใช้ลำดับแรก
-            $stmtStaffGrader = $this->db->prepare("
-                SELECT ss.user_id
-                FROM section_staff ss
-                JOIN users u ON u.id_users = ss.user_id AND u.deleted_at IS NULL AND u.active = 1
-                JOIN user_roles ur ON ur.users_id = u.id_users
-                JOIN roles r ON r.id_roles = ur.roles_id
-                WHERE ss.section_id = :sid
-                  AND r.name = 'teacher'
-                ORDER BY
-                    CASE ss.staff_role
-                        WHEN 'teacher' THEN 1
-                        WHEN 'coordinator' THEN 2
-                        WHEN 'assistant' THEN 3
-                        ELSE 4
-                    END,
-                    ss.id_section_staff ASC
-                LIMIT 1
-            ");
-            $stmtStaffGrader->execute([':sid' => (int)$attempt['sections_id']]);
-            $sectionGraderId = $stmtStaffGrader->fetchColumn();
-
-            $stmtDefaultUser = $this->db->query("
-                SELECT id_users
-                FROM users
-                WHERE deleted_at IS NULL
-                ORDER BY id_users ASC
-                LIMIT 1
-            ");
-            $fallbackUserId = (int)($stmtDefaultUser->fetchColumn() ?: $userId);
-
-            $graderId = $sectionGraderId !== false
-                ? (int)$sectionGraderId
-                : (int)($exam['created_by'] ?? $fallbackUserId);
-            $assignedBy = $graderId > 0 ? $graderId : $fallbackUserId;
-
-            $stmtCheckAssign = $this->db->prepare("
-                SELECT 1
-                FROM grading_assignments
-                WHERE attempt_answer_id = :aaid
-                  AND status IN ('assigned', 'in_progress')
-                LIMIT 1
-            ");
-            $stmtInsAssign = $this->db->prepare("
-                INSERT INTO grading_assignments (
-                    attempt_answer_id, exams_id, grader_id, assigned_by, status, assigned_at, note
-                ) VALUES (
-                    :aaid, :eid, :gid, :assigned_by, 'assigned', NOW(), :note
-                )
-            ");
-
-            $hasNewGradingAssignment = false;
             $totalScore = 0.0;
-            $gradedItems = [];
+            $totalMaxScore = 0.0;
+            $auditReason = $isAutoSubmit ? 'Auto-graded on auto-submit' : 'Auto-graded on submit';
+            $this->db->exec(
+                "SET @current_user_id = " . (int)$userId . ", @score_change_reason = " . $this->db->quote($auditReason)
+            );
 
-            foreach ($answers as $ans) {
-                $aaId = (int)$ans['id_attempt_answers'];
-                $eqId = (int)$ans['exam_question_id'];
-                $vid  = (int)$ans['question_version_id'];
-                $eq   = $examQuestions[$eqId] ?? null;
+            foreach ($examQuestions as $eqRow) {
+                $eqId = (int)$eqRow['id_exam_questions'];
+                $qvId = (int)$eqRow['question_version_id'];
+                $maxQScore = (float)$eqRow['max_q_score'];
+                $qType = (string)($eqRow['type'] ?? '');
+                $scoringLogic = (string)($eqRow['scoring_logic'] ?? 'all_or_nothing');
 
-                $stmtSelectedOpts->execute([':aaid' => $aaId]);
-                $selected = array_map('intval', $stmtSelectedOpts->fetchAll(PDO::FETCH_COLUMN));
+                $totalMaxScore += $maxQScore;
 
-                $isCorrect = null;
-                $earnedScore = null;
-
-                // [Fix #1] ตรวจและคิดคะแนนปรนัยอัตโนมัติทันทีตอนส่งข้อสอบ
-                if ($eq && in_array($eq['type'], self::OBJECTIVE_TYPES, true)) {
-                    $stmtCorrectOpts->execute([':vid' => $vid]);
-                    $correctOpts = array_map('intval', $stmtCorrectOpts->fetchAll(PDO::FETCH_COLUMN));
-
-                    sort($selected);
-                    sort($correctOpts);
-
-                    $isCorrect   = ($correctOpts !== [] && $selected === $correctOpts) ? 1 : 0;
-                    $earnedScore = $isCorrect === 1 ? round((float)$eq['score'], 2) : 0.0;
-                    $totalScore += $earnedScore;
-
-                    $stmtGrade->execute([
-                        ':is_correct' => $isCorrect,
-                        ':score'      => $earnedScore,
-                        ':aaid'       => $aaId,
-                    ]);
-                } elseif ($eq) {
-                    // [Fix #2] สร้างงานตรวจข้อเขียนโดยมอบหมายให้อาจารย์ประจำกลุ่มเรียน
-                    $stmtCheckAssign->execute([':aaid' => $aaId]);
-
-                    if (!$stmtCheckAssign->fetchColumn()) {
-                        $stmtInsAssign->execute([
-                            ':aaid'        => $aaId,
-                            ':eid'         => $examId,
-                            ':gid'         => $graderId,
-                            ':assigned_by' => $assignedBy,
-                            ':note'        => 'สร้างอัตโนมัติเมื่อนิสิตส่งข้อสอบ (รอตรวจข้อเขียน)',
-                        ]);
-                        $hasNewGradingAssignment = true;
-                    }
+                $ansRow = $answersByEq[$eqId] ?? null;
+                if ($ansRow === null) {
+                    continue;
                 }
 
-                // บันทึก submit_snapshot และ submit event
-                $stmtDraftNo = $this->db->prepare("
-                    SELECT COALESCE(MAX(draft_no), 0) + 1
-                    FROM attempt_answer_drafts
-                    WHERE attempt_answers_id = :aaid
-                ");
-                $stmtDraftNo->execute([':aaid' => $aaId]);
-                $draftNo = (int)$stmtDraftNo->fetchColumn();
+                $aaId = (int)$ansRow['id_attempt_answers'];
 
-                $this->db->prepare("
-                    INSERT INTO attempt_answer_drafts (
-                        attempt_answers_id, attempts_id, draft_no, answer_text, saved_by_action, saved_at
-                    ) VALUES (
-                        :aaid, :aid, :draft_no, :answer_text, 'submit_snapshot', NOW()
-                    )
-                ")->execute([
-                    ':aaid'        => $aaId,
-                    ':aid'         => $attemptId,
-                    ':draft_no'    => $draftNo,
-                    ':answer_text' => $ans['answer_text'],
-                ]);
+                if (in_array($qType, self::OBJECTIVE_TYPES, true)) {
+                    $stmtSelOpts->execute([':aaid' => $aaId]);
+                    $selectedIds = array_map('intval', $stmtSelOpts->fetchAll(PDO::FETCH_COLUMN));
 
-                $this->db->prepare("
-                    INSERT INTO attempt_answer_events (
-                        attempt_answers_id, attempts_id, question_version_id,
-                        event_type, answer_text_snapshot, selected_options_snapshot,
-                        ip_address, user_agent, event_at
-                    ) VALUES (
-                        :aaid, :aid, :vid,
-                        'submit', :text_snap, :opts_snap,
-                        :ip, :ua, NOW()
-                    )
-                ")->execute([
-                    ':aaid'      => $aaId,
-                    ':aid'       => $attemptId,
-                    ':vid'       => $vid,
-                    ':text_snap' => $ans['answer_text'],
-                    ':opts_snap' => json_encode($selected),
-                    ':ip'        => $ipAddress,
-                    ':ua'        => $userAgent,
-                ]);
+                    $stmtCorrectOpts->execute([':vid' => $qvId]);
+                    $correctIds = array_map('intval', $stmtCorrectOpts->fetchAll(PDO::FETCH_COLUMN));
 
-                $gradedItems[] = [
-                    'exam_question_id' => $eqId,
-                    'is_correct'       => $isCorrect,
-                    'score'            => $earnedScore,
-                ];
+                    [$isCorrectFlag, $earnedRounded] = $this->calculateObjectiveScore(
+                        $correctIds,
+                        $selectedIds,
+                        round($maxQScore, 2),
+                        $scoringLogic
+                    );
+
+                    $stmtGradeAns->execute([
+                        ':is_correct' => $isCorrectFlag,
+                        ':score'      => $earnedRounded,
+                        ':aaid'       => $aaId,
+                    ]);
+                    $totalScore += $earnedRounded;
+                }
             }
 
-            $totalScore = round($totalScore, 2);
-
-            // ล็อกสถานะ attempt เป็น submitted พร้อมบันทึกเวลาส่งและคะแนนรวม
             $finalStatus = $isAutoSubmit ? 'auto_submitted' : 'submitted';
+            $finalScore = round($totalScore, 2);
+            $finalMaxScore = round($totalMaxScore, 2);
 
             $this->db->prepare("
                 UPDATE attempts
                 SET status = :status,
-                    submitted_at = NOW(),
+                    submitted_at = :submitted_at,
                     score = :score,
-                    max_score = :max_score
+                    max_score = :max_score,
+                    ip_address = COALESCE(:ip, ip_address),
+                    user_agent = COALESCE(:ua, user_agent)
                 WHERE id_attempts = :id
             ")->execute([
-                ':status'    => $finalStatus,
-                ':id'        => $attemptId,
-                ':score'     => $totalScore,
-                ':max_score' => $maxScore,
+                ':status'       => $finalStatus,
+                ':submitted_at' => $nowStr,
+                ':score'        => $finalScore,
+                ':max_score'    => $finalMaxScore,
+                ':ip'           => $ipAddress,
+                ':ua'           => $userAgent,
+                ':id'           => $attemptId,
             ]);
 
-            $this->db->commit();
+            $stmtStaff = $this->db->prepare("
+                SELECT DISTINCT user_id
+                FROM section_staff
+                WHERE section_id = :sid
+            ");
+            $stmtStaff->execute([':sid' => (int)$attempt['sections_id']]);
+            $staffIds = $stmtStaff->fetchAll(PDO::FETCH_COLUMN);
 
-            // แจ้งเตือนหลัง commit transaction สำเร็จ
-            if ($graderId > 0) {
-                $meModel = new MeModel();
-                $meModel->createNotification(
-                    $graderId,
-                    'new_submission',
-                    'มีนิสิตส่งข้อสอบแล้ว',
-                    "รอบการสอบ #{$attemptId} ในชุดข้อสอบ #{$examId} ส่งข้อสอบเรียบร้อยแล้ว",
-                    "/exams/{$examId}/grading-assignments",
-                    'attempts',
-                    $attemptId
-                );
+            if ($staffIds !== []) {
+                $stmtNotif = $this->db->prepare("
+                    INSERT INTO notifications (
+                        users_id, type, title, message, target_url, ref_table, ref_id, created_at
+                    ) VALUES (
+                        :uid, 'new_submission', :title, :message, :target_url, 'attempts', :ref_id, NOW()
+                    )
+                ");
+                $title = 'มีการส่งคำตอบชุดข้อสอบ: ' . (string)$exam['title'];
+                $msg = 'ผู้เข้าสอบรหัสผู้ใช้ #' . $userId . ' ส่งคำตอบรอบที่ ' . (int)$attempt['attempt_no'];
+                $url = '/exams/' . (int)$attempt['exams_id'] . '/attempts/' . $attemptId;
 
-                if ($hasNewGradingAssignment) {
-                    $meModel->createNotification(
-                        $graderId,
-                        'grading_assigned',
-                        'มีงานตรวจข้อเขียนใหม่',
-                        "ได้รับมอบหมายตรวจคำตอบข้อเขียนจากรอบการสอบ #{$attemptId} ในชุดข้อสอบ #{$examId}",
-                        "/exams/{$examId}/grading-assignments",
-                        'attempts',
-                        $attemptId
-                    );
+                foreach ($staffIds as $staffUid) {
+                    $stmtNotif->execute([
+                        ':uid'        => (int)$staffUid,
+                        ':title'      => $title,
+                        ':message'    => $msg,
+                        ':target_url' => $url,
+                        ':ref_id'     => $attemptId,
+                    ]);
                 }
             }
 
-            // คำนวณสถิติชุดข้อสอบอัตโนมัติหลังส่งข้อสอบสำเร็จ
-            (new ReportStatisticsModel())->recalculateAutoStatistics($examId, $userId);
-
-            $canShowOnSubmit = (($exam['show_answer'] ?? 'never') === 'after_submit');
-            $attemptData     = $this->sanitizeAttemptForClient($this->findAttemptForUser($attemptId, $userId));
-
-            if (!$canShowOnSubmit && $attemptData !== null) {
-                $attemptData['score'] = null;
-            }
+            $this->db->commit();
 
             return [
                 'data' => [
-                    'attempt'      => $attemptData,
-                    'total_score'  => $canShowOnSubmit ? $totalScore : null,
-                    'max_score'    => $maxScore,
-                    'graded_items' => $canShowOnSubmit ? $gradedItems : [],
+                    'attempt' => $this->sanitizeAttemptForClient($this->findAttemptForUser($attemptId, $userId)),
                 ],
             ];
         } catch (Throwable $e) {
@@ -1112,10 +1012,281 @@ final class AttemptModel
         }
     }
 
-    private function findValidAccessCode(int $examId, int $sectionId, ?string $rawCode, string $nowStr): ?array
+    /**
+     * แกนกลางปิดรอบสอบ: ตรวจปรนัย + รวมคะแนน + สร้าง grading_assignments ข้ออัตนัย + แจ้งเตือน
+     * หมายเหตุ: คาดหวังว่าผู้เรียกได้เริ่ม Transaction และล็อกแถว $attempt ด้วย FOR UPDATE แล้ว
+     */
+    public function finalizeAttemptSubmission(
+        array $attempt,
+        bool $isAutoSubmit,
+        ?string $ipAddress,
+        ?string $userAgent,
+        ?int $actorUserId = null,
+        bool $bypassTimeAndReentryCheck = false
+    ): array {
+        $attemptId = (int)$attempt['id_attempts'];
+        $userId    = (int)$attempt['users_id'];
+        $examId    = (int)$attempt['exams_id'];
+
+        if ($attempt['status'] !== 'in_progress') {
+            return ['error' => [409, 'ATTEMPT_ALREADY_SUBMITTED', 'รอบการสอบนี้ถูกส่งหรือสิ้นสุดไปแล้ว']];
+        }
+
+        if (!$bypassTimeAndReentryCheck && (int)$attempt['reentry_required'] === 1 && !$isAutoSubmit) {
+            return ['error' => [403, 'REENTRY_REQUIRED', 'กรุณายืนยันรหัสเข้าสอบก่อนส่งข้อสอบ']];
+        }
+
+        $exam = $this->findExamById($examId);
+        if (!$exam) {
+            return ['error' => [404, 'EXAM_NOT_FOUND', 'ไม่พบข้อมูลชุดข้อสอบ']];
+        }
+
+        $nowTs = time();
+        $nowStr = date('Y-m-d H:i:s', $nowTs);
+        $graceSec = ((int)$exam['grace_period_min']) * 60;
+        $deadlineTs = strtotime((string)$attempt['deadline_at']);
+
+        if (!$bypassTimeAndReentryCheck && $nowTs > ($deadlineTs + $graceSec) && !$isAutoSubmit) {
+            return ['error' => [422, 'ATTEMPT_EXPIRED', 'เกินระยะเวลาผ่อนผันหลังหมดเวลาทำข้อสอบแล้ว']];
+        }
+
+        $stmtEq = $this->db->prepare("
+            SELECT
+                eq.id_exam_questions,
+                eq.question_version_id,
+                eq.score AS max_q_score,
+                q.type,
+                q.scoring_logic
+            FROM exam_questions eq
+            JOIN questions q ON q.id_questions = eq.questions_id
+            WHERE eq.exams_id = :eid
+        ");
+        $stmtEq->execute([':eid' => $examId]);
+        $examQuestions = $stmtEq->fetchAll();
+
+        $stmtAns = $this->db->prepare("
+            SELECT id_attempt_answers, exam_question_id, question_version_id, answer_text
+            FROM attempt_answers
+            WHERE attempts_id = :aid
+        ");
+        $stmtAns->execute([':aid' => $attemptId]);
+        $answersByEq = [];
+        foreach ($stmtAns->fetchAll() as $ansRow) {
+            $answersByEq[(int)$ansRow['exam_question_id']] = $ansRow;
+        }
+
+        $stmtSelOpts = $this->db->prepare("
+            SELECT question_options_id
+            FROM attempt_answer_options
+            WHERE attempt_answers_id = :aaid
+        ");
+        $stmtCorrectOpts = $this->db->prepare("
+            SELECT id_question_options
+            FROM question_options
+            WHERE question_versions_id = :vid
+              AND is_correct = 1
+        ");
+        $stmtGradeAns = $this->db->prepare("
+            UPDATE attempt_answers
+            SET is_correct = :is_correct,
+                score = :score
+            WHERE id_attempt_answers = :aaid
+        ");
+
+        $totalScore     = 0.0;
+        $totalMaxScore  = 0.0;
+        $essayAnswerIds = [];
+
+        $auditUserId = $actorUserId ?? $userId;
+        $auditReason = $isAutoSubmit ? 'Auto-graded on auto-submit' : 'Auto-graded on submit';
+        $this->db->exec(
+            "SET @current_user_id = " . (int)$auditUserId . ", @score_change_reason = " . $this->db->quote($auditReason)
+        );
+
+        foreach ($examQuestions as $eqRow) {
+            $eqId         = (int)$eqRow['id_exam_questions'];
+            $qvId         = (int)$eqRow['question_version_id'];
+            $maxQScore    = (float)$eqRow['max_q_score'];
+            $qType        = (string)($eqRow['type'] ?? '');
+            $scoringLogic = (string)($eqRow['scoring_logic'] ?? 'all_or_nothing');
+
+            $totalMaxScore += $maxQScore;
+
+            $ansRow = $answersByEq[$eqId] ?? null;
+            if ($ansRow === null) {
+                continue;
+            }
+
+            $aaId = (int)$ansRow['id_attempt_answers'];
+
+            if (in_array($qType, self::OBJECTIVE_TYPES, true)) {
+                $stmtSelOpts->execute([':aaid' => $aaId]);
+                $selectedIds = array_map('intval', $stmtSelOpts->fetchAll(PDO::FETCH_COLUMN));
+
+                $stmtCorrectOpts->execute([':vid' => $qvId]);
+                $correctIds = array_map('intval', $stmtCorrectOpts->fetchAll(PDO::FETCH_COLUMN));
+
+                [$isCorrectFlag, $earnedRounded] = $this->calculateObjectiveScore(
+                    $correctIds,
+                    $selectedIds,
+                    round($maxQScore, 2),
+                    $scoringLogic
+                );
+
+                $stmtGradeAns->execute([
+                    ':is_correct' => $isCorrectFlag,
+                    ':score'      => $earnedRounded,
+                    ':aaid'       => $aaId,
+                ]);
+                $totalScore += $earnedRounded;
+            } else {
+                $essayAnswerIds[] = $aaId;
+            }
+        }
+
+        $finalStatus   = $isAutoSubmit ? 'auto_submitted' : 'submitted';
+        $finalScore    = round($totalScore, 2);
+        $finalMaxScore = round($totalMaxScore, 2);
+
+        $this->db->prepare("
+            UPDATE attempts
+            SET status = :status,
+                submitted_at = :submitted_at,
+                score = :score,
+                max_score = :max_score,
+                ip_address = COALESCE(:ip, ip_address),
+                user_agent = COALESCE(:ua, user_agent)
+            WHERE id_attempts = :id
+        ")->execute([
+            ':status'       => $finalStatus,
+            ':submitted_at' => $nowStr,
+            ':score'        => $finalScore,
+            ':max_score'    => $finalMaxScore,
+            ':ip'           => $ipAddress,
+            ':ua'           => $userAgent,
+            ':id'           => $attemptId,
+        ]);
+
+        if ($essayAnswerIds !== []) {
+            $this->createEssayGradingAssignmentsIfMissing(
+                $examId,
+                (int)$attempt['sections_id'],
+                $essayAnswerIds,
+                $actorUserId ?? $userId
+            );
+        }
+
+        $stmtStaff = $this->db->prepare("
+            SELECT DISTINCT user_id
+            FROM section_staff
+            WHERE section_id = :sid
+        ");
+        $stmtStaff->execute([':sid' => (int)$attempt['sections_id']]);
+        $staffIds = $stmtStaff->fetchAll(PDO::FETCH_COLUMN);
+
+        if ($staffIds !== []) {
+            $stmtNotif = $this->db->prepare("
+                INSERT INTO notifications (
+                    users_id, type, title, message, target_url, ref_table, ref_id, created_at
+                ) VALUES (
+                    :uid, 'new_submission', :title, :message, :target_url, 'attempts', :ref_id, NOW()
+                )
+            ");
+            $title = 'มีการส่งคำตอบชุดข้อสอบ: ' . (string)$exam['title'];
+            $msg = 'ผู้เข้าสอบรหัสผู้ใช้ #' . $userId . ' ส่งคำตอบรอบที่ ' . (int)$attempt['attempt_no']
+                . ($isAutoSubmit ? ' (ส่งอัตโนมัติ)' : '');
+            $url = '/exams/' . $examId . '/attempts/' . $attemptId;
+
+            foreach ($staffIds as $staffUid) {
+                $stmtNotif->execute([
+                    ':uid'        => (int)$staffUid,
+                    ':title'      => $title,
+                    ':message'    => $msg,
+                    ':target_url' => $url,
+                    ':ref_id'     => $attemptId,
+                ]);
+            }
+        }
+
+        return [
+            'attempt_id' => $attemptId,
+            'status'     => $finalStatus,
+            'score'      => $finalScore,
+            'max_score'  => $finalMaxScore,
+        ];
+    }
+
+    private function createEssayGradingAssignmentsIfMissing(
+        int $examId,
+        int $sectionId,
+        array $attemptAnswerIds,
+        int $assignedBy
+    ): void {
+        $stmtGraders = $this->db->prepare("
+            SELECT
+                ss.user_id AS grader_id,
+                COUNT(ga.id_grading_assignments) AS active_load
+            FROM section_staff ss
+            LEFT JOIN grading_assignments ga
+                ON ga.grader_id = ss.user_id
+               AND ga.exams_id = :eid
+               AND ga.status IN ('assigned', 'in_progress')
+            WHERE ss.section_id = :sid
+            GROUP BY ss.user_id
+            ORDER BY active_load ASC, ss.user_id ASC
+        ");
+        $stmtGraders->execute([':eid' => $examId, ':sid' => $sectionId]);
+        $graders = $stmtGraders->fetchAll();
+
+        if ($graders === []) {
+            return;
+        }
+
+        $stmtExists = $this->db->prepare("
+            SELECT 1
+            FROM grading_assignments
+            WHERE attempt_answer_id = :aaid
+              AND status IN ('assigned', 'in_progress', 'completed')
+            LIMIT 1
+        ");
+
+        $stmtIns = $this->db->prepare("
+            INSERT INTO grading_assignments (
+                attempt_answer_id, exams_id, grader_id, assigned_by,
+                status, assigned_at, note
+            ) VALUES (
+                :aaid, :eid, :gid, :assigned_by,
+                'assigned', NOW(), :note
+            )
+        ");
+
+        $graderCount = count($graders);
+        $cursor = 0;
+
+        foreach ($attemptAnswerIds as $aaId) {
+            $aaId = (int)$aaId;
+            $stmtExists->execute([':aaid' => $aaId]);
+            if ($stmtExists->fetchColumn()) {
+                continue;
+            }
+
+            $chosenGraderId = (int)$graders[$cursor % $graderCount]['grader_id'];
+            $cursor++;
+
+            $stmtIns->execute([
+                ':aaid'        => $aaId,
+                ':eid'         => $examId,
+                ':gid'         => $chosenGraderId,
+                ':assigned_by' => $assignedBy,
+                ':note'        => 'มอบหมายอัตโนมัติเมื่อปิดรอบการสอบ',
+            ]);
+        }
+    }
+
+    private function findValidAccessCode(int $examId, int $sectionId, ?string $accessCode, string $nowStr): ?array
     {
-        $code = strtoupper(trim((string)$rawCode));
-        if ($code === '') {
+        $normalized = strtoupper(trim((string)($accessCode ?? '')));
+        if ($normalized === '' || !preg_match('/^[A-Z0-9]{5}$/', $normalized)) {
             return null;
         }
 
@@ -1125,18 +1296,17 @@ final class AttemptModel
             WHERE exams_id = :eid
               AND access_code = :code
               AND status = 'active'
-              AND valid_from <= :now_from
-              AND valid_until >= :now_until
+              AND valid_from <= :now_str
+              AND valid_until >= :now_str
               AND (sections_id IS NULL OR sections_id = :sid)
-            ORDER BY id_exam_access_codes DESC
+            ORDER BY CASE WHEN sections_id = :sid THEN 0 ELSE 1 END, id_exam_access_codes DESC
             LIMIT 1
         ");
         $stmt->execute([
-            ':eid'       => $examId,
-            ':code'      => $code,
-            ':now_from'  => $nowStr,
-            ':now_until' => $nowStr,
-            ':sid'       => $sectionId,
+            ':eid'     => $examId,
+            ':code'    => $normalized,
+            ':now_str' => $nowStr,
+            ':sid'     => $sectionId,
         ]);
         $row = $stmt->fetch();
 
@@ -1146,7 +1316,7 @@ final class AttemptModel
     private function logAccessCode(
         int $attemptId,
         int $examId,
-        int $codeId,
+        int $accessCodeId,
         string $actionType,
         ?string $ipAddress,
         ?string $userAgent
@@ -1160,23 +1330,60 @@ final class AttemptModel
         ")->execute([
             ':aid'         => $attemptId,
             ':eid'         => $examId,
-            ':cid'         => $codeId,
+            ':cid'         => $accessCodeId,
             ':action_type' => $actionType,
             ':ip'          => $ipAddress,
             ':ua'          => $userAgent,
         ]);
     }
 
-    /**
-     * [Task 41] ตรวจว่านิสิตมี attempt ค้างอยู่ (in_progress) สำหรับชุดสอบนี้หรือไม่
-     */
+    private function sanitizeAttemptForClient(?array $attempt): ?array
+    {
+        if ($attempt === null) {
+            return null;
+        }
+        unset($attempt['resume_token_hash']);
+        return $attempt;
+    }
+
+    private function parseMatchingPair(string $optionText): ?array
+    {
+        $trimmed = trim($optionText);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        if ($trimmed[0] === '{') {
+            $decoded = json_decode($trimmed, true);
+            if (is_array($decoded) && isset($decoded['left'], $decoded['right'])) {
+                return [
+                    'left'  => (string)$decoded['left'],
+                    'right' => (string)$decoded['right'],
+                ];
+            }
+        }
+
+        foreach (['=>', '->', '='] as $sep) {
+            if (str_contains($trimmed, $sep)) {
+                [$left, $right] = explode($sep, $trimmed, 2);
+                $left  = trim($left);
+                $right = trim($right);
+                if ($left !== '' && $right !== '') {
+                    return ['left' => $left, 'right' => $right];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    // [Task 41] ตรวจ attempt ที่กำลังทำค้างอยู่สำหรับชุดข้อสอบและผู้ใช้ที่ระบุ
     public function findActiveAttemptForExam(int $examId, int $userId): array
     {
         $exam = $this->findExamById($examId);
         if (!$exam) {
             return ['error' => [404, 'EXAM_NOT_FOUND', 'ไม่พบข้อมูลชุดข้อสอบ']];
         }
-
 
         $stmt = $this->db->prepare("
             SELECT *
@@ -1193,88 +1400,64 @@ final class AttemptModel
         if (!$attempt) {
             return [
                 'data' => [
-                    'title'                  => (string)$exam['title'],
-                    'has_active_attempt'     => false,
-                    'require_code_on_resume' => false,
-                    'attempt'                => null,
+                    'has_active_attempt' => false,
+                    'attempt'            => null,
+                    'reentry_required'   => false,
+                    'is_expired'         => false,
+                    'remaining_seconds'  => 0,
                 ],
             ];
         }
 
-        $needCode = ((int)$exam['require_exam_code'] === 1)
-            && ((int)$exam['require_code_on_resume'] === 1 || (int)$attempt['reentry_required'] === 1);
+        $nowTs = time();
+        $deadlineTs = strtotime((string)$attempt['deadline_at']);
+        $graceSec = ((int)($exam['grace_period_min'] ?? 0)) * 60;
+        $isExpired = $nowTs > ($deadlineTs + $graceSec);
+        $remainingSeconds = max(0, $deadlineTs - $nowTs);
 
-        $payload = [
-            'title'                  => (string)$exam['title'],
-            'has_active_attempt'     => true,
-            'require_code_on_resume' => $needCode,
-            'attempt'                => $this->sanitizeAttemptForClient($attempt),
+        $needCode = ((int)($exam['require_exam_code'] ?? 0) === 1)
+            && ((int)($exam['require_code_on_resume'] ?? 0) === 1 || (int)($attempt['reentry_required'] ?? 0) === 1);
+
+        $sanitizedAttempt = $this->sanitizeAttemptForClient($attempt);
+        unset($sanitizedAttempt['ip_address'], $sanitizedAttempt['user_agent']);
+
+        return [
+            'data' => [
+                'has_active_attempt' => true,
+                'attempt'            => $sanitizedAttempt,
+                'reentry_required'   => $needCode,
+                'is_expired'         => $isExpired,
+                'remaining_seconds'  => $remainingSeconds,
+            ],
         ];
-
-        // หากไม่ต้องกรอกรหัสเข้าสอบใหม่ ส่งคำถาม (ตามลำดับเดิมของ attempt) และคำตอบล่าสุดกลับไปกู้คืนหน้าจอได้ทันที
-        if (!$needCode) {
-            $payload['questions'] = $this->getExamQuestionsForPlayer(
-                $examId,
-                (int)$attempt['id_attempts'],
-                (int)($exam['shuffle_questions'] ?? 0) === 1
-            );
-            $payload['saved_answers'] = $this->getSavedAnswers((int)$attempt['id_attempts']);
-        }
-
-        return ['data' => $payload];
     }
 
-    private function parseMatchingPair(string $raw): ?array
+    private function calculateObjectiveScore(array $correctIds, array $selectedIds, float $maxScore, string $logic): array
     {
-        $trimmed = trim($raw);
-        if ($trimmed === '') {
-            return null;
+        $correctUnique  = array_values(array_unique(array_map('intval', $correctIds)));
+        $selectedUnique = array_values(array_unique(array_map('intval', $selectedIds)));
+
+        if ($correctUnique === []) {
+            return [0, 0.00];
         }
 
-        // 1. รองรับรูปแบบ JSON เช่น {"left": "...", "right": "..."}
-        if (str_starts_with($trimmed, '{') && str_ends_with($trimmed, '}')) {
-            $decoded = json_decode($trimmed, true);
-            if (is_array($decoded) && isset($decoded['left'], $decoded['right'])) {
-                return [
-                    'left'  => trim((string)$decoded['left']),
-                    'right' => trim((string)$decoded['right']),
-                ];
-            }
+        sort($correctUnique);
+        sort($selectedUnique);
+
+        if ($selectedUnique === $correctUnique) {
+            return [1, round($maxScore, 2)];
         }
 
-        // 2. รองรับตัวคั่น => หรือ ->
-        foreach (['=>', '->'] as $sep) {
-            if (str_contains($trimmed, $sep)) {
-                [$left, $right] = array_map('trim', explode($sep, $trimmed, 2));
-                if ($left !== '' && $right !== '') {
-                    return ['left' => $left, 'right' => $right];
-                }
-            }
+        $normalizedLogic = strtolower(trim($logic));
+        if ($normalizedLogic === 'partial_credit' || $normalizedLogic === 'partial') {
+            $matchedCorrect = count(array_intersect($selectedUnique, $correctUnique));
+            $perOptionScore = $maxScore / count($correctUnique);
+            $earned         = round(min($maxScore, $matchedCorrect * $perOptionScore), 2);
+
+            return [0, $earned];
         }
 
-        // 3. รองรับ "ซ้าย = ขวา" โดยตัดที่ = ตัวสุดท้าย กันโจทย์ฝั่งซ้ายที่มี =
-        $lastEq = strrpos($trimmed, '=');
-        if ($lastEq !== false) {
-            $left  = trim(substr($trimmed, 0, $lastEq));
-            $right = trim(substr($trimmed, $lastEq + 1));
-            if ($left !== '' && $right !== '') {
-                return ['left' => $left, 'right' => $right];
-            }
-        }
-
-        return null;
-    }
-
-    private function sanitizeAttemptForClient(?array $attempt): ?array
-    {
-        if ($attempt === null) {
-            return null;
-        }
-        unset(
-            $attempt['resume_token_hash'],
-            $attempt['ip_address'],
-            $attempt['user_agent']
-        );
-        return $attempt;
+        // ค่าเริ่มต้น: all_or_nothing
+        return [0, 0.00];
     }
 }

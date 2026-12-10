@@ -31,7 +31,12 @@ final class QuestionController extends Controller
 
         if ($courseId === null) {
             $userId = $this->currentUserId();
-            $taughtIds = $userId !== null ? $this->model->getTaughtCourseIds($userId) : [];
+            if ($userId === null) {
+                $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+                return;
+            }
+
+            $taughtIds = array_map('intval', $this->model->getTaughtCourseIds($userId));
             $questions = array_values(array_filter(
                 $questions,
                 static fn(array $q): bool => isset($q['courses_id']) && in_array((int)$q['courses_id'], $taughtIds, true)
@@ -146,7 +151,17 @@ final class QuestionController extends Controller
         $bloomCode = strtoupper(trim((string)($input['bloom_levels_code'] ?? '')));
         $type = trim((string)($input['type'] ?? ''));
         $text = trim((string)($input['text'] ?? ''));
-        $scoringLogic = trim((string)($input['scoring_logic'] ?? 'all_or_nothing'));
+        $scoringLogic = strtolower(trim((string)($input['scoring_logic'] ?? 'all_or_nothing')));
+        if ($scoringLogic === '' || $scoringLogic === 'partial') {
+            $scoringLogic = $scoringLogic === 'partial' ? 'partial_credit' : 'all_or_nothing';
+        }
+        if (!in_array($scoringLogic, ['all_or_nothing', 'partial_credit'], true)) {
+            $this->json(422, null, [
+                'code'    => 'INVALID_SCORING_LOGIC',
+                'message' => 'scoring_logic ต้องเป็น all_or_nothing หรือ partial_credit',
+            ]);
+            return;
+        }
         $status = trim((string)($input['status'] ?? 'draft'));
 
         if ($bloomCode === '' || !$this->model->bloomCodeExists($bloomCode)) {
@@ -224,12 +239,15 @@ final class QuestionController extends Controller
         }
 
         $existingDetail = $this->model->findQuestionWithLatestVersion($questionId);
-        if (!$existingDetail) {
-            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลข้อสอบ']);
+        $check = $this->validateExistingQuestionDetail($existingDetail);
+        if (!$check['ok']) {
+            [$statusCode, $errCode, $errMessage] = $check['error'];
+            $this->json($statusCode, null, ['code' => $errCode, 'message' => $errMessage]);
             return;
         }
 
-        $existingQ = $existingDetail['question'];
+        /** @var array<string, mixed> $existingQ */
+        $existingQ = $check['question'];
         $existingCourseId = $existingQ['courses_id'] !== null ? (int)$existingQ['courses_id'] : null;
         if (!$this->canAccessCourse($existingCourseId)) {
             return;
@@ -266,8 +284,18 @@ final class QuestionController extends Controller
         $text = array_key_exists('text', $input) ? trim((string)$input['text']) : (string)$existingQ['text'];
         $status = array_key_exists('status', $input) ? trim((string)$input['status']) : (string)$existingQ['status'];
         $scoringLogic = array_key_exists('scoring_logic', $input)
-            ? trim((string)$input['scoring_logic'])
-            : (string)$existingQ['scoring_logic'];
+            ? strtolower(trim((string)$input['scoring_logic']))
+            : strtolower(trim((string)($existingQ['scoring_logic'] ?? 'all_or_nothing')));
+        if ($scoringLogic === '' || $scoringLogic === 'partial') {
+            $scoringLogic = $scoringLogic === 'partial' ? 'partial_credit' : 'all_or_nothing';
+        }
+        if (!in_array($scoringLogic, ['all_or_nothing', 'partial_credit'], true)) {
+            $this->json(422, null, [
+                'code'    => 'INVALID_SCORING_LOGIC',
+                'message' => 'scoring_logic ต้องเป็น all_or_nothing หรือ partial_credit',
+            ]);
+            return;
+        }
 
         if ($bloomCode === '' || !$this->model->bloomCodeExists($bloomCode)) {
             $this->json(422, null, ['code' => 'INVALID_BLOOM_LEVEL', 'message' => 'bloom_levels_code ไม่ถูกต้อง']);
@@ -454,5 +482,82 @@ final class QuestionController extends Controller
             'message' => 'คุณไม่มีสิทธิ์เข้าถึงหรือจัดการข้อสอบของรายวิชานี้',
         ]);
         return false;
+    }
+
+    /**
+     * ตรวจสอบความครบถ้วนของข้อมูลข้อสอบเดิม ($existingDetail) ก่อนนำไปใช้ต่อใน update()
+     *
+     * @param mixed $existingDetail
+     * @return array{ok: bool, error?: array{0: int, 1: string, 2: string}, question?: array<string, mixed>}
+     */
+    private function validateExistingQuestionDetail(mixed $existingDetail): array
+    {
+        if (!is_array($existingDetail) || $existingDetail === []) {
+            return [
+                'ok' => false,
+                'error' => [404, 'NOT_FOUND', 'ไม่พบข้อมูลข้อสอบ'],
+            ];
+        }
+
+        $existingQ = $existingDetail['question'] ?? null;
+        if (!is_array($existingQ) || $existingQ === []) {
+            return [
+                'ok' => false,
+                'error' => [422, 'INVALID_EXISTING_QUESTION', 'โครงสร้างข้อมูลข้อสอบเดิมไม่สมบูรณ์'],
+            ];
+        }
+
+        // คีย์บังคับที่ต้องมี และค่าต้องไม่เป็น null หรือ string ว่าง
+        $requiredNonEmptyKeys = [
+            'type',
+            'text',
+            'bloom_levels_code',
+            'scoring_logic',
+        ];
+
+        foreach ($requiredNonEmptyKeys as $key) {
+            if (!array_key_exists($key, $existingQ)) {
+                return [
+                    'ok' => false,
+                    'error' => [422, 'MISSING_EXISTING_KEY', "ข้อมูลข้อสอบเดิมขาดคีย์ที่จำเป็น: {$key}"],
+                ];
+            }
+
+            $val = $existingQ[$key];
+            if ($val === null || (is_string($val) && trim($val) === '')) {
+                return [
+                    'ok' => false,
+                    'error' => [422, 'INVALID_EXISTING_VALUE', "ข้อมูลข้อสอบเดิมในคีย์ {$key} ไม่ถูกต้องหรือเป็นค่าว่าง"],
+                ];
+            }
+        }
+
+        // คีย์ที่ต้องมีโครงสร้างคีย์อยู่เสมอ (ค่าเป็น null ได้ตาม schema)
+        $requiredNullableKeys = [
+            'chapters_id',
+            'courses_id',
+            'scenario_id',
+            'scenario_sort_order',
+            'image',
+            'explanation',
+            'manual_max_score',
+            'shuffle_options',
+            'student_visible',
+            'status',
+        ];
+
+        foreach ($requiredNullableKeys as $key) {
+            if (!array_key_exists($key, $existingQ)) {
+                return [
+                    'ok' => false,
+                    'error' => [422, 'MISSING_EXISTING_KEY', "ข้อมูลข้อสอบเดิมขาดคีย์: {$key}"],
+                ];
+            }
+        }
+
+        return [
+            'ok' => true,
+            'question' => $existingQ,
+        ];
     }
 }
