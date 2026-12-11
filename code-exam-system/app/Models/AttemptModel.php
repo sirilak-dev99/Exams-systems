@@ -662,7 +662,7 @@ final class AttemptModel
                 SELECT id_exam_questions, question_version_id
                 FROM exam_questions
                 WHERE id_exam_questions = :eq_id
-                  AND exams_id = :eid
+                    AND exams_id = :eid
                 LIMIT 1
             ");
             $stmtEq->execute([':eq_id' => $examQuestionId, ':eid' => $examId]);
@@ -682,7 +682,7 @@ final class AttemptModel
                     SELECT id_question_options
                     FROM question_options
                     WHERE question_versions_id = ?
-                      AND id_question_options IN ($placeholders)
+                        AND id_question_options IN ($placeholders)
                 ");
                 $stmtOpt->execute(array_merge([$questionVersionId], $cleanOptionIds));
                 $validOpts = array_map('intval', $stmtOpt->fetchAll(PDO::FETCH_COLUMN));
@@ -697,7 +697,7 @@ final class AttemptModel
                 SELECT id_attempt_answers
                 FROM attempt_answers
                 WHERE attempts_id = :aid
-                  AND exam_question_id = :eq_id
+                    AND exam_question_id = :eq_id
                 LIMIT 1
             ");
             $stmtExist->execute([':aid' => $attemptId, ':eq_id' => $examQuestionId]);
