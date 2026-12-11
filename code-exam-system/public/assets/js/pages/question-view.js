@@ -232,7 +232,7 @@
         fact(dl, 'รายวิชา', ctx.course ? ctx.course.code + ' ' + ctx.course.name : 'คลังกลาง');
         fact(dl, 'ชนิด', (typeLabels[q.type] || q.type) + (q.type === 'multiple_choice' ? ' · ถูก ' + nRight + ' ข้อ' : ''));
         fact(dl, 'บท', ctx.chapter ? Api.chapterLabel(ctx.chapter) : 'ไม่ระบุบท');
-        fact(dl, 'การให้คะแนน', (scoringLabels[q.scoring_logic] || q.scoring_logic) + (q.manual_max_score ? ' · เต็ม ' + Number(q.manual_max_score) : ''));
+        fact(dl, 'การให้คะแนน', (q.type === 'essay' ? scoringLabels.manual : scoringLabels[q.scoring_logic] || q.scoring_logic) + (q.manual_max_score ? ' · เต็ม ' + Number(q.manual_max_score) : ''));
         fact(dl, 'ระดับ Bloom', null, el('span', 'qb-pill qb-bloom--' + bk, bloom[bk] || q.bloom_levels_code));
         fact(dl, 'สลับตัวเลือก', Number(q.shuffle_options) === 1 ? 'สลับให้แต่ละคน' : 'ไม่สลับ');
 

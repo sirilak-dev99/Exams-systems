@@ -39,6 +39,21 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
 
     <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
 
+    <?php if ($programs): ?>
+    <?php /* ---------- ตัวกรอง ---------- */ ?>
+    <section class="card qb-filters" role="search" aria-label="ตัวกรองหลักสูตร">
+        <label class="qb-filter" for="pStatusFilter">
+            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('tag', 22) ?></span>
+            <span class="qb-filter__text"><b>สถานะ</b><select id="pStatusFilter">
+                <option value="">ทุกสถานะ</option>
+                <?php foreach ($statusLabels as $value => $label): ?>
+                    <option value="<?= Security::escape($value) ?>"><?= Security::escape($label) ?></option>
+                <?php endforeach; ?>
+            </select></span>
+        </label>
+    </section>
+    <?php endif; ?>
+
     <section class="card card--flush" aria-labelledby="programListTitle">
         <div class="card__head ex-head"><h2 id="programListTitle"><?= ui_icon('school', 24) ?> หลักสูตรทั้งหมด</h2></div>
         <?php if (!$programs): ?>
@@ -56,9 +71,9 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
                             <th scope="col" class="center">จัดการ</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="programRows">
                         <?php foreach ($programs as $p): ?>
-                            <tr data-program-row="<?= (int)$p['id_programs'] ?>">
+                            <tr data-program-row="<?= (int)$p['id_programs'] ?>" data-status="<?= Security::escape((string)$p['status']) ?>">
                                 <td class="nowrap"><span class="cat-code"><?= Security::escape((string)$p['code']) ?></span></td>
                                 <td class="course-cell"><a class="course-cell__link" href="<?= Security::escape($detailUrl((int)$p['id_programs'])) ?>"><?= Security::escape((string)$p['name']) ?></a><small><?= (int)$p['versions_count'] ?> ฉบับ</small></td>
                                 <td class="nowrap" data-cell="version"><?= (int)$p['versions_count'] ? '…' : '<span class="muted">ยังไม่มีฉบับ</span>' ?></td>
@@ -73,8 +88,9 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
                     </tbody>
                 </table>
             </div>
+            <div class="empty" id="programEmpty" hidden><?= ui_icon('inbox', 40) ?><b>ไม่พบหลักสูตรที่มีสถานะนี้</b><span class="muted">เลือก "ทุกสถานะ" เพื่อดูทั้งหมด</span></div>
         <?php endif; ?>
-        <div class="ex-foot"><span>ทั้งหมด <?= count($programs) ?> หลักสูตร</span></div>
+        <div class="ex-foot"><span id="programCount" aria-live="polite">ทั้งหมด <?= count($programs) ?> หลักสูตร</span></div>
     </section>
 </div>
 <?php else: ?>

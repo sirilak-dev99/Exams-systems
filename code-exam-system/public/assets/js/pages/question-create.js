@@ -744,7 +744,7 @@
                 explanation: $('qExplain').value.trim(),
                 options: withRows[type] ? rows : [],
                 manual_max_score: type === 'essay' ? Number($('qMaxScore').value) : null,
-                scoring_logic: type === 'essay' ? 'manual' : (type === 'multiple_choice' ? $('qScoring').value : 'all_or_nothing'),
+                scoring_logic: type === 'multiple_choice' ? $('qScoring').value : 'all_or_nothing',
                 shuffle_options: (type === 'multiple_choice' || type === 'matching') && $('qShuffle').checked ? 1 : 0,
                 student_visible: $('qVisible').checked ? 1 : 0,
                 status: status

@@ -142,6 +142,26 @@
         }
     });
 
+    // ---------- กรองตามสถานะ ----------
+    var statusFilter = $('pStatusFilter');
+    if (statusFilter) {
+        var programRows = Array.prototype.slice.call($('programRows').querySelectorAll('tr[data-status]'));
+        statusFilter.addEventListener('change', function () {
+            var want = statusFilter.value;
+            var shown = 0;
+            programRows.forEach(function (tr) {
+                tr.hidden = want !== '' && tr.dataset.status !== want;
+                if (!tr.hidden) {
+                    shown++;
+                }
+            });
+            $('programEmpty').hidden = shown > 0;
+            $('programCount').textContent = shown === programRows.length
+                ? 'ทั้งหมด ' + programRows.length + ' หลักสูตร'
+                : 'แสดง ' + shown + ' จาก ' + programRows.length + ' หลักสูตร';
+        });
+    }
+
     // ---------- เพิ่มหลักสูตร ----------
     var programModal = $('programModal');
     var programForm  = $('programForm');

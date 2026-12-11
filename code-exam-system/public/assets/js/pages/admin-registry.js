@@ -777,6 +777,11 @@
         if (!boxes.length) {
             return;
         }
+        if (!$('prTerm').value) {
+            setAlert('prError', 'ยังไม่มีภาคการศึกษาในระบบ กรุณาเพิ่มที่เมนู "ภาคการศึกษา" ก่อน');
+            $('prTerm').focus();
+            return;
+        }
         if (isGrad()) {
             saveGraduate(boxes);
         } else {

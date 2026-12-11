@@ -103,7 +103,7 @@
         chip(facts, 'ชนิด', typeLabels[type] || type || '—');
         chip(facts, 'Bloom', bloomLabels[bk] || ver.bloom_levels_code || '—');
         if (snap.scoring_logic) {
-            chip(facts, 'คะแนน', scoringLabels[snap.scoring_logic] || snap.scoring_logic);
+            chip(facts, 'คะแนน', type === 'essay' ? scoringLabels.manual : scoringLabels[snap.scoring_logic] || snap.scoring_logic);
         }
         if (type === 'essay' && snap.manual_max_score !== null && snap.manual_max_score !== undefined) {
             chip(facts, 'คะแนนเต็ม', String(Number(snap.manual_max_score)));
