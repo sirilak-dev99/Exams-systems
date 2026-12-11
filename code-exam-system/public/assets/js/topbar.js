@@ -275,6 +275,17 @@
         if (m) {
             return '/exams?exam=' + m[1] + '#edMuPanel';
         }
+        m = /^\/me\/results\/(\d+)/.exec(u);
+        if (m) {
+            return '/student/results?attempt=' + m[1];
+        }
+        m = /^\/me\/(results|exams|courses|make-up-requests)\b/.exec(u);
+        if (m) {
+            return '/student/' + (m[1] === 'make-up-requests' ? 'exams' : m[1]);
+        }
+        if (/^\/(?!api\/|me\/)[^\/]/.test(u) || u === '/') {
+            return u;
+        }
         return '';
     }
 
