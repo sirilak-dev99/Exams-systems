@@ -16,22 +16,27 @@ final class LearningContentController extends Controller
     // GET /courses/{id}/learning-contents
     public function index(int|string $id): void
     {
-        Security::requirePermission('course.view');
-
         $courseId = $this->parsePositiveId($id);
         if ($courseId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสรายวิชาต้องเป็นจำนวนเต็มบวก']);
             return;
         }
 
-        if (!$this->model->activeCourseExists($courseId)) {
-            $this->json(404, null, ['code' => 'COURSE_NOT_FOUND', 'message' => 'ไม่พบรายวิชาที่ระบุ']);
-            return;
+        $items = $this->model->getByCourse($courseId);
+        $userId = $this->currentUserIdForCourseAccess();
+        $canViewAll = Security::hasPermission('course.manage')
+            || ($userId !== null && $this->model->userTeachesCourse($userId, $courseId));
+
+        if (!$canViewAll) {
+            $items = array_values(array_filter(
+                $items,
+                static fn(array $row): bool => ($row['status'] ?? '') === 'published'
+            ));
         }
 
         $this->json(200, [
             'courses_id'        => $courseId,
-            'learning_contents' => $this->model->getByCourse($courseId),
+            'learning_contents' => $items,
         ], null);
     }
 
@@ -107,6 +112,18 @@ final class LearningContentController extends Controller
         $item = $this->model->findById($contentId);
         if (!$item) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลเนื้อหาการเรียน']);
+            return;
+        }
+
+        $userId = $this->currentUserIdForCourseAccess();
+        $canViewAll = Security::hasPermission('course.manage')
+            || ($userId !== null && $this->model->userTeachesCourse($userId, (int)$item['courses_id']));
+
+        if (!$canViewAll && ($item['status'] ?? '') !== 'published') {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'คุณไม่มีสิทธิ์เข้าถึงเนื้อหาที่ยังไม่เผยแพร่ของรายวิชานี้',
+            ]);
             return;
         }
 

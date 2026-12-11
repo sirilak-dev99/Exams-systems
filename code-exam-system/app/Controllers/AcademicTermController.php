@@ -164,14 +164,6 @@ final class AcademicTermController extends Controller
             return ['error' => ['code' => 'INVALID_DATE_RANGE', 'message' => 'end_date ต้องไม่น้อยกว่า start_date']];
         }
 
-        if ($endDate !== null && !$this->isValidDate($endDate)) {
-            return ['error' => ['code' => 'INVALID_DATE', 'message' => 'รูปแบบ end_date ต้องเป็น YYYY-MM-DD']];
-        }
-
-        if ($startDate !== null && $endDate !== null && $endDate < $startDate) {
-            return ['error' => ['code' => 'INVALID_DATE_RANGE', 'message' => 'end_date ต้องไม่น้อยกว่า start_date']];
-        }
-
         if (!in_array($status, AcademicTermModel::ALLOWED_STATUSES, true)) {
             return ['error' => ['code' => 'INVALID_STATUS', 'message' => 'สถานะต้องเป็น active, inactive, upcoming หรือ archived']];
         }

@@ -263,6 +263,14 @@ final class CourseController extends Controller
             return;
         }
 
+        if ($this->courseModel->courseHasDependencies($courseId)) {
+            $this->json(409, null, [
+                'code'    => 'COURSE_IN_USE',
+                'message' => 'ไม่สามารถลบรายวิชาได้ เนื่องจากมีการเปิดสอนหรือชุดข้อสอบผูกอยู่',
+            ]);
+            return;
+        }
+
         $this->courseModel->softDeleteCourse($courseId);
         $this->json(200, ['deleted_id' => $courseId, 'soft_deleted' => true], null);
     }
@@ -280,5 +288,4 @@ final class CourseController extends Controller
 
         return null;
     }
-
 }

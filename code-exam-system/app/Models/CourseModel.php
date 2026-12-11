@@ -24,7 +24,7 @@ final class CourseModel
             FROM course_groups cg
             LEFT JOIN courses c
                 ON c.course_groups_id = cg.id_course_groups
-               AND c.deleted_at IS NULL
+                AND c.deleted_at IS NULL
             WHERE 1=1
         ";
         $params = [];
@@ -277,5 +277,18 @@ final class CourseModel
         ");
 
         return $stmt->execute([':id' => $id]);
+    }
+
+    public function courseHasDependencies(int $courseId): bool
+    {
+        $stmtOffer = $this->db->prepare("SELECT 1 FROM course_offerings WHERE courses_id = :id LIMIT 1");
+        $stmtOffer->execute([':id' => $courseId]);
+        if ($stmtOffer->fetchColumn()) {
+            return true;
+        }
+
+        $stmtExam = $this->db->prepare("SELECT 1 FROM exams WHERE courses_id = :id AND deleted_at IS NULL LIMIT 1");
+        $stmtExam->execute([':id' => $courseId]);
+        return (bool)$stmtExam->fetchColumn();
     }
 }
