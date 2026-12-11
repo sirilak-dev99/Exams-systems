@@ -10470,6 +10470,19 @@ tr.is-low td, tr.is-bad td {
   min-width: 0;
 }
 
+.qb-filter:has(input[type="date"])::after {
+  display: none;
+}
+
+.qb-filter input[type="date"]::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  opacity: 0;
+  cursor: pointer;
+}
+
 .au-type {
   display: inline-block;
   padding: 2px 10px;
@@ -15597,7 +15610,7 @@ input[type="radio"] {
 }
 
 #myCourses .cm-secs {
-  min-width: 110px;
+  min-width: 96px;
 }
 
 #myCourses .cm-sec-chip {

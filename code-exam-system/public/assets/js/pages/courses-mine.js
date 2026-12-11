@@ -128,6 +128,7 @@
                             offering: o,
                             sections: mine,
                             program: program ? program.name : '',
+                            programCode: program ? program.code : '',
                             students: mine.reduce(function (n, sec) { return n + sec.members.length; }, 0),
                             role: own ? own.staff_role : ''
                         };
@@ -243,7 +244,16 @@
             }
             tr.appendChild(name);
             if (showProgram) {
-                tr.appendChild(el('td', '', r.program || '—'));
+                var prog = el('td', 'nowrap');
+                if (r.program) {
+                    var chip = el('span', 'cat-code', r.programCode || r.program);
+                    chip.title = r.program;
+                    prog.appendChild(chip);
+                    prog.appendChild(el('span', 'sr-only', ' ' + r.program));
+                } else {
+                    prog.textContent = '—';
+                }
+                tr.appendChild(prog);
             }
             tr.appendChild(el('td', 'nowrap', o.term_no + '/' + o.academic_year));
             var secs = el('td', 'cm-secs');

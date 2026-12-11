@@ -12,14 +12,43 @@
     var tableLabels = {
         exams: 'ชุดสอบ', questions: 'ข้อสอบ', question_versions: 'ข้อสอบ', attempts: 'การสอบ', attempt_answers: 'คะแนน',
         users: 'ผู้ใช้', user_roles: 'สิทธิ์ผู้ใช้', courses: 'รายวิชา', course_offerings: 'การเปิดสอน', sections: 'กลุ่มเรียน',
-        exam_access_codes: 'การคุมสอบ', exam_eligibilities: 'สิทธิ์สอบ', grading_assignments: 'การตรวจ', programs: 'หลักสูตร'
+        exam_access_codes: 'การคุมสอบ', exam_eligibilities: 'สิทธิ์สอบ', grading_assignments: 'การตรวจ', programs: 'หลักสูตร',
+        exam_statistics: 'สถิติชุดสอบ', student_program_enrollments: 'ทะเบียนนิสิต', student_graduation_batches: 'จบการศึกษา',
+        roles: 'บทบาท', learning_contents: 'เนื้อหาบทเรียน'
     };
     var actionLabels = {
         EXPORT_EXAM_SCORES: 'ส่งออกผลสอบรายบุคคล',
         EXPORT_SUBJECTIVE_ANSWERS: 'ส่งออกคำตอบข้อเขียน',
+        EXPORT_SUBJECTIVE_WORD: 'ส่งออกคำตอบข้อเขียนเป็น Word',
+        CALCULATE_EXAM_STATISTICS: 'คำนวณสถิติชุดสอบ',
+        SET_CURRENT_STATISTICS_RUN: 'เลือกรอบสถิติที่ใช้แสดง',
+        VIEW_STUDENT_DETAIL: 'เปิดดูทะเบียนนิสิต',
+        CREATE_STUDENT_ENROLLMENT: 'ลงทะเบียนนิสิตเข้าหลักสูตร',
+        GRADUATE_STUDENTS_BATCH: 'บันทึกจบการศึกษา',
+        CREATE_USER: 'เพิ่มผู้ใช้',
+        SYNC_ROLE_PERMISSIONS: 'แก้ไขสิทธิ์ของบทบาท',
+        IMPORT_COURSES: 'นำเข้ารายวิชาจาก Excel',
+        IMPORT_STUDENTS: 'นำเข้ารายชื่อนิสิตจาก Excel',
+        UPLOAD_LEARNING_CONTENT_FILE: 'อัปโหลดไฟล์เนื้อหาบทเรียน',
+        DELETE_LEARNING_CONTENT: 'ลบเนื้อหาบทเรียน',
         CREATE: 'สร้าง', UPDATE: 'แก้ไข', DELETE: 'ลบ', LOGIN: 'เข้าสู่ระบบ', LOGOUT: 'ออกจากระบบ'
     };
-    var fieldLabels = { format: 'รูปแบบ', exported_row: 'จำนวนแถว', sections_id: 'กลุ่มเรียน', status: 'สถานะ', score: 'คะแนน' };
+    var fieldLabels = {
+        format: 'รูปแบบ', exported_row: 'จำนวนแถว', exported_rows: 'จำนวนแถว', sections_id: 'กลุ่มเรียน', status: 'สถานะ', score: 'คะแนน',
+        exam_question_id: 'ข้อ', exams_id: 'ชุดสอบ', target_user_id: 'ผู้ใช้', run_no: 'รอบที่', sample_size: 'จำนวนผู้สอบ',
+        selection_mode: 'นับจาก', is_current: 'ใช้แสดงผล', program_versions_id: 'ฉบับหลักสูตร', admission_year: 'ปีที่เข้า',
+        current_year_level: 'ชั้นปี', academic_terms_id: 'ภาคการศึกษา', graduated_date: 'วันที่จบ', affected_count: 'จำนวนนิสิต',
+        email: 'อีเมล', student_code: 'รหัสนิสิต', display_name: 'ชื่อ', active: 'บัญชี', roles_id: 'บทบาท', permission_ids: 'สิทธิ์',
+        file_name: 'ไฟล์', file_type: 'ชนิดไฟล์', size_bytes: 'ขนาด', total_rows: 'ทั้งหมด', inserted_count: 'เพิ่มใหม่',
+        skipped_count: 'ข้าม', courses_id: 'รายวิชา'
+    };
+    var valueLabels = {
+        format: { csv: 'CSV', excel: 'Excel', xlsx: 'Excel', word: 'Word', docx: 'Word', pdf: 'PDF' },
+        selection_mode: { latest: 'ครั้งล่าสุด', best: 'คะแนนสูงสุด', first: 'ครั้งแรก' },
+        active: { 1: 'ใช้งาน', 0: 'ปิดใช้งาน' },
+        is_current: { 1: 'ใช่', 0: 'ไม่ใช่' },
+        status: { draft: 'ร่าง', published: 'เผยแพร่', closed: 'ปิด', archived: 'จัดเก็บ', submitted: 'ส่งแล้ว', in_progress: 'กำลังทำ', active: 'ใช้งาน', inactive: 'ปิดใช้งาน' }
+    };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
     // ---------- ตัวช่วย ----------
@@ -55,11 +84,32 @@
         }
     }
 
-    function show(v) {
+    function show(v, k) {
         if (v === null || v === undefined || v === '') {
             return '–';
         }
-        return typeof v === 'object' ? JSON.stringify(v) : String(v);
+        if (Array.isArray(v)) {
+            return v.length + ' รายการ';
+        }
+        if (typeof v === 'object') {
+            return Object.keys(v).length + ' ค่า';
+        }
+        if (valueLabels[k] && valueLabels[k][v] !== undefined) {
+            return valueLabels[k][v];
+        }
+        if (k === 'format') {
+            return String(v).toUpperCase();
+        }
+        if (k === 'size_bytes') {
+            return Math.max(1, Math.round(Number(v) / 1024)) + ' KB';
+        }
+        if (k === 'graduated_date') {
+            return when(v + ' 00:00').slice(0, -6);
+        }
+        if (/(_id|^id_.*)$/.test(k)) {
+            return '#' + v;
+        }
+        return String(v);
     }
 
     function changes(l) {
@@ -72,7 +122,7 @@
         }
         return keys.slice(0, 4).map(function (k) {
             var label = fieldLabels[k] || k;
-            return k in a ? label + ': ' + show(a[k]) + ' → ' + show(b[k]) : label + ': ' + show(b[k]);
+            return k in a ? label + ': ' + show(a[k], k) + ' → ' + show(b[k], k) : label + ': ' + show(b[k], k);
         }).join(' · ') + (keys.length > 4 ? ' · …' : '');
     }
 
@@ -85,7 +135,7 @@
     }
 
     function actionText(l) {
-        var base = actionLabels[l.action] || String(l.action || '').replace(/_/g, ' ').toLowerCase();
+        var base = actionLabels[l.action] || String(l.action || '–');
         return base + (l.entity_id ? ' · ' + typeLabel(typeOf(l)) + ' #' + l.entity_id : '');
     }
 

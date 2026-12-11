@@ -57,9 +57,9 @@ $filters = [
                         <th scope="col">รหัสวิชา</th>
                         <th scope="col">ชื่อรายวิชา</th>
                         <th scope="col" data-col="program" hidden>หลักสูตร</th>
-                        <th scope="col">ปีการศึกษา / ภาค</th>
+                        <th scope="col">ภาค/ปี</th>
                         <th scope="col">กลุ่มเรียน</th>
-                        <th scope="col" class="center">จำนวนนิสิต</th>
+                        <th scope="col" class="center">นิสิต</th>
                         <th scope="col">สถานะ</th>
                         <th scope="col" class="center">จัดการ</th>
                     </tr>

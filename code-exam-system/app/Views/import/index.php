@@ -5,17 +5,20 @@ require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- ประเภทข้อมูล ----------
 $roles   = (array)($authUser['roles'] ?? []);
-$isStaff = (bool)array_intersect(['admin', 'academic_staff'], $roles);
-$imports = [
-    ['/import/questions', 'bank', 'ข้อสอบ', 'ไฟล์ Word หรือ Excel · ตรวจก่อนบันทึกเข้าคลัง', Security::hasPermission('question.manage')],
-    ['/import/courses',  'book',  'รายวิชา',     'รหัสวิชา ชื่อวิชา และกลุ่มวิชา', $isStaff],
-    ['/import/students', 'users', 'รายชื่อนิสิต', 'รหัสนิสิต ชื่อ อีเมล และหลักสูตร', $isStaff],
+$isStaff     = (bool)array_intersect(['admin', 'academic_staff'], $roles);
+$canQuestion = Security::hasPermission('question.manage');
+$imports     = [
+    ['/import/courses',  'book',  'รายวิชา',     'ไฟล์ Excel · รหัสวิชา ชื่อวิชา และกลุ่มวิชา', $isStaff],
+    ['/import/students', 'users', 'รายชื่อนิสิต', 'ไฟล์ Excel · รหัสนิสิต ชื่อ อีเมล และหลักสูตร', $isStaff],
 ];
+if ($canQuestion) {
+    array_unshift($imports, ['/import/questions', 'bank', 'ข้อสอบ', 'ไฟล์ Word หรือ Excel · ตรวจก่อนบันทึกเข้าคลัง', true]);
+}
 ?>
 <?php /* ---------- หัวข้อ ---------- */ ?>
 <div class="page-title">
-    <h1><?= Security::escape($pageTitle) ?></h1>
-    <p>เลือกประเภทข้อมูลที่จะนำเข้าจากไฟล์ Excel</p>
+    <h1>นำเข้าข้อมูล</h1>
+    <p><?= $canQuestion ? 'เลือกประเภทข้อมูลที่จะนำเข้า ข้อสอบรับไฟล์ Word หรือ Excel ส่วนรายวิชาและรายชื่อนิสิตใช้ไฟล์ Excel' : 'เลือกประเภทข้อมูลที่จะนำเข้าจากไฟล์ Excel' ?></p>
 </div>
 
 <?php /* ---------- ประเภท ---------- */ ?>
