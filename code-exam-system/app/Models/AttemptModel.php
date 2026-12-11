@@ -816,7 +816,7 @@ final class AttemptModel
                 SELECT *
                 FROM attempts
                 WHERE id_attempts = :id
-                AND users_id = :uid
+                  AND users_id = :uid
                 LIMIT 1
                 FOR UPDATE
             ");
@@ -828,173 +828,18 @@ final class AttemptModel
                 return ['error' => [404, 'ATTEMPT_NOT_FOUND', 'ไม่พบข้อมูลรอบการสอบ']];
             }
 
-            if ($attempt['status'] !== 'in_progress') {
-                $this->db->rollBack();
-                return ['error' => [409, 'ATTEMPT_ALREADY_SUBMITTED', 'รอบการสอบนี้ถูกส่งหรือสิ้นสุดไปแล้ว']];
-            }
-
-            if ((int)$attempt['reentry_required'] === 1 && !$isAutoSubmit) {
-                $this->db->rollBack();
-                return ['error' => [403, 'REENTRY_REQUIRED', 'กรุณายืนยันรหัสเข้าสอบก่อนส่งข้อสอบ']];
-            }
-
-            $exam = $this->findExamById((int)$attempt['exams_id']);
-            if (!$exam) {
-                $this->db->rollBack();
-                return ['error' => [404, 'EXAM_NOT_FOUND', 'ไม่พบข้อมูลชุดข้อสอบ']];
-            }
-
-            $nowTs = time();
-            $nowStr = date('Y-m-d H:i:s', $nowTs);
-            $graceSec = ((int)$exam['grace_period_min']) * 60;
-            $deadlineTs = strtotime((string)$attempt['deadline_at']);
-
-            if ($nowTs > ($deadlineTs + $graceSec) && !$isAutoSubmit) {
-                $this->db->rollBack();
-                return ['error' => [422, 'ATTEMPT_EXPIRED', 'เกินระยะเวลาผ่อนผันหลังหมดเวลาทำข้อสอบแล้ว']];
-            }
-
-            $stmtEq = $this->db->prepare("
-                SELECT
-                    eq.id_exam_questions,
-                    eq.question_version_id,
-                    eq.score AS max_q_score,
-                    q.type,
-                    q.scoring_logic
-                FROM exam_questions eq
-                JOIN questions q ON q.id_questions = eq.questions_id
-                WHERE eq.exams_id = :eid
-            ");
-            $stmtEq->execute([':eid' => (int)$attempt['exams_id']]);
-            $examQuestions = $stmtEq->fetchAll();
-
-            $stmtAns = $this->db->prepare("
-                SELECT id_attempt_answers, exam_question_id, question_version_id, answer_text
-                FROM attempt_answers
-                WHERE attempts_id = :aid
-            ");
-            $stmtAns->execute([':aid' => $attemptId]);
-            $answersByEq = [];
-            foreach ($stmtAns->fetchAll() as $ansRow) {
-                $answersByEq[(int)$ansRow['exam_question_id']] = $ansRow;
-            }
-
-            $stmtSelOpts = $this->db->prepare("
-                SELECT question_options_id
-                FROM attempt_answer_options
-                WHERE attempt_answers_id = :aaid
-            ");
-            $stmtCorrectOpts = $this->db->prepare("
-                SELECT id_question_options
-                FROM question_options
-                WHERE question_versions_id = :vid
-                  AND is_correct = 1
-            ");
-            $stmtGradeAns = $this->db->prepare("
-                UPDATE attempt_answers
-                SET is_correct = :is_correct,
-                    score = :score
-                WHERE id_attempt_answers = :aaid
-            ");
-
-            $totalScore = 0.0;
-            $totalMaxScore = 0.0;
-            $auditReason = $isAutoSubmit ? 'Auto-graded on auto-submit' : 'Auto-graded on submit';
-            $this->db->exec(
-                "SET @current_user_id = " . (int)$userId . ", @score_change_reason = " . $this->db->quote($auditReason)
+            $res = $this->finalizeAttemptSubmission(
+                $attempt,
+                $isAutoSubmit,
+                $ipAddress,
+                $userAgent,
+                $userId,
+                false
             );
 
-            foreach ($examQuestions as $eqRow) {
-                $eqId = (int)$eqRow['id_exam_questions'];
-                $qvId = (int)$eqRow['question_version_id'];
-                $maxQScore = (float)$eqRow['max_q_score'];
-                $qType = (string)($eqRow['type'] ?? '');
-                $scoringLogic = (string)($eqRow['scoring_logic'] ?? 'all_or_nothing');
-
-                $totalMaxScore += $maxQScore;
-
-                $ansRow = $answersByEq[$eqId] ?? null;
-                if ($ansRow === null) {
-                    continue;
-                }
-
-                $aaId = (int)$ansRow['id_attempt_answers'];
-
-                if (in_array($qType, self::OBJECTIVE_TYPES, true)) {
-                    $stmtSelOpts->execute([':aaid' => $aaId]);
-                    $selectedIds = array_map('intval', $stmtSelOpts->fetchAll(PDO::FETCH_COLUMN));
-
-                    $stmtCorrectOpts->execute([':vid' => $qvId]);
-                    $correctIds = array_map('intval', $stmtCorrectOpts->fetchAll(PDO::FETCH_COLUMN));
-
-                    [$isCorrectFlag, $earnedRounded] = $this->calculateObjectiveScore(
-                        $correctIds,
-                        $selectedIds,
-                        round($maxQScore, 2),
-                        $scoringLogic
-                    );
-
-                    $stmtGradeAns->execute([
-                        ':is_correct' => $isCorrectFlag,
-                        ':score'      => $earnedRounded,
-                        ':aaid'       => $aaId,
-                    ]);
-                    $totalScore += $earnedRounded;
-                }
-            }
-
-            $finalStatus = $isAutoSubmit ? 'auto_submitted' : 'submitted';
-            $finalScore = round($totalScore, 2);
-            $finalMaxScore = round($totalMaxScore, 2);
-
-            $this->db->prepare("
-                UPDATE attempts
-                SET status = :status,
-                    submitted_at = :submitted_at,
-                    score = :score,
-                    max_score = :max_score,
-                    ip_address = COALESCE(:ip, ip_address),
-                    user_agent = COALESCE(:ua, user_agent)
-                WHERE id_attempts = :id
-            ")->execute([
-                ':status'       => $finalStatus,
-                ':submitted_at' => $nowStr,
-                ':score'        => $finalScore,
-                ':max_score'    => $finalMaxScore,
-                ':ip'           => $ipAddress,
-                ':ua'           => $userAgent,
-                ':id'           => $attemptId,
-            ]);
-
-            $stmtStaff = $this->db->prepare("
-                SELECT DISTINCT user_id
-                FROM section_staff
-                WHERE section_id = :sid
-            ");
-            $stmtStaff->execute([':sid' => (int)$attempt['sections_id']]);
-            $staffIds = $stmtStaff->fetchAll(PDO::FETCH_COLUMN);
-
-            if ($staffIds !== []) {
-                $stmtNotif = $this->db->prepare("
-                    INSERT INTO notifications (
-                        users_id, type, title, message, target_url, ref_table, ref_id, created_at
-                    ) VALUES (
-                        :uid, 'new_submission', :title, :message, :target_url, 'attempts', :ref_id, NOW()
-                    )
-                ");
-                $title = 'มีการส่งคำตอบชุดข้อสอบ: ' . (string)$exam['title'];
-                $msg = 'ผู้เข้าสอบรหัสผู้ใช้ #' . $userId . ' ส่งคำตอบรอบที่ ' . (int)$attempt['attempt_no'];
-                $url = '/exams/' . (int)$attempt['exams_id'] . '/attempts/' . $attemptId;
-
-                foreach ($staffIds as $staffUid) {
-                    $stmtNotif->execute([
-                        ':uid'        => (int)$staffUid,
-                        ':title'      => $title,
-                        ':message'    => $msg,
-                        ':target_url' => $url,
-                        ':ref_id'     => $attemptId,
-                    ]);
-                }
+            if (isset($res['error'])) {
+                $this->db->rollBack();
+                return $res;
             }
 
             $this->db->commit();

@@ -18,6 +18,8 @@ final class AttemptController extends Controller
     // POST /exams/{id}/attempts/start (Task 37)
     public function start(int|string $id): void
     {
+        Security::requirePermission('attempt.take');
+
         $userId = $this->requireLoggedInUserId();
         if ($userId === null) {
             return;
@@ -34,7 +36,7 @@ final class AttemptController extends Controller
         $accessCode = isset($input['access_code']) ? (string)$input['access_code'] : null;
 
         $rateKey = 'start:' . $examId;
-        if (!$this->checkAccessCodeRateLimit($rateKey)) {
+        if (!$this->checkAccessCodeRateLimit($rateKey, $userId)) {
             return;
         }
 
@@ -58,19 +60,21 @@ final class AttemptController extends Controller
         if (isset($result['error'])) {
             [$status, $code, $message] = $result['error'];
             if ($accessCode !== null && trim($accessCode) !== '' && str_contains(strtoupper((string)$code), 'CODE')) {
-                $this->recordAccessCodeFailure($rateKey);
+                $this->recordAccessCodeFailure($rateKey, $userId);
             }
             $this->json($status, null, ['code' => $code, 'message' => $message]);
             return;
         }
 
-        $this->clearAccessCodeFailures($rateKey);
+        $this->clearAccessCodeFailures($rateKey, $userId);
         $this->json(201, $result['data'], null);
     }
 
     // POST /attempts/{id}/resume (Task 37)
     public function resume(int|string $id): void
     {
+        Security::requirePermission('attempt.take');
+
         $userId = $this->requireLoggedInUserId();
         if ($userId === null) {
             return;
@@ -87,7 +91,7 @@ final class AttemptController extends Controller
         $accessCode = isset($input['access_code']) ? (string)$input['access_code'] : null;
 
         $rateKey = 'resume:' . $attemptId;
-        if (!$this->checkAccessCodeRateLimit($rateKey)) {
+        if (!$this->checkAccessCodeRateLimit($rateKey, $userId)) {
             return;
         }
 
@@ -111,19 +115,21 @@ final class AttemptController extends Controller
         if (isset($result['error'])) {
             [$status, $code, $message] = $result['error'];
             if ($accessCode !== null && trim($accessCode) !== '' && str_contains(strtoupper((string)$code), 'CODE')) {
-                $this->recordAccessCodeFailure($rateKey);
+                $this->recordAccessCodeFailure($rateKey, $userId);
             }
             $this->json($status, null, ['code' => $code, 'message' => $message]);
             return;
         }
 
-        $this->clearAccessCodeFailures($rateKey);
+        $this->clearAccessCodeFailures($rateKey, $userId);
         $this->json(200, $result['data'], null);
     }
 
     // GET /attempts/{id}
     public function show(int|string $id): void
     {
+        Security::requirePermission(['attempt.take', 'attempt.view_own']);
+
         $userId = $this->requireLoggedInUserId();
         if ($userId === null) {
             return;
@@ -197,22 +203,34 @@ final class AttemptController extends Controller
         ], null);
     }
 
+    private function accessCodeRateLimitFile(string $scopeKey): string
+    {
+        $dir = dirname(__DIR__, 2) . '/storage/rate_limits';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+        return $dir . '/code_' . hash('sha256', $scopeKey) . '.json';
+    }
+
     private function checkAccessCodeRateLimit(string $scopeKey): bool
     {
-        Security::startSession();
+        $file   = $this->accessCodeRateLimitFile($scopeKey);
         $now    = time();
         $cutoff = $now - self::CODE_RATE_LIMIT_WINDOW_SEC;
 
-        $history = $_SESSION['_exam_code_rate_limit'][$scopeKey] ?? [];
+        if (!is_file($file)) {
+            return true;
+        }
+
+        $history = json_decode((string)@file_get_contents($file), true);
         if (!is_array($history)) {
-            $history = [];
+            return true;
         }
 
         $recent = array_values(array_filter(
             $history,
             static fn(mixed $ts): bool => is_int($ts) && $ts >= $cutoff
         ));
-        $_SESSION['_exam_code_rate_limit'][$scopeKey] = $recent;
 
         if (count($recent) >= self::CODE_RATE_LIMIT_MAX) {
             $waitSec = max(1, ($recent[0] + self::CODE_RATE_LIMIT_WINDOW_SEC) - $now);
@@ -229,19 +247,41 @@ final class AttemptController extends Controller
 
     private function recordAccessCodeFailure(string $scopeKey): void
     {
-        Security::startSession();
-        $_SESSION['_exam_code_rate_limit'][$scopeKey][] = time();
+        $file   = $this->accessCodeRateLimitFile($scopeKey);
+        $now    = time();
+        $cutoff = $now - self::CODE_RATE_LIMIT_WINDOW_SEC;
+
+        $fp = @fopen($file, 'c+');
+        if ($fp === false) {
+            return;
+        }
+        flock($fp, LOCK_EX);
+        $history = json_decode(stream_get_contents($fp) ?: '[]', true);
+        $recent  = is_array($history)
+            ? array_values(array_filter($history, static fn(mixed $ts): bool => is_int($ts) && $ts >= $cutoff))
+            : [];
+        $recent[] = $now;
+        ftruncate($fp, 0);
+        rewind($fp);
+        fwrite($fp, json_encode($recent));
+        fflush($fp);
+        flock($fp, LOCK_UN);
+        fclose($fp);
     }
 
     private function clearAccessCodeFailures(string $scopeKey): void
     {
-        Security::startSession();
-        unset($_SESSION['_exam_code_rate_limit'][$scopeKey]);
+        $file = $this->accessCodeRateLimitFile($scopeKey);
+        if (is_file($file)) {
+            @unlink($file);
+        }
     }
 
     // POST /attempts/{id}/answers (Task 38: Upsert + Autosave + Draft + Event)
     public function saveAnswer(int|string $id): void
     {
+        Security::requirePermission('attempt.take');
+
         $userId = $this->requireLoggedInUserId();
         if ($userId === null) {
             return;
@@ -361,6 +401,8 @@ final class AttemptController extends Controller
     // POST /attempts/{id}/submit (Task 39: Lock & Auto-Grade Objective)
     public function submit(int|string $id): void
     {
+        Security::requirePermission('attempt.take');
+
         $userId = $this->requireLoggedInUserId();
         if ($userId === null) {
             return;
@@ -434,6 +476,8 @@ final class AttemptController extends Controller
     // GET /exams/{id}/attempts/active (Task 41: ตรวจ attempt ค้างอยู่ก่อนแสดงหน้าเข้าสอบ)
     public function activeAttempt(int|string $id): void
     {
+        Security::requirePermission('attempt.take');
+
         $userId = $this->requireLoggedInUserId();
         if ($userId === null) {
             return;
