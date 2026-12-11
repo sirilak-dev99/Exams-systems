@@ -492,7 +492,7 @@
     // ---------- ปิดการสอบ ----------
     $('pcClose').addEventListener('click', function () {
         var live = students.filter(function (s) { return s.participation_status === 'in_progress'; }).length;
-        var msg = 'ปิดการสอบ "' + detail.exam.title + '"?\nนิสิตจะเริ่มหรือกลับเข้าสอบชุดนี้ไม่ได้อีก' + (live ? '\nขณะนี้ยังมีนิสิตกำลังทำอยู่ ' + live + ' คน' : '');
+        var msg = 'ปิดการสอบ "' + detail.exam.title + '"?\nนิสิตจะเริ่มหรือกลับเข้าสอบชุดนี้ไม่ได้อีก · ชุดที่ปิดแล้วเปิดสอบอีกครั้งไม่ได้' + (live ? '\nขณะนี้ยังมีนิสิตกำลังทำอยู่ ' + live + ' คน' : '');
         var b = this;
         UI.ask(msg, 'ปิดการสอบ').then(function (yes) {
             if (!yes) {

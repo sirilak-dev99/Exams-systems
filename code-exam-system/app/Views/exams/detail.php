@@ -34,6 +34,7 @@ $bloomLevels = [
                     <a class="btn btn--secondary" id="edEdit" href="#" hidden><?= ui_icon('pencil', 18) ?> แก้ไข</a>
                     <a class="btn btn--secondary" id="edProctor" href="#" hidden><?= ui_icon('users', 18) ?> คุมสอบ</a>
                     <a class="btn btn--secondary" id="edCopy" href="#"><?= ui_icon('copy', 18) ?> คัดลอกชุดสอบ</a>
+                    <a class="btn btn--primary" id="edMakeup" href="#" hidden><?= ui_icon('file-plus', 18) ?> สร้างรอบสอบซ่อม</a>
                     <button class="btn btn--primary" type="button" id="edPrimary" hidden></button>
                 </div>
             </div>

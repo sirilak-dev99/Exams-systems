@@ -149,7 +149,7 @@ $scenarioNew = ($_GET['scenario'] ?? '') === 'new' && empty($_GET['edit']);
                 <label class="field__label" for="qScoring">ให้คะแนนอย่างไร</label>
                 <select class="select" id="qScoring">
                     <option value="all_or_nothing">ต้องเลือกถูกครบทุกตัวและไม่เลือกผิด จึงได้คะแนนเต็มของข้อ</option>
-                    <option value="partial_credit">ได้คะแนนตามจำนวนตัวที่เลือกถูก (เลือกผิดไม่หักคะแนน)</option>
+                    <option value="partial_credit">ได้คะแนนตามจำนวนตัวที่เลือกถูก หักตัวที่เลือกผิด (ไม่ติดลบ)</option>
                 </select>
             </div>
         </div>

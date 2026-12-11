@@ -152,6 +152,7 @@ $stats = [
 <div class="ex-menu" id="exMenu" role="menu" hidden>
     <button type="button" role="menuitem" data-act="publish"><?= ui_icon('check', 18) ?> เผยแพร่ชุดสอบ</button>
     <button type="button" role="menuitem" data-act="close"><?= ui_icon('lock', 18) ?> ปิดการสอบ</button>
+    <button type="button" role="menuitem" data-act="makeup"><?= ui_icon('file-plus', 18) ?> สร้างรอบสอบซ่อม</button>
     <button type="button" role="menuitem" data-act="copy"><?= ui_icon('copy', 18) ?> คัดลอกเป็นชุดใหม่</button>
     <button type="button" role="menuitem" data-act="proctor"><?= ui_icon('users', 18) ?> คุมสอบ</button>
     <button type="button" role="menuitem" data-act="results"><?= ui_icon('chart', 18) ?> ดูผลสอบ</button>

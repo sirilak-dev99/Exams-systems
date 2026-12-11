@@ -124,6 +124,8 @@
     var editId = new URLSearchParams(window.location.search).get('edit');
     editId = editId && /^\d+$/.test(editId) ? editId : null;
     var sourceId = editId || copyId;
+    var makeup = !!copyId && new URLSearchParams(window.location.search).get('makeup') === '1';
+    var makeupTags = {};
     var allOfferings = {};
     var pulledScore = {};
     var scoreOverride = {};
@@ -912,6 +914,9 @@
             text.appendChild(el('b', '', p.user.student_code || '—'));
             text.appendChild(el('span', '', p.user.display_name));
             label.appendChild(text);
+            if (makeupTags[p.user.user_id]) {
+                label.appendChild(el('span', 'muted', makeupTags[p.user.user_id]));
+            }
             label.appendChild(el('span', 'muted', 'กลุ่ม ' + p.section.section_no));
             li.appendChild(label);
             list.appendChild(li);
@@ -1477,10 +1482,16 @@
                 return;
             }
             editStatus = editId ? x.status : 'draft';
-            var stText = { draft: 'แก้ไขฉบับร่าง', published: 'แก้ไขชุดสอบที่เผยแพร่อยู่ · การแก้มีผลกับนิสิตทันที', closed: 'แก้ไขชุดสอบที่ปิดแล้ว · ตั้งเวลาใหม่แล้วกด "บันทึกและเปิดสอบอีกครั้ง"' };
+            var stText = { draft: 'แก้ไขฉบับร่าง', published: 'แก้ไขชุดสอบที่เผยแพร่อยู่ · การแก้มีผลกับนิสิตทันที', closed: 'ชุดสอบที่ปิดแล้ว · เปิดสอบอีกครั้งไม่ได้ หากต้องสอบซ่อมให้กด "สร้างรอบสอบซ่อม" ที่หน้ารายละเอียดชุดสอบ' };
             $('ebIntro').textContent = editId
                 ? stText[x.status] + (lockQuestions ? ' · มีการสอบหรือการแก้ข้อระหว่างสอบแล้ว จึงแก้รายการข้อสอบไม่ได้ (เปลี่ยนข้อได้ที่หน้าคุมสอบ)' : '') + (lockSections ? ' · มีผู้มีสิทธิ์สอบหรือรหัสเข้าสอบแล้ว จึงเปลี่ยนกลุ่มเรียนไม่ได้' : '') + ' · รายวิชา ชื่อ ประเภท รูปแบบการจัดข้อ และการสลับข้อแก้ไม่ได้หลังสร้าง'
+                : makeup ? 'รอบสอบซ่อมของ "' + x.title + '" · เลือกเฉพาะนิสิตที่ต้องสอบซ่อม คนที่ไม่ได้เลือกจะไม่เห็นชุดนี้ · คะแนนและสถิติแยกจากชุดเดิม'
                 : 'คัดลอกจาก "' + x.title + '" · ตรวจรายวิชา กลุ่มเรียน และเวลาสอบก่อนบันทึก';
+            if (makeup) {
+                document.title = 'สร้างรอบสอบซ่อม · ' + document.title.split('·').slice(1).join('·').trim();
+                $('ebHeading').textContent = 'สร้างรอบสอบซ่อม';
+                $('ebCrumb').textContent = 'สอบซ่อม ' + x.title;
+            }
             setRadio('kind', x.kind);
             setRadio('mode', x.mode);
             setRadio('show', x.show_answer || 'after_announce');
@@ -1515,7 +1526,7 @@
                 $('ebStart').value = hm(open);
                 $('ebClose').value = hm(close);
             }
-            $('ebTitle').value = editId ? x.title : x.title + ' (สำเนา)';
+            $('ebTitle').value = editId ? x.title : x.title + (makeup ? ' (สอบซ่อม)' : ' (สำเนา)');
             if (editId) {
                 lockForEdit(x);
             }
@@ -1577,6 +1588,43 @@
         }
         renderAll();
         dirty = false;
+        if (makeup) {
+            applyMakeup();
+        }
+    }
+
+    // ---------- รอบสอบซ่อม ----------
+    function applyMakeup() {
+        var path = '/exams/' + encodeURIComponent(copyId);
+        return Promise.all([Api.get(path + '/make-up-requests'), Api.get('/reports' + path + '/scores')]).then(function (r) {
+            var approved = {};
+            (r[0].ok ? r[0].data.make_up_requests || [] : []).forEach(function (m) {
+                if (m.status === 'approved') {
+                    approved[m.student_id] = true;
+                }
+            });
+            makeupTags = {};
+            (r[1].ok ? r[1].data.students || [] : []).forEach(function (s) {
+                makeupTags[s.users_id] = approved[s.users_id] ? 'อนุมัติสอบซ่อมแล้ว'
+                    : s.participation_status === 'not_taken' ? 'ขาดสอบ'
+                    : s.score !== null && s.score !== undefined ? 'สอบแล้ว · ' + Number(s.score) + '/' + Number(s.max_score) + ' คะแนน'
+                    : 'สอบแล้ว';
+            });
+            Object.keys(approved).forEach(function (id) {
+                makeupTags[id] = 'อนุมัติสอบซ่อมแล้ว';
+            });
+            excluded = {};
+            members.forEach(function (p) {
+                if (!approved[p.user.user_id]) {
+                    excluded[p.user.user_id] = true;
+                }
+            });
+            setRadio('who', 'some');
+            $('ebPeople').hidden = false;
+            renderPeople();
+            renderSummary();
+            dirty = false;
+        });
     }
 
     function lockForEdit(x) {
@@ -1584,18 +1632,13 @@
         $('ebHeading').textContent = 'แก้ไขชุดสอบ';
         $('ebCrumb').textContent = 'แก้ไข ' + x.title;
         $('ebDraft').textContent = 'บันทึกการแก้ไข';
-        $('ebPublish').textContent = x.status === 'closed' ? 'บันทึกและเปิดสอบอีกครั้ง' : 'บันทึกและเปิดสอบ';
-        $('ebPublish').hidden = x.status === 'published';
+        $('ebPublish').hidden = x.status !== 'draft';
         if (lockQuestions) {
             var qBtn = root.querySelector('[data-toggle="q"]');
             if (qBtn) {
                 qBtn.disabled = true;
                 qBtn.title = 'มีนิสิตเข้าสอบแล้ว จึงแก้รายการข้อสอบไม่ได้';
             }
-        }
-        if (x.status === 'closed' && new URLSearchParams(window.location.search).get('reopen')) {
-            toast('ตั้งวันและเวลาสอบใหม่ แล้วกด "บันทึกและเปิดสอบอีกครั้ง"');
-            openCard('t');
         }
         titleTouched = true;
         [offeringSel, $('ebTitle')].forEach(function (n) { n.disabled = true; });

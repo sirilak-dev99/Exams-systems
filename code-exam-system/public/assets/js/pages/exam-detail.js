@@ -20,7 +20,8 @@
         NO_ELIGIBLE_STUDENTS: 'ยังไม่มีนิสิตที่มีสิทธิ์สอบ',
         INVALID_TIME_WINDOW: 'ช่วงเวลาสอบไม่ถูกต้อง',
         INVALID_DURATION: 'เวลาทำข้อสอบไม่ถูกต้อง',
-        INVALID_MAX_ATTEMPTS: 'จำนวนครั้งที่สอบได้ไม่ถูกต้อง'
+        INVALID_MAX_ATTEMPTS: 'จำนวนครั้งที่สอบได้ไม่ถูกต้อง',
+        INVALID_OBJECTIVE_ANSWER_KEY: 'มีข้อปรนัยหรือถูก/ผิดที่เฉลยไม่ถูกต้อง'
     };
     var days = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -197,10 +198,12 @@
         $('edProctor').hidden = x.status !== 'published';
         $('edProctor').href = Api.url('/exams?proctor=' + encodeURIComponent(x.id_exams));
         $('edCopy').href = Api.url('/exams/create?copy=' + encodeURIComponent(x.id_exams));
+        $('edMakeup').hidden = x.status !== 'closed';
+        $('edMakeup').href = Api.url('/exams/create?copy=' + encodeURIComponent(x.id_exams) + '&makeup=1');
         var primary = $('edPrimary');
-        primary.hidden = x.status === 'archived';
+        primary.hidden = x.status !== 'draft' && x.status !== 'published';
         primary.dataset.act = x.status === 'published' ? 'close' : 'publish';
-        primary.textContent = x.status === 'draft' ? '▷ เผยแพร่ชุดสอบ' : x.status === 'closed' ? '▷ เปิดสอบอีกครั้ง' : 'ปิดการสอบ';
+        primary.textContent = x.status === 'draft' ? '▷ เผยแพร่ชุดสอบ' : 'ปิดการสอบ';
 
         var eligible = eligibilities.filter(function (e) { return e.status === 'eligible'; });
         var total = Number(detail.total_score);
@@ -1129,17 +1132,8 @@
         var btn = this;
         var x = detail.exam;
         var act = btn.dataset.act;
-        (act === 'close' ? UI.ask('ปิดการสอบ "' + x.title + '"?\nนิสิตจะเข้าสอบชุดนี้ไม่ได้อีก · เปิดสอบอีกครั้งได้ภายหลัง') : Promise.resolve(true)).then(function (yes) {
+        (act === 'close' ? UI.ask('ปิดการสอบ "' + x.title + '"?\nนิสิตจะเข้าสอบชุดนี้ไม่ได้อีก · ชุดที่ปิดแล้วเปิดสอบอีกครั้งไม่ได้') : Promise.resolve(true)).then(function (yes) {
             if (!yes) {
-                return;
-            }
-            var closeAt = parseSql(x.close_at);
-            if (act === 'publish' && x.status === 'closed' && closeAt && closeAt <= new Date()) {
-                UI.confirm({ title: 'เวลาปิดรับคำตอบผ่านไปแล้ว', text: 'ต้องตั้งวันและเวลาสอบใหม่ก่อนเปิดสอบอีกครั้ง', ok: 'ไปตั้งเวลาใหม่' }).then(function (go) {
-                    if (go) {
-                        window.location.href = Api.url('/exams/create?edit=' + encodeURIComponent(x.id_exams) + '&reopen=1');
-                    }
-                });
                 return;
             }
             btn.disabled = true;
@@ -1148,7 +1142,7 @@
                 btn.disabled = false;
                 if (res.ok) {
                     var auto = act === 'close' ? Number(res.data.auto_submitted_attempts || 0) : 0;
-                    load().then(function () { notice(act === 'publish' ? (x.status === 'closed' ? 'เปิดสอบอีกครั้งแล้ว' : 'เผยแพร่ชุดสอบแล้ว') : 'ปิดการสอบแล้ว' + (auto ? ' · ส่งคำตอบอัตโนมัติ ' + auto + ' คน' : '')); });
+                    load().then(function () { notice(act === 'publish' ? 'เผยแพร่ชุดสอบแล้ว' : 'ปิดการสอบแล้ว' + (auto ? ' · ส่งคำตอบอัตโนมัติ ' + auto + ' คน' : '')); });
                     return;
                 }
                 if (act === 'publish' && res.error.code === 'PUBLISH_PRECONDITION_FAILED') {

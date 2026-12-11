@@ -15,7 +15,8 @@
         NO_ELIGIBLE_STUDENTS: 'ยังไม่มีนิสิตที่มีสิทธิ์สอบ',
         INVALID_TIME_WINDOW: 'ช่วงเวลาสอบไม่ถูกต้อง',
         INVALID_DURATION: 'เวลาทำข้อสอบไม่ถูกต้อง',
-        INVALID_MAX_ATTEMPTS: 'จำนวนครั้งที่สอบได้ไม่ถูกต้อง'
+        INVALID_MAX_ATTEMPTS: 'จำนวนครั้งที่สอบได้ไม่ถูกต้อง',
+        INVALID_OBJECTIVE_ANSWER_KEY: 'มีข้อปรนัยหรือถูก/ผิดที่เฉลยไม่ถูกต้อง'
     };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     var icons = {
@@ -460,8 +461,9 @@
         menuTrigger = trigger;
         trigger.setAttribute('aria-expanded', 'true');
         var pub = menu.querySelector('[data-act="publish"]');
-        pub.disabled = exam.status !== 'draft' && exam.status !== 'closed';
-        pub.lastChild.textContent = exam.status === 'closed' ? ' เปิดสอบอีกครั้ง' : ' เผยแพร่ชุดสอบ';
+        pub.disabled = exam.status !== 'draft';
+        pub.hidden = exam.status === 'closed';
+        menu.querySelector('[data-act="makeup"]').hidden = exam.status !== 'closed';
         menu.querySelector('[data-act="close"]').disabled = exam.status !== 'published';
         menu.querySelector('[data-act="proctor"]').disabled = exam.status !== 'published';
         menu.querySelector('[data-act="delete"]').disabled = exam.status !== 'draft';
@@ -506,11 +508,6 @@
         return exams.filter(function (e) { return String(e.id_exams) === String(id); })[0];
     }
 
-    function isPast(v) {
-        var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(v || '');
-        return !!m && new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) <= new Date();
-    }
-
     rowsBox.addEventListener('click', function (e) {
         var editBtn = e.target.closest('[data-edit]');
         if (editBtn && !editBtn.disabled) {
@@ -538,6 +535,10 @@
         closeMenu(false);
         var act = item.dataset.act;
 
+        if (act === 'makeup') {
+            window.location.href = Api.url('/exams/create?copy=' + encodeURIComponent(exam.id_exams) + '&makeup=1');
+            return;
+        }
         if (act === 'copy') {
             window.location.href = Api.url('/exams/create?copy=' + encodeURIComponent(exam.id_exams));
             return;
@@ -551,14 +552,6 @@
             return;
         }
         if (act === 'publish') {
-            if (exam.status === 'closed' && isPast(exam.close_at)) {
-                UI.confirm({ title: 'เวลาปิดรับคำตอบผ่านไปแล้ว', text: 'ต้องตั้งวันและเวลาสอบของ "' + exam.title + '" ใหม่ก่อนเปิดสอบอีกครั้ง', ok: 'ไปตั้งเวลาใหม่' }).then(function (yes) {
-                    if (yes) {
-                        window.location.href = Api.url('/exams/create?edit=' + encodeURIComponent(exam.id_exams) + '&reopen=1');
-                    }
-                });
-                return;
-            }
             Api.post('/exams/' + encodeURIComponent(exam.id_exams) + '/publish', {}, { quiet: 'error' }).then(function (res) {
                 if (res.ok) {
                     UI.toast('เผยแพร่ "' + exam.title + '" แล้ว');
@@ -577,7 +570,7 @@
             return;
         }
         if (act === 'close') {
-            UI.confirm({ title: 'ปิดการสอบ "' + exam.title + '"?', text: 'นิสิตจะเข้าสอบชุดนี้ไม่ได้อีก', ok: 'ปิดการสอบ', danger: true }).then(function (yes) {
+            UI.confirm({ title: 'ปิดการสอบ "' + exam.title + '"?', text: 'นิสิตจะเข้าสอบชุดนี้ไม่ได้อีก · ชุดที่ปิดแล้วเปิดสอบอีกครั้งไม่ได้', ok: 'ปิดการสอบ', danger: true }).then(function (yes) {
                 if (!yes) {
                     return;
                 }

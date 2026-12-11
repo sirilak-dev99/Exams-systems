@@ -5641,6 +5641,10 @@ body.layout-auth {
   color: var(--c-muted);
 }
 
+.ex-menu button[hidden] {
+  display: none;
+}
+
 .ex-menu button:disabled {
   opacity: .45;
   cursor: not-allowed;
