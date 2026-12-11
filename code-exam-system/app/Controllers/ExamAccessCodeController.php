@@ -52,6 +52,13 @@ final class ExamAccessCodeController extends Controller
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
+        if (!in_array((string)($exam['status'] ?? ''), ['draft', 'published'], true)) {
+            $this->json(409, null, [
+                'code'    => 'INVALID_EXAM_STATUS',
+                'message' => 'ไม่สามารถสร้างรหัสเข้าสอบสำหรับชุดข้อสอบที่ปิดหรือเก็บถาวรแล้วได้',
+            ]);
+            return;
+        }
 
         $input = $this->readInput();
         $sectionId = array_key_exists('sections_id', $input) && $input['sections_id'] !== null && $input['sections_id'] !== ''
@@ -92,11 +99,6 @@ final class ExamAccessCodeController extends Controller
             return;
         }
 
-        $existing = $this->model->findById($codeId);
-        if (!$existing) {
-            $this->json(404, null, ['code' => 'ACCESS_CODE_NOT_FOUND', 'message' => 'ไม่พบรหัสเข้าสอบที่ระบุ']);
-            return;
-        }
         $existing = $this->model->findById($codeId);
         if (!$existing) {
             $this->json(404, null, ['code' => 'ACCESS_CODE_NOT_FOUND', 'message' => 'ไม่พบรหัสเข้าสอบที่ระบุ']);

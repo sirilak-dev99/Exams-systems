@@ -88,8 +88,6 @@ final class ExamController extends Controller
         $this->json(200, $detail, null);
     }
 
-
-
     // POST /exams
     public function store(): void
     {
@@ -133,7 +131,30 @@ final class ExamController extends Controller
         $maxAttempts = $this->parsePositiveId($input['max_attempts'] ?? 1);
         $openAt      = trim((string)($input['open_at'] ?? ''));
         $closeAt     = trim((string)($input['close_at'] ?? ''));
-        $status      = trim((string)($input['status'] ?? 'draft'));
+        $status      = 'draft';
+
+        // เพิ่มตรวจ parent_exam_id ก่อนเรียก $this->model->createExam(...)
+        $parentExamId = null;
+        if (array_key_exists('parent_exam_id', $input) && $input['parent_exam_id'] !== null && $input['parent_exam_id'] !== '') {
+            $parentExamId = $this->parsePositiveId($input['parent_exam_id']);
+            if ($parentExamId === null) {
+                $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'parent_exam_id ต้องเป็นจำนวนเต็มบวก']);
+                return;
+            }
+            $parentDetail = $this->model->findExamDetail($parentExamId);
+            if (!$parentDetail) {
+                $this->json(404, null, ['code' => 'PARENT_EXAM_NOT_FOUND', 'message' => 'ไม่พบชุดข้อสอบหลัก (parent_exam_id) ที่ระบุ']);
+                return;
+            }
+            if ((int)$parentDetail['exam']['courses_id'] !== $courseId) {
+                $this->json(422, null, [
+                    'code'    => 'PARENT_EXAM_COURSE_MISMATCH',
+                    'message' => 'ชุดข้อสอบหลัก (parent_exam_id) ต้องอยู่ในรายวิชาเดียวกัน',
+                ]);
+                return;
+            }
+        }
+
         $showAnswer  = isset($input['show_answer']) && trim((string)$input['show_answer']) !== ''
             ? trim((string)$input['show_answer'])
             : null;
@@ -176,7 +197,7 @@ final class ExamController extends Controller
         $examId = $this->model->createExam([
             'course_offerings_id'      => $offeringId,
             'courses_id'               => $courseId,
-            'parent_exam_id'           => isset($input['parent_exam_id']) && $input['parent_exam_id'] !== '' ? $this->parsePositiveId($input['parent_exam_id']) : null,
+            'parent_exam_id'           => $parentExamId,
             'created_by'               => $this->currentUserId(),
             'kind'                     => $kind,
             'title'                    => $title,
@@ -198,7 +219,6 @@ final class ExamController extends Controller
         $this->json(201, $this->model->findExamDetail($examId), null);
     }
 
-    // POST /exams/{id} (รองรับ _method=DELETE)
     // POST /exams/{id} (รองรับ _method=DELETE)
     public function update(int|string $id): void
     {
