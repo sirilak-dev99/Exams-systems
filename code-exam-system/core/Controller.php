@@ -178,11 +178,27 @@ abstract class Controller
 
     protected function verifyCsrfIfWeb(): void
     {
-        if (Security::wantsJson()) {
+        $accept      = strtolower((string)($_SERVER['HTTP_ACCEPT'] ?? ''));
+        $contentType = strtolower((string)($_SERVER['CONTENT_TYPE'] ?? ''));
+        $xhr         = strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? ''));
+
+        $hasApiHeader = str_contains($accept, 'application/json')
+            || str_contains($contentType, 'application/json')
+            || $xhr === 'xmlhttprequest';
+
+        if ($hasApiHeader) {
             return;
         }
+
         $token = $_POST['csrf_token'] ?? $_POST['_csrf'] ?? null;
         if (!Security::verifyCsrf(is_string($token) ? $token : null)) {
+            if (Security::wantsJson()) {
+                $this->json(419, null, [
+                    'code'    => 'CSRF_TOKEN_MISMATCH',
+                    'message' => 'เซสชันฟอร์มหมดอายุหรือไม่ถูกต้อง กรุณารีเฟรชแล้วลองใหม่',
+                ]);
+                exit;
+            }
             http_response_code(419);
             echo '419 Page Expired - Invalid CSRF token';
             exit;

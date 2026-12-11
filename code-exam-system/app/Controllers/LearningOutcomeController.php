@@ -191,6 +191,18 @@ final class LearningOutcomeController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสข้อสอบและรหัสเวอร์ชันต้องเป็นจำนวนเต็มบวก']);
             return;
         }
+        $courseId = $this->model->findCourseIdByQuestionVersion($questionId, $verId);
+        if ($courseId === null) {
+            $this->json(404, null, [
+                'code'    => 'QUESTION_VERSION_NOT_FOUND',
+                'message' => 'ไม่พบเวอร์ชันข้อสอบ หรือข้อสอบยังไม่ได้ผูกกับรายวิชา',
+            ]);
+            return;
+        }
+
+        if (!$this->canManageCourseContent($courseId)) {
+            return;
+        }
 
         $input      = $this->readInput();
         $outcomeIds = $this->parseIdArray($input['learning_outcome_ids'] ?? null);

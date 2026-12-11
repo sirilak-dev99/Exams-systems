@@ -139,16 +139,76 @@ final class ExamScheduleModel
         return $stmt->execute([':id' => $examId]);
     }
 
-    public function closeExam(int $examId): bool
+    public function closeExam(int $examId, ?int $actorUserId = null): array
     {
-        $stmt = $this->db->prepare("
-            UPDATE exams
-            SET status = 'closed',
-                updated_at = NOW()
-            WHERE id_exams = :id
-              AND deleted_at IS NULL
-        ");
+        $this->db->beginTransaction();
+        try {
+            $stmtExam = $this->db->prepare("
+                SELECT id_exams, status
+                FROM exams
+                WHERE id_exams = :id
+                  AND deleted_at IS NULL
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $stmtExam->execute([':id' => $examId]);
+            $exam = $stmtExam->fetch();
 
-        return $stmt->execute([':id' => $examId]);
+            if (!$exam) {
+                $this->db->rollBack();
+                return ['error' => [404, 'EXAM_NOT_FOUND', 'ไม่พบข้อมูลชุดข้อสอบ']];
+            }
+            if (($exam['status'] ?? '') !== 'published') {
+                $this->db->rollBack();
+                return ['error' => [409, 'INVALID_EXAM_STATUS', 'สามารถปิดชุดข้อสอบได้เฉพาะสถานะ published เท่านั้น']];
+            }
+
+            $stmtAtt = $this->db->prepare("
+                SELECT *
+                FROM attempts
+                WHERE exams_id = :eid
+                  AND status = 'in_progress'
+                ORDER BY id_attempts ASC
+                FOR UPDATE
+            ");
+            $stmtAtt->execute([':eid' => $examId]);
+            $inProgress = $stmtAtt->fetchAll();
+
+            $autoSubmittedCount = 0;
+            if ($inProgress !== []) {
+                $attemptModel = new AttemptModel();
+                foreach ($inProgress as $att) {
+                    $res = $attemptModel->finalizeAttemptSubmission(
+                        $att,
+                        true,
+                        null,
+                        null,
+                        $actorUserId,
+                        true
+                    );
+                    if (isset($res['error'])) {
+                        $this->db->rollBack();
+                        return $res;
+                    }
+                    $autoSubmittedCount++;
+                }
+            }
+
+            $this->db->prepare("
+                UPDATE exams
+                SET status = 'closed',
+                    updated_at = NOW()
+                WHERE id_exams = :id
+                  AND deleted_at IS NULL
+            ")->execute([':id' => $examId]);
+
+            $this->db->commit();
+            return ['auto_submitted_count' => $autoSubmittedCount];
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
     }
 }

@@ -456,13 +456,22 @@ final class LearningOutcomeModel
             FROM question_versions qv
             JOIN questions q ON q.id_questions = qv.questions_id
             WHERE qv.id_question_versions = :vid
-              AND qv.questions_id = :qid
-              AND q.deleted_at IS NULL
+                AND qv.questions_id = :qid
+                AND q.deleted_at IS NULL
             LIMIT 1
             FOR UPDATE
         ");
         $stmt->execute([':vid' => $versionId, ':qid' => $questionId]);
         $row = $stmt->fetch();
         return $row ?: null;
+    }
+
+    public function findCourseIdByQuestionVersion(int $questionId, int $versionId): ?int
+    {
+        $ver = $this->findQuestionVersion($questionId, $versionId);
+        if (!$ver || $ver['courses_id'] === null) {
+            return null;
+        }
+        return (int)$ver['courses_id'];
     }
 }

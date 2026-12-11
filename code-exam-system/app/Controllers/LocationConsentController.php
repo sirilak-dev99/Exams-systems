@@ -111,6 +111,14 @@ final class LocationConsentController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสรอบการสอบต้องเป็นจำนวนเต็มบวก']);
             return;
         }
+        $bucket = "attempt_location:u{$userId}:a{$attemptId}";
+        if (!Security::checkRateLimit($bucket, 20, 60)) {
+            $this->json(429, null, [
+                'code'    => 'TOO_MANY_REQUESTS',
+                'message' => 'ส่งข้อมูลตำแหน่งถี่เกินกำหนด กรุณารอสักครู่แล้วลองใหม่อีกครั้ง',
+            ]);
+            return;
+        }
 
         $input = $this->readInput();
 

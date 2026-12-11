@@ -24,8 +24,8 @@ class UserModel
                 google_id
             FROM users
             WHERE active = 1
-              AND deleted_at IS NULL
-              AND (email = :email_id OR student_code = :code_id)
+                AND deleted_at IS NULL
+                AND (email = :email_id OR student_code = :code_id)
             LIMIT 1
         ";
 
@@ -155,28 +155,26 @@ class UserModel
     }
 
     //นับครั้งการล็อกอิน
-    public function countRecentFailedAttempts(string $identifier, ?string $ipAddress, int $minutes = 15): int
+    public function countRecentFailedAttempts(string $identifier, ?string $ipAddress, int $minutes = 5): int
     {
         $safeMinutes = max(1, $minutes);
 
         $sql = "
-        SELECT COUNT(*)
-        FROM login_attempt_logs
-        WHERE is_success = 0
-          AND attempted_at >= DATE_SUB(NOW(), INTERVAL {$safeMinutes} MINUTE)
-          AND (identifier = :identifier
-    ";
+            SELECT COUNT(*)
+            FROM login_attempt_logs
+            WHERE is_success = 0
+                AND attempted_at >= DATE_SUB(NOW(), INTERVAL {$safeMinutes} MINUTE)
+                AND identifier = :identifier
+        ";
 
         $params = [
             ':identifier' => substr($identifier, 0, 254),
         ];
 
         if ($ipAddress !== null && $ipAddress !== '') {
-            $sql .= " OR ip_address = :ip";
+            $sql .= " AND ip_address = :ip";
             $params[':ip'] = $ipAddress;
         }
-
-        $sql .= ")";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);

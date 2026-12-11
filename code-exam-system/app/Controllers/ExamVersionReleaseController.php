@@ -56,6 +56,13 @@ final class ExamVersionReleaseController extends Controller
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
+        if (!in_array((string)($exam['status'] ?? ''), ['draft', 'published'], true)) {
+            $this->json(409, null, [
+                'code'    => 'INVALID_EXAM_STATUS',
+                'message' => 'ไม่สามารถเปลี่ยนเวอร์ชันข้อสอบในชุดที่ปิดหรือเก็บถาวรแล้วได้',
+            ]);
+            return;
+        }
 
         $input      = $this->readInput();
         $questionId = $this->parsePositiveId($input['questions_id'] ?? '');

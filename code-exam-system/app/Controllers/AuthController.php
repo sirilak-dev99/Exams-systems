@@ -49,8 +49,8 @@ final class AuthController extends Controller
         $users = new UserModel();
         $ip    = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45) ?: null;
 
-        $lockMinutes = 3; // ปรับเป็น 3 หรือ 5 ได้ตามต้องการ
-        if ($users->countRecentFailedAttempts($identifier, $ip, $lockMinutes) >= 3) {
+        $lockMinutes = 5;
+        if ($users->countRecentFailedAttempts($identifier, $ip, $lockMinutes) >= 5) {
             $users->logLoginAttempt(null, $identifier, false, 'rate_limited');
             $this->respondLoginError(
                 $isJson,

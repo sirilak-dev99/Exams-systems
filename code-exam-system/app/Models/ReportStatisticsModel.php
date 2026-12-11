@@ -878,17 +878,26 @@ final class ReportStatisticsModel
     private function selectAttemptsForRun(int $examId, ?int $sectionId, string $mode): array
     {
         $sql = "
-            SELECT *
-            FROM attempts
-            WHERE exams_id = :eid
-              AND status IN ('submitted', 'auto_submitted')
+            SELECT a.*
+            FROM attempts a
+            WHERE a.exams_id = :eid
+                AND a.status IN ('submitted', 'auto_submitted')
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM attempt_answers aa
+                    JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
+                    JOIN questions q ON q.id_questions = eq.questions_id
+                    WHERE aa.attempts_id = a.id_attempts
+                    AND q.type NOT IN ('multiple_choice', 'true_false')
+                    AND aa.score IS NULL
+                )
         ";
         $params = [':eid' => $examId];
         if ($sectionId !== null) {
-            $sql .= " AND sections_id = :sid";
+            $sql .= " AND a.sections_id = :sid";
             $params[':sid'] = $sectionId;
         }
-        $sql .= " ORDER BY users_id ASC, COALESCE(score, 0) DESC, attempt_no DESC";
+        $sql .= " ORDER BY a.users_id ASC, COALESCE(a.score, 0) DESC, a.attempt_no DESC";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);

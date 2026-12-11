@@ -30,6 +30,10 @@ final class GradingController extends Controller
 
         //ตรวจสอบว่ารอบการสอบนี้อยู่ในชุดข้อสอบที่ผู้ใช้มีสิทธิ์เข้าถึงหรือไม่
         $examId = $this->findExamIdByAttempt($attemptId);
+        if ($examId === null) {
+            $this->json(404, null, ['code' => 'ATTEMPT_NOT_FOUND', 'message' => 'ไม่พบข้อมูลรอบการสอบ']);
+            return;
+        }
         if (!$this->assertCanAccessExamId($examId)) {
             return;
         }

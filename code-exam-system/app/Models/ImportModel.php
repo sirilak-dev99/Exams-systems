@@ -424,12 +424,16 @@ final class ImportModel
                 continue;
             }
 
+            $isGeneratedPassword = ($password === '');
+            $plainPassword       = $isGeneratedPassword ? bin2hex(random_bytes(5)) : $password;
+
             $validRows[] = [
                 'row_no'              => $rowNo,
                 'student_code'        => $studentCode,
                 'email'               => $email,
                 'display_name'        => $displayName,
-                'plain_password'      => $password !== '' ? $password : $studentCode,
+                'plain_password'      => $plainPassword,
+                'generated_password'  => $isGeneratedPassword ? $plainPassword : null,
                 'program_versions_id' => $resolvedPvId,
                 'admission_year'      => $resolvedAdmYear,
                 'current_year_level'  => $resolvedYearLvl,
@@ -439,7 +443,7 @@ final class ImportModel
 
         if ($dryRun) {
             $preview = array_map(static function (array $r): array {
-                unset($r['plain_password']);
+                unset($r['plain_password'], $r['generated_password']);
                 return $r;
             }, $validRows);
 
@@ -516,6 +520,7 @@ final class ImportModel
                     'email'          => $item['email'],
                     'display_name'   => $item['display_name'],
                     'id_enrollments' => $enrollmentId,
+                    'temp_password'  => $item['generated_password'],
                 ];
             }
 

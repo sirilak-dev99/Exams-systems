@@ -31,6 +31,13 @@ final class ExamScheduleController extends Controller
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
+        if (($exam['status'] ?? '') !== 'draft') {
+            $this->json(409, null, [
+                'code'    => 'EXAM_NOT_DRAFT',
+                'message' => 'สามารถแก้ไขตารางเวลาและตั้งค่าชุดสอบได้เฉพาะสถานะ draft เท่านั้น',
+            ]);
+            return;
+        }
 
         $input = $this->readInput();
 
@@ -154,6 +161,13 @@ final class ExamScheduleController extends Controller
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
+        if (($exam['status'] ?? '') !== 'draft') {
+            $this->json(409, null, [
+                'code'    => 'INVALID_EXAM_STATUS',
+                'message' => 'สามารถเผยแพร่ชุดข้อสอบได้เฉพาะสถานะ draft เท่านั้น',
+            ]);
+            return;
+        }
 
         $checklist = $this->model->getPublishChecklist($examId);
         if (!$checklist['ready']) {
@@ -187,23 +201,37 @@ final class ExamScheduleController extends Controller
             return;
         }
 
-        if (!$this->model->findExamById($examId)) {
+        $exam = $this->model->findExamById($examId);
+        if (!$exam) {
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
-
-        $this->model->closeExam($examId);
+        if (($exam['status'] ?? '') !== 'published') {
+            $this->json(409, null, [
+                'code'    => 'INVALID_EXAM_STATUS',
+                'message' => 'สามารถปิดชุดข้อสอบได้เฉพาะสถานะ published เท่านั้น',
+            ]);
+            return;
+        }
 
         Security::startSession();
         $actorId = (int)($_SESSION['user']['id_users'] ?? $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? 0);
+
+        $closeResult = $this->model->closeExam($examId, $actorId > 0 ? $actorId : null);
+        if (isset($closeResult['error'])) {
+            [$status, $code, $message] = $closeResult['error'];
+            $this->json($status, null, ['code' => $code, 'message' => $message]);
+            return;
+        }
+
         $autoStats = $actorId > 0
             ? (new ReportStatisticsModel())->recalculateAutoStatistics($examId, $actorId)
             : null;
 
         $this->json(200, [
-            'exam'       => $this->model->findExamById($examId),
-            'statistics' => $autoStats['current'] ?? null,
+            'exam'                    => $this->model->findExamById($examId),
+            'auto_submitted_attempts' => $closeResult['auto_submitted_count'] ?? 0,
+            'statistics'              => $autoStats['current'] ?? null,
         ], null);
     }
-
 }

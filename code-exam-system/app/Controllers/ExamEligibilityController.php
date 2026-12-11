@@ -27,6 +27,13 @@ final class ExamEligibilityController extends Controller
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
+        if (($exam['status'] ?? '') === 'archived') {
+            $this->json(409, null, [
+                'code'    => 'EXAM_ARCHIVED',
+                'message' => 'ไม่สามารถแก้ไขสิทธิ์ผู้เข้าสอบของชุดข้อสอบที่เก็บถาวรแล้วได้',
+            ]);
+            return;
+        }
         if (!$this->assertCanAccessExamId($examId)) { return; }
 
         $this->json(200, [
@@ -74,6 +81,13 @@ final class ExamEligibilityController extends Controller
         $exam = $this->model->findExamById($examId);
         if (!$exam) {
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
+            return;
+        }
+        if (($exam['status'] ?? '') === 'archived') {
+            $this->json(409, null, [
+                'code'    => 'EXAM_ARCHIVED',
+                'message' => 'ไม่สามารถแก้ไขสิทธิ์ผู้เข้าสอบของชุดข้อสอบที่เก็บถาวรแล้วได้',
+            ]);
             return;
         }
         if (!$this->assertCanAccessExamId($examId)) { return; }
@@ -158,6 +172,15 @@ final class ExamEligibilityController extends Controller
             return;
         }
 
+        $examMeta = $this->model->findExamById((int)($elig['exams_id'] ?? 0));
+        if (!$examMeta || ($examMeta['status'] ?? '') === 'archived') {
+            $this->json(409, null, [
+                'code'    => 'EXAM_ARCHIVED',
+                'message' => 'ไม่สามารถแก้ไขสิทธิ์หรือ Grant ของชุดข้อสอบที่เก็บถาวรแล้วได้',
+            ]);
+            return;
+        }
+
         if ($elig['status'] !== 'eligible') {
             $this->json(409, null, ['code' => 'ELIGIBILITY_REVOKED', 'message' => 'ไม่สามารถเพิ่ม Grant ให้สิทธิ์ที่ถูกยกเลิกแล้วได้']);
             return;
@@ -228,6 +251,15 @@ final class ExamEligibilityController extends Controller
             return;
         }
 
+        $examMeta = $this->model->findExamById((int)($elig['exams_id'] ?? 0));
+        if (!$examMeta || ($examMeta['status'] ?? '') === 'archived') {
+            $this->json(409, null, [
+                'code'    => 'EXAM_ARCHIVED',
+                'message' => 'ไม่สามารถแก้ไขสิทธิ์หรือ Grant ของชุดข้อสอบที่เก็บถาวรแล้วได้',
+            ]);
+            return;
+        }
+
         $input  = $this->readInput();
         $reason = isset($input['reason']) && trim((string)$input['reason']) !== '' ? trim((string)$input['reason']) : null;
 
@@ -262,6 +294,15 @@ final class ExamEligibilityController extends Controller
             return;
         }
 
+        $examMeta = $this->model->findExamById((int)($elig['exams_id'] ?? 0));
+        if (!$examMeta || ($examMeta['status'] ?? '') === 'archived') {
+            $this->json(409, null, [
+                'code'    => 'EXAM_ARCHIVED',
+                'message' => 'ไม่สามารถแก้ไขสิทธิ์หรือ Grant ของชุดข้อสอบที่เก็บถาวรแล้วได้',
+            ]);
+            return;
+        }
+
         $input  = $this->readInput();
         $reason = isset($input['reason']) && trim((string)$input['reason']) !== '' ? trim((string)$input['reason']) : null;
 
@@ -280,5 +321,4 @@ final class ExamEligibilityController extends Controller
         }
         return (int)$uid;
     }
-
 }
