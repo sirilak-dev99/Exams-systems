@@ -38,7 +38,7 @@ $canManage = Security::hasPermission('user.manage');
     <section id="panelReg" role="tabpanel" aria-labelledby="tabReg" class="as-panel">
         <div class="alert alert--danger" id="arError" role="alert" hidden><b></b></div>
         <div class="card qb-stats au-stats" id="regStats" aria-label="สรุปสถานะนิสิต"></div>
-         <?php /* ---------- ตัวกรองทะเบียน ---------- */ ?>
+        <?php /* ---------- ตัวกรองทะเบียน ---------- */ ?>
         <section class="card qb-filters" role="search" aria-label="ตัวกรองทะเบียนนิสิต">
             <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="regSearch" placeholder="ชื่อ อีเมล หรือรหัสนิสิต" autocomplete="off"></label>
             <label class="qb-filter" for="regProgram">
@@ -101,7 +101,7 @@ $canManage = Security::hasPermission('user.manage');
             <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิตในรายวิชา</span><input type="search" id="sSearch" placeholder="ชื่อหรือรหัสนิสิต" autocomplete="off"></label>
         </section>
         <div class="card card--flush">
-             <div class="card__head ex-head">
+            <div class="card__head ex-head">
                 <h2><?= ui_icon('users', 24) ?> รายชื่อนิสิตในรายวิชา</h2>
                 <?php if (Security::hasPermission('course.manage')): ?>
                     <div class="as-roster-enroll">

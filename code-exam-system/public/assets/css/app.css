@@ -5067,8 +5067,10 @@ body.layout-auth {
   appearance: none;
 }
 
-.qb-filter select:focus {
+.qb-filter select:focus,
+.qb-filter select:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 
 .qb-filter::after {
@@ -5117,8 +5119,10 @@ body.layout-auth {
   color: var(--c-text);
 }
 
-.qb-search input:focus {
+.qb-search input:focus,
+.qb-search input:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 
 .qb-stats {

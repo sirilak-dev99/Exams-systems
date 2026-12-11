@@ -29,7 +29,7 @@ require dirname(__DIR__) . '/includes/header.php';
     <?php /* ---------- ตัวเลขสรุป ---------- */ ?>
     <section class="card qb-stats au-stats" id="auStats" aria-label="สรุปจำนวนผู้ใช้"></section>
 
-     <?php /* ---------- ตัวกรอง ---------- */ ?>
+    <?php /* ---------- ตัวกรอง ---------- */ ?>
     <section class="card qb-filters" role="search" aria-label="ตัวกรองผู้ใช้">
         <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาผู้ใช้</span><input type="search" id="auSearch" placeholder="ชื่อ อีเมล หรือรหัสนิสิต" autocomplete="off"></label>
         <label class="qb-filter" for="auRole">
