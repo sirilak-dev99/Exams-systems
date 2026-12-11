@@ -229,10 +229,10 @@ final class GradingModel
             JOIN questions q ON q.id_questions = eq.questions_id
             LEFT JOIN grading_assignments ga
                 ON ga.attempt_answer_id = aa.id_attempt_answers
-               AND ga.status IN ('assigned', 'in_progress', 'completed')
+                AND ga.status IN ('assigned', 'in_progress', 'completed')
             WHERE aa.exams_id = :eid
-              AND q.type NOT IN ('multiple_choice', 'true_false')
-              AND a.status IN ('submitted', 'graded')
+                AND q.type NOT IN ('multiple_choice', 'true_false')
+                AND a.status IN ('submitted', 'auto_submitted')
         ";
         $params = [':eid' => $examId];
 
@@ -330,7 +330,7 @@ final class GradingModel
                 AND ga.status IN ('assigned', 'in_progress')
             WHERE aa.exams_id = :eid
                 AND q.type NOT IN ('multiple_choice', 'true_false')
-                AND a.status IN ('submitted', 'auto_submitted', 'graded')
+                AND a.status IN ('submitted', 'auto_submitted')
                 AND aa.score IS NULL
                 AND (a.submitted_at >= :since1 OR aa.updated_at >= :since2)
             ORDER BY aa.id_attempt_answers ASC
@@ -504,20 +504,6 @@ final class GradingModel
             if (!$existing) {
                 $this->db->rollBack();
                 return ['error' => [404, 'ASSIGNMENT_NOT_FOUND', 'ไม่พบรายการมอบหมายงานตรวจ']];
-            }
-
-            // อนุญาตเฉพาะผู้ตรวจเจ้าของงาน, ผู้มอบหมาย หรือ admin เท่านั้น
-            $isOwner    = (int)$existing['grader_id'] === $actorUserId;
-            $isAssigner = (int)$existing['assigned_by'] === $actorUserId;
-            if (!$isOwner && !$isAssigner && !$this->isAdminUser($actorUserId)) {
-                $this->db->rollBack();
-                return [
-                    'error' => [
-                        403,
-                        'FORBIDDEN_ASSIGNMENT_UPDATE',
-                        'คุณไม่มีสิทธิ์แก้ไขสถานะงานตรวจของผู้ตรวจท่านอื่น',
-                    ],
-                ];
             }
 
             // อนุญาตเฉพาะผู้ตรวจเจ้าของงาน, ผู้มอบหมาย หรือ admin เท่านั้น
@@ -889,24 +875,31 @@ final class GradingModel
 
     private function calculateObjectiveScore(array $correctIds, array $selectedIds, float $maxScore, string $logic): array
     {
-        if ($correctIds === []) {
+        $correctUnique  = array_values(array_unique(array_map('intval', $correctIds)));
+        $selectedUnique = array_values(array_unique(array_map('intval', $selectedIds)));
+
+        if ($correctUnique === []) {
             return [0, 0.00];
         }
 
-        if ($logic === 'partial_credit' || $logic === 'partial') {
-            $matchedCorrect = count(array_intersect($selectedIds, $correctIds));
-            $wrongSelected  = count(array_diff($selectedIds, $correctIds));
-            $netRatio       = ($matchedCorrect - $wrongSelected) / count($correctIds);
-            $netRatio       = max(0.0, min(1.0, $netRatio));
-            $earned         = round($maxScore * $netRatio, 2);
-            $isCorrect      = ($selectedIds === $correctIds) ? 1 : 0;
+        sort($correctUnique);
+        sort($selectedUnique);
 
-            return [$isCorrect, $earned];
+        if ($selectedUnique === $correctUnique) {
+            return [1, round($maxScore, 2)];
+        }
+
+        $normalizedLogic = strtolower(trim($logic));
+        if ($normalizedLogic === 'partial_credit' || $normalizedLogic === 'partial') {
+            $matchedCorrect = count(array_intersect($selectedUnique, $correctUnique));
+            $perOptionScore = $maxScore / count($correctUnique);
+            $earned         = round(min($maxScore, $matchedCorrect * $perOptionScore), 2);
+
+            return [0, $earned];
         }
 
         // ค่าเริ่มต้น: all_or_nothing
-        $matched = ($selectedIds === $correctIds);
-        return [$matched ? 1 : 0, $matched ? round($maxScore, 2) : 0.00];
+        return [0, 0.00];
     }
 
     private function recalculateAttemptTotalScore(int $attemptId, float $examMaxScore): float
@@ -967,18 +960,18 @@ final class GradingModel
             SELECT 1
             FROM exams e
             WHERE e.id_exams = :eid
-              AND e.deleted_at IS NULL
-              AND (
-                  e.created_by = :gid1
-                  OR EXISTS (
-                      SELECT 1
-                      FROM section_staff ss
-                      JOIN sections s ON s.id_sections = ss.section_id
-                      JOIN course_offerings co ON co.id_course_offerings = s.course_offerings_id
-                      WHERE ss.user_id = :gid2
+                AND e.deleted_at IS NULL
+                AND (
+                    e.created_by = :gid1
+                    OR EXISTS (
+                    SELECT 1
+                    FROM section_staff ss
+                    JOIN sections s ON s.id_sections = ss.section_id
+                    JOIN course_offerings co ON co.id_course_offerings = s.course_offerings_id
+                    WHERE ss.user_id = :gid2
                         AND co.courses_id = e.courses_id
-                  )
-              )
+                    )
+                )
             LIMIT 1
         ");
         $stmt->execute([

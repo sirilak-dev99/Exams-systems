@@ -1,5 +1,9 @@
 -- MySQL Workbench Forward Engineering v15
--- exam_system_db2-v4
+-- exam_system_db2-v5
+-- การเปลี่ยนแปลงจาก v4:
+--   1) เพิ่มคอลัมน์ programs.duration_years (TINYINT UNSIGNED NOT NULL DEFAULT 4, CHECK 1..8)
+--   2) เพิ่มตาราง student_graduation_batches และคอลัมน์ student_program_enrollments.graduation_batch_id
+--   3) เพิ่มตาราง notifications สำหรับระบบแจ้งเตือนภายในระบบ
 -- การเปลี่ยนแปลงจาก v3:
 --   1) เพิ่มตาราง idempotency_keys สำหรับป้องกันการบันทึกคำตอบและส่งข้อสอบซ้ำ (Idempotency-Key)
 --      พร้อม FK เชื่อม users/attempts และ Index expires_at สำหรับ Cron ล้างข้อมูลหมดอายุ
@@ -87,7 +91,10 @@ CREATE TABLE IF NOT EXISTS `password_reset_tokens` (
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id_password_reset_tokens`),
     UNIQUE INDEX `uq_prt_token_hash` (`token_hash` ASC),
-    INDEX `idx_prt_user_expires` (`users_id` ASC, `expires_at` ASC),
+    INDEX `idx_prt_user_expires` (
+        `users_id` ASC,
+        `expires_at` ASC
+    ),
     CONSTRAINT `fk_prt_user` FOREIGN KEY (`users_id`) REFERENCES `users` (`id_users`) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT `chk_prt_expires` CHECK (`expires_at` > `created_at`)
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
@@ -106,8 +113,7 @@ CREATE TABLE IF NOT EXISTS `system_settings` (
     PRIMARY KEY (`id_system_settings`),
     UNIQUE INDEX `setting_key_UNIQUE` (`setting_key` ASC),
     INDEX `fk_system_settings_updated_by_idx` (`updated_by` ASC),
-    CONSTRAINT `fk_system_settings_updated_by` FOREIGN KEY (`updated_by`)
-        REFERENCES `users` (`id_users`) ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT `fk_system_settings_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id_users`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- Table `programs` (หลักสูตร)
@@ -116,9 +122,13 @@ CREATE TABLE IF NOT EXISTS `programs` (
     `id_programs` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `code` VARCHAR(20) NOT NULL,
     `name` VARCHAR(150) NOT NULL,
+    `duration_years` TINYINT UNSIGNED NOT NULL DEFAULT 4,
     `status` VARCHAR(20) NOT NULL DEFAULT 'active',
     PRIMARY KEY (`id_programs`),
     UNIQUE INDEX `code_UNIQUE` (`code` ASC),
+    CONSTRAINT `chk_programs_duration_years` CHECK (
+        `duration_years` BETWEEN 1 AND 8
+    ),
     CONSTRAINT `chk_programs_status` CHECK (
         `status` IN (
             'active',
@@ -279,10 +289,20 @@ CREATE TABLE IF NOT EXISTS `course_offerings` (
         `program_versions_id` ASC
     ),
     INDEX `academic_terms_id_idx` (`academic_terms_id` ASC),
-    CONSTRAINT `fk_co_pvc_course` FOREIGN KEY (`program_version_courses_id`, `courses_id`)
-        REFERENCES `program_version_courses` (`id_program_version_courses`, `courses_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `fk_co_pvc_pv` FOREIGN KEY (`program_version_courses_id`, `program_versions_id`)
-        REFERENCES `program_version_courses` (`id_program_version_courses`, `program_versions_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_co_pvc_course` FOREIGN KEY (
+        `program_version_courses_id`,
+        `courses_id`
+    ) REFERENCES `program_version_courses` (
+        `id_program_version_courses`,
+        `courses_id`
+    ) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_co_pvc_pv` FOREIGN KEY (
+        `program_version_courses_id`,
+        `program_versions_id`
+    ) REFERENCES `program_version_courses` (
+        `id_program_version_courses`,
+        `program_versions_id`
+    ) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_co_terms` FOREIGN KEY (`academic_terms_id`) REFERENCES `academic_terms` (`id_academic_terms`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `chk_pass_percent` CHECK (
         `pass_percent` IS NULL
@@ -315,7 +335,35 @@ CREATE TABLE IF NOT EXISTS `sections` (
         `course_offerings_id` ASC
     ),
     CONSTRAINT `fk_sections_offerings` FOREIGN KEY (`course_offerings_id`) REFERENCES `course_offerings` (`id_course_offerings`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `chk_sections_section_no_not_empty` CHECK (CHAR_LENGTH(TRIM(`section_no`)) > 0)
+    CONSTRAINT `chk_sections_section_no_not_empty` CHECK (
+        CHAR_LENGTH(TRIM(`section_no`)) > 0
+    )
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
+
+-- -----------------------------------------------------
+-- Table `student_graduation_batches` (เก็บข้อมูลการบันทึกจบการศึกษาแบบกลุ่ม)
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS `student_graduation_batches` (
+    `id_student_graduation_batches` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `program_versions_id` INT UNSIGNED NULL DEFAULT NULL COMMENT 'NULL = จบการศึกษาข้ามรุ่น/หลายรุ่น',
+    `academic_terms_id` INT UNSIGNED NOT NULL,
+    `graduated_date` DATE NOT NULL,
+    `affected_count` INT UNSIGNED NOT NULL DEFAULT 0,
+    `note` VARCHAR(255) NULL DEFAULT NULL,
+    `graduated_by` INT UNSIGNED NOT NULL,
+    `graduated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (
+        `id_student_graduation_batches`
+    ),
+    INDEX `idx_sgb_pv_term` (
+        `program_versions_id` ASC,
+        `academic_terms_id` ASC
+    ),
+    INDEX `idx_sgb_graduated_by` (`graduated_by` ASC),
+    CONSTRAINT `fk_sgb_program_version` FOREIGN KEY (`program_versions_id`) REFERENCES `program_versions` (`id_program_versions`) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_sgb_academic_term` FOREIGN KEY (`academic_terms_id`) REFERENCES `academic_terms` (`id_academic_terms`) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_sgb_graduated_by` FOREIGN KEY (`graduated_by`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `chk_sgb_affected_count` CHECK (`affected_count` >= 1)
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
@@ -336,11 +384,13 @@ CREATE TABLE IF NOT EXISTS `student_program_enrollments` (
     ) NOT NULL DEFAULT 'studying',
     `started_at` DATE NOT NULL,
     `graduated_at` DATE NULL,
+    `graduation_batch_id` INT UNSIGNED NULL DEFAULT NULL,
     PRIMARY KEY (`id_enrollments`),
     INDEX `idx_spe_user_program` (
         `users_id` ASC,
         `program_versions_id` ASC
     ),
+    INDEX `idx_spe_graduation_batch` (`graduation_batch_id` ASC),
     UNIQUE INDEX `uq_spe_id_user_pv` (
         `id_enrollments` ASC,
         `users_id` ASC,
@@ -348,8 +398,13 @@ CREATE TABLE IF NOT EXISTS `student_program_enrollments` (
     ),
     CONSTRAINT `fk_spe_users` FOREIGN KEY (`users_id`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_spe_program_versions` FOREIGN KEY (`program_versions_id`) REFERENCES `program_versions` (`id_program_versions`) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_spe_graduation_batch` FOREIGN KEY (`graduation_batch_id`) REFERENCES `student_graduation_batches` (
+        `id_student_graduation_batches`
+    ) ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT `chk_spe_admission_year` CHECK (`admission_year` >= 2500),
-    CONSTRAINT `chk_spe_year_level` CHECK (`current_year_level` BETWEEN 1 AND 8),
+    CONSTRAINT `chk_spe_year_level` CHECK (
+        `current_year_level` BETWEEN 1 AND 8
+    ),
     CONSTRAINT `chk_spe_graduated_date` CHECK (
         `graduated_at` IS NULL
         OR `graduated_at` >= `started_at`
@@ -369,13 +424,22 @@ CREATE TABLE IF NOT EXISTS `student_promotion_batches` (
     `note` VARCHAR(255) NULL DEFAULT NULL,
     `promoted_by` INT UNSIGNED NOT NULL,
     `promoted_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (`id_student_promotion_batches`),
-    INDEX `idx_spb_pv_term` (`program_versions_id` ASC, `academic_terms_id` ASC),
+    PRIMARY KEY (
+        `id_student_promotion_batches`
+    ),
+    INDEX `idx_spb_pv_term` (
+        `program_versions_id` ASC,
+        `academic_terms_id` ASC
+    ),
     INDEX `idx_spb_promoted_by` (`promoted_by` ASC),
     CONSTRAINT `fk_spb_program_version` FOREIGN KEY (`program_versions_id`) REFERENCES `program_versions` (`id_program_versions`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_spb_academic_term` FOREIGN KEY (`academic_terms_id`) REFERENCES `academic_terms` (`id_academic_terms`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_spb_promoted_by` FOREIGN KEY (`promoted_by`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `chk_spb_year_range` CHECK (`from_year_level` BETWEEN 1 AND 7 AND `to_year_level` BETWEEN 2 AND 8 AND `to_year_level` > `from_year_level`)
+    CONSTRAINT `chk_spb_year_range` CHECK (
+        `from_year_level` BETWEEN 1 AND 7
+        AND `to_year_level` BETWEEN 2 AND 8
+        AND `to_year_level` > `from_year_level`
+    )
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- student_year_level_histories (เก็บประวัติการปรับชั้นปีของนิสิต)
@@ -389,16 +453,27 @@ CREATE TABLE IF NOT EXISTS `student_year_level_histories` (
     `changed_by` INT UNSIGNED NOT NULL,
     `reason` VARCHAR(255) NULL DEFAULT NULL,
     `changed_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (`id_student_year_level_histories`),
-    INDEX `idx_sylh_enrollment_time` (`enrollments_id` ASC, `changed_at` ASC),
+    PRIMARY KEY (
+        `id_student_year_level_histories`
+    ),
+    INDEX `idx_sylh_enrollment_time` (
+        `enrollments_id` ASC,
+        `changed_at` ASC
+    ),
     INDEX `idx_sylh_batch` (`promotion_batch_id` ASC),
     INDEX `idx_sylh_term` (`academic_terms_id` ASC),
     INDEX `idx_sylh_changed_by` (`changed_by` ASC),
     CONSTRAINT `fk_sylh_enrollment` FOREIGN KEY (`enrollments_id`) REFERENCES `student_program_enrollments` (`id_enrollments`) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT `fk_sylh_batch` FOREIGN KEY (`promotion_batch_id`) REFERENCES `student_promotion_batches` (`id_student_promotion_batches`) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT `fk_sylh_batch` FOREIGN KEY (`promotion_batch_id`) REFERENCES `student_promotion_batches` (
+        `id_student_promotion_batches`
+    ) ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT `fk_sylh_term` FOREIGN KEY (`academic_terms_id`) REFERENCES `academic_terms` (`id_academic_terms`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_sylh_changed_by` FOREIGN KEY (`changed_by`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `chk_sylh_year_range` CHECK (`from_year_level` BETWEEN 1 AND 8 AND `to_year_level` BETWEEN 1 AND 8 AND `from_year_level` <> `to_year_level`)
+    CONSTRAINT `chk_sylh_year_range` CHECK (
+        `from_year_level` BETWEEN 1 AND 8
+        AND `to_year_level` BETWEEN 1 AND 8
+        AND `from_year_level` <> `to_year_level`
+    )
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
@@ -564,7 +639,10 @@ CREATE TABLE IF NOT EXISTS `sub_concepts` (
         `main_concepts_id` ASC,
         `code` ASC
     ),
-    UNIQUE INDEX `uq_main_concept_sub_name` (`main_concepts_id` ASC, `name` ASC),
+    UNIQUE INDEX `uq_main_concept_sub_name` (
+        `main_concepts_id` ASC,
+        `name` ASC
+    ),
     UNIQUE INDEX `uq_sub_concept_id_course` (
         `id_sub_concepts` ASC,
         `courses_id` ASC
@@ -597,7 +675,13 @@ CREATE TABLE IF NOT EXISTS `question_scenarios` (
     INDEX `idx_qs_created_by` (`created_by` ASC),
     CONSTRAINT `fk_qs_course` FOREIGN KEY (`courses_id`) REFERENCES `courses` (`id_courses`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_qs_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `chk_qs_status` CHECK (`status` IN ('draft', 'published', 'archived'))
+    CONSTRAINT `chk_qs_status` CHECK (
+        `status` IN (
+            'draft',
+            'published',
+            'archived'
+        )
+    )
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
@@ -625,15 +709,38 @@ CREATE TABLE IF NOT EXISTS `questions` (
     PRIMARY KEY (`id_questions`),
     INDEX `fk_questions_bloom_levels1_idx` (`bloom_levels_code` ASC),
     INDEX `idx_questions_course` (`courses_id` ASC),
-    INDEX `idx_questions_scenario` (`scenario_id` ASC, `scenario_sort_order` ASC),
-    UNIQUE INDEX `uq_q_id_course` (`id_questions` ASC, `courses_id` ASC),
+    INDEX `idx_questions_scenario` (
+        `scenario_id` ASC,
+        `scenario_sort_order` ASC
+    ),
+    UNIQUE INDEX `uq_q_id_course` (
+        `id_questions` ASC,
+        `courses_id` ASC
+    ),
     CONSTRAINT `fk_questions_course` FOREIGN KEY (`courses_id`) REFERENCES `courses` (`id_courses`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_questions_chap_course` FOREIGN KEY (`chapters_id`, `courses_id`) REFERENCES `chapters` (`id_chapters`, `courses_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_questions_scenario` FOREIGN KEY (`scenario_id`) REFERENCES `question_scenarios` (`id_question_scenarios`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_questions_bloom_levels1` FOREIGN KEY (`bloom_levels_code`) REFERENCES `bloom_levels` (`code`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `chk_q_manual_score` CHECK (`manual_max_score` IS NULL OR `manual_max_score` >= 0),
-    CONSTRAINT `chk_q_status` CHECK (`status` IN ('draft', 'published', 'archived')),
-    CONSTRAINT `chk_q_type` CHECK (`type` IN ('multiple_choice', 'true_false', 'short_answer', 'essay', 'matching')),
+    CONSTRAINT `chk_q_manual_score` CHECK (
+        `manual_max_score` IS NULL
+        OR `manual_max_score` >= 0
+    ),
+    CONSTRAINT `chk_q_status` CHECK (
+        `status` IN (
+            'draft',
+            'published',
+            'archived'
+        )
+    ),
+    CONSTRAINT `chk_q_type` CHECK (
+        `type` IN (
+            'multiple_choice',
+            'true_false',
+            'short_answer',
+            'essay',
+            'matching'
+        )
+    ),
     CONSTRAINT `chk_q_shuffle_opts` CHECK (`shuffle_options` IN (0, 1)),
     CONSTRAINT `chk_q_student_vis` CHECK (`student_visible` IN (0, 1))
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
@@ -648,8 +755,14 @@ CREATE TABLE IF NOT EXISTS `question_course_mappings` (
     `chapters_id` INT UNSIGNED NULL DEFAULT NULL,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id_question_course_mappings`),
-    UNIQUE INDEX `uq_qcm_question_course` (`questions_id` ASC, `courses_id` ASC),
-    INDEX `idx_qcm_course_chap` (`courses_id` ASC, `chapters_id` ASC),
+    UNIQUE INDEX `uq_qcm_question_course` (
+        `questions_id` ASC,
+        `courses_id` ASC
+    ),
+    INDEX `idx_qcm_course_chap` (
+        `courses_id` ASC,
+        `chapters_id` ASC
+    ),
     CONSTRAINT `fk_qcm_question` FOREIGN KEY (`questions_id`) REFERENCES `questions` (`id_questions`) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT `fk_qcm_course` FOREIGN KEY (`courses_id`) REFERENCES `courses` (`id_courses`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_qcm_chap_course` FOREIGN KEY (`chapters_id`, `courses_id`) REFERENCES `chapters` (`id_chapters`, `courses_id`) ON DELETE RESTRICT ON UPDATE CASCADE
@@ -673,13 +786,25 @@ CREATE TABLE IF NOT EXISTS `question_versions` (
     INDEX `idx_qv_course` (`courses_id` ASC),
     INDEX `idx_qv_bloom` (`bloom_levels_code` ASC),
     UNIQUE INDEX `uq_question_version` (`questions_id`, `version_no`),
-    UNIQUE INDEX `uq_qv_id_question` (`id_question_versions` ASC, `questions_id` ASC),
-    UNIQUE INDEX `uq_qv_id_course` (`id_question_versions` ASC, `courses_id` ASC),
+    UNIQUE INDEX `uq_qv_id_question` (
+        `id_question_versions` ASC,
+        `questions_id` ASC
+    ),
+    UNIQUE INDEX `uq_qv_id_course` (
+        `id_question_versions` ASC,
+        `courses_id` ASC
+    ),
     CONSTRAINT `fk_qversion_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id_users`) ON DELETE NO ACTION ON UPDATE NO ACTION,
     CONSTRAINT `fk_qversion_question` FOREIGN KEY (`questions_id`) REFERENCES `questions` (`id_questions`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_qversion_course` FOREIGN KEY (`courses_id`) REFERENCES `courses` (`id_courses`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_qv_bloom` FOREIGN KEY (`bloom_levels_code`) REFERENCES `bloom_levels` (`code`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `fk_question_versions_parent` FOREIGN KEY (`parent_version_id`, `questions_id`) REFERENCES `question_versions` (`id_question_versions`, `questions_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_question_versions_parent` FOREIGN KEY (
+        `parent_version_id`,
+        `questions_id`
+    ) REFERENCES `question_versions` (
+        `id_question_versions`,
+        `questions_id`
+    ) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `chk_qv_version_no` CHECK (`version_no` >= 1)
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
@@ -804,8 +929,12 @@ CREATE TABLE IF NOT EXISTS `exams` (
     ) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `chk_exam_req_code` CHECK (`require_exam_code` IN (0, 1)),
     CONSTRAINT `chk_exam_code_ttl` CHECK (`access_code_ttl_min` >= 1),
-    CONSTRAINT `chk_exam_req_code_resume` CHECK (`require_code_on_resume` IN (0, 1)),
-    CONSTRAINT `chk_exam_req_loc` CHECK (`require_location_consent` IN (0, 1)),
+    CONSTRAINT `chk_exam_req_code_resume` CHECK (
+        `require_code_on_resume` IN (0, 1)
+    ),
+    CONSTRAINT `chk_exam_req_loc` CHECK (
+        `require_location_consent` IN (0, 1)
+    ),
     CONSTRAINT `fk_exams_users1` FOREIGN KEY (`created_by`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `chk_exam_dates` CHECK (`close_at` > `open_at`),
     CONSTRAINT `chk_exam_duration` CHECK (`duration_min` > 0),
@@ -860,30 +989,54 @@ CREATE TABLE IF NOT EXISTS `exam_access_codes` (
     `sections_id` INT UNSIGNED NULL DEFAULT NULL COMMENT 'NULL = ใช้ได้ทุกกลุ่มเรียนในชุดสอบ',
     `section_scope_key` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0 = ทุกกลุ่มเรียน (ใช้คุม Unique แทน NULL)',
     `access_code` CHAR(5) NOT NULL COMMENT 'รหัสเข้าสอบ 5 หลัก (A-Z, 0-9)',
-    `status` ENUM('active', 'revoked', 'expired') NOT NULL DEFAULT 'active',
+    `status` ENUM(
+        'active',
+        'revoked',
+        'expired'
+    ) NOT NULL DEFAULT 'active',
     `active_code_key` TINYINT(1) GENERATED ALWAYS AS (
-        CASE WHEN `status` = 'active' THEN 1 ELSE NULL END
+        CASE
+            WHEN `status` = 'active' THEN 1
+            ELSE NULL
+        END
     ) STORED COMMENT 'บังคับให้มีรหัส active ได้เพียง 1 รหัสต่อชุดสอบ/กลุ่มเรียน',
     `valid_from` DATETIME NOT NULL,
     `valid_until` DATETIME NOT NULL,
-    `ttl_minutes` INT GENERATED ALWAYS AS (TIMESTAMPDIFF(MINUTE, `valid_from`, `valid_until`)) STORED
-        COMMENT 'อายุรหัส (นาที) คำนวณจาก valid_until - valid_from',
+    `ttl_minutes` INT GENERATED ALWAYS AS (
+        TIMESTAMPDIFF(
+            MINUTE,
+            `valid_from`,
+            `valid_until`
+        )
+    ) STORED COMMENT 'อายุรหัส (นาที) คำนวณจาก valid_until - valid_from',
     `created_by` INT UNSIGNED NOT NULL,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `revoked_by` INT UNSIGNED NULL DEFAULT NULL COMMENT 'ผู้ยกเลิกรหัสหรือผู้กดสร้างรหัสใหม่แทน',
     `revoked_at` DATETIME NULL DEFAULT NULL COMMENT 'เวลาที่ยกเลิกรหัสก่อนครบกำหนด',
     PRIMARY KEY (`id_exam_access_codes`),
-    UNIQUE INDEX `uq_eac_id_exam` (`id_exam_access_codes` ASC, `exams_id` ASC),
-    UNIQUE INDEX `uq_eac_single_active` (`exams_id` ASC, `section_scope_key` ASC, `active_code_key` ASC),
+    UNIQUE INDEX `uq_eac_id_exam` (
+        `id_exam_access_codes` ASC,
+        `exams_id` ASC
+    ),
+    UNIQUE INDEX `uq_eac_single_active` (
+        `exams_id` ASC,
+        `section_scope_key` ASC,
+        `active_code_key` ASC
+    ),
     INDEX `idx_eac_exam_status` (`exams_id` ASC, `status` ASC),
-    INDEX `idx_eac_code_status` (`access_code` ASC, `status` ASC),
+    INDEX `idx_eac_code_status` (
+        `access_code` ASC,
+        `status` ASC
+    ),
     INDEX `idx_eac_created_by` (`created_by` ASC),
     INDEX `idx_eac_revoked_by` (`revoked_by` ASC),
     CONSTRAINT `fk_eac_exam` FOREIGN KEY (`exams_id`) REFERENCES `exams` (`id_exams`) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT `fk_eac_exam_section` FOREIGN KEY (`exams_id`, `sections_id`) REFERENCES `exam_sections` (`exams_id`, `sections_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_eac_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_eac_revoked_by` FOREIGN KEY (`revoked_by`) REFERENCES `users` (`id_users`) ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT `chk_eac_code_format` CHECK (`access_code` REGEXP '^[A-Z0-9]{5}$'),
+    CONSTRAINT `chk_eac_code_format` CHECK (
+        `access_code` REGEXP '^[A-Z0-9]{5}$'
+    ),
     CONSTRAINT `chk_eac_valid_dates` CHECK (`valid_until` > `valid_from`)
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
@@ -920,9 +1073,19 @@ CREATE TABLE IF NOT EXISTS `exam_questions` (
         `exams_id` ASC,
         `question_version_id` ASC
     ),
-    UNIQUE INDEX `uq_eq_id_exam_question` (`id_exam_questions` ASC, `exams_id` ASC, `questions_id` ASC),
+    UNIQUE INDEX `uq_eq_id_exam_question` (
+        `id_exam_questions` ASC,
+        `exams_id` ASC,
+        `questions_id` ASC
+    ),
     CONSTRAINT `fk_eq_exam_course` FOREIGN KEY (`exams_id`, `courses_id`) REFERENCES `exams` (`id_exams`, `courses_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `fk_eq_qv_question` FOREIGN KEY (`question_version_id`, `questions_id`) REFERENCES `question_versions` (`id_question_versions`, `questions_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_eq_qv_question` FOREIGN KEY (
+        `question_version_id`,
+        `questions_id`
+    ) REFERENCES `question_versions` (
+        `id_question_versions`,
+        `questions_id`
+    ) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `chk_eq_score` CHECK (`score` >= 0)
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
@@ -944,7 +1107,10 @@ CREATE TABLE IF NOT EXISTS `exam_blueprints` (
     CONSTRAINT `fk_eb_exam` FOREIGN KEY (`exams_id`) REFERENCES `exams` (`id_exams`) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT `fk_eb_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `chk_eb_total_q` CHECK (`total_questions` >= 1),
-    CONSTRAINT `chk_eb_total_score` CHECK (`total_score` IS NULL OR `total_score` >= 0)
+    CONSTRAINT `chk_eb_total_score` CHECK (
+        `total_score` IS NULL
+        OR `total_score` >= 0
+    )
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- table `exam_blueprint_rules` (กฎเกณฑ์การสร้างชุดข้อสอบตามแบบแผน)
@@ -961,7 +1127,10 @@ CREATE TABLE IF NOT EXISTS `exam_blueprint_rules` (
     `score_per_question` DECIMAL(7, 2) NOT NULL,
     `sort_order` INT UNSIGNED NOT NULL DEFAULT 1,
     PRIMARY KEY (`id_exam_blueprint_rules`),
-    INDEX `idx_ebr_blueprint` (`exam_blueprints_id` ASC, `sort_order` ASC),
+    INDEX `idx_ebr_blueprint` (
+        `exam_blueprints_id` ASC,
+        `sort_order` ASC
+    ),
     INDEX `idx_ebr_chapter` (`chapters_id` ASC),
     INDEX `idx_ebr_main_concept` (`main_concepts_id` ASC),
     INDEX `idx_ebr_sub_concept` (`sub_concepts_id` ASC),
@@ -977,7 +1146,13 @@ CREATE TABLE IF NOT EXISTS `exam_blueprint_rules` (
     CONSTRAINT `chk_ebr_score` CHECK (`score_per_question` >= 0),
     CONSTRAINT `chk_ebr_q_type` CHECK (
         `question_type` IS NULL
-        OR `question_type` IN ('multiple_choice', 'true_false', 'short_answer', 'essay', 'matching')
+        OR `question_type` IN (
+            'multiple_choice',
+            'true_false',
+            'short_answer',
+            'essay',
+            'matching'
+        )
     )
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
@@ -994,13 +1169,42 @@ CREATE TABLE IF NOT EXISTS `exam_question_version_releases` (
     `release_reason` VARCHAR(255) NOT NULL,
     `released_by` INT UNSIGNED NOT NULL,
     `released_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (`id_exam_question_version_releases`),
-    UNIQUE INDEX `uq_eqvr_id_eq_new_ver` (`id_exam_question_version_releases` ASC, `exam_question_id` ASC, `new_question_version_id` ASC),
-    INDEX `idx_eqvr_eq_time` (`exam_question_id` ASC, `released_at` ASC),
+    PRIMARY KEY (
+        `id_exam_question_version_releases`
+    ),
+    UNIQUE INDEX `uq_eqvr_id_eq_new_ver` (
+        `id_exam_question_version_releases` ASC,
+        `exam_question_id` ASC,
+        `new_question_version_id` ASC
+    ),
+    INDEX `idx_eqvr_eq_time` (
+        `exam_question_id` ASC,
+        `released_at` ASC
+    ),
     INDEX `idx_eqvr_released_by` (`released_by` ASC),
-    CONSTRAINT `fk_eqvr_eq_exam_question` FOREIGN KEY (`exam_question_id`, `exams_id`, `questions_id`) REFERENCES `exam_questions` (`id_exam_questions`, `exams_id`, `questions_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `fk_eqvr_old_ver` FOREIGN KEY (`old_question_version_id`, `questions_id`) REFERENCES `question_versions` (`id_question_versions`, `questions_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `fk_eqvr_new_ver` FOREIGN KEY (`new_question_version_id`, `questions_id`) REFERENCES `question_versions` (`id_question_versions`, `questions_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_eqvr_eq_exam_question` FOREIGN KEY (
+        `exam_question_id`,
+        `exams_id`,
+        `questions_id`
+    ) REFERENCES `exam_questions` (
+        `id_exam_questions`,
+        `exams_id`,
+        `questions_id`
+    ) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_eqvr_old_ver` FOREIGN KEY (
+        `old_question_version_id`,
+        `questions_id`
+    ) REFERENCES `question_versions` (
+        `id_question_versions`,
+        `questions_id`
+    ) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_eqvr_new_ver` FOREIGN KEY (
+        `new_question_version_id`,
+        `questions_id`
+    ) REFERENCES `question_versions` (
+        `id_question_versions`,
+        `questions_id`
+    ) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_eqvr_released_by` FOREIGN KEY (`released_by`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
@@ -1066,8 +1270,17 @@ CREATE TABLE IF NOT EXISTS `exam_eligibilities` (
 CREATE TABLE IF NOT EXISTS `exam_eligibility_grants` (
     `id_exam_eligibility_grants` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `exam_eligibilities_id` INT UNSIGNED NOT NULL,
-    `grant_type` ENUM('normal', 'make_up', 'late', 'legacy') NOT NULL DEFAULT 'normal',
-    `status` ENUM('active', 'revoked', 'expired') NOT NULL DEFAULT 'active',
+    `grant_type` ENUM(
+        'normal',
+        'make_up',
+        'late',
+        'legacy'
+    ) NOT NULL DEFAULT 'normal',
+    `status` ENUM(
+        'active',
+        'revoked',
+        'expired'
+    ) NOT NULL DEFAULT 'active',
     `open_at` DATETIME NULL DEFAULT NULL,
     `close_at` DATETIME NULL DEFAULT NULL,
     `max_attempts` INT UNSIGNED NULL DEFAULT NULL COMMENT 'จำนวนครั้งสูงสุดที่ใช้สิทธิ์ Grant นี้ได้',
@@ -1082,16 +1295,32 @@ CREATE TABLE IF NOT EXISTS `exam_eligibility_grants` (
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT 'วันเวลาแก้ไข Grant ล่าสุด',
     PRIMARY KEY (`id_exam_eligibility_grants`),
-    UNIQUE INDEX `uq_grant_eligibility` (`id_exam_eligibility_grants` ASC, `exam_eligibilities_id` ASC),
-    INDEX `idx_grant_eligibility` (`exam_eligibilities_id` ASC, `status` ASC),
+    UNIQUE INDEX `uq_grant_eligibility` (
+        `id_exam_eligibility_grants` ASC,
+        `exam_eligibilities_id` ASC
+    ),
+    INDEX `idx_grant_eligibility` (
+        `exam_eligibilities_id` ASC,
+        `status` ASC
+    ),
     INDEX `idx_grant_approved_by` (`approved_by` ASC),
     INDEX `idx_grant_revoked_by` (`revoked_by` ASC),
-    CONSTRAINT `chk_grant_grace_period` CHECK (`grace_period_min` IS NULL OR `grace_period_min` >= 0),
+    CONSTRAINT `chk_grant_grace_period` CHECK (
+        `grace_period_min` IS NULL
+        OR `grace_period_min` >= 0
+    ),
     CONSTRAINT `fk_grant_eligibility` FOREIGN KEY (`exam_eligibilities_id`) REFERENCES `exam_eligibilities` (`id_exam_eligibilities`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_grant_approver` FOREIGN KEY (`approved_by`) REFERENCES `users` (`id_users`) ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT `fk_grant_revoked_by` FOREIGN KEY (`revoked_by`) REFERENCES `users` (`id_users`) ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT `chk_grant_dates` CHECK (`close_at` IS NULL OR `open_at` IS NULL OR `close_at` > `open_at`),
-    CONSTRAINT `chk_grant_max_attempts` CHECK (`max_attempts` IS NULL OR `max_attempts` >= 1)
+    CONSTRAINT `chk_grant_dates` CHECK (
+        `close_at` IS NULL
+        OR `open_at` IS NULL
+        OR `close_at` > `open_at`
+    ),
+    CONSTRAINT `chk_grant_max_attempts` CHECK (
+        `max_attempts` IS NULL
+        OR `max_attempts` >= 1
+    )
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
@@ -1101,21 +1330,39 @@ CREATE TABLE IF NOT EXISTS `exam_control_events` (
     `id_exam_control_events` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `exams_id` INT UNSIGNED NOT NULL,
     `sections_id` INT UNSIGNED NULL DEFAULT NULL COMMENT 'NULL = มีผลกับทุกกลุ่มเรียนในชุดสอบ',
-    `event_type` ENUM('force_exit', 'pause', 'resume', 'extend_time', 'close_early') NOT NULL,
+    `event_type` ENUM(
+        'force_exit',
+        'pause',
+        'resume',
+        'extend_time',
+        'close_early'
+    ) NOT NULL,
     `minutes` INT UNSIGNED NULL DEFAULT NULL COMMENT 'จำนวนนาทีที่เพิ่ม/ลด (ใช้กับ extend_time)',
     `reason` VARCHAR(255) NOT NULL,
     `affected_attempts_count` INT UNSIGNED NOT NULL DEFAULT 0,
     `triggered_by` INT UNSIGNED NOT NULL,
     `triggered_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id_exam_control_events`),
-    UNIQUE INDEX `uq_ece_id_exam` (`id_exam_control_events` ASC, `exams_id` ASC),
-    INDEX `idx_ece_exam_sec` (`exams_id` ASC, `sections_id` ASC),
+    UNIQUE INDEX `uq_ece_id_exam` (
+        `id_exam_control_events` ASC,
+        `exams_id` ASC
+    ),
+    INDEX `idx_ece_exam_sec` (
+        `exams_id` ASC,
+        `sections_id` ASC
+    ),
     INDEX `idx_ece_triggered_by` (`triggered_by` ASC),
     CONSTRAINT `fk_ece_exam` FOREIGN KEY (`exams_id`) REFERENCES `exams` (`id_exams`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_ece_exam_section` FOREIGN KEY (`exams_id`, `sections_id`) REFERENCES `exam_sections` (`exams_id`, `sections_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_ece_triggered_by` FOREIGN KEY (`triggered_by`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `chk_ece_minutes` CHECK (`minutes` IS NULL OR `minutes` BETWEEN 1 AND 600),
-    CONSTRAINT `chk_ece_extend_minutes` CHECK (`event_type` <> 'extend_time' OR `minutes` IS NOT NULL)
+    CONSTRAINT `chk_ece_minutes` CHECK (
+        `minutes` IS NULL
+        OR `minutes` BETWEEN 1 AND 600
+    ),
+    CONSTRAINT `chk_ece_extend_minutes` CHECK (
+        `event_type` <> 'extend_time'
+        OR `minutes` IS NOT NULL
+    )
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
@@ -1145,7 +1392,10 @@ CREATE TABLE IF NOT EXISTS `attempts` (
     `ip_address` VARCHAR(45) NULL,
     `user_agent` VARCHAR(255) NULL,
     PRIMARY KEY (`id_attempts`),
-    INDEX `idx_attempts_control_event` (`control_event_id` ASC, `exams_id` ASC),
+    INDEX `idx_attempts_control_event` (
+        `control_event_id` ASC,
+        `exams_id` ASC
+    ),
     INDEX `idx_attempts_exam_status` (`exams_id` ASC, `status` ASC),
     UNIQUE INDEX `uq_exam_user_attempt` (
         `exams_id` ASC,
@@ -1175,7 +1425,13 @@ CREATE TABLE IF NOT EXISTS `attempts` (
         `sections_id`,
         `course_offerings_id`
     ) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `fk_attempts_control_event` FOREIGN KEY (`control_event_id`, `exams_id`) REFERENCES `exam_control_events` (`id_exam_control_events`, `exams_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_attempts_control_event` FOREIGN KEY (
+        `control_event_id`,
+        `exams_id`
+    ) REFERENCES `exam_control_events` (
+        `id_exam_control_events`,
+        `exams_id`
+    ) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_attempt_grant` FOREIGN KEY (
         `exam_eligibility_grant_id`,
         `exam_eligibilities_id`
@@ -1206,9 +1462,19 @@ CREATE TABLE IF NOT EXISTS `attempts` (
     ),
     CONSTRAINT `chk_attempt_reentry_req` CHECK (`reentry_required` IN (0, 1)),
     CONSTRAINT `chk_attempt_score_range` CHECK (
-        (`score` IS NULL OR `score` >= 0)
-        AND (`max_score` IS NULL OR `max_score` >= 0)
-        AND (`score` IS NULL OR `max_score` IS NULL OR `score` <= `max_score`)
+        (
+            `score` IS NULL
+            OR `score` >= 0
+        )
+        AND (
+            `max_score` IS NULL
+            OR `max_score` >= 0
+        )
+        AND (
+            `score` IS NULL
+            OR `max_score` IS NULL
+            OR `score` <= `max_score`
+        )
     )
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
@@ -1225,10 +1491,19 @@ CREATE TABLE IF NOT EXISTS `attempt_access_logs` (
     `ip_address` VARCHAR(45) NULL DEFAULT NULL,
     `user_agent` VARCHAR(255) NULL DEFAULT NULL,
     PRIMARY KEY (`id_attempt_access_logs`),
-    INDEX `idx_aal_attempt_time` (`attempts_id` ASC, `verified_at` ASC),
+    INDEX `idx_aal_attempt_time` (
+        `attempts_id` ASC,
+        `verified_at` ASC
+    ),
     INDEX `idx_aal_code` (`exam_access_codes_id` ASC),
     CONSTRAINT `fk_aal_attempt_exam` FOREIGN KEY (`attempts_id`, `exams_id`) REFERENCES `attempts` (`id_attempts`, `exams_id`) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT `fk_aal_access_code_exam` FOREIGN KEY (`exam_access_codes_id`, `exams_id`) REFERENCES `exam_access_codes` (`id_exam_access_codes`, `exams_id`) ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT `fk_aal_access_code_exam` FOREIGN KEY (
+        `exam_access_codes_id`,
+        `exams_id`
+    ) REFERENCES `exam_access_codes` (
+        `id_exam_access_codes`,
+        `exams_id`
+    ) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
@@ -1247,12 +1522,28 @@ CREATE TABLE IF NOT EXISTS `login_attempt_logs` (
     `user_agent` VARCHAR(255) NULL DEFAULT NULL,
     `attempted_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id_login_attempt_logs`),
-    INDEX `idx_lal_user_time` (`users_id` ASC, `attempted_at` ASC),
-    INDEX `idx_lal_identifier_time` (`identifier` ASC, `attempted_at` ASC),
-    INDEX `idx_lal_exam_user_time` (`exams_id` ASC, `users_id` ASC, `attempted_at` ASC),
+    INDEX `idx_lal_user_time` (
+        `users_id` ASC,
+        `attempted_at` ASC
+    ),
+    INDEX `idx_lal_identifier_time` (
+        `identifier` ASC,
+        `attempted_at` ASC
+    ),
+    INDEX `idx_lal_exam_user_time` (
+        `exams_id` ASC,
+        `users_id` ASC,
+        `attempted_at` ASC
+    ),
     INDEX `idx_lal_attempt` (`attempts_id` ASC),
-    INDEX `idx_lal_ip_time` (`ip_address` ASC, `attempted_at` ASC),
-    INDEX `idx_lal_time_success` (`attempted_at` ASC, `is_success` ASC),
+    INDEX `idx_lal_ip_time` (
+        `ip_address` ASC,
+        `attempted_at` ASC
+    ),
+    INDEX `idx_lal_time_success` (
+        `attempted_at` ASC,
+        `is_success` ASC
+    ),
     CONSTRAINT `fk_lal_user` FOREIGN KEY (`users_id`) REFERENCES `users` (`id_users`) ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT `fk_lal_exam` FOREIGN KEY (`exams_id`) REFERENCES `exams` (`id_exams`) ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT `fk_lal_attempt` FOREIGN KEY (`attempts_id`) REFERENCES `attempts` (`id_attempts`) ON DELETE SET NULL ON UPDATE CASCADE,
@@ -1274,14 +1565,36 @@ CREATE TABLE IF NOT EXISTS `exam_location_consents` (
     `ip_address` VARCHAR(45) NULL DEFAULT NULL,
     `user_agent` VARCHAR(255) NULL DEFAULT NULL,
     PRIMARY KEY (`id_exam_location_consents`),
-    UNIQUE INDEX `uq_elc_id_user_exam` (`id_exam_location_consents` ASC, `users_id` ASC, `exams_id` ASC),
-    INDEX `idx_elc_exam_user` (`exams_id` ASC, `users_id` ASC),
-    INDEX `idx_elc_attempt` (`attempts_id` ASC, `exams_id` ASC, `users_id` ASC),
+    UNIQUE INDEX `uq_elc_id_user_exam` (
+        `id_exam_location_consents` ASC,
+        `users_id` ASC,
+        `exams_id` ASC
+    ),
+    INDEX `idx_elc_exam_user` (
+        `exams_id` ASC,
+        `users_id` ASC
+    ),
+    INDEX `idx_elc_attempt` (
+        `attempts_id` ASC,
+        `exams_id` ASC,
+        `users_id` ASC
+    ),
     CONSTRAINT `fk_elc_exam` FOREIGN KEY (`exams_id`) REFERENCES `exams` (`id_exams`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_elc_user` FOREIGN KEY (`users_id`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `fk_elc_attempt_exam_user` FOREIGN KEY (`attempts_id`, `exams_id`, `users_id`) REFERENCES `attempts` (`id_attempts`, `exams_id`, `users_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_elc_attempt_exam_user` FOREIGN KEY (
+        `attempts_id`,
+        `exams_id`,
+        `users_id`
+    ) REFERENCES `attempts` (
+        `id_attempts`,
+        `exams_id`,
+        `users_id`
+    ) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `chk_elc_consent_given` CHECK (`consent_given` IN (0, 1)),
-    CONSTRAINT `chk_elc_revoked_at` CHECK (`revoked_at` IS NULL OR `revoked_at` >= `consented_at`)
+    CONSTRAINT `chk_elc_revoked_at` CHECK (
+        `revoked_at` IS NULL
+        OR `revoked_at` >= `consented_at`
+    )
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- table `exam_location_logs` (บันทึกพิกัดตำแหน่งสอบ)
@@ -1297,15 +1610,46 @@ CREATE TABLE IF NOT EXISTS `exam_location_logs` (
     `ip_address` VARCHAR(45) NULL DEFAULT NULL,
     `captured_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id_exam_location_logs`),
-    INDEX `idx_ell_attempt_time` (`attempts_id` ASC, `captured_at` ASC),
-    INDEX `idx_ell_user_time` (`users_id` ASC, `captured_at` ASC),
-    INDEX `idx_ell_consent` (`consent_id` ASC, `users_id` ASC, `exams_id` ASC),
+    INDEX `idx_ell_attempt_time` (
+        `attempts_id` ASC,
+        `captured_at` ASC
+    ),
+    INDEX `idx_ell_user_time` (
+        `users_id` ASC,
+        `captured_at` ASC
+    ),
+    INDEX `idx_ell_consent` (
+        `consent_id` ASC,
+        `users_id` ASC,
+        `exams_id` ASC
+    ),
     INDEX `idx_ell_captured_at` (`captured_at` ASC),
-    CONSTRAINT `fk_ell_attempt_exam_user` FOREIGN KEY (`attempts_id`, `exams_id`, `users_id`) REFERENCES `attempts` (`id_attempts`, `exams_id`, `users_id`) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT `fk_ell_consent_user_exam` FOREIGN KEY (`consent_id`, `users_id`, `exams_id`) REFERENCES `exam_location_consents` (`id_exam_location_consents`, `users_id`, `exams_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_ell_attempt_exam_user` FOREIGN KEY (
+        `attempts_id`,
+        `exams_id`,
+        `users_id`
+    ) REFERENCES `attempts` (
+        `id_attempts`,
+        `exams_id`,
+        `users_id`
+    ) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT `fk_ell_consent_user_exam` FOREIGN KEY (
+        `consent_id`,
+        `users_id`,
+        `exams_id`
+    ) REFERENCES `exam_location_consents` (
+        `id_exam_location_consents`,
+        `users_id`,
+        `exams_id`
+    ) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `chk_ell_lat` CHECK (`latitude` BETWEEN -90 AND 90),
-    CONSTRAINT `chk_ell_lng` CHECK (`longitude` BETWEEN -180 AND 180),
-    CONSTRAINT `chk_ell_accuracy` CHECK (`accuracy_meters` IS NULL OR `accuracy_meters` >= 0)
+    CONSTRAINT `chk_ell_lng` CHECK (
+        `longitude` BETWEEN -180 AND 180
+    ),
+    CONSTRAINT `chk_ell_accuracy` CHECK (
+        `accuracy_meters` IS NULL
+        OR `accuracy_meters` >= 0
+    )
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
@@ -1326,11 +1670,15 @@ CREATE TABLE IF NOT EXISTS `attempt_answers` (
     `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id_attempt_answers`),
     INDEX `idx_aa_question_version` (`question_version_id` ASC),
-    INDEX `idx_aa_version_release` (`version_release_id` ASC, `exam_question_id` ASC, `question_version_id` ASC),
-    INDEX `idx_aa_exam_updated` (`exams_id` ASC, `updated_at` ASC),
-    PRIMARY KEY (`id_attempt_answers`),
-    INDEX `idx_aa_question_version` (`question_version_id` ASC),
-    INDEX `idx_aa_version_release` (`version_release_id` ASC, `exam_question_id` ASC, `question_version_id` ASC),
+    INDEX `idx_aa_version_release` (
+        `version_release_id` ASC,
+        `exam_question_id` ASC,
+        `question_version_id` ASC
+    ),
+    INDEX `idx_aa_exam_updated` (
+        `exams_id` ASC,
+        `updated_at` ASC
+    ),
     UNIQUE INDEX `uq_attempt_question` (
         `attempts_id` ASC,
         `exam_question_id` ASC
@@ -1339,7 +1687,10 @@ CREATE TABLE IF NOT EXISTS `attempt_answers` (
         `id_attempt_answers` ASC,
         `question_version_id` ASC
     ),
-    UNIQUE INDEX `uq_aa_id_attempt` (`id_attempt_answers` ASC, `attempts_id` ASC),
+    UNIQUE INDEX `uq_aa_id_attempt` (
+        `id_attempt_answers` ASC,
+        `attempts_id` ASC
+    ),
     CONSTRAINT `fk_answer_attempt_exam` FOREIGN KEY (`attempts_id`, `exams_id`) REFERENCES `attempts` (`id_attempts`, `exams_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_answer_question_exam` FOREIGN KEY (
         `exam_question_id`,
@@ -1349,7 +1700,16 @@ CREATE TABLE IF NOT EXISTS `attempt_answers` (
         `exams_id`
     ) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_aa_question_version` FOREIGN KEY (`question_version_id`) REFERENCES `question_versions` (`id_question_versions`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `fk_aa_version_release` FOREIGN KEY (`version_release_id`, `exam_question_id`, `question_version_id`) REFERENCES `exam_question_version_releases` (`id_exam_question_version_releases`, `exam_question_id`, `new_question_version_id`) ON DELETE RESTRICT ON UPDATE CASCADE,    CONSTRAINT `chk_aa_is_correct` CHECK (`is_correct` IN (0, 1)),
+    CONSTRAINT `fk_aa_version_release` FOREIGN KEY (
+        `version_release_id`,
+        `exam_question_id`,
+        `question_version_id`
+    ) REFERENCES `exam_question_version_releases` (
+        `id_exam_question_version_releases`,
+        `exam_question_id`,
+        `new_question_version_id`
+    ) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `chk_aa_is_correct` CHECK (`is_correct` IN (0, 1)),
     CONSTRAINT `chk_aa_score` CHECK (
         `score` IS NULL
         OR `score` >= 0
@@ -1365,12 +1725,28 @@ CREATE TABLE IF NOT EXISTS `attempt_answer_drafts` (
     `attempts_id` INT UNSIGNED NOT NULL,
     `draft_no` INT UNSIGNED NOT NULL,
     `answer_text` LONGTEXT NULL,
-    `saved_by_action` ENUM('autosave', 'manual_save', 'submit_snapshot') NOT NULL DEFAULT 'autosave',
+    `saved_by_action` ENUM(
+        'autosave',
+        'manual_save',
+        'submit_snapshot'
+    ) NOT NULL DEFAULT 'autosave',
     `saved_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id_attempt_answer_drafts`),
-    UNIQUE INDEX `uq_aad_answer_draft_no` (`attempt_answers_id` ASC, `draft_no` ASC),
-    INDEX `idx_aad_attempt_time` (`attempts_id` ASC, `saved_at` ASC),
-    CONSTRAINT `fk_aad_answer_attempt` FOREIGN KEY (`attempt_answers_id`, `attempts_id`) REFERENCES `attempt_answers` (`id_attempt_answers`, `attempts_id`) ON DELETE CASCADE ON UPDATE CASCADE,
+    UNIQUE INDEX `uq_aad_answer_draft_no` (
+        `attempt_answers_id` ASC,
+        `draft_no` ASC
+    ),
+    INDEX `idx_aad_attempt_time` (
+        `attempts_id` ASC,
+        `saved_at` ASC
+    ),
+    CONSTRAINT `fk_aad_answer_attempt` FOREIGN KEY (
+        `attempt_answers_id`,
+        `attempts_id`
+    ) REFERENCES `attempt_answers` (
+        `id_attempt_answers`,
+        `attempts_id`
+    ) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT `chk_aad_draft_no` CHECK (`draft_no` >= 1)
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
@@ -1382,17 +1758,34 @@ CREATE TABLE IF NOT EXISTS `attempt_answer_events` (
     `attempt_answers_id` INT UNSIGNED NOT NULL,
     `attempts_id` INT UNSIGNED NOT NULL,
     `question_version_id` INT UNSIGNED NOT NULL,
-    `event_type` ENUM('save', 'autosave', 'update', 'submit') NOT NULL,
+    `event_type` ENUM(
+        'save',
+        'autosave',
+        'update',
+        'submit'
+    ) NOT NULL,
     `answer_text_snapshot` LONGTEXT NULL DEFAULT NULL,
     `selected_options_snapshot` JSON NULL DEFAULT NULL COMMENT 'เก็บรายการ question_options_id ที่เลือก ณ เวลานั้น',
     `ip_address` VARCHAR(45) NULL DEFAULT NULL,
     `user_agent` VARCHAR(255) NULL DEFAULT NULL,
     `event_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id_attempt_answer_events`),
-    INDEX `idx_aae_answer_time` (`attempt_answers_id` ASC, `event_at` ASC),
-    INDEX `idx_aae_attempt_time` (`attempts_id` ASC, `event_at` ASC),
+    INDEX `idx_aae_answer_time` (
+        `attempt_answers_id` ASC,
+        `event_at` ASC
+    ),
+    INDEX `idx_aae_attempt_time` (
+        `attempts_id` ASC,
+        `event_at` ASC
+    ),
     INDEX `idx_aae_qv` (`question_version_id` ASC),
-    CONSTRAINT `fk_aae_answer_attempt` FOREIGN KEY (`attempt_answers_id`, `attempts_id`) REFERENCES `attempt_answers` (`id_attempt_answers`, `attempts_id`) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT `fk_aae_answer_attempt` FOREIGN KEY (
+        `attempt_answers_id`,
+        `attempts_id`
+    ) REFERENCES `attempt_answers` (
+        `id_attempt_answers`,
+        `attempts_id`
+    ) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT `fk_aae_question_version` FOREIGN KEY (`question_version_id`) REFERENCES `question_versions` (`id_question_versions`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
@@ -1432,21 +1825,33 @@ CREATE TABLE IF NOT EXISTS `idempotency_keys` (
     `id_idempotency_keys` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     `users_id` INT UNSIGNED NOT NULL,
     `attempts_id` INT UNSIGNED NOT NULL,
-    `action_type` ENUM('save_answer', 'submit_attempt') COLLATE utf8mb4_unicode_ci NOT NULL,
+    `action_type` ENUM(
+        'save_answer',
+        'submit_attempt'
+    ) COLLATE utf8mb4_unicode_ci NOT NULL,
     `idempotency_key` VARCHAR(128) COLLATE utf8mb4_unicode_ci NOT NULL,
     `request_hash` CHAR(64) COLLATE utf8mb4_unicode_ci NOT NULL,
-    `status` ENUM('processing', 'completed', 'failed') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'processing',
+    `status` ENUM(
+        'processing',
+        'completed',
+        'failed'
+    ) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'processing',
     `http_status` SMALLINT UNSIGNED DEFAULT NULL,
     `response_body` LONGTEXT COLLATE utf8mb4_unicode_ci DEFAULT NULL,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     `expires_at` DATETIME NOT NULL,
     PRIMARY KEY (`id_idempotency_keys`),
-    UNIQUE KEY `uq_idempotency_scope_key` (`users_id`, `attempts_id`, `action_type`, `idempotency_key`),
+    UNIQUE KEY `uq_idempotency_scope_key` (
+        `users_id`,
+        `attempts_id`,
+        `action_type`,
+        `idempotency_key`
+    ),
     KEY `idx_idempotency_expires_at` (`expires_at`),
     CONSTRAINT `fk_idempotency_users` FOREIGN KEY (`users_id`) REFERENCES `users` (`id_users`) ON DELETE CASCADE,
     CONSTRAINT `fk_idempotency_attempts` FOREIGN KEY (`attempts_id`) REFERENCES `attempts` (`id_attempts`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 -- -----------------------------------------------------
 -- Table `score_versions` (เก็บประวัติการแก้ไขคะแนน)
@@ -1481,9 +1886,17 @@ CREATE TABLE IF NOT EXISTS `exam_make_up_requests` (
     `requested_child_exam_id` INT UNSIGNED NULL DEFAULT NULL,
     `request_reason` TEXT NOT NULL,
     `evidence_file` VARCHAR(255) NULL DEFAULT NULL,
-    `status` ENUM('pending', 'approved', 'rejected', 'cancelled') NOT NULL DEFAULT 'pending',
+    `status` ENUM(
+        'pending',
+        'approved',
+        'rejected',
+        'cancelled'
+    ) NOT NULL DEFAULT 'pending',
     `pending_request_key` TINYINT(1) GENERATED ALWAYS AS (
-        CASE WHEN `status` = 'pending' THEN 1 ELSE NULL END
+        CASE
+            WHEN `status` = 'pending' THEN 1
+            ELSE NULL
+        END
     ) STORED COMMENT 'บังคับให้มีคำร้อง pending ได้เพียง 1 รายการต่อสิทธิ์สอบ',
     `reviewed_by` INT UNSIGNED NULL DEFAULT NULL,
     `reviewed_at` DATETIME NULL DEFAULT NULL,
@@ -1493,15 +1906,30 @@ CREATE TABLE IF NOT EXISTS `exam_make_up_requests` (
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id_exam_make_up_requests`),
-    UNIQUE INDEX `uq_mur_single_pending` (`exam_eligibilities_id` ASC, `pending_request_key` ASC),
-    INDEX `idx_mur_eligibility_status` (`exam_eligibilities_id` ASC, `status` ASC),
+    UNIQUE INDEX `uq_mur_single_pending` (
+        `exam_eligibilities_id` ASC,
+        `pending_request_key` ASC
+    ),
+    INDEX `idx_mur_eligibility_status` (
+        `exam_eligibilities_id` ASC,
+        `status` ASC
+    ),
     INDEX `idx_mur_reviewed_by` (`reviewed_by` ASC),
     INDEX `idx_mur_child_exam` (`requested_child_exam_id` ASC),
-    INDEX `idx_mur_resulting_grant` (`resulting_grant_id` ASC, `resulting_eligibility_id` ASC),
+    INDEX `idx_mur_resulting_grant` (
+        `resulting_grant_id` ASC,
+        `resulting_eligibility_id` ASC
+    ),
     CONSTRAINT `fk_mur_eligibility` FOREIGN KEY (`exam_eligibilities_id`) REFERENCES `exam_eligibilities` (`id_exam_eligibilities`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_mur_child_exam` FOREIGN KEY (`requested_child_exam_id`) REFERENCES `exams` (`id_exams`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_mur_reviewer` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `fk_mur_resulting_grant` FOREIGN KEY (`resulting_grant_id`, `resulting_eligibility_id`) REFERENCES `exam_eligibility_grants` (`id_exam_eligibility_grants`, `exam_eligibilities_id`) ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT `fk_mur_resulting_grant` FOREIGN KEY (
+        `resulting_grant_id`,
+        `resulting_eligibility_id`
+    ) REFERENCES `exam_eligibility_grants` (
+        `id_exam_eligibility_grants`,
+        `exam_eligibilities_id`
+    ) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
@@ -1513,9 +1941,18 @@ CREATE TABLE IF NOT EXISTS `grading_assignments` (
     `exams_id` INT UNSIGNED NOT NULL,
     `grader_id` INT UNSIGNED NOT NULL,
     `assigned_by` INT UNSIGNED NOT NULL,
-    `status` ENUM('assigned', 'in_progress', 'completed', 'reassigned', 'cancelled') NOT NULL DEFAULT 'assigned',
+    `status` ENUM(
+        'assigned',
+        'in_progress',
+        'completed',
+        'reassigned',
+        'cancelled'
+    ) NOT NULL DEFAULT 'assigned',
     `active_grader_key` TINYINT(1) GENERATED ALWAYS AS (
-        CASE WHEN `status` IN ('assigned', 'in_progress') THEN 1 ELSE NULL END
+        CASE
+            WHEN `status` IN ('assigned', 'in_progress') THEN 1
+            ELSE NULL
+        END
     ) STORED COMMENT 'ป้องกันการมอบหมายผู้ตรวจคนเดิมซ้ำในข้อที่ยังไม่เสร็จ',
     `assigned_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `started_at` DATETIME NULL DEFAULT NULL,
@@ -1523,16 +1960,35 @@ CREATE TABLE IF NOT EXISTS `grading_assignments` (
     `note` VARCHAR(255) NULL DEFAULT NULL,
     `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id_grading_assignments`),
-    UNIQUE INDEX `uq_ga_id_answer_grader` (`id_grading_assignments` ASC, `attempt_answer_id` ASC, `grader_id` ASC),
-    UNIQUE INDEX `uq_ga_active_grader` (`attempt_answer_id` ASC, `grader_id` ASC, `active_grader_key` ASC),
-    INDEX `idx_ga_exam_grader_status` (`exams_id` ASC, `grader_id` ASC, `status` ASC),
-    INDEX `idx_ga_exam_updated` (`exams_id` ASC, `updated_at` ASC),
+    UNIQUE INDEX `uq_ga_id_answer_grader` (
+        `id_grading_assignments` ASC,
+        `attempt_answer_id` ASC,
+        `grader_id` ASC
+    ),
+    UNIQUE INDEX `uq_ga_active_grader` (
+        `attempt_answer_id` ASC,
+        `grader_id` ASC,
+        `active_grader_key` ASC
+    ),
+    INDEX `idx_ga_exam_grader_status` (
+        `exams_id` ASC,
+        `grader_id` ASC,
+        `status` ASC
+    ),
+    INDEX `idx_ga_exam_updated` (
+        `exams_id` ASC,
+        `updated_at` ASC
+    ),
     INDEX `idx_ga_assigned_by` (`assigned_by` ASC),
     CONSTRAINT `fk_ga_attempt_answer` FOREIGN KEY (`attempt_answer_id`) REFERENCES `attempt_answers` (`id_attempt_answers`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_ga_exam` FOREIGN KEY (`exams_id`) REFERENCES `exams` (`id_exams`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_ga_grader` FOREIGN KEY (`grader_id`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_ga_assigned_by` FOREIGN KEY (`assigned_by`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `chk_ga_dates` CHECK (`completed_at` IS NULL OR `started_at` IS NULL OR `completed_at` >= `started_at`)
+    CONSTRAINT `chk_ga_dates` CHECK (
+        `completed_at` IS NULL
+        OR `started_at` IS NULL
+        OR `completed_at` >= `started_at`
+    )
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
@@ -1555,8 +2011,20 @@ CREATE TABLE IF NOT EXISTS `grading_details` (
         `criterion_name` ASC
     ),
     INDEX `idx_gd_grader_id` (`grader_id` ASC),
-    INDEX `idx_gd_assignment` (`grading_assignment_id` ASC, `attempt_answer_id` ASC, `grader_id` ASC),
-    CONSTRAINT `fk_grading_assignment` FOREIGN KEY (`grading_assignment_id`, `attempt_answer_id`, `grader_id`) REFERENCES `grading_assignments` (`id_grading_assignments`, `attempt_answer_id`, `grader_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+    INDEX `idx_gd_assignment` (
+        `grading_assignment_id` ASC,
+        `attempt_answer_id` ASC,
+        `grader_id` ASC
+    ),
+    CONSTRAINT `fk_grading_assignment` FOREIGN KEY (
+        `grading_assignment_id`,
+        `attempt_answer_id`,
+        `grader_id`
+    ) REFERENCES `grading_assignments` (
+        `id_grading_assignments`,
+        `attempt_answer_id`,
+        `grader_id`
+    ) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_grading_attempt_answer` FOREIGN KEY (`attempt_answer_id`) REFERENCES `attempt_answers` (`id_attempt_answers`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_grading_grader` FOREIGN KEY (`grader_id`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `chk_gd_score` CHECK (`score_given` >= 0),
@@ -1597,6 +2065,31 @@ CREATE TABLE IF NOT EXISTS `announcement_attachments` (
     `file_url` VARCHAR(255) NOT NULL,
     PRIMARY KEY (`id_announcement_attachments`),
     CONSTRAINT `fk_aa_announcements` FOREIGN KEY (`announcements_id`) REFERENCES `announcements` (`id_announcements`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
+
+-- -----------------------------------------------------
+-- Table `notifications` (การแจ้งเตือนภายในระบบ)
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS `notifications` (
+    `id_notifications` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `users_id` INT UNSIGNED NOT NULL,
+    `type` VARCHAR(50) NOT NULL COMMENT 'new_submission, grading_assigned, makeup_request, makeup_reviewed',
+    `title` VARCHAR(200) NOT NULL,
+    `message` VARCHAR(500) NOT NULL,
+    `target_url` VARCHAR(255) NULL DEFAULT NULL,
+    `ref_table` VARCHAR(64) NULL DEFAULT NULL,
+    `ref_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+    `is_read` TINYINT(1) NOT NULL DEFAULT 0,
+    `read_at` DATETIME NULL DEFAULT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id_notifications`),
+    INDEX `idx_notif_user_read_created` (
+        `users_id` ASC,
+        `is_read` ASC,
+        `created_at` DESC
+    ),
+    CONSTRAINT `fk_notif_user` FOREIGN KEY (`users_id`) REFERENCES `users` (`id_users`) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT `chk_notif_is_read` CHECK (`is_read` IN (0, 1))
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
@@ -1823,7 +2316,15 @@ CREATE TABLE IF NOT EXISTS `exam_import_jobs` (
     `uploaded_by` INT UNSIGNED NOT NULL,
     `original_file_name` VARCHAR(255) NOT NULL,
     `stored_file_path` VARCHAR(500) NOT NULL,
-    `status` ENUM('uploaded', 'parsing', 'preview_ready', 'importing', 'completed', 'failed', 'cancelled') NOT NULL DEFAULT 'uploaded',
+    `status` ENUM(
+        'uploaded',
+        'parsing',
+        'preview_ready',
+        'importing',
+        'completed',
+        'failed',
+        'cancelled'
+    ) NOT NULL DEFAULT 'uploaded',
     `total_items` INT UNSIGNED NOT NULL DEFAULT 0,
     `valid_items` INT UNSIGNED NOT NULL DEFAULT 0,
     `imported_items` INT UNSIGNED NOT NULL DEFAULT 0,
@@ -1831,7 +2332,10 @@ CREATE TABLE IF NOT EXISTS `exam_import_jobs` (
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `completed_at` DATETIME NULL DEFAULT NULL,
     PRIMARY KEY (`id_exam_import_jobs`),
-    INDEX `idx_eij_course_status` (`courses_id` ASC, `status` ASC),
+    INDEX `idx_eij_course_status` (
+        `courses_id` ASC,
+        `status` ASC
+    ),
     INDEX `idx_eij_uploaded_by` (`uploaded_by` ASC),
     CONSTRAINT `fk_eij_course` FOREIGN KEY (`courses_id`) REFERENCES `courses` (`id_courses`) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_eij_uploaded_by` FOREIGN KEY (`uploaded_by`) REFERENCES `users` (`id_users`) ON DELETE RESTRICT ON UPDATE CASCADE
@@ -1850,12 +2354,24 @@ CREATE TABLE IF NOT EXISTS `exam_import_items` (
     `parsed_scenario_key` VARCHAR(100) NULL DEFAULT NULL COMMENT 'รหัสกลุ่มสถานการณ์กรณีนำเข้าเป็นชุด',
     `validation_status` ENUM('valid', 'warning', 'error') NOT NULL DEFAULT 'valid',
     `validation_errors` JSON NULL DEFAULT NULL,
-    `import_status` ENUM('pending', 'imported', 'skipped', 'failed') NOT NULL DEFAULT 'pending',
+    `import_status` ENUM(
+        'pending',
+        'imported',
+        'skipped',
+        'failed'
+    ) NOT NULL DEFAULT 'pending',
     `created_question_id` INT UNSIGNED NULL DEFAULT NULL,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id_exam_import_items`),
-    UNIQUE INDEX `uq_eii_job_item_no` (`import_job_id` ASC, `item_no` ASC),
-    INDEX `idx_eii_job_status` (`import_job_id` ASC, `validation_status` ASC, `import_status` ASC),
+    UNIQUE INDEX `uq_eii_job_item_no` (
+        `import_job_id` ASC,
+        `item_no` ASC
+    ),
+    INDEX `idx_eii_job_status` (
+        `import_job_id` ASC,
+        `validation_status` ASC,
+        `import_status` ASC
+    ),
     INDEX `idx_eii_bloom` (`parsed_bloom_code` ASC),
     INDEX `idx_eii_created_question` (`created_question_id` ASC),
     CONSTRAINT `fk_eii_import_job` FOREIGN KEY (`import_job_id`) REFERENCES `exam_import_jobs` (`id_exam_import_jobs`) ON DELETE CASCADE ON UPDATE CASCADE,
@@ -1875,7 +2391,12 @@ CREATE TABLE IF NOT EXISTS `exam_statistics` (
     `sections_id` INT UNSIGNED NULL DEFAULT NULL,
     `section_scope_key` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0 = สถิติรวมทุกกลุ่ม (ใช้คุม Unique แทน NULL)',
     `run_no` INT UNSIGNED NOT NULL DEFAULT 1 COMMENT 'ลำดับรอบการคำนวณ',
-    `calculation_status` ENUM('pending', 'processing', 'completed', 'failed') NOT NULL DEFAULT 'pending',
+    `calculation_status` ENUM(
+        'pending',
+        'processing',
+        'completed',
+        'failed'
+    ) NOT NULL DEFAULT 'pending',
     `calculation_type` ENUM('initial', 'recalculation') NOT NULL DEFAULT 'initial',
     `attempt_selection_mode` ENUM(
         'first',
@@ -2234,14 +2755,29 @@ CREATE TABLE IF NOT EXISTS `exam_student_bloom_statistics` (
     `max_score` DECIMAL(8, 2) NOT NULL DEFAULT 0,
     `score_percent` DECIMAL(6, 2) NULL DEFAULT NULL,
     `is_passed` TINYINT(1) NULL DEFAULT NULL,
-    PRIMARY KEY (`id_exam_student_bloom_statistics`),
-    UNIQUE INDEX `uq_esbs_student_bloom` (`exam_student_statistics_id` ASC, `bloom_levels_code` ASC),
+    PRIMARY KEY (
+        `id_exam_student_bloom_statistics`
+    ),
+    UNIQUE INDEX `uq_esbs_student_bloom` (
+        `exam_student_statistics_id` ASC,
+        `bloom_levels_code` ASC
+    ),
     INDEX `idx_esbs_bloom` (`bloom_levels_code` ASC),
     CONSTRAINT `fk_esbs_student` FOREIGN KEY (`exam_student_statistics_id`) REFERENCES `exam_student_statistics` (`id_exam_student_statistics`) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT `fk_esbs_bloom` FOREIGN KEY (`bloom_levels_code`) REFERENCES `bloom_levels` (`code`) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT `chk_esbs_score` CHECK (`score` >= 0 AND `max_score` >= 0 AND `score` <= `max_score`),
-    CONSTRAINT `chk_esbs_percent` CHECK (`score_percent` IS NULL OR `score_percent` BETWEEN 0 AND 100),
-    CONSTRAINT `chk_esbs_passed` CHECK (`is_passed` IS NULL OR `is_passed` IN (0, 1))
+    CONSTRAINT `chk_esbs_score` CHECK (
+        `score` >= 0
+        AND `max_score` >= 0
+        AND `score` <= `max_score`
+    ),
+    CONSTRAINT `chk_esbs_percent` CHECK (
+        `score_percent` IS NULL
+        OR `score_percent` BETWEEN 0 AND 100
+    ),
+    CONSTRAINT `chk_esbs_passed` CHECK (
+        `is_passed` IS NULL
+        OR `is_passed` IN (0, 1)
+    )
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- ---------------------------------------------------------
@@ -2249,7 +2785,8 @@ CREATE TABLE IF NOT EXISTS `exam_student_bloom_statistics` (
 -- ---------------------------------------------------------
 DELIMITER $$
 
-DROP TRIGGER IF EXISTS `trg_attempts_validate_eligibility`$$
+DROP TRIGGER IF EXISTS `trg_attempts_validate_eligibility` $$
+
 CREATE TRIGGER `trg_attempts_validate_eligibility`
 BEFORE INSERT ON `attempts`
 FOR EACH ROW
@@ -2327,26 +2864,31 @@ END$$
 -- ---------------------------------------------------------
 -- Trigger 1.5 : ตั้งค่า section_scope_key สำหรับ exam_access_codes
 -- ---------------------------------------------------------
-DROP TRIGGER IF EXISTS `trg_eac_set_scope_bi`$$
+DROP TRIGGER IF EXISTS `trg_eac_set_scope_bi` $$
+
 CREATE TRIGGER `trg_eac_set_scope_bi` BEFORE INSERT ON `exam_access_codes`
 FOR EACH ROW SET NEW.`section_scope_key` = COALESCE(NEW.`sections_id`, 0)$$
 
-DROP TRIGGER IF EXISTS `trg_eac_set_scope_bu`$$
+DROP TRIGGER IF EXISTS `trg_eac_set_scope_bu` $$
+
 CREATE TRIGGER `trg_eac_set_scope_bu` BEFORE UPDATE ON `exam_access_codes`
 FOR EACH ROW SET NEW.`section_scope_key` = COALESCE(NEW.`sections_id`, 0)$$
 
-DROP TRIGGER IF EXISTS `trg_es_set_scope_bi`$$
+DROP TRIGGER IF EXISTS `trg_es_set_scope_bi` $$
+
 CREATE TRIGGER `trg_es_set_scope_bi` BEFORE INSERT ON `exam_statistics`
 FOR EACH ROW SET NEW.`section_scope_key` = COALESCE(NEW.`sections_id`, 0)$$
 
-DROP TRIGGER IF EXISTS `trg_es_set_scope_bu`$$
+DROP TRIGGER IF EXISTS `trg_es_set_scope_bu` $$
+
 CREATE TRIGGER `trg_es_set_scope_bu` BEFORE UPDATE ON `exam_statistics`
 FOR EACH ROW SET NEW.`section_scope_key` = COALESCE(NEW.`sections_id`, 0)$$
 
 -- ---------------------------------------------------------
 -- Trigger 1.6 : ตรวจสอบความแตกต่างของ old_question_version_id และ new_question_version_id ใน exam_question_version_releases
 -- ---------------------------------------------------------
-DROP TRIGGER IF EXISTS `trg_eqvr_diff_ver_bi`$$
+DROP TRIGGER IF EXISTS `trg_eqvr_diff_ver_bi` $$
+
 CREATE TRIGGER `trg_eqvr_diff_ver_bi`
 BEFORE INSERT ON `exam_question_version_releases`
 FOR EACH ROW
@@ -2358,7 +2900,8 @@ BEGIN
     END IF;
 END$$
 
-DROP TRIGGER IF EXISTS `trg_eqvr_diff_ver_bu`$$
+DROP TRIGGER IF EXISTS `trg_eqvr_diff_ver_bu` $$
+
 CREATE TRIGGER `trg_eqvr_diff_ver_bu`
 BEFORE UPDATE ON `exam_question_version_releases`
 FOR EACH ROW
@@ -2373,7 +2916,8 @@ END$$
 -- ---------------------------------------------------------
 -- Trigger 1.7 : ตรวจสอบว่าหากระบุ chapters_id ต้องระบุ courses_id เสมอ
 -- ---------------------------------------------------------
-DROP TRIGGER IF EXISTS `trg_questions_chap_requires_course_bi`$$
+DROP TRIGGER IF EXISTS `trg_questions_chap_requires_course_bi` $$
+
 CREATE TRIGGER `trg_questions_chap_requires_course_bi`
 BEFORE INSERT ON `questions`
 FOR EACH ROW
@@ -2384,7 +2928,8 @@ BEGIN
     END IF;
 END$$
 
-DROP TRIGGER IF EXISTS `trg_questions_chap_requires_course_bu`$$
+DROP TRIGGER IF EXISTS `trg_questions_chap_requires_course_bu` $$
+
 CREATE TRIGGER `trg_questions_chap_requires_course_bu`
 BEFORE UPDATE ON `questions`
 FOR EACH ROW
@@ -2398,7 +2943,8 @@ END$$
 -- ---------------------------------------------------------
 -- Trigger 1.8 : ตรวจสอบความสอดคล้องของ requested_format และ requested_child_exam_id
 -- ---------------------------------------------------------
-DROP TRIGGER IF EXISTS `trg_mur_format_exam_bi`$$
+DROP TRIGGER IF EXISTS `trg_mur_format_exam_bi` $$
+
 CREATE TRIGGER `trg_mur_format_exam_bi`
 BEFORE INSERT ON `exam_make_up_requests`
 FOR EACH ROW
@@ -2410,7 +2956,8 @@ BEGIN
     END IF;
 END$$
 
-DROP TRIGGER IF EXISTS `trg_mur_format_exam_bu`$$
+DROP TRIGGER IF EXISTS `trg_mur_format_exam_bu` $$
+
 CREATE TRIGGER `trg_mur_format_exam_bu`
 BEFORE UPDATE ON `exam_make_up_requests`
 FOR EACH ROW
@@ -2425,7 +2972,8 @@ END$$
 -- ---------------------------------------------------------
 -- Trigger 1.9 : ตรวจสอบความสอดคล้องของ status กับข้อมูลการพิจารณาคำร้องสอบซ่อม
 -- ---------------------------------------------------------
-DROP TRIGGER IF EXISTS `trg_mur_review_status_bi`$$
+DROP TRIGGER IF EXISTS `trg_mur_review_status_bi` $$
+
 CREATE TRIGGER `trg_mur_review_status_bi`
 BEFORE INSERT ON `exam_make_up_requests`
 FOR EACH ROW
@@ -2439,7 +2987,8 @@ BEGIN
     END IF;
 END$$
 
-DROP TRIGGER IF EXISTS `trg_mur_review_status_bu`$$
+DROP TRIGGER IF EXISTS `trg_mur_review_status_bu` $$
+
 CREATE TRIGGER `trg_mur_review_status_bu`
 BEFORE UPDATE ON `exam_make_up_requests`
 FOR EACH ROW
@@ -2456,7 +3005,8 @@ END$$
 -- ---------------------------------------------------------
 -- Trigger 1.10 : ตรวจสอบความสอดคล้องของ concept_type กับ main_concepts_id / sub_concepts_id
 -- ---------------------------------------------------------
-DROP TRIGGER IF EXISTS `trg_escs_concept_type_bi`$$
+DROP TRIGGER IF EXISTS `trg_escs_concept_type_bi` $$
+
 CREATE TRIGGER `trg_escs_concept_type_bi`
 BEFORE INSERT ON `exam_student_concept_statistics`
 FOR EACH ROW
@@ -2470,7 +3020,8 @@ BEGIN
     END IF;
 END$$
 
-DROP TRIGGER IF EXISTS `trg_escs_concept_type_bu`$$
+DROP TRIGGER IF EXISTS `trg_escs_concept_type_bu` $$
+
 CREATE TRIGGER `trg_escs_concept_type_bu`
 BEFORE UPDATE ON `exam_student_concept_statistics`
 FOR EACH ROW
@@ -2487,7 +3038,8 @@ END$$
 -- -----------------------------------------------------
 -- Trigger 2: บันทึกประวัติการแก้ไขคะแนนอัตโนมัติลง score_versions
 -- -----------------------------------------------------
-DROP TRIGGER IF EXISTS `trg_attempt_answers_score_history`$$
+DROP TRIGGER IF EXISTS `trg_attempt_answers_score_history` $$
+
 CREATE TRIGGER `trg_attempt_answers_score_history`
 AFTER UPDATE ON `attempt_answers`
 FOR EACH ROW
@@ -2517,9 +3069,10 @@ BEGIN
 END$$
 
 -- -----------------------------------------------------
--- Trigger 3: ป้องกันการลบข้อสอบออกจากชุดสอบขณะมีผู้สอบกำลังทำข้อสอบ 
+-- Trigger 3: ป้องกันการลบข้อสอบออกจากชุดสอบขณะมีผู้สอบกำลังทำข้อสอบ
 -- -----------------------------------------------------
-DROP TRIGGER IF EXISTS `trg_exam_questions_prevent_delete_active`$$
+DROP TRIGGER IF EXISTS `trg_exam_questions_prevent_delete_active` $$
+
 CREATE TRIGGER `trg_exam_questions_prevent_delete_active`
 BEFORE DELETE ON `exam_questions`
 FOR EACH ROW
@@ -2536,9 +3089,10 @@ BEGIN
 END$$
 
 -- -----------------------------------------------------
--- Trigger 4: ป้องกันการย้ายชุดสอบหรือสลับลำดับข้อสอบขณะมีผู้สอบกำลังทำข้อสอบ 
+-- Trigger 4: ป้องกันการย้ายชุดสอบหรือสลับลำดับข้อสอบขณะมีผู้สอบกำลังทำข้อสอบ
 -- -----------------------------------------------------
-DROP TRIGGER IF EXISTS `trg_exam_questions_prevent_move_active`$$
+DROP TRIGGER IF EXISTS `trg_exam_questions_prevent_move_active` $$
+
 CREATE TRIGGER `trg_exam_questions_prevent_move_active`
 BEFORE UPDATE ON `exam_questions`
 FOR EACH ROW
@@ -2576,7 +3130,8 @@ END$$
 -- -----------------------------------------------------
 -- Trigger 5 : ตรวจสอบความยินยอม, การถอนสิทธิ์ และความตรงกันของ Attempt
 -- -----------------------------------------------------
-DROP TRIGGER IF EXISTS `trg_location_logs_validate_consent`$$
+DROP TRIGGER IF EXISTS `trg_location_logs_validate_consent` $$
+
 CREATE TRIGGER `trg_location_logs_validate_consent`
 BEFORE INSERT ON `exam_location_logs`
 FOR EACH ROW
@@ -2606,7 +3161,8 @@ END$$
 -- -----------------------------------------------------
 -- Trigger 6: ตรวจสอบว่า control_event_id ตรงกับกลุ่มเรียนของ Attempt (FR-14)
 -- -----------------------------------------------------
-DROP TRIGGER IF EXISTS `trg_attempts_validate_control_event`$$
+DROP TRIGGER IF EXISTS `trg_attempts_validate_control_event` $$
+
 CREATE TRIGGER `trg_attempts_validate_control_event`
 BEFORE UPDATE ON `attempts`
 FOR EACH ROW
@@ -2633,56 +3189,160 @@ DELIMITER ;
 -- =====================================================
 -- ข้อมูลตั้งต้น (Lookup / Seed) รันซ้ำได้ด้วย INSERT IGNORE
 -- =====================================================
-INSERT IGNORE INTO `roles` (`name`) VALUES ('admin'), ('academic_staff'), ('teacher'), ('student');
+INSERT IGNORE INTO
+    `roles` (`name`)
+VALUES ('admin'),
+    ('academic_staff'),
+    ('teacher'),
+    ('student');
 
-INSERT IGNORE INTO `permissions` (`code`, `description`) VALUES
-    ('user.manage', 'จัดการผู้ใช้ บทบาท และสิทธิ์'),
-    ('system.settings', 'จัดการการตั้งค่าระบบ ข่าวประกาศ และประวัติการล็อกอิน'),
-    ('program.manage', 'จัดการหลักสูตร รุ่นหลักสูตร และภาคการศึกษา'),
-    ('course.manage', 'จัดการรายวิชา การเปิดสอน กลุ่มเรียน และสมาชิก'),
-    ('course.view', 'ดูรายวิชา การเปิดสอน และเนื้อหา'),
-    ('question.manage', 'จัดการคลังข้อสอบ โจทย์ และเวอร์ชัน'),
-    ('exam.manage', 'สร้าง กำหนดสิทธิ์ และควบคุมชุดสอบ'),
-    ('exam.grade', 'ตรวจและให้คะแนนข้อสอบอัตนัย'),
-    ('attempt.take', 'เข้าทำข้อสอบและส่งข้อสอบ'),
-    ('attempt.view_own', 'ดูผลสอบและประวัติการทำข้อสอบของตนเอง'),
-    ('report.view', 'ดูรายงานและสถิติข้อสอบ');
+INSERT IGNORE INTO
+    `permissions` (`code`, `description`)
+VALUES (
+        'user.manage',
+        'จัดการผู้ใช้ บทบาท และสิทธิ์'
+    ),
+    (
+        'system.settings',
+        'จัดการการตั้งค่าระบบ ข่าวประกาศ และประวัติการล็อกอิน'
+    ),
+    (
+        'program.manage',
+        'จัดการหลักสูตร รุ่นหลักสูตร และภาคการศึกษา'
+    ),
+    (
+        'course.manage',
+        'จัดการรายวิชา การเปิดสอน กลุ่มเรียน และสมาชิก'
+    ),
+    (
+        'course.view',
+        'ดูรายวิชา การเปิดสอน และเนื้อหา'
+    ),
+    (
+        'question.manage',
+        'จัดการคลังข้อสอบ โจทย์ และเวอร์ชัน'
+    ),
+    (
+        'exam.manage',
+        'สร้าง กำหนดสิทธิ์ และควบคุมชุดสอบ'
+    ),
+    (
+        'exam.grade',
+        'ตรวจและให้คะแนนข้อสอบอัตนัย'
+    ),
+    (
+        'attempt.take',
+        'เข้าทำข้อสอบและส่งข้อสอบ'
+    ),
+    (
+        'attempt.view_own',
+        'ดูผลสอบและประวัติการทำข้อสอบของตนเอง'
+    ),
+    (
+        'report.view',
+        'ดูรายงานและสถิติข้อสอบ'
+    );
 
-INSERT IGNORE INTO `role_permissions` (`roles_id`, `permissions_id`)
+INSERT IGNORE INTO
+    `role_permissions` (`roles_id`, `permissions_id`)
 SELECT r.`id_roles`, p.`id_permissions`
-FROM `roles` r JOIN `permissions` p
-    ON p.`code` IN ('user.manage', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view')
-WHERE r.`name` = 'admin';
+FROM `roles` r
+    JOIN `permissions` p ON p.`code` IN (
+        'user.manage', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view'
+    )
+WHERE
+    r.`name` = 'admin';
 
-INSERT IGNORE INTO `role_permissions` (`roles_id`, `permissions_id`)
+INSERT IGNORE INTO
+    `role_permissions` (`roles_id`, `permissions_id`)
 SELECT r.`id_roles`, p.`id_permissions`
-FROM `roles` r JOIN `permissions` p
-    ON p.`code` IN ('user.manage', 'program.manage', 'course.manage', 'course.view', 'report.view')
-WHERE r.`name` = 'academic_staff';
+FROM `roles` r
+    JOIN `permissions` p ON p.`code` IN (
+        'user.manage', 'program.manage', 'course.manage', 'course.view', 'report.view'
+    )
+WHERE
+    r.`name` = 'academic_staff';
 
-INSERT IGNORE INTO `role_permissions` (`roles_id`, `permissions_id`)
+INSERT IGNORE INTO
+    `role_permissions` (`roles_id`, `permissions_id`)
 SELECT r.`id_roles`, p.`id_permissions`
-FROM `roles` r JOIN `permissions` p
-  ON p.`code` IN ('course.view', 'question.manage', 'exam.manage', 'exam.grade', 'report.view')
-WHERE r.`name` = 'teacher';
+FROM `roles` r
+    JOIN `permissions` p ON p.`code` IN (
+        'course.view', 'question.manage', 'exam.manage', 'exam.grade', 'report.view'
+    )
+WHERE
+    r.`name` = 'teacher';
 
-INSERT IGNORE INTO `role_permissions` (`roles_id`, `permissions_id`)
+INSERT IGNORE INTO
+    `role_permissions` (`roles_id`, `permissions_id`)
 SELECT r.`id_roles`, p.`id_permissions`
-FROM `roles` r JOIN `permissions` p
-  ON p.`code` IN ('attempt.take', 'attempt.view_own')
-WHERE r.`name` = 'student';
+FROM `roles` r
+    JOIN `permissions` p ON p.`code` IN (
+        'attempt.take', 'attempt.view_own'
+    )
+WHERE
+    r.`name` = 'student';
 
-INSERT IGNORE INTO `bloom_levels` (`code`, `name_th`, `name_en`, `sort_order`) VALUES
-    ('REM', 'ความจำ', 'Remember', 1),
-    ('UND', 'ความเข้าใจ', 'Understand', 2),
-    ('APP', 'การนำไปใช้', 'Apply', 3),
-    ('ANA', 'การวิเคราะห์', 'Analyze', 4),
-    ('EVA', 'การประเมินค่า', 'Evaluate', 5),
-    ('CRE', 'การสร้างสรรค์', 'Create', 6);
+INSERT IGNORE INTO
+    `bloom_levels` (
+        `code`,
+        `name_th`,
+        `name_en`,
+        `sort_order`
+    )
+VALUES (
+        'REM',
+        'ความจำ',
+        'Remember',
+        1
+    ),
+    (
+        'UND',
+        'ความเข้าใจ',
+        'Understand',
+        2
+    ),
+    (
+        'APP',
+        'การนำไปใช้',
+        'Apply',
+        3
+    ),
+    (
+        'ANA',
+        'การวิเคราะห์',
+        'Analyze',
+        4
+    ),
+    (
+        'EVA',
+        'การประเมินค่า',
+        'Evaluate',
+        5
+    ),
+    (
+        'CRE',
+        'การสร้างสรรค์',
+        'Create',
+        6
+    );
 
-INSERT IGNORE INTO `system_settings` (`setting_key`, `setting_value`, `description`) VALUES
-    ('login_rate_window_min', '15', 'ช่วงเวลา (นาที) ที่ใช้นับการล็อกอินผิดพลาด'),
-    ('login_rate_threshold', '5', 'จำนวนครั้งที่ล็อกอินผิดพลาดก่อนถูกแจ้งเตือน');
+INSERT IGNORE INTO
+    `system_settings` (
+        `setting_key`,
+        `setting_value`,
+        `description`
+    )
+VALUES (
+        'login_rate_window_min',
+        '15',
+        'ช่วงเวลา (นาที) ที่ใช้นับการล็อกอินผิดพลาด'
+    ),
+    (
+        'login_rate_threshold',
+        '5',
+        'จำนวนครั้งที่ล็อกอินผิดพลาดก่อนถูกแจ้งเตือน'
+    );
 
 SET SQL_MODE = @OLD_SQL_MODE;
 

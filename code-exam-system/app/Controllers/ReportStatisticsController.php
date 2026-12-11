@@ -402,7 +402,7 @@ final class ReportStatisticsController extends Controller
 
         foreach ($students as $st) {
             $status = (string)($st['participation_status'] ?? '');
-            if (in_array($status, ['submitted', 'auto_submitted', 'graded'], true)) {
+            if (in_array($status, ['submitted', 'auto_submitted'], true)) {
                 $submittedCount++;
             }
             if (isset($st['score']) && is_numeric($st['score'])) {

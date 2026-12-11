@@ -132,7 +132,7 @@ final class ExamControlEventModel
 
             // ค้นหาและล็อก Attempt เป้าหมายที่กำลังทำอยู่ (in_progress)
             $sqlAtt = "
-                SELECT id_attempts, status, deadline_at
+                SELECT id_attempts, exams_id, users_id, sections_id, attempt_no, status, deadline_at
                 FROM attempts
                 WHERE exams_id = ?
                   AND status = 'in_progress'
@@ -178,6 +178,8 @@ final class ExamControlEventModel
                 ':by_user' => $actorUserId,
             ]);
             $eventId = (int)$this->db->lastInsertId();
+
+            $attemptModel = $eventType === 'close_early' ? new AttemptModel() : null;
 
             $affectedAttemptIds = [];
             foreach ($targets as $t) {
@@ -230,11 +232,22 @@ final class ExamControlEventModel
                         ':aid'   => $aid,
                     ]);
                 } elseif ($eventType === 'close_early') {
+                    $res = $attemptModel->finalizeAttemptSubmission(
+                        $t,
+                        true,
+                        null,
+                        null,
+                        $actorUserId,
+                        true
+                    );
+                    if (isset($res['error'])) {
+                        $this->db->rollBack();
+                        return $res;
+                    }
+
                     $this->db->prepare("
                         UPDATE attempts
-                        SET status = 'auto_submitted',
-                            submitted_at = COALESCE(submitted_at, NOW()),
-                            control_event_id = :ev_id
+                        SET control_event_id = :ev_id
                         WHERE id_attempts = :aid
                     ")->execute([
                         ':ev_id' => $eventId,
