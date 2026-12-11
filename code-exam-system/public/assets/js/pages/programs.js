@@ -163,6 +163,7 @@
         $('pCode').readOnly = locked;
         $('pStatus').disabled = locked;
         $('pVersionNo').readOnly = locked;
+        $('pDuration').readOnly = locked;
     }
 
     document.addEventListener('click', function (e) {
@@ -285,7 +286,8 @@
             var values = {
                 code: $('pCode').value.trim().toUpperCase(),
                 name: $('pName').value.trim(),
-                status: $('pStatus').value
+                status: $('pStatus').value,
+                duration_years: Number($('pDuration').value)
             };
             var versionNo = Number($('pVersionNo').value);
             var copy      = startMode() === 'copy';
@@ -303,6 +305,10 @@
             if (!Number.isInteger(versionNo) || versionNo < 1) {
                 setFieldError($('pVersionNo'), 'ฉบับที่ต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป');
                 invalid.push($('pVersionNo'));
+            }
+            if (!Number.isInteger(values.duration_years) || values.duration_years < 1 || values.duration_years > 8) {
+                setFieldError($('pDuration'), 'ระยะเวลาหลักสูตรต้องอยู่ระหว่าง 1 ถึง 8 ปี');
+                invalid.push($('pDuration'));
             }
             if (copy && !$('pSrcProgram').value) {
                 setFieldError($('pSrcProgram'), 'กรุณาเลือกหลักสูตรต้นทาง');
@@ -454,7 +460,8 @@
         var values = {
             code: $('sCode').value.trim().toUpperCase(),
             name: $('sName').value.trim(),
-            status: $('sStatus').value
+            status: $('sStatus').value,
+            duration_years: Number($('sDuration').value)
         };
         if (values.name === '') {
             setFieldError($('sName'), 'กรุณากรอกชื่อหลักสูตร');
@@ -462,8 +469,12 @@
         if (values.code === '') {
             setFieldError($('sCode'), 'กรุณากรอกรหัสหลักสูตร');
         }
-        if (values.name === '' || values.code === '') {
-            (values.name === '' ? $('sName') : $('sCode')).focus();
+        var badYears = !Number.isInteger(values.duration_years) || values.duration_years < 1 || values.duration_years > 8;
+        if (badYears) {
+            setFieldError($('sDuration'), 'ระยะเวลาหลักสูตรต้องอยู่ระหว่าง 1 ถึง 8 ปี');
+        }
+        if (values.name === '' || values.code === '' || badYears) {
+            (values.name === '' ? $('sName') : values.code === '' ? $('sCode') : $('sDuration')).focus();
             return;
         }
 

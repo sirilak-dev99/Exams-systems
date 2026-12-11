@@ -4,7 +4,7 @@
     // ---------- ค่าคงที่ ----------
     var typeLabels = { multiple_choice: 'ปรนัย', true_false: 'ถูก / ผิด', short_answer: 'ตอบสั้น', essay: 'อัตนัย', matching: 'จับคู่' };
     var bloomLabels = { remember: 'จำ', understand: 'เข้าใจ', apply: 'นำไปใช้', analyze: 'วิเคราะห์', evaluate: 'ประเมินค่า', create: 'สร้างสรรค์' };
-    var scoringLabels = { all_or_nothing: 'ตอบถูกครบได้คะแนนเต็ม', partial_credit: 'ได้คะแนนตามสัดส่วนที่ถูก', manual: 'อาจารย์ตรวจเอง', auto: 'ตรวจอัตโนมัติ' };
+    var scoringLabels = { all_or_nothing: 'ตอบถูกครบได้คะแนนเต็ม', partial_credit: 'ได้คะแนนตามสัดส่วนที่ถูก', exact_match: 'ต้องตอบตรงทุกตัวเลือก', manual: 'อาจารย์ตรวจเอง', auto: 'ตรวจอัตโนมัติ' };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
     // ---------- ตัวช่วย ----------

@@ -218,9 +218,6 @@ final class MeController extends Controller
         $this->json(200, $profile, null);
     }
 
-<<<<<<< HEAD
-    private function requireAuthenticatedUserId(?string $permission = 'attempt.view_own'): ?int
-=======
     // 7. GET /me/teaching-sections
     public function teachingSections(): void
     {
@@ -310,8 +307,7 @@ final class MeController extends Controller
         $this->json(200, $result['data'], null);
     }
 
-    private function requireAuthenticatedUserId(): ?int
->>>>>>> 1d22cac0583be245dc431081bdbacdcc632bff9b
+    private function requireAuthenticatedUserId(?string $permission = 'attempt.view_own'): ?int
     {
         Security::startSession();
 

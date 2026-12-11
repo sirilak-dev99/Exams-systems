@@ -193,26 +193,38 @@
         }
     }
 
-    // ---------- กระดิ่ง: งานรอตรวจของฉัน ----------
+    // ---------- กระดิ่ง: การแจ้งเตือนและงานรอตรวจ ----------
     var bell = document.getElementById('topBell');
-    if (bell && !bell.hidden && window.Api) {
+    var canGrade = !!bell && bell.dataset.grading === '1';
+    var bellNotes = null;
+    var bellGrading = null;
+    if (bell && window.Api) {
         loadBell();
     }
 
     function loadBell() {
+        Promise.all([
+            Api.get('/me/notifications?limit=8'),
+            canGrade ? loadGrading() : Promise.resolve(null)
+        ]).then(function (r) {
+            bellNotes = r[0].ok ? r[0].data || {} : null;
+            bellGrading = r[1];
+            drawBell();
+        });
+    }
+
+    function loadGrading() {
         var cacheKey = 'topBell:' + ((document.querySelector('meta[name="user-id"]') || {}).content || '');
         var cached = null;
         try {
             cached = JSON.parse(window.sessionStorage.getItem(cacheKey) || 'null');
         } catch (e) { cached = null; }
         if (cached && Date.now() - cached.at < 60000) {
-            drawBell(cached.items);
-            return;
+            return Promise.resolve(cached.items);
         }
-        Api.get('/exams').then(function (res) {
+        return Api.get('/exams').then(function (res) {
             if (!res.ok) {
-                drawBell(null);
-                return;
+                return null;
             }
             var exams = (res.data.exams || []).filter(function (x) { return x.status !== 'draft'; });
             var items = [];
@@ -243,36 +255,145 @@
             for (var k = 0; k < Math.min(4, exams.length); k++) {
                 pool.push(next());
             }
-            Promise.all(pool).then(function () {
+            return Promise.all(pool).then(function () {
                 items.sort(function (a, b) { return b.n - a.n; });
                 try {
                     window.sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), items: items }));
                 } catch (e) { /* ไม่มีที่เก็บ */ }
-                drawBell(items);
+                return items;
             });
         });
     }
 
-    function drawBell(items) {
+    function noteHref(n) {
+        var u = String(n.target_url || '');
+        var m = /^\/exams\/(\d+)\/attempts\/\d+/.exec(u);
+        if (m) {
+            return '/exams?view=grading&exam=' + m[1];
+        }
+        m = /^\/exams\/(\d+)\/make-up-requests/.exec(u);
+        if (m) {
+            return '/exams?exam=' + m[1] + '#edMuPanel';
+        }
+        return '';
+    }
+
+    function noteTime(v) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(v || '');
+        if (!m) {
+            return '';
+        }
+        var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        return +m[3] + ' ' + months[+m[2] - 1] + ' ' + m[4] + ':' + m[5] + ' น.';
+    }
+
+    function bellEmpty(title, text) {
+        var e = document.createElement('div');
+        e.className = 'empty empty--sm';
+        var b = document.createElement('b');
+        b.textContent = title;
+        e.appendChild(b);
+        if (text) {
+            var s = document.createElement('span');
+            s.textContent = text;
+            e.appendChild(s);
+        }
+        return e;
+    }
+
+    function bellHead(text) {
+        var h = document.createElement('div');
+        h.className = 'top-bell__sec';
+        h.textContent = text;
+        return h;
+    }
+
+    function readNote(n) {
+        if (n.is_read) {
+            return Promise.resolve();
+        }
+        n.is_read = true;
+        bellNotes.unread_count = Math.max(0, (Number(bellNotes.unread_count) || 0) - 1);
+        return Api.post('/me/notifications/' + encodeURIComponent(n.id_notifications) + '/read', {}, { quiet: true });
+    }
+
+    function drawBell() {
         var body = document.getElementById('topBellBody');
         var badge = document.getElementById('topBellN');
         var btn = document.getElementById('topBellBtn');
         var base = (document.querySelector('meta[name="app-url"]') || {}).content || '';
         body.textContent = '';
-        var total = (items || []).reduce(function (s, x) { return s + x.n; }, 0);
+        var unread = bellNotes ? Number(bellNotes.unread_count) || 0 : 0;
+        var grading = (bellGrading || []).reduce(function (s, x) { return s + x.n; }, 0);
+        var total = unread + grading;
         badge.hidden = !total;
         badge.textContent = total > 99 ? '99+' : String(total);
-        btn.setAttribute('aria-label', total ? 'การแจ้งเตือน: งานรอตรวจ ' + total + ' คำตอบ' : 'การแจ้งเตือน');
+        btn.setAttribute('aria-label', 'การแจ้งเตือน' + (unread ? ': ยังไม่อ่าน ' + unread + ' รายการ' : '') + (grading ? (unread ? ' · ' : ': ') + 'งานรอตรวจ ' + grading + ' คำตอบ' : ''));
+
+        var notes = bellNotes ? bellNotes.notifications || [] : [];
+        if (canGrade) {
+            body.appendChild(bellHead('ข่าวสารถึงคุณ'));
+        }
+        if (!bellNotes) {
+            body.appendChild(bellEmpty('โหลดการแจ้งเตือนไม่สำเร็จ', 'ลองรีเฟรชหน้าอีกครั้ง'));
+        } else if (!notes.length) {
+            body.appendChild(bellEmpty('ยังไม่มีการแจ้งเตือน', canGrade ? '' : 'ข่าวสารที่ส่งถึงคุณจะขึ้นที่นี่'));
+        } else {
+            var nl = document.createElement('ul');
+            nl.className = 'top-bell__list';
+            notes.forEach(function (n) {
+                var li = document.createElement('li');
+                var href = noteHref(n);
+                var a = document.createElement(href ? 'a' : 'button');
+                a.className = 'top-bell__item top-bell__note' + (n.is_read ? '' : ' is-unread');
+                if (href) {
+                    a.href = base + href;
+                } else {
+                    a.type = 'button';
+                }
+                var t = document.createElement('b');
+                t.textContent = n.title;
+                a.appendChild(t);
+                if (n.message) {
+                    var msg = document.createElement('small');
+                    msg.textContent = n.message;
+                    a.appendChild(msg);
+                }
+                var when = document.createElement('time');
+                when.textContent = noteTime(n.created_at);
+                a.appendChild(when);
+                if (!n.is_read) {
+                    var sr = document.createElement('span');
+                    sr.className = 'sr-only';
+                    sr.textContent = 'ยังไม่อ่าน';
+                    a.appendChild(sr);
+                }
+                a.addEventListener('click', function (e) {
+                    if (n.is_read) {
+                        return;
+                    }
+                    e.preventDefault();
+                    readNote(n).then(function () {
+                        if (href) {
+                            window.location.href = base + href;
+                        } else {
+                            drawBell();
+                        }
+                    });
+                });
+                li.appendChild(a);
+                nl.appendChild(li);
+            });
+            body.appendChild(nl);
+        }
+
+        if (!canGrade) {
+            return;
+        }
+        body.appendChild(bellHead('งานรอตรวจ'));
+        var items = bellGrading;
         if (!items || !items.length) {
-            var e = document.createElement('div');
-            e.className = 'empty empty--sm';
-            var b = document.createElement('b');
-            b.textContent = items ? 'ไม่มีงานรอตรวจ' : 'โหลดงานรอตรวจไม่สำเร็จ';
-            e.appendChild(b);
-            var s = document.createElement('span');
-            s.textContent = items ? 'งานตรวจข้อเขียนที่มอบหมายให้คุณจะขึ้นที่นี่' : 'ลองรีเฟรชหน้าอีกครั้ง';
-            e.appendChild(s);
-            body.appendChild(e);
+            body.appendChild(bellEmpty(items ? 'ไม่มีงานรอตรวจ' : 'โหลดงานรอตรวจไม่สำเร็จ', items ? '' : 'ลองรีเฟรชหน้าอีกครั้ง'));
         } else {
             var ul = document.createElement('ul');
             ul.className = 'top-bell__list';

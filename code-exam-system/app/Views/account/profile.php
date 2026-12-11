@@ -2,6 +2,7 @@
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle = 'โปรไฟล์ของฉัน';
 $pageTitle  = 'โปรไฟล์ของฉัน';
+$pageScripts = ['/js/change-password.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- ข้อมูลผู้ใช้ ----------
@@ -61,16 +62,10 @@ $name        = (string)($user['display_name'] ?? '');
         <dl class="info-list">
             <dt>ออกจากระบบอัตโนมัติ</dt>
             <dd>เมื่อไม่ได้ใช้งาน <?= $idleMinutes ?> นาที</dd>
-            <dt>รหัสผ่าน</dt>
-            <dd>เปลี่ยนได้ผ่าน "ลืมรหัสผ่าน?" ที่หน้าเข้าสู่ระบบ</dd>
         </dl>
-        <div class="ap-pass-note">
-            <span class="ap-pass-note__icon" aria-hidden="true"><?= ui_icon('lock', 22) ?></span>
-            <div>
-                <b>ต้องการเปลี่ยนรหัสผ่าน</b>
-                <span>ออกจากระบบ แล้วกด "ลืมรหัสผ่าน?" ที่หน้าเข้าสู่ระบบ ระบบจะส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมลมหาวิทยาลัย (ลิงก์มีอายุ 30 นาที) · ถ้าไม่ได้รับอีเมล ติดต่อผู้ดูแลระบบของคณะ</span>
-            </div>
-        </div>
+        <h3 class="cp-title">เปลี่ยนรหัสผ่าน</h3>
+        <?php require dirname(__DIR__) . '/includes/change-password.php'; ?>
+        <p class="qf-hint">ลืมรหัสผ่านปัจจุบัน ให้ออกจากระบบแล้วกด "ลืมรหัสผ่าน?" ที่หน้าเข้าสู่ระบบ</p>
     </section>
 </div>
 

@@ -59,11 +59,11 @@ $scripts   = array_merge(['/js/api.js'], $authUser !== null ? ['/js/topbar.js'] 
                 <ul class="top-search__list" id="topSearchList" role="listbox" aria-label="ผลการค้นหา" hidden></ul>
             </div>
             <?php /* ---------- การแจ้งเตือน ---------- */ ?>
-            <details class="profile top-bell" id="topBell"<?= Security::hasPermission('exam.manage') ? '' : ' hidden' ?>>
+            <details class="profile top-bell" id="topBell" data-grading="<?= Security::hasPermission('exam.manage') ? '1' : '0' ?>">
                 <summary class="topbar__bell" aria-label="การแจ้งเตือน" id="topBellBtn"><?= ui_icon('bell', 26) ?><span class="top-bell__n" id="topBellN" hidden></span></summary>
                 <div class="profile__menu top-bell__menu">
-                    <div class="profile__head"><b>งานรอตรวจ</b></div>
-                    <div id="topBellBody"><div class="empty empty--sm"><?= ui_icon('inbox', 32) ?><b>กำลังตรวจสอบงาน…</b></div></div>
+                    <div class="profile__head"><b>การแจ้งเตือน</b></div>
+                    <div id="topBellBody"><div class="empty empty--sm"><?= ui_icon('inbox', 32) ?><b>กำลังโหลด…</b></div></div>
                 </div>
             </details>
             <span class="topbar__sep" aria-hidden="true"></span>

@@ -273,6 +273,12 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
                                     <?php endforeach; ?>
                                 </select>
                             </div>
+                            <div class="field">
+                                <label class="field__label" for="sDuration">ระยะเวลาหลักสูตร (ปี)<span class="req">*</span></label>
+                                <input class="input" id="sDuration" name="duration_years" type="number" min="1" max="8" step="1" required value="<?= (int)($selected['duration_years'] ?? 4) ?>" aria-describedby="sDurationHint sDurationError">
+                                <span class="field__hint" id="sDurationHint">ใช้กำหนดชั้นปีที่บันทึกจบการศึกษาได้</span>
+                                <span class="field__error" id="sDurationError" hidden></span>
+                            </div>
                         </div>
                         <div class="pg-set__foot">
                             <button class="btn btn--ghost" type="reset">คืนค่าเดิม</button>
@@ -451,6 +457,11 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
                         <label class="field__label" for="pVersionNo">ฉบับหลักสูตร (ฉบับที่)<span class="req">*</span></label>
                         <input class="input" id="pVersionNo" name="version_no" type="number" min="1" step="1" value="1" required aria-describedby="pVersionNoError">
                         <span class="field__error" id="pVersionNoError" hidden></span>
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="pDuration">ระยะเวลาหลักสูตร (ปี)<span class="req">*</span></label>
+                        <input class="input" id="pDuration" name="duration_years" type="number" min="1" max="8" step="1" value="4" required aria-describedby="pDurationError">
+                        <span class="field__error" id="pDurationError" hidden></span>
                     </div>
                 </div>
             </section>

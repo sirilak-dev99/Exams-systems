@@ -29,7 +29,7 @@ $canManage = Security::hasPermission('user.manage');
         <?php endif; ?>
         <button type="button" role="tab" id="tabRoster" aria-controls="panelRoster" aria-selected="<?= $canManage ? 'false' : 'true' ?>">รายชื่อตามรายวิชา</button>
         <?php if ($canManage): ?>
-            <button type="button" role="tab" id="tabHist" aria-controls="panelHist" aria-selected="false">ประวัติการเลื่อนชั้นปี</button>
+            <button type="button" role="tab" id="tabHist" aria-controls="panelHist" aria-selected="false">ประวัติเลื่อนชั้นและจบการศึกษา</button>
         <?php endif; ?>
     </div>
 
@@ -115,17 +115,17 @@ $canManage = Security::hasPermission('user.manage');
     </section>
 
     <?php if ($canManage): ?>
-    <?php /* ---------- ประวัติการเลื่อนชั้นปี ---------- */ ?>
+    <?php /* ---------- ประวัติเลื่อนชั้นและจบการศึกษา ---------- */ ?>
     <section id="panelHist" role="tabpanel" aria-labelledby="tabHist" class="as-panel" hidden>
         <div class="card card--flush">
             <div class="table-wrap">
                 <table class="table qb-table">
                     <thead>
                         <tr>
-                            <th scope="col">วันที่เลื่อน</th>
+                            <th scope="col">วันที่บันทึก</th>
                             <th scope="col">หลักสูตร</th>
                             <th scope="col">ภาคเรียนที่มีผล</th>
-                            <th scope="col" class="center">ชั้นปี</th>
+                            <th scope="col" class="center">การเปลี่ยนแปลง</th>
                             <th scope="col" class="center">จำนวนนิสิต</th>
                             <th scope="col">ผู้ดำเนินการ · หมายเหตุ</th>
                         </tr>
@@ -245,7 +245,7 @@ $canManage = Security::hasPermission('user.manage');
                 <select class="select" id="prTo"></select>
             </div>
             <div class="field span-2" id="prTermField">
-                <label class="field__label" for="prTerm">มีผลตั้งแต่ภาคเรียน<span class="req">*</span></label>
+                <label class="field__label" for="prTerm"><span id="prTermLabel">มีผลตั้งแต่ภาคเรียน</span><span class="req">*</span></label>
                 <select class="select" id="prTerm"></select>
             </div>
             <div class="field span-2" id="prDateField" hidden>

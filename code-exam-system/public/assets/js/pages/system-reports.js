@@ -346,15 +346,136 @@
         box.appendChild(note('รอข้อมูลจากระบบ', 'รายงานนี้ต้องใช้ API นับจำนวน' + what + ' (ส่งเฉพาะตัวเลข ไม่ส่งเนื้อหาข้อสอบ) ซึ่งฝั่งระบบกำลังจัดทำ', 'wait'));
     }
 
+    // ---------- สรุปคลังข้อสอบ ----------
+    function loadBank() {
+        return once('bank', function () {
+            return Api.get('/api/admin/dashboard/question-bank-summary').then(function (res) {
+                return res.ok ? res.data || {} : { error: res.error };
+            });
+        });
+    }
+
+    function withBank(box, fn) {
+        var key = current;
+        loadBank().then(function (d) {
+            if (current !== key) {
+                return;
+            }
+            if (d.error) {
+                box.appendChild(note('โหลดสรุปคลังข้อสอบไม่สำเร็จ', d.error.message, 'danger'));
+                return;
+            }
+            fn(d);
+        });
+    }
+
+    // ---------- 3. ข้อสอบที่ซ้ำกัน ----------
+    function reportDuplicates(box) {
+        withBank(box, function (d) {
+            var dup = d.duplicate_questions || {};
+            var groups = Number(dup.duplicate_groups_count) || 0;
+            var extra = Number(dup.duplicate_extra_count) || 0;
+            $('srSub').textContent = 'นับข้อสอบที่ข้อความโจทย์ตรงกันในวิชาเดียวกัน · แสดงเฉพาะตัวเลข';
+            box.appendChild(summary([['กลุ่มข้อสอบที่ซ้ำ', num(groups) + ' กลุ่ม'], ['ข้อที่เกินมา', num(extra) + ' ข้อ']]));
+            box.appendChild(groups
+                ? note('พบข้อสอบที่โจทย์ซ้ำกัน', 'อาจารย์ผู้รับผิดชอบรายวิชาตรวจและลบข้อที่ซ้ำได้ที่คลังข้อสอบ')
+                : note('ไม่พบข้อสอบที่ซ้ำกัน'));
+            csvName = 'duplicate-questions';
+            csvRows = [['กลุ่มข้อสอบที่ซ้ำ', 'ข้อที่เกินมา'], [groups, extra]];
+            $('srCsv').hidden = false;
+        });
+    }
+
+    // ---------- 4. ข้อสอบแยกตามวิชา ----------
+    function reportQuestionsByCourse(box) {
+        withBank(box, function (d) {
+            var courses = (d.by_course || []).slice().sort(function (a, b) { return b.question_count - a.question_count || String(a.course_code).localeCompare(String(b.course_code)); });
+            var chapters = d.by_chapter || [];
+            var total = courses.reduce(function (s, c) { return s + (Number(c.question_count) || 0); }, 0);
+            var none = courses.filter(function (c) { return !Number(c.question_count); }).length;
+            $('srSub').textContent = 'ข้อสอบในคลัง ' + num(total) + ' ข้อ · จาก ' + num(courses.length) + ' วิชา';
+            box.appendChild(summary([['ข้อสอบทั้งหมด', num(total) + ' ข้อ'], ['วิชาที่มีข้อสอบ', num(courses.length - none) + ' วิชา'], ['วิชาที่ยังไม่มีข้อสอบ', num(none) + ' วิชา']]));
+            if (!courses.length) {
+                box.appendChild(note('ยังไม่มีรายวิชา'));
+                return;
+            }
+            var byCourse = {};
+            chapters.forEach(function (ch) { (byCourse[ch.courses_id] = byCourse[ch.courses_id] || []).push(ch); });
+            var holder = el('div');
+            box.appendChild(holder);
+            function draw(q) {
+                holder.textContent = '';
+                var list = courses.filter(function (c) { return !q || (c.course_code + ' ' + c.course_name).toLowerCase().indexOf(q) !== -1; });
+                if (!list.length) {
+                    holder.appendChild(note('ไม่พบรายวิชาตามคำค้น'));
+                    return;
+                }
+                holder.appendChild(table(
+                    [['รหัสวิชา'], ['ชื่อวิชา'], ['จำนวนข้อสอบ', 'center'], ['แยกตามบท']],
+                    list.map(function (c) {
+                        var chs = (byCourse[c.courses_id] || []).filter(function (ch) { return Number(ch.question_count); });
+                        return [el('span', 'cat-code', c.course_code), c.course_name, num(c.question_count),
+                            chs.map(function (ch) { return ch.chapter_title + ' (' + num(ch.question_count) + ')'; }).join(', ')];
+                    })
+                ));
+            }
+            draw('');
+            searchFn = draw;
+            $('srSearchWrap').hidden = false;
+            csvName = 'questions-by-course';
+            csvRows = [['รหัสวิชา', 'ชื่อวิชา', 'บท', 'จำนวนข้อสอบ']];
+            courses.forEach(function (c) {
+                csvRows.push([c.course_code, c.course_name, 'รวมทั้งวิชา', c.question_count]);
+                (byCourse[c.courses_id] || []).forEach(function (ch) { csvRows.push([c.course_code, c.course_name, ch.chapter_title, ch.question_count]); });
+            });
+            $('srCsv').hidden = false;
+        });
+    }
+
+    // ---------- 6-7. ข้อสอบและชุดสอบแยกตามอาจารย์ผู้ออก ----------
+    function reportByAuthor(box, key, unit, file) {
+        withBank(box, function (d) {
+            var rows = (d.by_creator || []).filter(function (u) { return Number(u[key]); })
+                .sort(function (a, b) { return b[key] - a[key] || String(a.display_name).localeCompare(String(b.display_name), 'th'); });
+            var total = rows.reduce(function (s, u) { return s + (Number(u[key]) || 0); }, 0);
+            $('srSub').textContent = 'รวม ' + num(total) + ' ' + unit + ' · ผู้ออก ' + num(rows.length) + ' คน';
+            if (!rows.length) {
+                box.appendChild(note('ยังไม่มีข้อมูล'));
+                return;
+            }
+            var holder = el('div');
+            box.appendChild(holder);
+            function draw(q) {
+                holder.textContent = '';
+                var list = rows.filter(function (u) { return !q || (u.display_name + ' ' + u.email).toLowerCase().indexOf(q) !== -1; });
+                if (!list.length) {
+                    holder.appendChild(note('ไม่พบผู้ใช้ตามคำค้น'));
+                    return;
+                }
+                holder.appendChild(table(
+                    [['ชื่อ'], ['อีเมล'], ['จำนวน (' + unit + ')', 'center']],
+                    list.map(function (u) { return [u.display_name, u.email, num(u[key])]; })
+                ));
+            }
+            draw('');
+            searchFn = draw;
+            $('srSearchWrap').hidden = false;
+            csvName = file;
+            csvRows = [['ชื่อ', 'อีเมล', 'จำนวน (' + unit + ')']];
+            rows.forEach(function (u) { csvRows.push([u.display_name, u.email, u[key]]); });
+            $('srCsv').hidden = false;
+        });
+    }
+
     // ---------- สลับรายงาน ----------
     var handlers = {
         users: reportUsers,
         courses: reportCourses,
-        duplicates: function (b) { reportPending(b, 'ข้อสอบที่ซ้ำกันแยกตามวิชา'); },
-        'q-course': function (b) { reportPending(b, 'ข้อสอบแยกตามวิชา'); },
+        duplicates: reportDuplicates,
+        'q-course': reportQuestionsByCourse,
         'q-concept': function (b) { reportPending(b, 'ข้อสอบแยกตามแนวคิดหลัก'); },
-        'q-author': function (b) { reportPending(b, 'ข้อสอบในคลังแยกตามอาจารย์ผู้ออก'); },
-        'e-author': function (b) { reportPending(b, 'ชุดสอบแยกตามอาจารย์ผู้ออก'); },
+        'q-author': function (b) { reportByAuthor(b, 'question_count', 'ข้อ', 'questions-by-author'); },
+        'e-author': function (b) { reportByAuthor(b, 'exam_count', 'ชุด', 'exams-by-author'); },
         concepts: reportConcepts,
         usage: reportUsage
     };

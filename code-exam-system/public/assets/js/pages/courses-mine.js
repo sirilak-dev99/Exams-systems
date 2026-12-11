@@ -79,7 +79,8 @@
     // ---------- โหลดข้อมูล ----------
     Promise.all([
         Api.get('/course-offerings'),
-        showProgram ? Api.get('/programs') : Promise.resolve({ ok: false })
+        showProgram ? Api.get('/programs') : Promise.resolve({ ok: false }),
+        scopeAll ? Promise.resolve({ ok: false }) : Api.get('/me/teaching-sections')
     ]).then(function (r) {
         if (!r[0].ok) {
             emptyRow(r[0].error.message, 'error');
@@ -87,6 +88,15 @@
         }
         var programs = r[1].ok ? r[1].data.programs || [] : [];
         var offerings = r[0].data.course_offerings || [];
+        var mineSec = r[2].ok ? {} : null;
+        if (mineSec) {
+            var mineOff = {};
+            (r[2].data.sections || []).forEach(function (s) {
+                mineSec[s.id_sections] = true;
+                mineOff[s.id_course_offerings] = true;
+            });
+            offerings = offerings.filter(function (o) { return mineOff[o.id_course_offerings]; });
+        }
         var versionProgram = {};
         return Promise.all(programs.map(function (p) {
             return Api.get('/programs/' + encodeURIComponent(p.id_programs) + '/versions').then(function (v) {
@@ -107,7 +117,7 @@
                         });
                     })).then(function (secs) {
                         var mine = scopeAll ? secs : secs.filter(function (sec) {
-                            return sec.staff.some(function (st) { return String(st.user_id) === userId; });
+                            return mineSec ? mineSec[sec.id_sections] : sec.staff.some(function (st) { return String(st.user_id) === userId; });
                         });
                         if (!mine.length && !scopeAll) {
                             return null;

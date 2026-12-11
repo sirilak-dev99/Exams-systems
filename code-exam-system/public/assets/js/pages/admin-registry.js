@@ -45,7 +45,8 @@
     var statusBadge = { studying: 'active', suspended: 'inactive', resigned: 'archived', graduated: 'published', dismissed: 'closed' };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     var PAGE = 200;
-    var FINAL_YEAR = 4;
+    var DEFAULT_YEARS = 4;
+    var programYears = {};
     var MAX_YEARS = 8;
 
     // ---------- ตัวช่วย ----------
@@ -114,10 +115,11 @@
         return Promise.all([Api.get('/programs'), Api.get('/academic-terms')]).then(function (r) {
             terms = r[1].ok ? r[1].data.academic_terms || [] : [];
             var programs = r[0].ok ? (r[0].data.programs || []).filter(function (p) { return Number(p.versions_count) > 0; }) : [];
+            programs.forEach(function (p) { programYears[p.id_programs] = Number(p.duration_years) || DEFAULT_YEARS; });
             return Promise.all(programs.map(function (p) {
                 return Api.get('/programs/' + encodeURIComponent(p.id_programs) + '/versions').then(function (res) {
                     return (res.ok ? res.data.versions || [] : []).map(function (v) {
-                        return { id: v.id_program_versions, code: p.code, name: p.name, version_no: v.version_no, status: v.status };
+                        return { id: v.id_program_versions, programId: p.id_programs, code: p.code, name: p.name, version_no: v.version_no, status: v.status };
                     });
                 });
             }));
@@ -149,13 +151,18 @@
         return cur && admission ? cur - Number(admission) + 1 : null;
     }
 
+    function finalYearOf(programId) {
+        return programYears[programId] || DEFAULT_YEARS;
+    }
+
     function yearsTag(en) {
         var y = yearsIn(en.admission_year);
-        if (en.status !== 'studying' || y === null || y <= FINAL_YEAR) {
+        var fin = finalYearOf(en.id_programs);
+        if (en.status !== 'studying' || y === null || y <= fin) {
             return null;
         }
         var tag = el('small', 'as-years' + (y >= MAX_YEARS ? ' as-years--max' : ''), 'ปีที่ ' + y + '/' + MAX_YEARS);
-        tag.title = y > MAX_YEARS ? 'เกินระยะเวลาเรียนสูงสุด ' + MAX_YEARS + ' ปี' : y === MAX_YEARS ? 'ปีสุดท้ายที่เรียนได้' : 'เรียนเกิน ' + FINAL_YEAR + ' ปี';
+        tag.title = y > MAX_YEARS ? 'เกินระยะเวลาเรียนสูงสุด ' + MAX_YEARS + ' ปี' : y === MAX_YEARS ? 'ปีสุดท้ายที่เรียนได้' : 'เรียนเกิน ' + fin + ' ปี';
         return tag;
     }
 
@@ -494,13 +501,18 @@
         return $('prTo').value === 'graduate';
     }
 
+    function prFinal() {
+        var v = versions.filter(function (x) { return String(x.id) === $('prProgram').value; })[0];
+        return finalYearOf(v && v.programId);
+    }
+
     function syncTo() {
         var from = Number($('prFrom').value);
         var keep = prWant.to || $('prTo').value;
         prWant.to = '';
         var sel = $('prTo');
         sel.textContent = '';
-        if (from >= FINAL_YEAR) {
+        if (from >= prFinal()) {
             sel.appendChild(option('graduate', 'สำเร็จการศึกษา (จบ)'));
         }
         for (var y = from + 1; y <= MAX_LEVEL; y++) {
@@ -513,16 +525,17 @@
     function applyMode() {
         var grad = isGrad();
         var from = Number($('prFrom').value);
-        $('prTermField').hidden = grad;
-        $('prNoteField').hidden = grad;
+        var fin = prFinal();
+        $('prTermLabel').textContent = grad ? 'ภาคเรียนที่จบการศึกษา' : 'มีผลตั้งแต่ภาคเรียน';
+        $('prNote').placeholder = grad ? 'เช่น จบการศึกษาประจำปีการศึกษา 2569' : 'เช่น เลื่อนชั้นปีประจำปีการศึกษา 2569';
         $('prDateField').hidden = !grad;
         $('prLegend').textContent = grad ? 'นิสิตที่จบการศึกษา' : 'นิสิตที่จะเลื่อนชั้น';
         $('prAllHint').textContent = grad ? 'เอาเครื่องหมายออกสำหรับนิสิตที่ยังไม่จบ แล้วค่อยเลือก "เลื่อนเป็นปี ' + (from + 1) + '" ให้คนที่เหลือ' : 'เอาเครื่องหมายออกสำหรับนิสิตที่ไม่เลื่อนชั้น เช่น ซ้ำชั้น';
         var rule = grad
             ? 'สถานะจะเปลี่ยนเป็น "สำเร็จการศึกษา" · คนที่ไม่ได้เลือกยังเป็นกำลังศึกษาปี ' + from + ' และเลื่อนเป็นปี ' + (from + 1) + ' ต่อได้'
-            : from >= FINAL_YEAR
+            : from >= fin
                 ? 'นิสิตที่ยังไม่จบ เลื่อนเป็นปี ' + (from + 1) + ' เพื่อเรียนต่อ · เรียนได้สูงสุด ' + MAX_YEARS + ' ปีนับจากปีที่เข้า'
-                : 'ชั้นปี ' + FINAL_YEAR + ' ขึ้นไปเลือก "สำเร็จการศึกษา" ได้ · นิสิตที่เรียนไม่ผ่านให้เอาเครื่องหมายออก จะอยู่ชั้นปีเดิม';
+                : 'ชั้นปี ' + fin + ' ขึ้นไปเลือก "สำเร็จการศึกษา" ได้ · นิสิตที่เรียนไม่ผ่านให้เอาเครื่องหมายออก จะอยู่ชั้นปีเดิม';
         $('prRule').querySelector('span').textContent = rule;
         $('prRule').classList.toggle('as-rule--grad', grad);
         countPicked();
@@ -616,7 +629,10 @@
         $('prList').querySelectorAll('input').forEach(function (x) { x.checked = on; });
         countPicked();
     });
-    $('prProgram').addEventListener('change', loadTargets);
+    $('prProgram').addEventListener('change', function () {
+        syncTo();
+        loadTargets();
+    });
     $('prAdmission').addEventListener('change', function () { renderTargets(''); });
     $('prFrom').addEventListener('change', function () {
         syncTo();
@@ -688,7 +704,7 @@
         var v = versions.filter(function (x) { return String(x.id) === $('prProgram').value; })[0];
         UI.confirm({
             title: 'บันทึกจบการศึกษานิสิต ' + boxes.length + ' คน?',
-            text: (v ? v.code + ' ฉบับ ' + v.version_no + ' · ' : '') + 'ชั้นปี ' + $('prFrom').value + ' · สถานะจะเปลี่ยนเป็น "สำเร็จการศึกษา" วันที่ ' + dateText(date) + ' · แก้กลับได้ทีละคนที่หน้ารายละเอียดนิสิต',
+            text: (v ? v.code + ' ฉบับ ' + v.version_no + ' · ' : '') + 'ชั้นปี ' + $('prFrom').value + ' · ' + $('prTerm').selectedOptions[0].textContent + ' · สถานะจะเปลี่ยนเป็น "สำเร็จการศึกษา" วันที่ ' + dateText(date) + ' · ระบบบันทึกเป็นประวัติการจบการศึกษา',
             ok: 'บันทึกจบการศึกษา'
         }).then(function (yes) {
             if (!yes) {
@@ -696,26 +712,21 @@
             }
             prBusy = true;
             busy($('prSave'), true);
-            var failed = [];
-            var done = 0;
-            boxes.reduce(function (chain, b) {
-                return chain.then(function () {
-                    return Api.post('/api/admin/enrollments/' + encodeURIComponent(b.value), { status: 'graduated', graduated_at: date }, { quiet: true }).then(function (res) {
-                        done++;
-                        $('prProgress').textContent = 'บันทึกแล้ว ' + done + ' / ' + boxes.length;
-                        if (!res.ok) {
-                            failed.push(b.dataset.name + ' (' + ((res.error && res.error.message) || 'ไม่สำเร็จ') + ')');
-                        }
-                    });
-                });
-            }, Promise.resolve()).then(function () {
+            Api.post('/api/admin/students/graduate', {
+                program_versions_id: Number($('prProgram').value),
+                academic_terms_id: Number($('prTerm').value),
+                graduated_date: date,
+                note: $('prNote').value.trim() || null,
+                enrollment_ids: boxes.map(function (b) { return Number(b.value); })
+            }).then(function (res) {
                 prBusy = false;
                 busy($('prSave'), false);
-                $('prProgress').textContent = '';
-                if (failed.length) {
-                    setAlert('prError', 'บันทึกไม่สำเร็จ ' + failed.length + ' คน: ' + failed.join(', '));
+                if (!res.ok) {
+                    setAlert('prError', res.error.message);
+                    countPicked();
+                    return;
                 }
-                afterSave(boxes.length - failed.length, 'บันทึกจบการศึกษา');
+                afterSave((res.data.graduated_enrollment_ids || []).length || boxes.length, 'บันทึกจบการศึกษา');
             });
         });
     }
@@ -773,7 +784,7 @@
         }
     });
 
-    // ---------- ประวัติการเลื่อนชั้นปี ----------
+    // ---------- ประวัติเลื่อนชั้นและจบการศึกษา ----------
     var historyLoaded = false;
 
     window.loadHistory = function () {
@@ -783,17 +794,25 @@
         historyLoaded = true;
         var body = $('histRows');
         body.setAttribute('aria-busy', 'true');
-        Api.get('/api/admin/students/promotion-batches?limit=100').then(function (res) {
+        Promise.all([
+            Api.get('/api/admin/students/promotion-batches?limit=100'),
+            Api.get('/api/admin/students/graduation-batches?limit=100')
+        ]).then(function (r) {
             body.removeAttribute('aria-busy');
             body.textContent = '';
-            var list = res.ok ? res.data.promotion_batches || [] : [];
+            var list = (r[0].ok ? r[0].data.promotion_batches || [] : []).map(function (b) {
+                return { at: b.promoted_at, b: b, change: 'ปี ' + b.from_year_level + ' → ปี ' + b.to_year_level, by: b.promoted_by_name };
+            }).concat((r[1].ok ? r[1].data.graduation_batches || [] : []).map(function (b) {
+                return { at: b.graduated_at, b: b, change: 'จบการศึกษา ' + dateText(b.graduated_date), by: b.graduated_by_name };
+            })).sort(function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')); });
+            var failed = [r[0], r[1]].filter(function (x) { return !x.ok; })[0];
             if (!list.length) {
                 var tr0 = el('tr');
                 var td0 = el('td');
                 td0.colSpan = 6;
                 var e = el('div', 'empty empty--sm');
-                e.appendChild(el('b', '', res.ok ? 'ยังไม่เคยเลื่อนชั้นปีทั้งรุ่น' : res.error.message));
-                if (res.ok) {
+                e.appendChild(el('b', '', failed ? failed.error.message : 'ยังไม่เคยเลื่อนชั้นปีหรือบันทึกจบการศึกษาทั้งรุ่น'));
+                if (!failed) {
                     e.appendChild(el('span', '', 'ใช้ปุ่ม "เลื่อนชั้นปี" ด้านบนเมื่อสิ้นปีการศึกษา'));
                 }
                 td0.appendChild(e);
@@ -801,15 +820,19 @@
                 body.appendChild(tr0);
                 return;
             }
-            list.forEach(function (b) {
+            if (failed) {
+                UI.toast('โหลดประวัติบางส่วนไม่สำเร็จ: ' + failed.error.message, 'danger');
+            }
+            list.forEach(function (x) {
+                var b = x.b;
                 var tr = el('tr');
-                tr.appendChild(el('td', 'nowrap', dateText(b.promoted_at, true)));
-                tr.appendChild(el('td', '', b.program_code + ' ' + b.program_name + ' · ฉบับ ' + b.version_no));
+                tr.appendChild(el('td', 'nowrap', dateText(x.at, true)));
+                tr.appendChild(el('td', '', b.program_code ? b.program_code + ' ' + b.program_name + ' · ฉบับ ' + b.version_no : 'ทุกหลักสูตร'));
                 tr.appendChild(el('td', 'nowrap', b.term_label ? 'ภาค ' + b.term_label : '—'));
-                tr.appendChild(el('td', 'center nowrap', 'ปี ' + b.from_year_level + ' → ปี ' + b.to_year_level));
+                tr.appendChild(el('td', 'center nowrap', x.change));
                 tr.appendChild(el('td', 'center', String(b.affected_count)));
                 var who = el('td');
-                who.appendChild(el('span', 'block', b.promoted_by_name || '—'));
+                who.appendChild(el('span', 'block', x.by || '—'));
                 if (b.note) {
                     who.appendChild(el('small', 'muted', b.note));
                 }
