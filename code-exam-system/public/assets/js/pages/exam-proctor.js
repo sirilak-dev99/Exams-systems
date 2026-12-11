@@ -507,7 +507,8 @@
                 }
                 detail.exam = res.data.exam || detail.exam;
                 detail.exam.status = 'closed';
-                UI.toast('ปิดการสอบแล้ว');
+                var auto = Number(res.data.auto_submitted_attempts || 0);
+                UI.toast('ปิดการสอบแล้ว' + (auto ? ' · ส่งคำตอบอัตโนมัติ ' + auto + ' คน' : ''));
                 renderHead();
             });
         });

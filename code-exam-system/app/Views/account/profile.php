@@ -7,7 +7,7 @@ require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- ข้อมูลผู้ใช้ ----------
 $user      = $authUser ?? Security::currentUser() ?? [];
-$roleNames = ['student' => 'นิสิต', 'teacher' => 'อาจารย์ผู้สอน', 'instructor' => 'อาจารย์ผู้สอน', 'academic_staff' => 'เจ้าหน้าที่ฝ่ายวิชาการ', 'admin' => 'ผู้ดูแลระบบ'];
+$roleNames = ['student' => 'นิสิต', 'teacher' => 'อาจารย์ผู้สอน', 'instructor' => 'อาจารย์ผู้สอน (เดิม)', 'academic_staff' => 'เจ้าหน้าที่วิชาการ', 'admin' => 'ผู้ดูแลระบบ'];
 $roles     = array_values(array_unique(array_map(static fn ($r) => $roleNames[$r] ?? $r, (array)($user['roles'] ?? []))));
 $permNames = [
     'user.manage'      => 'จัดการผู้ใช้ บทบาท และสิทธิ์',
@@ -23,11 +23,13 @@ $permNames = [
     'report.view'      => 'ดูรายงานและสถิติข้อสอบ',
 ];
 $perms       = (array)($user['permissions'] ?? []);
+$canUsers    = in_array('user.manage', $perms, true);
 $idleMinutes = intdiv(Security::IDLE_TIMEOUT_SECONDS, 60);
 $name        = (string)($user['display_name'] ?? '');
 ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
 <section class="greet hub-hero stu-hero" aria-labelledby="apTitle">
+    <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
     <span class="stu-hero__icon" aria-hidden="true"><?= ui_icon('user', 34) ?></span>
     <div class="greet__text">
         <h1 id="apTitle">โปรไฟล์ของฉัน</h1>
@@ -50,10 +52,12 @@ $name        = (string)($user['display_name'] ?? '');
             <dd><?= Security::escape((string)($user['email'] ?? '—')) ?></dd>
             <dt>บทบาท</dt>
             <dd><?= Security::escape($roles ? implode(', ', $roles) : '—') ?></dd>
-            <dt>รหัสผู้ใช้</dt>
-            <dd class="code"><?= Security::escape((string)($user['id_users'] ?? '—')) ?></dd>
         </dl>
-        <p class="qf-hint">ต้องการแก้ชื่อหรืออีเมล ติดต่อผู้ดูแลระบบ</p>
+        <?php if ($canUsers): ?>
+            <p class="qf-hint">แก้ชื่อหรืออีเมลได้ที่เมนู <a href="<?= Security::escape($appUrl) ?>/admin/users">ผู้ใช้และสิทธิ์</a></p>
+        <?php else: ?>
+            <p class="qf-hint">ต้องการแก้ชื่อหรืออีเมล ติดต่อผู้ดูแลระบบ</p>
+        <?php endif; ?>
     </section>
 
     <?php /* ---------- ความปลอดภัย ---------- */ ?>

@@ -583,6 +583,8 @@
                 }
                 Api.post('/exams/' + encodeURIComponent(exam.id_exams) + '/close', {}).then(function (res) {
                     if (res.ok) {
+                        var auto = Number(res.data.auto_submitted_attempts || 0);
+                        UI.toast('ปิดการสอบแล้ว' + (auto ? ' · ส่งคำตอบอัตโนมัติ ' + auto + ' คน' : ''));
                         loadExams();
                     }
                 });

@@ -1147,7 +1147,8 @@
             Api.post('/exams/' + encodeURIComponent(x.id_exams) + '/' + act, {}).then(function (res) {
                 btn.disabled = false;
                 if (res.ok) {
-                    load().then(function () { notice(act === 'publish' ? (x.status === 'closed' ? 'เปิดสอบอีกครั้งแล้ว' : 'เผยแพร่ชุดสอบแล้ว') : 'ปิดการสอบแล้ว'); });
+                    var auto = act === 'close' ? Number(res.data.auto_submitted_attempts || 0) : 0;
+                    load().then(function () { notice(act === 'publish' ? (x.status === 'closed' ? 'เปิดสอบอีกครั้งแล้ว' : 'เผยแพร่ชุดสอบแล้ว') : 'ปิดการสอบแล้ว' + (auto ? ' · ส่งคำตอบอัตโนมัติ ' + auto + ' คน' : '')); });
                     return;
                 }
                 if (act === 'publish' && res.error.code === 'PUBLISH_PRECONDITION_FAILED') {
