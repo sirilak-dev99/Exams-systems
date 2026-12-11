@@ -84,24 +84,25 @@ $canManage = Security::hasPermission('user.manage');
         <?php if (!$canManage): ?>
             <p class="as-note"><?= ui_icon('lock', 18) ?> ทะเบียนนิสิตและการเลื่อนชั้นปีต้องใช้สิทธิ์ "จัดการบัญชีผู้ใช้" ติดต่อผู้ดูแลระบบหากต้องการใช้งาน</p>
         <?php endif; ?>
+        <?php /* ---------- ตัวกรองรายชื่อ ---------- */ ?>
+        <section class="card qb-filters" role="search" aria-label="ตัวกรองรายชื่อตามรายวิชา">
+            <label class="qb-filter" for="sTerm">
+                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('calendar', 22) ?></span>
+                <span class="qb-filter__text"><b>ภาคการศึกษา</b><select id="sTerm"><option value="">กำลังโหลด…</option></select></span>
+            </label>
+            <label class="qb-filter" for="sOffering">
+                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('book', 22) ?></span>
+                <span class="qb-filter__text"><b>รายวิชา</b><select id="sOffering" disabled><option value="">เลือกภาคการศึกษาก่อน</option></select></span>
+            </label>
+            <label class="qb-filter" for="sSection">
+                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('users', 22) ?></span>
+                <span class="qb-filter__text"><b>กลุ่มเรียน</b><select id="sSection" disabled><option value="">ทุกกลุ่ม</option></select></span>
+            </label>
+            <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิตในรายวิชา</span><input type="search" id="sSearch" placeholder="ชื่อหรือรหัสนิสิต" autocomplete="off"></label>
+        </section>
         <div class="card card--flush">
-            <div class="toolbar">
-                <div class="field field--sm">
-                    <label class="field__label" for="sTerm">ภาคการศึกษา</label>
-                    <select class="select" id="sTerm"><option value="">กำลังโหลด…</option></select>
-                </div>
-                <div class="field">
-                    <label class="field__label" for="sOffering">รายวิชา</label>
-                    <select class="select" id="sOffering" disabled><option value="">เลือกภาคการศึกษาก่อน</option></select>
-                </div>
-                <div class="field field--sm">
-                    <label class="field__label" for="sSection">กลุ่มเรียน</label>
-                    <select class="select" id="sSection" disabled><option value="">ทุกกลุ่ม</option></select>
-                </div>
-                <div class="field field--sm">
-                    <label class="field__label" for="sSearch">ค้นหา</label>
-                    <input class="input" id="sSearch" type="search" placeholder="ชื่อหรือรหัสนิสิต" autocomplete="off">
-                </div>
+             <div class="card__head ex-head">
+                <h2><?= ui_icon('users', 24) ?> รายชื่อนิสิตในรายวิชา</h2>
                 <?php if (Security::hasPermission('course.manage')): ?>
                     <div class="as-roster-enroll">
                         <a class="btn btn--primary" id="sEnroll" href="#" aria-disabled="true"><?= ui_icon('users', 18) ?> ลงทะเบียนนิสิตเข้ารายวิชา</a>
