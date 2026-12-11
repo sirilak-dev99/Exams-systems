@@ -238,6 +238,9 @@ final class ExamController extends Controller
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
+        if (!$this->assertCanAccessExam($detail)) {
+            return;
+        }
         $examStatus = (string)($detail['exam']['status'] ?? '');
         if ($examStatus !== 'draft') {
             $this->json(409, null, [

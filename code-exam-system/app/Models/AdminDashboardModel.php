@@ -201,16 +201,16 @@ final class AdminDashboardModel
                 ch.id_chapters AS chapters_id,
                 ch.courses_id,
                 c.code AS course_code,
-                ch.title AS chapter_title,
+                ch.name AS chapter_title,
                 COUNT(q.id_questions) AS question_count
             FROM chapters ch
             JOIN courses c
                 ON c.id_courses = ch.courses_id
-               AND c.deleted_at IS NULL
+                AND c.deleted_at IS NULL
             LEFT JOIN questions q
                 ON q.chapters_id = ch.id_chapters
-               AND q.deleted_at IS NULL
-            GROUP BY ch.id_chapters, ch.courses_id, c.code, ch.title
+                AND q.deleted_at IS NULL
+            GROUP BY ch.id_chapters, ch.courses_id, c.code, ch.name
             ORDER BY question_count DESC, ch.id_chapters ASC
         ";
         $rows = $this->db->query($sql)->fetchAll();
