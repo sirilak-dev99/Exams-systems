@@ -708,9 +708,8 @@ final class ReportStatisticsModel
                 UPDATE exam_statistics
                 SET is_current = 0
                 WHERE exams_id = :eid
-                AND section_scope_key = :scope_key
-                AND is_current = 1
-                AND deleted_at IS NULL
+                    AND section_scope_key = :scope_key
+                    AND is_current = 1
             ")->execute([
                 ':eid'       => $examId,
                 ':scope_key' => $scopeKey,
@@ -722,7 +721,6 @@ final class ReportStatisticsModel
                 SET is_current = 1,
                     calculated_at = NOW()
                 WHERE id_exam_statistics = :id
-                AND deleted_at IS NULL
             ")->execute([':id' => $statId]);
 
             $this->db->commit();
