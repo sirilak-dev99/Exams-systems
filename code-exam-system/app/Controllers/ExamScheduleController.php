@@ -31,10 +31,10 @@ final class ExamScheduleController extends Controller
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
-        if (($exam['status'] ?? '') !== 'draft') {
+        if (!in_array((string)($exam['status'] ?? ''), ['draft', 'closed'], true)) {
             $this->json(409, null, [
                 'code'    => 'EXAM_NOT_DRAFT',
-                'message' => 'สามารถแก้ไขตารางเวลาและตั้งค่าชุดสอบได้เฉพาะสถานะ draft เท่านั้น',
+                'message' => 'แก้ไขตารางเวลาได้เฉพาะชุดสอบฉบับร่างหรือที่ปิดแล้ว กรุณาปิดการสอบก่อน',
             ]);
             return;
         }
@@ -161,13 +161,14 @@ final class ExamScheduleController extends Controller
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
-        if (($exam['status'] ?? '') !== 'draft') {
+        if (!in_array((string)($exam['status'] ?? ''), ['draft', 'closed'], true)) {
             $this->json(409, null, [
                 'code'    => 'INVALID_EXAM_STATUS',
-                'message' => 'สามารถเผยแพร่ชุดข้อสอบได้เฉพาะสถานะ draft เท่านั้น',
+                'message' => 'ชุดสอบนี้เผยแพร่อยู่แล้ว',
             ]);
             return;
         }
+        
 
         $checklist = $this->model->getPublishChecklist($examId);
         if (!$checklist['ready']) {
