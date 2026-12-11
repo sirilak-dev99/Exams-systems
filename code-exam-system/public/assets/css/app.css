@@ -4646,15 +4646,6 @@ body.layout-auth {
   color: var(--c-ink);
 }
 
-.page-title h1 {
-  font-size: 30px;
-  color: var(--c-ink);
-}
-
-.page-title p {
-  color: var(--c-text-2);
-}
-
 .groups {
   gap: 18px;
 }
@@ -10441,24 +10432,6 @@ tr.is-low td, tr.is-bad td {
 }
 
 /* ==================== 45. บันทึกการใช้งาน — audit log ==================== */
-
-.au-head {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-}
-
-.au-head h1 {
-  margin: 0;
-  font-size: 26px;
-  color: var(--c-ink);
-}
-
-.au-head p {
-  margin: 4px 0 0;
-}
 
 .au-filters .qb-filter__text input {
   border: 0;

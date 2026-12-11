@@ -29,27 +29,26 @@ require dirname(__DIR__) . '/includes/header.php';
     <?php /* ---------- ตัวเลขสรุป ---------- */ ?>
     <section class="card qb-stats au-stats" id="auStats" aria-label="สรุปจำนวนผู้ใช้"></section>
 
+     <?php /* ---------- ตัวกรอง ---------- */ ?>
+    <section class="card qb-filters" role="search" aria-label="ตัวกรองผู้ใช้">
+        <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาผู้ใช้</span><input type="search" id="auSearch" placeholder="ชื่อ อีเมล หรือรหัสนิสิต" autocomplete="off"></label>
+        <label class="qb-filter" for="auRole">
+            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('shield', 22) ?></span>
+            <span class="qb-filter__text"><b>บทบาท</b><select id="auRole"><option value="">ทุกบทบาท</option></select></span>
+        </label>
+        <label class="qb-filter" for="auActive">
+            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('check', 22) ?></span>
+            <span class="qb-filter__text"><b>สถานะ</b><select id="auActive">
+                <option value="">ทุกสถานะ</option>
+                <option value="1">ใช้งานอยู่</option>
+                <option value="0">ปิดใช้งาน</option>
+            </select></span>
+        </label>
+    </section>
+
     <?php /* ---------- รายการ ---------- */ ?>
     <section class="card card--flush" aria-labelledby="auListTitle">
         <h2 class="sr-only" id="auListTitle">รายชื่อผู้ใช้</h2>
-        <div class="toolbar" role="search">
-            <div class="field">
-                <label class="field__label" for="auSearch">ค้นหา</label>
-                <input class="input" id="auSearch" type="search" placeholder="ชื่อ อีเมล หรือรหัสนิสิต" autocomplete="off">
-            </div>
-            <div class="field field--sm">
-                <label class="field__label" for="auRole">บทบาท</label>
-                <select class="select" id="auRole"><option value="">ทุกบทบาท</option></select>
-            </div>
-            <div class="field field--sm">
-                <label class="field__label" for="auActive">สถานะ</label>
-                <select class="select" id="auActive">
-                    <option value="">ทุกสถานะ</option>
-                    <option value="1">ใช้งานอยู่</option>
-                    <option value="0">ปิดใช้งาน</option>
-                </select>
-            </div>
-        </div>
         <div class="table-wrap">
             <table class="table qb-table au-table">
                 <thead>

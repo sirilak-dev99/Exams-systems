@@ -38,25 +38,23 @@ $canManage = Security::hasPermission('user.manage');
     <section id="panelReg" role="tabpanel" aria-labelledby="tabReg" class="as-panel">
         <div class="alert alert--danger" id="arError" role="alert" hidden><b></b></div>
         <div class="card qb-stats au-stats" id="regStats" aria-label="สรุปสถานะนิสิต"></div>
+         <?php /* ---------- ตัวกรองทะเบียน ---------- */ ?>
+        <section class="card qb-filters" role="search" aria-label="ตัวกรองทะเบียนนิสิต">
+            <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="regSearch" placeholder="ชื่อ อีเมล หรือรหัสนิสิต" autocomplete="off"></label>
+            <label class="qb-filter" for="regProgram">
+                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('school', 22) ?></span>
+                <span class="qb-filter__text"><b>หลักสูตร</b><select id="regProgram"><option value="">ทุกหลักสูตร</option></select></span>
+            </label>
+            <label class="qb-filter" for="regYear">
+                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('layers', 22) ?></span>
+                <span class="qb-filter__text"><b>ชั้นปี</b><select id="regYear"><option value="">ทุกชั้นปี</option></select></span>
+            </label>
+            <label class="qb-filter" for="regStatus">
+                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('check', 22) ?></span>
+                <span class="qb-filter__text"><b>สถานะ</b><select id="regStatus"><option value="">ทุกสถานะ</option></select></span>
+            </label>
+        </section>
         <div class="card card--flush">
-            <div class="toolbar" role="search">
-                <div class="field">
-                    <label class="field__label" for="regSearch">ค้นหา</label>
-                    <input class="input" id="regSearch" type="search" placeholder="ชื่อ อีเมล หรือรหัสนิสิต" autocomplete="off">
-                </div>
-                <div class="field field--sm">
-                    <label class="field__label" for="regProgram">หลักสูตร</label>
-                    <select class="select" id="regProgram"><option value="">ทุกหลักสูตร</option></select>
-                </div>
-                <div class="field field--sm">
-                    <label class="field__label" for="regYear">ชั้นปี</label>
-                    <select class="select" id="regYear"><option value="">ทุกชั้นปี</option></select>
-                </div>
-                <div class="field field--sm">
-                    <label class="field__label" for="regStatus">สถานะ</label>
-                    <select class="select" id="regStatus"><option value="">ทุกสถานะ</option></select>
-                </div>
-            </div>
             <div class="table-wrap">
                 <table class="table qb-table">
                     <thead>
