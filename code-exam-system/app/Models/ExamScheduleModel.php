@@ -19,7 +19,7 @@ final class ExamScheduleModel
             SELECT *
             FROM exams
             WHERE id_exams = :id
-              AND deleted_at IS NULL
+                AND deleted_at IS NULL
             LIMIT 1
         ");
         $stmt->execute([':id' => $examId]);
@@ -44,7 +44,7 @@ final class ExamScheduleModel
                 require_location_consent = :require_location_consent,
                 updated_at = NOW()
             WHERE id_exams = :id
-              AND deleted_at IS NULL
+                AND deleted_at IS NULL
         ");
 
         return $stmt->execute([
@@ -81,13 +81,34 @@ final class ExamScheduleModel
             SELECT COUNT(DISTINCT ee.id_exam_eligibilities)
             FROM exam_eligibilities ee
             JOIN exam_eligibility_grants eeg
-              ON eeg.exam_eligibilities_id = ee.id_exam_eligibilities
-             AND eeg.status = 'active'
+                ON eeg.exam_eligibilities_id = ee.id_exam_eligibilities
+            AND eeg.status = 'active'
             WHERE ee.exams_id = :eid
-              AND ee.status = 'eligible'
+                AND ee.status = 'eligible'
         ");
         $eStmt->execute([':eid' => $examId]);
         $eligibleWithGrantCount = (int)$eStmt->fetchColumn();
+
+        $invalidKeyStmt = $this->db->prepare("
+            SELECT COUNT(*)
+            FROM exam_questions eq
+            JOIN questions q ON q.id_questions = eq.questions_id
+            WHERE eq.exams_id = :eid
+                AND q.type IN ('multiple_choice', 'true_false')
+                AND (
+                    (q.type = 'multiple_choice' AND (
+                        SELECT COUNT(*) FROM question_options qo
+                        WHERE qo.question_versions_id = eq.question_version_id AND qo.is_correct = 1
+                    ) < 1)
+                    OR
+                    (q.type = 'true_false' AND (
+                        SELECT COUNT(*) FROM question_options qo
+                        WHERE qo.question_versions_id = eq.question_version_id AND qo.is_correct = 1
+                    ) <> 1)
+                )
+        ");
+        $invalidKeyStmt->execute([':eid' => $examId]);
+        $invalidObjectiveKeyCount = (int)$invalidKeyStmt->fetchColumn();
 
         $validTimeWindow = strtotime((string)$exam['close_at']) > strtotime((string)$exam['open_at']);
         $validDuration   = (int)$exam['duration_min'] > 0;
@@ -112,16 +133,20 @@ final class ExamScheduleModel
         if ($eligibleWithGrantCount < 1) {
             $missing[] = 'NO_ELIGIBLE_STUDENTS';
         }
+        if ($invalidObjectiveKeyCount > 0) {
+            $missing[] = 'INVALID_OBJECTIVE_ANSWER_KEY';
+        }
 
         return [
-            'ready'                     => $missing === [],
-            'questions_count'           => $questionsCount,
-            'sections_count'            => $sectionsCount,
-            'eligible_with_grant_count' => $eligibleWithGrantCount,
-            'valid_time_window'         => $validTimeWindow,
-            'valid_duration'            => $validDuration,
-            'valid_max_attempts'        => $validAttempts,
-            'missing'                   => $missing,
+            'ready'                       => $missing === [],
+            'questions_count'             => $questionsCount,
+            'sections_count'              => $sectionsCount,
+            'eligible_with_grant_count'   => $eligibleWithGrantCount,
+            'invalid_objective_key_count' => $invalidObjectiveKeyCount,
+            'valid_time_window'           => $validTimeWindow,
+            'valid_duration'              => $validDuration,
+            'valid_max_attempts'          => $validAttempts,
+            'missing'                     => $missing,
         ];
     }
 

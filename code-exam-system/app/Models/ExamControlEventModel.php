@@ -201,13 +201,15 @@ final class ExamControlEventModel
                     $pauseMins = max(1, $minutes ?? 15);
                     $this->db->prepare("
                         UPDATE attempts
-                        SET locked_until = DATE_ADD(NOW(), INTERVAL :mins MINUTE),
+                        SET locked_until = DATE_ADD(NOW(), INTERVAL :mins_lock MINUTE),
+                            deadline_at = DATE_ADD(deadline_at, INTERVAL :mins_deadline MINUTE),
                             control_event_id = :ev_id
                         WHERE id_attempts = :aid
                     ")->execute([
-                        ':mins'  => $pauseMins,
-                        ':ev_id' => $eventId,
-                        ':aid'   => $aid,
+                        ':mins_lock'     => $pauseMins,
+                        ':mins_deadline' => $pauseMins,
+                        ':ev_id'         => $eventId,
+                        ':aid'           => $aid,
                     ]);
                 } elseif ($eventType === 'resume') {
                     $this->db->prepare("

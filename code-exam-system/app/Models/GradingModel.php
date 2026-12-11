@@ -147,7 +147,7 @@ final class GradingModel
                 $itemMax = round((float)$eq['max_score'], 2);
                 $logic   = strtolower(trim((string)($eq['scoring_logic'] ?? 'all_or_nothing')));
 
-                [$isCorrect, $earned] = $this->calculateObjectiveScore($correctIds, $selectedIds, $itemMax, $logic);
+                [$isCorrect, $earned] = AttemptModel::calculateObjectiveScore($correctIds, $selectedIds, $itemMax, $logic);
 
                 $stmtUpdateAns->execute([
                     ':is_correct' => $isCorrect,
@@ -871,35 +871,6 @@ final class GradingModel
         $stmt->execute($params);
 
         return $stmt->fetchAll();
-    }
-
-    private function calculateObjectiveScore(array $correctIds, array $selectedIds, float $maxScore, string $logic): array
-    {
-        $correctUnique  = array_values(array_unique(array_map('intval', $correctIds)));
-        $selectedUnique = array_values(array_unique(array_map('intval', $selectedIds)));
-
-        if ($correctUnique === []) {
-            return [0, 0.00];
-        }
-
-        sort($correctUnique);
-        sort($selectedUnique);
-
-        if ($selectedUnique === $correctUnique) {
-            return [1, round($maxScore, 2)];
-        }
-
-        $normalizedLogic = strtolower(trim($logic));
-        if ($normalizedLogic === 'partial_credit' || $normalizedLogic === 'partial') {
-            $matchedCorrect = count(array_intersect($selectedUnique, $correctUnique));
-            $perOptionScore = $maxScore / count($correctUnique);
-            $earned         = round(min($maxScore, $matchedCorrect * $perOptionScore), 2);
-
-            return [0, $earned];
-        }
-
-        // ค่าเริ่มต้น: all_or_nothing
-        return [0, 0.00];
     }
 
     private function recalculateAttemptTotalScore(int $attemptId, float $examMaxScore): float

@@ -190,6 +190,31 @@ final class QuestionController extends Controller
             return;
         }
 
+        if (in_array($type, ['multiple_choice', 'true_false'], true)) {
+            $correctCount = 0;
+            foreach ($options as $opt) {
+                if (is_array($opt) && !empty($opt['is_correct'])) {
+                    $correctCount++;
+                }
+            }
+
+            if ($type === 'true_false' && $correctCount !== 1) {
+                $this->json(422, null, [
+                    'code'    => 'INVALID_TRUE_FALSE_KEY',
+                    'message' => 'ข้อสอบแบบถูก/ผิด (true_false) ต้องมีตัวเลือกที่ถูกต้องเพียง 1 ข้อเท่านั้น',
+                ]);
+                return;
+            }
+
+            if ($type === 'multiple_choice' && $correctCount < 1) {
+                $this->json(422, null, [
+                    'code'    => 'MISSING_CORRECT_OPTION',
+                    'message' => 'ข้อสอบปรนัย (multiple_choice) ต้องมีตัวเลือกที่ถูกต้องอย่างน้อย 1 ข้อ',
+                ]);
+                return;
+            }
+        }
+
         $imgCheck = $this->validateImageField($input['image'] ?? null);
         if ($imgCheck['error'] !== null) {
             $this->json(422, null, ['code' => 'INVALID_IMAGE', 'message' => $imgCheck['error']]);
@@ -320,6 +345,38 @@ final class QuestionController extends Controller
         $options = array_key_exists('options', $input) && is_array($input['options'])
             ? $input['options']
             : null;
+
+        if ($options !== null) {
+            if (in_array($type, ['multiple_choice', 'true_false', 'matching'], true) && count($options) < 2) {
+                $this->json(422, null, ['code' => 'OPTIONS_REQUIRED', 'message' => 'ข้อสอบประเภทนี้ต้องมีตัวเลือกอย่างน้อย 2 ตัวเลือก']);
+                return;
+            }
+
+            if (in_array($type, ['multiple_choice', 'true_false'], true)) {
+                $correctCount = 0;
+                foreach ($options as $opt) {
+                    if (is_array($opt) && !empty($opt['is_correct'])) {
+                        $correctCount++;
+                    }
+                }
+
+                if ($type === 'true_false' && $correctCount !== 1) {
+                    $this->json(422, null, [
+                        'code'    => 'INVALID_TRUE_FALSE_KEY',
+                        'message' => 'ข้อสอบแบบถูก/ผิด (true_false) ต้องมีตัวเลือกที่ถูกต้องเพียง 1 ข้อเท่านั้น',
+                    ]);
+                    return;
+                }
+
+                if ($type === 'multiple_choice' && $correctCount < 1) {
+                    $this->json(422, null, [
+                        'code'    => 'MISSING_CORRECT_OPTION',
+                        'message' => 'ข้อสอบปรนัย (multiple_choice) ต้องมีตัวเลือกที่ถูกต้องอย่างน้อย 1 ข้อ',
+                    ]);
+                    return;
+                }
+            }
+        }
 
         $imageValue = $existingQ['image'];
         if (array_key_exists('image', $input)) {

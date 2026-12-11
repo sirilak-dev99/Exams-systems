@@ -498,6 +498,16 @@ final class AttemptModel
                 $this->db->rollBack();
                 return ['error' => [409, 'ATTEMPT_NOT_IN_PROGRESS', 'รอบการสอบนี้สิ้นสุดแล้ว ไม่สามารถกลับเข้าสอบได้']];
             }
+            if ($this->isAttemptPaused($attempt)) {
+                $this->db->rollBack();
+                return [
+                    'error' => [
+                        423,
+                        'ATTEMPT_PAUSED',
+                        'รอบการสอบถูกพักชั่วคราวจนถึง ' . $attempt['locked_until'],
+                    ],
+                ];
+            }
 
             $exam = $this->findExamById((int)$attempt['exams_id']);
             if (!$exam) {
@@ -570,6 +580,17 @@ final class AttemptModel
         }
     }
 
+    private function isAttemptPaused(array $attempt): bool
+    {
+        $lockedUntil = $attempt['locked_until'] ?? null;
+        if ($lockedUntil === null || trim((string)$lockedUntil) === '') {
+            return false;
+        }
+
+        $lockedTs = strtotime((string)$lockedUntil);
+        return $lockedTs !== false && $lockedTs > time();
+    }
+
     /**
      * [Task 38] บันทึกคำตอบแบบ Upsert ต่อข้อ ผูก question_version + เก็บ draft และ event
      */
@@ -605,6 +626,16 @@ final class AttemptModel
             if ($attempt['status'] !== 'in_progress') {
                 $this->db->rollBack();
                 return ['error' => [409, 'ATTEMPT_LOCKED', 'ส่งข้อสอบแล้วหรือหมดเวลา ไม่สามารถแก้ไขคำตอบได้']];
+            }
+            if ($this->isAttemptPaused($attempt)) {
+                $this->db->rollBack();
+                return [
+                    'error' => [
+                        423,
+                        'ATTEMPT_PAUSED',
+                        'รอบการสอบถูกพักชั่วคราวจนถึง ' . $attempt['locked_until'],
+                    ],
+                ];
             }
 
             if ((int)$attempt['reentry_required'] === 1) {
@@ -880,6 +911,15 @@ final class AttemptModel
         if (!$bypassTimeAndReentryCheck && (int)$attempt['reentry_required'] === 1 && !$isAutoSubmit) {
             return ['error' => [403, 'REENTRY_REQUIRED', 'กรุณายืนยันรหัสเข้าสอบก่อนส่งข้อสอบ']];
         }
+        if (!$bypassTimeAndReentryCheck && !$isAutoSubmit && $this->isAttemptPaused($attempt)) {
+            return [
+                'error' => [
+                    423,
+                    'ATTEMPT_PAUSED',
+                    'รอบการสอบถูกพักชั่วคราวจนถึง ' . $attempt['locked_until'] . ' ไม่สามารถส่งข้อสอบได้ในขณะนี้',
+                ],
+            ];
+        }
 
         $exam = $this->findExamById($examId);
         if (!$exam) {
@@ -971,7 +1011,7 @@ final class AttemptModel
                 $stmtCorrectOpts->execute([':vid' => $qvId]);
                 $correctIds = array_map('intval', $stmtCorrectOpts->fetchAll(PDO::FETCH_COLUMN));
 
-                [$isCorrectFlag, $earnedRounded] = $this->calculateObjectiveScore(
+                [$isCorrectFlag, $earnedRounded] = self::calculateObjectiveScore(
                     $correctIds,
                     $selectedIds,
                     round($maxQScore, 2),
@@ -1139,19 +1179,21 @@ final class AttemptModel
             SELECT *
             FROM exam_access_codes
             WHERE exams_id = :eid
-              AND access_code = :code
-              AND status = 'active'
-              AND valid_from <= :now_str
-              AND valid_until >= :now_str
-              AND (sections_id IS NULL OR sections_id = :sid)
-            ORDER BY CASE WHEN sections_id = :sid THEN 0 ELSE 1 END, id_exam_access_codes DESC
+                AND access_code = :code
+                AND status = 'active'
+                AND valid_from <= :now1
+                AND valid_until >= :now2
+                AND (sections_id IS NULL OR sections_id = :sid1)
+            ORDER BY CASE WHEN sections_id = :sid2 THEN 0 ELSE 1 END, id_exam_access_codes DESC
             LIMIT 1
         ");
         $stmt->execute([
-            ':eid'     => $examId,
-            ':code'    => $normalized,
-            ':now_str' => $nowStr,
-            ':sid'     => $sectionId,
+            ':eid'  => $examId,
+            ':code' => $normalized,
+            ':now1' => $nowStr,
+            ':now2' => $nowStr,
+            ':sid1' => $sectionId,
+            ':sid2' => $sectionId,
         ]);
         $row = $stmt->fetch();
 
@@ -1277,7 +1319,7 @@ final class AttemptModel
         ];
     }
 
-    private function calculateObjectiveScore(array $correctIds, array $selectedIds, float $maxScore, string $logic): array
+    public static function calculateObjectiveScore(array $correctIds, array $selectedIds, float $maxScore, string $logic): array
     {
         $correctUnique  = array_values(array_unique(array_map('intval', $correctIds)));
         $selectedUnique = array_values(array_unique(array_map('intval', $selectedIds)));
@@ -1296,8 +1338,10 @@ final class AttemptModel
         $normalizedLogic = strtolower(trim($logic));
         if ($normalizedLogic === 'partial_credit' || $normalizedLogic === 'partial') {
             $matchedCorrect = count(array_intersect($selectedUnique, $correctUnique));
+            $wrongSelected  = count(array_diff($selectedUnique, $correctUnique));
+            $netCorrect     = max(0, $matchedCorrect - $wrongSelected);
             $perOptionScore = $maxScore / count($correctUnique);
-            $earned         = round(min($maxScore, $matchedCorrect * $perOptionScore), 2);
+            $earned         = round(min($maxScore, $netCorrect * $perOptionScore), 2);
 
             return [0, $earned];
         }
@@ -1305,4 +1349,5 @@ final class AttemptModel
         // ค่าเริ่มต้น: all_or_nothing
         return [0, 0.00];
     }
+
 }
