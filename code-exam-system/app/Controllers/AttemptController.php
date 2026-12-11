@@ -89,6 +89,7 @@ final class AttemptController extends Controller
 
         $input = $this->readInput();
         $accessCode = isset($input['access_code']) ? (string)$input['access_code'] : null;
+        $confirmReentry = filter_var($input['confirm_reentry'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         $rateKey = 'resume:' . $attemptId;
         if (!$this->checkAccessCodeRateLimit($rateKey, $userId)) {
@@ -109,7 +110,8 @@ final class AttemptController extends Controller
             $userId,
             $accessCode,
             $this->clientIp(),
-            $this->clientUserAgent()
+            $this->clientUserAgent(),
+            $confirmReentry
         );
 
         if (isset($result['error'])) {
@@ -178,6 +180,10 @@ final class AttemptController extends Controller
                 $canShowGrading = in_array((string)($exam['status'] ?? ''), ['closed', 'archived'], true);
             }
         }
+
+        $pendingManualCount = $this->model->countPendingManualAnswers($attemptId);
+        $attempt['pending_manual_count'] = $canShowGrading ? $pendingManualCount : null;
+        $attempt['pending_manual_grading'] = $canShowGrading ? ($pendingManualCount > 0) : null;
 
         if (!$canShowGrading) {
             foreach (['score', 'total_score', 'earned_score', 'graded_at'] as $scoreField) {

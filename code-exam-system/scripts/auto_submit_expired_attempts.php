@@ -63,7 +63,7 @@ try {
             $userId    = (int)$row['users_id'];
 
             try {
-                $result = $attemptModel->submitAttempt($attemptId, $userId, '127.0.0.1', 'CLI-AutoSubmit', true);
+                $result = $attemptModel->submitAttempt($attemptId, $userId, null, null, true);
                 if (isset($result['error'])) {
                     $failedCount++;
                     $errLine = "[AUTO-SUBMIT SKIP] attempt_id={$attemptId}: {$result['error'][1]} - {$result['error'][2]}";

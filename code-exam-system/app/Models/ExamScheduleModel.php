@@ -188,36 +188,15 @@ final class ExamScheduleModel
                 return ['error' => [409, 'INVALID_EXAM_STATUS', 'สามารถปิดชุดข้อสอบได้เฉพาะสถานะ published เท่านั้น']];
             }
 
-            $stmtAtt = $this->db->prepare("
-                SELECT *
+            $stmtIds = $this->db->prepare("
+                SELECT id_attempts
                 FROM attempts
                 WHERE exams_id = :eid
                   AND status = 'in_progress'
                 ORDER BY id_attempts ASC
-                FOR UPDATE
             ");
-            $stmtAtt->execute([':eid' => $examId]);
-            $inProgress = $stmtAtt->fetchAll();
-
-            $autoSubmittedCount = 0;
-            if ($inProgress !== []) {
-                $attemptModel = new AttemptModel();
-                foreach ($inProgress as $att) {
-                    $res = $attemptModel->finalizeAttemptSubmission(
-                        $att,
-                        true,
-                        null,
-                        null,
-                        $actorUserId,
-                        true
-                    );
-                    if (isset($res['error'])) {
-                        $this->db->rollBack();
-                        return $res;
-                    }
-                    $autoSubmittedCount++;
-                }
-            }
+            $stmtIds->execute([':eid' => $examId]);
+            $attemptIds = array_map('intval', $stmtIds->fetchAll(PDO::FETCH_COLUMN));
 
             $this->db->prepare("
                 UPDATE exams
@@ -228,12 +207,67 @@ final class ExamScheduleModel
             ")->execute([':id' => $examId]);
 
             $this->db->commit();
-            return ['auto_submitted_count' => $autoSubmittedCount];
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
             }
             throw $e;
         }
+
+        $autoSubmittedCount = 0;
+        $failedAttemptIds   = [];
+
+        if ($attemptIds !== []) {
+            $attemptModel = new AttemptModel();
+            foreach ($attemptIds as $aid) {
+                $this->db->beginTransaction();
+                try {
+                    $stmtAtt = $this->db->prepare("
+                        SELECT *
+                        FROM attempts
+                        WHERE id_attempts = :aid
+                          AND status = 'in_progress'
+                        LIMIT 1
+                        FOR UPDATE
+                    ");
+                    $stmtAtt->execute([':aid' => $aid]);
+                    $att = $stmtAtt->fetch();
+
+                    if (!$att) {
+                        $this->db->commit();
+                        continue;
+                    }
+
+                    $res = $attemptModel->finalizeAttemptSubmission(
+                        $att,
+                        true,
+                        null,
+                        null,
+                        $actorUserId,
+                        true
+                    );
+
+                    if (isset($res['error'])) {
+                        $this->db->rollBack();
+                        $failedAttemptIds[] = $aid;
+                        continue;
+                    }
+
+                    $this->db->commit();
+                    $autoSubmittedCount++;
+                } catch (Throwable $e) {
+                    if ($this->db->inTransaction()) {
+                        $this->db->rollBack();
+                    }
+                    $failedAttemptIds[] = $aid;
+                    error_log("[closeExam] attempt_id={$aid} failed: " . $e->getMessage());
+                }
+            }
+        }
+
+        return [
+            'auto_submitted_count' => $autoSubmittedCount,
+            'failed_attempt_ids'   => $failedAttemptIds,
+        ];
     }
 }

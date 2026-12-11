@@ -3,8 +3,6 @@ Volume serial number is 4467-7BB4
 D:.
 |   layout.txt
 |   readme.md
-|   test_attempt_deadlock.mjs
-|   test_attempt_idempotency.mjs
 |   
 +---.vscode
 |       settings.json
@@ -137,7 +135,7 @@ D:.
 |   |       
 |   +---database
 |   |       .gitkeep
-|   |       exam_system_db2-v4.sql
+|   |       exam_system_db2-v5.sql
 |   |       seed_test_data.php
 |   |       
 |   +---logs
@@ -160,22 +158,43 @@ D:.
 |   |       
 |   +---scripts
 |   |       auto_submit_expired_attempts.php
+|   |       backup_database.php
 |   |       cleanup_idempotency_keys.php
 |   |       cleanup_location_logs.php
+|   |       preflight_check.php
+|   |       rotate_logs.php
 |   |       
 |   \---storage
+|       +---backups
+|       |       exam_system_20261209_085303.sql.gz
+|       |       
 |       +---locks
 |       |       auto_submit_expired_attempts.lock
+|       |       backup_database.lock
 |       |       cleanup_location_logs.lock
+|       |       rotate_logs.lock
+|       |       
+|       +---rate_limits
+|       |       0db8efb9f6bfd50b595bf0ceff1f096c7ff5a9bbb8e2934065815fdfa7d13aab.json
+|       |       1c375e7fe16968890b7751a6ac1444bf79802dabc2973459d5254dec1e27a819.json
+|       |       258a133b5b314bc3fa9c0700cb4bae80ab62dcdc81b6b613b8d9d7fc13cc1d40.json
+|       |       3a2d43a9e1935e0297a110d916be7fa98b6622b62126ac152b71bbd3e1ff7570.json
+|       |       50e15cbf82a2c6d293c2350537c145a676b277727ec7ba5eabaf1aee9a9f299f.json
+|       |       51bb730929834c1ff9971db5e14446d4b4b14630be72fa12c552bf1cf9562aa7.json
+|       |       5fd26a2cbb82ed5341db4ba8ad3c0e28afdc6d3dfa8e10f52d32a8e861a85f33.json
+|       |       a66ff8b516283ab277dea29d06d52d2310b0c5a0710256e95672605fafa6e5ac.json
+|       |       aaf43129b5e4e0997993a5dc2a0f143f7ff59a2db6544b5f1b03e87b4157c439.json
+|       |       b237836c9c926ead5abb670475a72405d5dada69c3dcb75d632ff78056a6cf80.json
+|       |       e609898a8f43415acd0eacffdfadfc5127d6aa91dc8892b470aa1bb04834c41f.json
 |       |       
 |       \---uploads
 |           |   .gitkeep
 |           |   
 |           \---learning-contents
 |                   .gitkeep
-|                   
+|                   lc_1_20261203141921_d09c8de2.pdf
 |                   
 \---docs
         api_contract_updated.md
-        api_reference_frontend_updated.md
+        api_reference_for_frontend_updated.md
         
