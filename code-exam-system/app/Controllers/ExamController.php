@@ -302,6 +302,13 @@ final class ExamController extends Controller
         if (!$this->assertCanAccessExam($detail)) {
             return;
         }
+        if (($detail['exam']['status'] ?? '') !== 'draft') {
+            $this->json(409, null, [
+                'code'    => 'EXAM_NOT_DRAFT',
+                'message' => 'สามารถแก้ไขกลุ่มเรียนหรือข้อสอบในชุดสอบได้เฉพาะสถานะ draft เท่านั้น',
+            ]);
+            return;
+        }
 
         $input = $this->readInput();
         $sectionIds = $this->parseIdArray($input['section_ids'] ?? []);
@@ -342,6 +349,13 @@ final class ExamController extends Controller
             return;
         }
         if (!$this->assertCanAccessExam($detail)) {
+            return;
+        }
+        if (($detail['exam']['status'] ?? '') !== 'draft') {
+            $this->json(409, null, [
+                'code'    => 'EXAM_NOT_DRAFT',
+                'message' => 'สามารถแก้ไขกลุ่มเรียนหรือข้อสอบในชุดสอบได้เฉพาะสถานะ draft เท่านั้น',
+            ]);
             return;
         }
 

@@ -425,9 +425,21 @@ final class AdminStudentModel
     ): array {
         $this->db->beginTransaction();
         try {
-            if (!$this->programVersionExists($programVersionId)) {
+            $durationYears = $this->findProgramDurationYears($programVersionId);
+            if ($durationYears === null) {
                 $this->db->rollBack();
                 return ['error' => [404, 'PROGRAM_VERSION_NOT_FOUND', 'ไม่พบข้อมูลรุ่นหลักสูตรที่ระบุ']];
+            }
+
+            if ($toYearLevel > $durationYears) {
+                $this->db->rollBack();
+                return [
+                    'error' => [
+                        422,
+                        'EXCEEDS_PROGRAM_DURATION',
+                        "ไม่สามารถเลื่อนเป็นชั้นปีที่ {$toYearLevel} ได้ เนื่องจากหลักสูตรนี้มีระยะเวลาศึกษา {$durationYears} ปี",
+                    ],
+                ];
             }
 
             if (!$this->academicTermExists($academicTermId)) {
@@ -440,8 +452,8 @@ final class AdminStudentModel
                 SELECT id_enrollments, users_id
                 FROM student_program_enrollments
                 WHERE program_versions_id = ?
-                  AND current_year_level = ?
-                  AND status = 'studying'
+                    AND current_year_level = ?
+                    AND status = 'studying'
             ";
             $params = [$programVersionId, $fromYearLevel];
 
@@ -924,5 +936,19 @@ final class AdminStudentModel
             'graduated_by_name'              => $b['graduated_by_name'],
             'graduated_at'                   => $b['graduated_at'],
         ];
+    }
+
+    private function findProgramDurationYears(int $pvId): ?int
+    {
+        $stmt = $this->db->prepare("
+            SELECT COALESCE(p.duration_years, 4) AS duration_years
+            FROM program_versions pv
+            JOIN programs p ON p.id_programs = pv.programs_id
+            WHERE pv.id_program_versions = :id
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $pvId]);
+        $val = $stmt->fetchColumn();
+        return $val !== false ? (int)$val : null;
     }
 }

@@ -15,10 +15,10 @@ final class AdminUserRoleModel
      * 1. GET /api/admin/users
      * ดึงรายชื่อผู้ใช้ทั้งหมดที่ยังไม่ถูกลบ พร้อมค้นหา กรองตาม role / active
      */
-    public function listUsers(?string $search = null, ?string $roleName = null, ?int $active = null, int $limit = 50, int$offset = 0): array
+    public function listUsers(?string $search = null, ?string $roleName = null, ?int $active = null, int $limit = 50, int $offset = 0): array
     {
-        $safeLimit  = max(1, min(200,$limit));
-        $safeOffset = max(0,$offset);
+        $safeLimit  = max(1, min(200, $limit));
+        $safeOffset = max(0, $offset);
 
         $sql = "
             SELECT DISTINCT
@@ -45,28 +45,33 @@ final class AdminUserRoleModel
             $params[':q_name']  = $like;
         }
 
-        if ($roleName !== null && $roleName !== '') {$sql .= " AND r.name = :role_name";
-            $params[':role_name'] =$roleName;
+        if ($roleName !== null && $roleName !== '') {
+            $sql .= " AND r.name = :role_name";
+            $params[':role_name'] = $roleName;
         }
 
-        if ($active !== null) {$sql .= " AND u.active = :active";
-            $params[':active'] =$active;
+        if ($active !== null) {
+            $sql .= " AND u.active = :active";
+            $params[':active'] = $active;
         }
 
         $sql .= " ORDER BY u.id_users DESC LIMIT {$safeLimit} OFFSET {$safeOffset}";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
-        $rows =$stmt->fetchAll();
+        $rows = $stmt->fetchAll();
 
         if ($rows === []) {
             return [];
         }
 
-        $userIds = array_map(static fn(array $r): int => (int)$r['id_users'], $rows);$rolesMap = $this->getRolesByUserIds($userIds);
+        $userIds = array_map(static fn(array $r): int => (int)$r['id_users'], $rows);
+        $rolesMap = $this->getRolesByUserIds($userIds);
 
         $result = [];
-        foreach ($rows as $r) {$uid = (int)$r['id_users'];$result[] = [
+        foreach ($rows as $r) {
+            $uid = (int)$r['id_users'];
+            $result[] = [
                 'id_users'     => $uid,
                 'email'        => $r['email'],
                 'student_code' => $r['student_code'],
@@ -83,7 +88,7 @@ final class AdminUserRoleModel
 
     public function findUserById(int $userId): ?array
     {
-        $stmt =$this->db->prepare("
+        $stmt = $this->db->prepare("
             SELECT
                 id_users,
                 email,
@@ -97,8 +102,8 @@ final class AdminUserRoleModel
               AND deleted_at IS NULL
             LIMIT 1
         ");
-        $stmt->execute([':id' =>$userId]);
-        $row =$stmt->fetch();
+        $stmt->execute([':id' => $userId]);
+        $row = $stmt->fetch();
 
         if (!$row) {
             return null;
@@ -122,16 +127,22 @@ final class AdminUserRoleModel
      * 2. POST /api/admin/users
      * สร้างผู้ใช้ใหม่พร้อมผูกบทบาท
      */
-    public function createUser(array $data, array$roleIds): array
+    public function createUser(array $data, array $roleIds): array
     {
         $this->db->beginTransaction();
         try {
             $invalidRoles = $this->findInvalidRoleIds($roleIds);
-            if ($invalidRoles !== []) {$this->db->rollBack();
+            if ($invalidRoles !== []) {
+                $this->db->rollBack();
                 return ['error' => [422, 'INVALID_ROLE_ID', 'พบรหัสบทบาทที่ไม่มีอยู่ในระบบ: ' . implode(',', $invalidRoles)]];
             }
+            $adminRoleId = $this->findRoleIdByName('admin');
+            if ($adminRoleId !== null && in_array($adminRoleId, $roleIds, true) && !Security::hasRole('admin')) {
+                $this->db->rollBack();
+                return ['error' => [403, 'FORBIDDEN_ADMIN_ROLE', 'เฉพาะผู้ดูแลระบบ (admin) เท่านั้นที่สามารถกำหนดบทบาท admin ได้']];
+            }
 
-            $stmt =$this->db->prepare("
+            $stmt = $this->db->prepare("
                 INSERT INTO users (
                     email, student_code, display_name, active, password_hash, created_at, updated_at
                 ) VALUES (
@@ -142,17 +153,19 @@ final class AdminUserRoleModel
                 ':email'         => $data['email'],
                 ':student_code'  => $data['student_code'],
                 ':display_name'  => $data['display_name'],
-                ':active'        => $data['active'] ? 1 : 0, ':password_hash' => password_hash($data['password'], PASSWORD_BCRYPT),
+                ':active'        => $data['active'] ? 1 : 0,
+                ':password_hash' => password_hash($data['password'], PASSWORD_BCRYPT),
             ]);
 
             $newUserId = (int)$this->db->lastInsertId();
 
             if ($roleIds !== []) {
-                $stmtRole =$this->db->prepare("
+                $stmtRole = $this->db->prepare("
                     INSERT INTO user_roles (users_id, roles_id)
                     VALUES (:uid, :rid)
                 ");
-                foreach (array_unique($roleIds) as $rid) {$stmtRole->execute([':uid' => $newUserId, ':rid' =>$rid]);
+                foreach (array_unique($roleIds) as $rid) {
+                    $stmtRole->execute([':uid' => $newUserId, ':rid' => $rid]);
                 }
             }
 
@@ -160,14 +173,16 @@ final class AdminUserRoleModel
 
             return ['data' => ['user' => $this->findUserById($newUserId)]];
         } catch (PDOException $e) {
-            if ($this->db->inTransaction()) {$this->db->rollBack();
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
             }
             if ($e->getCode() === '23000') {
                 return ['error' => [409, 'DUPLICATE_USER', 'อีเมลหรือรหัสนิสิตนี้มีอยู่ในระบบแล้ว']];
             }
             throw $e;
         } catch (Throwable $e) {
-            if ($this->db->inTransaction()) {$this->db->rollBack();
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
             }
             throw $e;
         }
@@ -177,11 +192,11 @@ final class AdminUserRoleModel
      * 3. POST /api/admin/users/{id}
      * แก้ไขข้อมูลผู้ใช้ (และอัปเดตรหัสผ่านหากส่งมา)
      */
-    public function updateUser(int $userId, array $data, int$actorUserId): array
+    public function updateUser(int $userId, array $data, int $actorUserId): array
     {
         $this->db->beginTransaction();
         try {
-            $stmtLock =$this->db->prepare("
+            $stmtLock = $this->db->prepare("
                 SELECT id_users, email, student_code, display_name, active
                 FROM users
                 WHERE id_users = :id
@@ -189,14 +204,16 @@ final class AdminUserRoleModel
                 LIMIT 1
                 FOR UPDATE
             ");
-            $stmtLock->execute([':id' =>$userId]);
-            $existing =$stmtLock->fetch();
+            $stmtLock->execute([':id' => $userId]);
+            $existing = $stmtLock->fetch();
 
-            if (!$existing) {$this->db->rollBack();
+            if (!$existing) {
+                $this->db->rollBack();
                 return ['error' => [404, 'USER_NOT_FOUND', 'ไม่พบข้อมูลผู้ใช้งาน']];
             }
 
-            if ($userId === $actorUserId && isset($data['active']) && $data['active'] === false) {$this->db->rollBack();
+            if ($userId === $actorUserId && isset($data['active']) && $data['active'] === false) {
+                $this->db->rollBack();
                 return ['error' => [422, 'CANNOT_DEACTIVATE_SELF', 'ไม่สามารถปิดการใช้งานบัญชีของตนเองได้']];
             }
 
@@ -216,24 +233,28 @@ final class AdminUserRoleModel
                 ':active'       => $data['active'] ? 1 : 0,
             ];
 
-            if (!empty($data['password'])) {$sql .= ", password_hash = :password_hash";
+            if (!empty($data['password'])) {
+                $sql .= ", password_hash = :password_hash";
                 $params[':password_hash'] = password_hash($data['password'], PASSWORD_BCRYPT);
             }
 
             $sql .= " WHERE id_users = :id";
 
-            $this->db->prepare($sql)->execute($params);$this->db->commit();
+            $this->db->prepare($sql)->execute($params);
+            $this->db->commit();
 
             return ['data' => ['user' => $this->findUserById($userId)]];
         } catch (PDOException $e) {
-            if ($this->db->inTransaction()) {$this->db->rollBack();
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
             }
             if ($e->getCode() === '23000') {
                 return ['error' => [409, 'DUPLICATE_USER', 'อีเมลหรือรหัสนิสิตนี้ถูกใช้งานแล้ว']];
             }
             throw $e;
         } catch (Throwable $e) {
-            if ($this->db->inTransaction()) {$this->db->rollBack();
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
             }
             throw $e;
         }
@@ -243,15 +264,15 @@ final class AdminUserRoleModel
      * 4. POST /api/admin/users/{id}/toggle-active
      * สลับสถานะเปิด/ปิดการใช้งานบัญชี
      */
-    public function toggleUserActive(int $userId, int$actorUserId): array
+    public function toggleUserActive(int $userId, int $actorUserId): array
     {
-        if ($userId ===$actorUserId) {
+        if ($userId === $actorUserId) {
             return ['error' => [422, 'CANNOT_DEACTIVATE_SELF', 'ไม่สามารถปิดการใช้งานบัญชีของตนเองได้']];
         }
 
         $this->db->beginTransaction();
         try {
-            $stmtLock =$this->db->prepare("
+            $stmtLock = $this->db->prepare("
                 SELECT id_users, active
                 FROM users
                 WHERE id_users = :id
@@ -259,10 +280,11 @@ final class AdminUserRoleModel
                 LIMIT 1
                 FOR UPDATE
             ");
-            $stmtLock->execute([':id' =>$userId]);
-            $existing =$stmtLock->fetch();
+            $stmtLock->execute([':id' => $userId]);
+            $existing = $stmtLock->fetch();
 
-            if (!$existing) {$this->db->rollBack();
+            if (!$existing) {
+                $this->db->rollBack();
                 return ['error' => [404, 'USER_NOT_FOUND', 'ไม่พบข้อมูลผู้ใช้งาน']];
             }
 
@@ -282,7 +304,8 @@ final class AdminUserRoleModel
 
             return ['data' => ['user' => $this->findUserById($userId)]];
         } catch (Throwable $e) {
-            if ($this->db->inTransaction()) {$this->db->rollBack();
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
             }
             throw $e;
         }
@@ -292,15 +315,15 @@ final class AdminUserRoleModel
      * 5. POST /api/admin/users/{id}/delete
      * ลบผู้ใช้แบบ Soft Delete (ตั้ง deleted_at = NOW(), active = 0)
      */
-    public function softDeleteUser(int $userId, int$actorUserId): array
+    public function softDeleteUser(int $userId, int $actorUserId): array
     {
-        if ($userId ===$actorUserId) {
+        if ($userId === $actorUserId) {
             return ['error' => [422, 'CANNOT_DELETE_SELF', 'ไม่สามารถลบบัญชีของตนเองได้']];
         }
 
         $this->db->beginTransaction();
         try {
-            $stmtLock =$this->db->prepare("
+            $stmtLock = $this->db->prepare("
                 SELECT id_users
                 FROM users
                 WHERE id_users = :id
@@ -308,8 +331,9 @@ final class AdminUserRoleModel
                 LIMIT 1
                 FOR UPDATE
             ");
-            $stmtLock->execute([':id' =>$userId]);
-            if (!$stmtLock->fetchColumn()) {$this->db->rollBack();
+            $stmtLock->execute([':id' => $userId]);
+            if (!$stmtLock->fetchColumn()) {
+                $this->db->rollBack();
                 return ['error' => [404, 'USER_NOT_FOUND', 'ไม่พบข้อมูลผู้ใช้งาน']];
             }
 
@@ -319,7 +343,8 @@ final class AdminUserRoleModel
 
             return ['data' => ['deleted_id' => $userId]];
         } catch (Throwable $e) {
-            if ($this->db->inTransaction()) {$this->db->rollBack();
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
             }
             throw $e;
         }
@@ -329,32 +354,48 @@ final class AdminUserRoleModel
      * 6. POST /api/admin/users/{id}/roles
      * ซิงก์บทบาททั้งหมดของผู้ใช้
      */
-    public function syncUserRoles(int $userId, array $roleIds, int$actorUserId): array
+    public function syncUserRoles(int $userId, array $roleIds, int $actorUserId): array
     {
         $this->db->beginTransaction();
         try {
-            $stmtLock =$this->db->prepare("
+            $stmtLock = $this->db->prepare("
                 SELECT id_users
                 FROM users
                 WHERE id_users = :id
-                  AND deleted_at IS NULL
+                    AND deleted_at IS NULL
                 LIMIT 1
                 FOR UPDATE
             ");
-            $stmtLock->execute([':id' =>$userId]);
-            if (!$stmtLock->fetchColumn()) {$this->db->rollBack();
+            $stmtLock->execute([':id' => $userId]);
+            if (!$stmtLock->fetchColumn()) {
+                $this->db->rollBack();
                 return ['error' => [404, 'USER_NOT_FOUND', 'ไม่พบข้อมูลผู้ใช้งาน']];
             }
 
-            $uniqueRoleIds = array_values(array_unique($roleIds));$invalidRoles = $this->findInvalidRoleIds($uniqueRoleIds);
-            if ($invalidRoles !== []) {$this->db->rollBack();
+            $uniqueRoleIds = array_values(array_unique($roleIds));
+            $invalidRoles = $this->findInvalidRoleIds($uniqueRoleIds);
+            if ($invalidRoles !== []) {
+                $this->db->rollBack();
                 return ['error' => [422, 'INVALID_ROLE_ID', 'พบรหัสบทบาทที่ไม่มีอยู่ในระบบ: ' . implode(',', $invalidRoles)]];
+            }
+            $adminRoleId = $this->findRoleIdByName('admin');
+            if ($adminRoleId !== null && !Security::hasRole('admin')) {
+                $currentRoles   = $this->getRolesByUserIds([$userId])[$userId] ?? [];
+                $currentRoleIds = array_map(static fn(array $r): int => (int)$r['id_roles'], $currentRoles);
+                $hadAdmin       = in_array($adminRoleId, $currentRoleIds, true);
+                $wantsAdmin     = in_array($adminRoleId, $uniqueRoleIds, true);
+
+                if ($hadAdmin || $wantsAdmin) {
+                    $this->db->rollBack();
+                    return ['error' => [403, 'FORBIDDEN_ADMIN_ROLE', 'เฉพาะผู้ดูแลระบบ (admin) เท่านั้นที่สามารถจัดการบทบาท admin ได้']];
+                }
             }
 
             // ป้องกันแอดมินถอดบทบาท admin ออกจากตัวเอง
-            if ($userId ===$actorUserId) {
-                $adminRoleId =$this->findRoleIdByName('admin');
-                if ($adminRoleId !== null && !in_array($adminRoleId, $uniqueRoleIds, true)) {$this->db->rollBack();
+            if ($userId === $actorUserId) {
+                $adminRoleId = $this->findRoleIdByName('admin');
+                if ($adminRoleId !== null && !in_array($adminRoleId, $uniqueRoleIds, true)) {
+                    $this->db->rollBack();
                     return ['error' => [422, 'CANNOT_REMOVE_OWN_ADMIN_ROLE', 'ไม่สามารถถอดบทบาท admin ออกจากบัญชีของตนเองได้']];
                 }
             }
@@ -363,11 +404,12 @@ final class AdminUserRoleModel
                 ->execute([':uid' => $userId]);
 
             if ($uniqueRoleIds !== []) {
-                $stmtIns =$this->db->prepare("
+                $stmtIns = $this->db->prepare("
                     INSERT INTO user_roles (users_id, roles_id)
                     VALUES (:uid, :rid)
                 ");
-                foreach ($uniqueRoleIds as $rid) {$stmtIns->execute([':uid' => $userId, ':rid' =>$rid]);
+                foreach ($uniqueRoleIds as $rid) {
+                    $stmtIns->execute([':uid' => $userId, ':rid' => $rid]);
                 }
             }
 
@@ -375,7 +417,8 @@ final class AdminUserRoleModel
 
             return ['data' => ['user' => $this->findUserById($userId)]];
         } catch (Throwable $e) {
-            if ($this->db->inTransaction()) {$this->db->rollBack();
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
             }
             throw $e;
         }
@@ -387,7 +430,7 @@ final class AdminUserRoleModel
      */
     public function listRolesWithPermissions(): array
     {
-        $stmtRoles =$this->db->prepare("
+        $stmtRoles = $this->db->prepare("
             SELECT
                 r.id_roles,
                 r.name,
@@ -399,13 +442,13 @@ final class AdminUserRoleModel
             ORDER BY r.id_roles ASC
         ");
         $stmtRoles->execute();
-        $roles =$stmtRoles->fetchAll();
+        $roles = $stmtRoles->fetchAll();
 
         if ($roles === []) {
             return [];
         }
 
-        $stmtPerms =$this->db->prepare("
+        $stmtPerms = $this->db->prepare("
             SELECT
                 rp.roles_id,
                 p.id_permissions,
@@ -418,7 +461,7 @@ final class AdminUserRoleModel
         $stmtPerms->execute();
 
         $permMap = [];
-        foreach ($stmtPerms->fetchAll() as$p) {
+        foreach ($stmtPerms->fetchAll() as $p) {
             $rid = (int)$p['roles_id'];
             $permMap[$rid][] = [
                 'id_permissions' => (int)$p['id_permissions'],
@@ -428,7 +471,9 @@ final class AdminUserRoleModel
         }
 
         $result = [];
-        foreach ($roles as $r) {$rid = (int)$r['id_roles'];$result[] = [
+        foreach ($roles as $r) {
+            $rid = (int)$r['id_roles'];
+            $result[] = [
                 'id_roles'    => $rid,
                 'name'        => $r['name'],
                 'user_count'  => (int)$r['user_count'],
@@ -445,7 +490,7 @@ final class AdminUserRoleModel
      */
     public function listPermissions(): array
     {
-        $stmt =$this->db->prepare("
+        $stmt = $this->db->prepare("
             SELECT id_permissions, code, description
             FROM permissions
             ORDER BY id_permissions ASC
@@ -453,7 +498,8 @@ final class AdminUserRoleModel
         $stmt->execute();
 
         $result = [];
-        foreach ($stmt->fetchAll() as $row) {$result[] = [
+        foreach ($stmt->fetchAll() as $row) {
+            $result[] = [
                 'id_permissions' => (int)$row['id_permissions'],
                 'code'           => $row['code'],
                 'description'    => $row['description'],
@@ -467,33 +513,41 @@ final class AdminUserRoleModel
      * 9. POST /api/admin/roles/{id}/permissions
      * ซิงก์สิทธิ์ของบทบาทที่ระบุ (พร้อมล็อกแถว roles ด้วย FOR UPDATE)
      */
-    public function syncRolePermissions(int $roleId, array$permissionIds): array
+    public function syncRolePermissions(int $roleId, array $permissionIds): array
     {
         $this->db->beginTransaction();
         try {
-            $stmtLock =$this->db->prepare("
+            $stmtLock = $this->db->prepare("
                 SELECT id_roles, name
                 FROM roles
                 WHERE id_roles = :rid
                 LIMIT 1
                 FOR UPDATE
             ");
-            $stmtLock->execute([':rid' =>$roleId]);
-            $role =$stmtLock->fetch();
+            $stmtLock->execute([':rid' => $roleId]);
+            $role = $stmtLock->fetch();
 
-            if (!$role) {$this->db->rollBack();
+            if (!$role) {
+                $this->db->rollBack();
                 return ['error' => [404, 'ROLE_NOT_FOUND', 'ไม่พบข้อมูลบทบาทที่ระบุ']];
             }
+            if ($role['name'] === 'admin' && !Security::hasRole('admin')) {
+                $this->db->rollBack();
+                return ['error' => [403, 'FORBIDDEN_ADMIN_ROLE', 'เฉพาะผู้ดูแลระบบ (admin) เท่านั้นที่สามารถแก้ไขสิทธิ์ของบทบาท admin ได้']];
+            }
 
-            $uniquePermIds = array_values(array_unique($permissionIds));$invalidPerms = $this->findInvalidPermissionIds($uniquePermIds);
-            if ($invalidPerms !== []) {$this->db->rollBack();
+            $uniquePermIds = array_values(array_unique($permissionIds));
+            $invalidPerms = $this->findInvalidPermissionIds($uniquePermIds);
+            if ($invalidPerms !== []) {
+                $this->db->rollBack();
                 return ['error' => [422, 'INVALID_PERMISSION_ID', 'พบรหัสสิทธิ์ที่ไม่มีอยู่ในระบบ: ' . implode(',', $invalidPerms)]];
             }
 
             // ป้องกันการถอดสิทธิ์ user.manage ออกจากบทบาท admin จนล็อกระบบตัวเอง
             if ($role['name'] === 'admin') {
-                $userManagePermId =$this->findPermissionIdByCode('user.manage');
-                if ($userManagePermId !== null && !in_array($userManagePermId, $uniquePermIds, true)) {$this->db->rollBack();
+                $userManagePermId = $this->findPermissionIdByCode('user.manage');
+                if ($userManagePermId !== null && !in_array($userManagePermId, $uniquePermIds, true)) {
+                    $this->db->rollBack();
                     return ['error' => [422, 'CANNOT_REMOVE_ADMIN_USER_MANAGE', 'บทบาท admin ต้องคงสิทธิ์ user.manage ไว้เสมอ']];
                 }
             }
@@ -502,28 +556,31 @@ final class AdminUserRoleModel
                 ->execute([':rid' => $roleId]);
 
             if ($uniquePermIds !== []) {
-                $stmtIns =$this->db->prepare("
+                $stmtIns = $this->db->prepare("
                     INSERT INTO role_permissions (roles_id, permissions_id)
                     VALUES (:rid, :pid)
                 ");
-                foreach ($uniquePermIds as $pid) {$stmtIns->execute([':rid' => $roleId, ':pid' =>$pid]);
+                foreach ($uniquePermIds as $pid) {
+                    $stmtIns->execute([':rid' => $roleId, ':pid' => $pid]);
                 }
             }
 
             $this->db->commit();
 
             // คืนข้อมูลบทบาทล่าสุด
-            $allRoles = $this->listRolesWithPermissions();$updatedRole = null;
-            foreach ($allRoles as$r) {
-                if ($r['id_roles'] ===$roleId) {
-                    $updatedRole =$r;
+            $allRoles = $this->listRolesWithPermissions();
+            $updatedRole = null;
+            foreach ($allRoles as $r) {
+                if ($r['id_roles'] === $roleId) {
+                    $updatedRole = $r;
                     break;
                 }
             }
 
             return ['data' => ['role' => $updatedRole]];
         } catch (Throwable $e) {
-            if ($this->db->inTransaction()) {$this->db->rollBack();
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
             }
             throw $e;
         }
@@ -536,7 +593,7 @@ final class AdminUserRoleModel
         }
 
         $ph = implode(',', array_fill(0, count($userIds), '?'));
-        $stmt =$this->db->prepare("
+        $stmt = $this->db->prepare("
             SELECT ur.users_id, r.id_roles, r.name
             FROM user_roles ur
             JOIN roles r ON r.id_roles = ur.roles_id
@@ -546,7 +603,7 @@ final class AdminUserRoleModel
         $stmt->execute($userIds);
 
         $map = [];
-        foreach ($stmt->fetchAll() as$row) {
+        foreach ($stmt->fetchAll() as $row) {
             $uid = (int)$row['users_id'];
             $map[$uid][] = [
                 'id_roles' => (int)$row['id_roles'],
@@ -564,11 +621,11 @@ final class AdminUserRoleModel
         }
 
         $ph = implode(',', array_fill(0, count($roleIds), '?'));
-        $stmt =$this->db->prepare("SELECT id_roles FROM roles WHERE id_roles IN ({$ph})");
+        $stmt = $this->db->prepare("SELECT id_roles FROM roles WHERE id_roles IN ({$ph})");
         $stmt->execute($roleIds);
-        $valid = array_map('intval',$stmt->fetchAll(PDO::FETCH_COLUMN));
+        $valid = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
 
-        return array_values(array_diff($roleIds,$valid));
+        return array_values(array_diff($roleIds, $valid));
     }
 
     private function findInvalidPermissionIds(array $permissionIds): array
@@ -578,26 +635,26 @@ final class AdminUserRoleModel
         }
 
         $ph = implode(',', array_fill(0, count($permissionIds), '?'));
-        $stmt =$this->db->prepare("SELECT id_permissions FROM permissions WHERE id_permissions IN ({$ph})");
+        $stmt = $this->db->prepare("SELECT id_permissions FROM permissions WHERE id_permissions IN ({$ph})");
         $stmt->execute($permissionIds);
-        $valid = array_map('intval',$stmt->fetchAll(PDO::FETCH_COLUMN));
+        $valid = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
 
-        return array_values(array_diff($permissionIds,$valid));
+        return array_values(array_diff($permissionIds, $valid));
     }
 
     private function findRoleIdByName(string $name): ?int
     {
-        $stmt =$this->db->prepare("SELECT id_roles FROM roles WHERE name = :name LIMIT 1");
-        $stmt->execute([':name' =>$name]);
-        $val =$stmt->fetchColumn();
+        $stmt = $this->db->prepare("SELECT id_roles FROM roles WHERE name = :name LIMIT 1");
+        $stmt->execute([':name' => $name]);
+        $val = $stmt->fetchColumn();
         return $val !== false ? (int)$val : null;
     }
 
     private function findPermissionIdByCode(string $code): ?int
     {
-        $stmt =$this->db->prepare("SELECT id_permissions FROM permissions WHERE code = :code LIMIT 1");
-        $stmt->execute([':code' =>$code]);
-        $val =$stmt->fetchColumn();
+        $stmt = $this->db->prepare("SELECT id_permissions FROM permissions WHERE code = :code LIMIT 1");
+        $stmt->execute([':code' => $code]);
+        $val = $stmt->fetchColumn();
         return $val !== false ? (int)$val : null;
     }
 }
