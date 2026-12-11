@@ -11,7 +11,7 @@
     var typeLabels = { multiple_choice: 'ปรนัย', true_false: 'ถูก / ผิด', short_answer: 'ตอบสั้น', essay: 'อัตนัย', matching: 'จับคู่' };
     var bloom = { remember: 'จำ', understand: 'เข้าใจ', apply: 'นำไปใช้', analyze: 'วิเคราะห์', evaluate: 'ประเมินค่า', create: 'สร้างสรรค์' };
     var statusLabels = { draft: 'ฉบับร่าง', published: 'เผยแพร่แล้ว', archived: 'เก็บถาวร' };
-    var scoringLabels = { all_or_nothing: 'ตอบถูกครบได้คะแนนเต็ม', partial_credit: 'ได้คะแนนตามสัดส่วนที่ถูก', exact_match: 'ต้องตอบตรงทุกตัวเลือก', manual: 'อาจารย์ตรวจเอง', auto: 'ตรวจอัตโนมัติ' };
+    var scoringLabels = { all_or_nothing: 'ต้องถูกครบทุกตัวและไม่เลือกผิด', partial_credit: 'ได้ตามจำนวนตัวที่ถูก (ไม่หักตัวผิด)', exact_match: 'ต้องตอบตรงทุกตัวเลือก', manual: 'อาจารย์ตรวจเอง', auto: 'ตรวจอัตโนมัติ' };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
     // ---------- ตัวช่วย ----------
