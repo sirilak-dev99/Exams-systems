@@ -726,7 +726,7 @@
                     return { label: o.label, text: o.text, is_correct: Number(o.is_correct), sort_order: o.sort_order };
                 }),
                 manual_max_score: x.manual_max_score,
-                scoring_logic: x.scoring_logic,
+                scoring_logic: x.scoring_logic === 'partial_credit' ? 'partial_credit' : 'all_or_nothing',
                 shuffle_options: Number(x.shuffle_options),
                 student_visible: Number(x.student_visible),
                 status: 'draft'

@@ -228,6 +228,8 @@
     }
 
     // ---------- เริ่มต้น ----------
+    var timeUpNote = 'หมดเวลาสอบแล้ว ระบบส่งคำตอบที่บันทึกไว้ให้อาจารย์โดยอัตโนมัติ';
+
     function boot() {
         show('xpLoading');
         Api.get('/exams/' + encodeURIComponent(examId) + '/attempts/active').then(function (res) {
@@ -238,6 +240,10 @@
                 return;
             }
             var d = res.data;
+            if (d.auto_submitted) {
+                finish(d, timeUpNote);
+                return;
+            }
             if (!d.has_active_attempt) {
                 show('xpIntro');
                 return;
@@ -614,6 +620,10 @@
                 return;
             }
             var d = res.data;
+            if (d.auto_submitted) {
+                finish(d, timeUpNote);
+                return;
+            }
             if (!d.has_active_attempt || !d.attempt || String(d.attempt.id_attempts) !== String(attempt.id_attempts)) {
                 finish(null, 'รอบสอบนี้ถูกส่งหรือปิดไปแล้ว คำตอบที่บันทึกไว้ส่งถึงอาจารย์แล้ว');
                 return;

@@ -9,7 +9,7 @@
     // ---------- ข้อความ ----------
     var userId = root.dataset.user;
     var scopeAll = root.dataset.scope === 'all';
-    var statusLabels = { open: 'เปิดสอน', completed: 'สิ้นสุดภาค', closed: 'ปิดแล้ว' };
+    var statusLabels = { open: 'เปิดสอน', completed: 'สิ้นสุดภาค', closed: 'ปิดแล้ว', archived: 'จัดเก็บแล้ว' };
     var statusClass = { open: 'published', completed: 'live', closed: 'archived' };
     var roleLabels = { coordinator: 'ผู้ประสานงานรายวิชา', teacher: 'ผู้สอน', assistant: 'ผู้ช่วยสอน' };
     var icons = {

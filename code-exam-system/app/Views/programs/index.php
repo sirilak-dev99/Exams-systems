@@ -104,7 +104,7 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
     </nav>
 
     <?php /* ---------- หลักสูตรที่เลือก ---------- */ ?>
-    <section class="card card--flush pg-sheet" id="programPanel" aria-labelledby="programTitle"
+    <section class="card card--flush pg-sheet" id="programPanel" aria-labelledby="programTitle" data-years="<?= (int)($selected['duration_years'] ?? 4) ?>"
          data-id="<?= (int)$selected['id_programs'] ?>"
          data-code="<?= Security::escape((string)$selected['code']) ?>"
          data-name="<?= Security::escape((string)$selected['name']) ?>"
