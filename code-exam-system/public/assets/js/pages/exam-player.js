@@ -27,7 +27,8 @@
     var SAVE_DELAY = 1200;
     var RETRY_MS = 8000;
     var LOCATION_MS = 60000;
-    var HEARTBEAT_MS = 5 * 60000;
+    var HEARTBEAT_MS = 60000;
+    var PAUSE_POLL_MS = 10000;
 
     // ---------- ตัวช่วย ----------
     function $(id) {
@@ -144,6 +145,8 @@
     var locationTimer = null;
     var resumeMode = null;
     var warned = false;
+    var pausedUntil = null;
+    var pauseTimer = null;
 
     function key(name) {
         return 'xp-' + name + '-' + (attempt ? attempt.id_attempts : examId);
@@ -442,6 +445,11 @@
                 setCodeError(code ? 'รหัสไม่ถูกต้องหรือหมดอายุแล้ว ขอรหัสปัจจุบันจากผู้คุมสอบ' : 'กรุณากรอกรหัสเข้าสอบเพื่อกลับเข้าสอบ');
                 return;
             }
+            if (res.error.code === 'ATTEMPT_PAUSED') {
+                var until = pauseTimeFrom(res.error);
+                setAlert('ผู้คุมสอบพักการสอบอยู่' + (until ? 'ถึง ' + timeText(until) : '') + ' กลับเข้าสอบได้เมื่อครบเวลาพักหรือผู้คุมสอบให้สอบต่อ');
+                return;
+            }
             if (res.error.code === 'ATTEMPT_NOT_IN_PROGRESS') {
                 finish(null, 'รอบสอบนี้ส่งแล้ว');
                 return;
@@ -617,12 +625,78 @@
             var dl = parseSql(d.attempt.deadline_at);
             if (dl) {
                 deadline = dl;
+                if (Number(d.remaining_seconds) > 0) {
+                    skew = dl.getTime() - Number(d.remaining_seconds) * 1000 - Date.now();
+                }
                 if (warned && deadline.getTime() - now() > 300000) {
                     warned = false;
                     $('xpLowTime').hidden = true;
                 }
             }
+            var until = parseSql(d.attempt.locked_until);
+            if (until && until.getTime() > now()) {
+                pauseExam(until);
+            } else if (pausedUntil) {
+                resumeExam();
+            }
         });
+    }
+
+    // ---------- พักการสอบ ----------
+    function pauseTimeFrom(err) {
+        var m = /\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?/.exec((err && err.message) || '');
+        return m ? parseSql(m[0]) : null;
+    }
+
+    function pauseExam(until) {
+        var first = !pausedUntil;
+        pausedUntil = until;
+        $('xpPauseUntil').textContent = timeText(until);
+        if (!first) {
+            return;
+        }
+        Object.keys(timers).forEach(function (id) { clearTimeout(timers[id]); });
+        clearTimeout(retryTimer);
+        offline(false);
+        $('xpLowTime').hidden = true;
+        closeModal();
+        $('xpExam').inert = true;
+        openModal('xpPauseModal');
+        $('xpPauseTitle').focus();
+        startClock();
+        clearInterval(pauseTimer);
+        pauseTimer = setInterval(renderPause, 1000);
+        renderPause();
+    }
+
+    function renderPause() {
+        var left = (pausedUntil.getTime() - now()) / 1000;
+        var note = left > 0
+            ? 'เวลาสอบหยุดนับไว้ และจะให้ทำต่ออัตโนมัติเมื่อครบเวลาพัก'
+            : 'ครบเวลาพักแล้ว กำลังกลับเข้าสอบ…';
+        $('xpPauseClock').textContent = left > 0 ? clockText(Math.ceil(left)) : '00:00';
+        if ($('xpPauseNote').textContent !== note) {
+            $('xpPauseNote').textContent = note;
+        }
+        if (Date.now() - lastBeat >= (left > 0 ? PAUSE_POLL_MS : 3000)) {
+            heartbeat();
+        }
+    }
+
+    function clearPause() {
+        clearInterval(pauseTimer);
+        pausedUntil = null;
+        $('xpExam').inert = false;
+        if (openModalEl === $('xpPauseModal')) {
+            closeModal();
+        }
+    }
+
+    function resumeExam() {
+        clearPause();
+        startClock();
+        flushAll();
+        UI.toast('สอบต่อได้แล้ว', 'info');
     }
 
     function startHeartbeat() {
@@ -635,7 +709,7 @@
             return;
         }
         keepAwake();
-        if (Date.now() - lastBeat > HEARTBEAT_MS) {
+        if (pausedUntil || Date.now() - lastBeat > HEARTBEAT_MS) {
             heartbeat();
         }
     });
@@ -753,7 +827,7 @@
             if (!deadline || finished) {
                 return;
             }
-            var left = (deadline.getTime() - now()) / 1000;
+            var left = (deadline.getTime() - Math.max(now(), pausedUntil ? pausedUntil.getTime() : 0)) / 1000;
             $('xpClock').textContent = clockText(left);
             var started = parseSql(attempt.started_at);
             var total = started ? deadline.getTime() - started.getTime() : 0;
@@ -768,7 +842,7 @@
                     navigator.vibrate(200);
                 }
             }
-            if (left <= 0) {
+            if (left <= 0 && !pausedUntil) {
                 clearInterval(tick);
                 autoSubmit();
             }
@@ -1140,7 +1214,7 @@
         if (inflight[id]) {
             return inflight[id].then(function () { return pending[id] && !finished ? flush(id) : null; });
         }
-        if (!pending[id] || finished) {
+        if (!pending[id] || finished || pausedUntil) {
             return Promise.resolve();
         }
         var q = questions.filter(function (x) { return String(x.id_exam_questions) === String(id); })[0];
@@ -1208,6 +1282,11 @@
             lockForReentry();
             return null;
         }
+        if (c === 'ATTEMPT_PAUSED') {
+            pauseExam(pauseTimeFrom(res.error) || new Date(now() + PAUSE_POLL_MS));
+            heartbeat();
+            return null;
+        }
         if (c === 'IDEMPOTENCY_IN_PROGRESS' || c === 'IDEMPOTENCY_KEY_CONFLICT') {
             savedState('busy');
             clearTimeout(retryTimer);
@@ -1231,6 +1310,7 @@
     function lockForReentry(mode) {
         clearInterval(tick);
         clearInterval(locationTimer);
+        clearPause();
         closeModal();
         $('xpCode').value = '';
         show('xpIntro');
@@ -1327,6 +1407,13 @@
             }
             submitting = false;
             $('xpSubmitOpen').disabled = false;
+            if (res.error.code === 'ATTEMPT_PAUSED' && !$('xpExam').hidden) {
+                pauseExam(pauseTimeFrom(res.error) || new Date(now() + PAUSE_POLL_MS));
+            }
+            if (pausedUntil) {
+                heartbeat();
+                return;
+            }
             closeModal();
             if (res.error.code === 'REENTRY_REQUIRED') {
                 lockForReentry();
@@ -1348,6 +1435,7 @@
 
     function finish(data, note) {
         finished = true;
+        clearPause();
         clearInterval(tick);
         clearInterval(locationTimer);
         clearInterval(beatTimer);

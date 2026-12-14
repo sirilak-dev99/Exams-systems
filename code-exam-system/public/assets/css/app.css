@@ -11827,6 +11827,22 @@ body.is-exam .toast-zone {
   text-align: center;
 }
 
+.xp-pause h2:focus {
+  outline: none;
+}
+
+.xp-pause__clock {
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+  font-size: 40px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
+}
+
 /* ==================== 50. หน้าจอนิสิต — student pages ==================== */
 
 .stu-hero {

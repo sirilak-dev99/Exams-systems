@@ -156,6 +156,17 @@ require dirname(__DIR__) . '/includes/header.php';
     </div>
 </div>
 
+<?php /* ---------- พักการสอบ ---------- */ ?>
+<div class="modal" id="xpPauseModal" role="dialog" aria-modal="true" aria-labelledby="xpPauseTitle" aria-describedby="xpPauseText" data-locked>
+    <div class="modal__box modal__box--sm xp-relogin xp-pause">
+        <span class="xp-relogin__icon" aria-hidden="true"><?= ui_icon('lock', 28) ?></span>
+        <h2 id="xpPauseTitle" tabindex="-1">ผู้คุมสอบพักการสอบ</h2>
+        <p id="xpPauseText">พักถึง <b id="xpPauseUntil">—</b> คำตอบที่ทำไว้ยังอยู่ครบ ไม่ต้องปิดหน้านี้</p>
+        <div class="xp-pause__clock" id="xpPauseClock" role="timer" aria-label="เวลาพักที่เหลือ">00:00</div>
+        <p class="small" id="xpPauseNote" role="status"></p>
+    </div>
+</div>
+
 <?php /* ---------- ยินยอมตำแหน่ง ---------- */ ?>
 <div class="modal" id="xpConsentModal" role="dialog" aria-modal="true" aria-labelledby="xpConsentTitle">
     <div class="modal__box modal__box--sm">

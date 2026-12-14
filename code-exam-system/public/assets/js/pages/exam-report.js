@@ -669,7 +669,7 @@
     // ---------- ตรวจปรนัยใหม่ ----------
     $('erRegrade').addEventListener('click', function () {
         var btn = this;
-        var ids = (d.report.students || []).filter(function (s) { return s.id_attempts && s.attempt_status === 'submitted'; }).map(function (s) { return s.id_attempts; });
+        var ids = (d.report.students || []).filter(function (s) { return s.id_attempts && (s.attempt_status === 'submitted' || s.attempt_status === 'auto_submitted'); }).map(function (s) { return s.id_attempts; });
         if (!ids.length) {
             UI.toast('ยังไม่มีผู้ส่งคำตอบ', 'info');
             return;
