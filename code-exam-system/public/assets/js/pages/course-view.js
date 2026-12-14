@@ -255,10 +255,7 @@
             a.href = manageUrl;
             a.hidden = !Api.can('course.manage');
         });
-        document.querySelectorAll('[data-enroll]').forEach(function (a) {
-            a.href = manageUrl + '&enroll=1';
-            a.hidden = !Api.can('course.manage');
-        });
+        $('cvEnroll').hidden = !Api.can('course.manage') || !window.EnrollDialog;
 
         renderOverview();
         renderStaff();
@@ -381,10 +378,71 @@
         });
     }
 
+    function refreshStudents() {
+        return loadSections(data.offering).then(function (list) {
+            data.sections = list;
+            $('cvStatStudents').textContent = list.reduce(function (n, s) { return n + enrolled(s).length; }, 0);
+            renderOverview();
+            renderSections();
+            renderStudents();
+        });
+    }
+
+    function saveMember(box, path, body, done) {
+        box.querySelectorAll('select, button').forEach(function (x) { x.disabled = true; });
+        Api.post(path, body).then(function (res) {
+            UI.toast(res.ok ? done : res.error.message, res.ok ? 'success' : 'danger');
+            if (res.ok) {
+                refreshStudents();
+            } else {
+                renderStudents();
+            }
+        });
+    }
+
+    function studentActions(r) {
+        var box = el('div', 'cv-stu-acts');
+        var url = '/course-members/' + encodeURIComponent(r.m.id_course_members);
+        if (data.sections.length > 1) {
+            var move = el('select', 'select');
+            move.setAttribute('aria-label', 'ย้าย ' + r.m.display_name + ' ไปกลุ่มอื่น');
+            move.appendChild(option('', 'ย้ายกลุ่ม…'));
+            data.sections.forEach(function (s) {
+                if (s.id_sections !== r.s.id_sections) {
+                    move.appendChild(option(s.id_sections, 'ไปกลุ่ม ' + s.section_no));
+                }
+            });
+            move.addEventListener('change', function () {
+                var name = move.selectedOptions[0].textContent;
+                if (move.value) {
+                    saveMember(box, url, { section_id: parseInt(move.value, 10) }, 'ย้าย ' + r.m.display_name + ' ' + name + ' แล้ว');
+                }
+            });
+            box.appendChild(move);
+        }
+        var drop = el('button', 'co-person__remove', 'ถอน');
+        drop.type = 'button';
+        drop.setAttribute('aria-label', 'ถอน ' + r.m.display_name + ' ออกจากรายวิชา');
+        drop.addEventListener('click', function () {
+            UI.ask('ถอน ' + r.m.display_name + ' ออกจากรายวิชานี้?\nประวัติและผลสอบเดิมยังอยู่').then(function (yes) {
+                if (yes) {
+                    saveMember(box, url + '/drop', {}, 'ถอน ' + r.m.display_name + ' ออกจากรายวิชาแล้ว');
+                }
+            });
+        });
+        box.appendChild(drop);
+        return box;
+    }
+
     function renderStudents() {
         var sel = $('cvStuSection');
+        var canManage = Api.can('course.manage');
         if (sel.options.length === 1) {
             data.sections.forEach(function (s) { sel.appendChild(option(s.id_sections, 'กลุ่ม ' + s.section_no)); });
+            var want = new URLSearchParams(window.location.search).get('section');
+            if (data.sections.some(function (s) { return String(s.id_sections) === want; })) {
+                sel.value = want;
+            }
         }
         var all = [];
         data.sections.forEach(function (s) {
@@ -399,7 +457,7 @@
         });
         var body = $('cvStudents');
         if (!list.length) {
-            emptyRow(body, 5, all.length ? 'ไม่พบนิสิตตามตัวกรอง' : 'ยังไม่มีนิสิตในรายวิชานี้');
+            emptyRow(body, canManage ? 6 : 5, all.length ? 'ไม่พบนิสิตตามตัวกรอง' : 'ยังไม่มีนิสิตในรายวิชานี้');
         } else {
             body.textContent = '';
             list.forEach(function (r) {
@@ -412,11 +470,37 @@
                 var td = el('td');
                 td.appendChild(badge(status === 'enrolled' ? 'published' : 'archived', enrollLabels[status] || status));
                 tr.appendChild(td);
+                if (canManage) {
+                    var act = el('td', 'center');
+                    if (status === 'enrolled') {
+                        act.appendChild(studentActions(r));
+                    }
+                    tr.appendChild(act);
+                }
                 body.appendChild(tr);
             });
         }
         $('cvStuCount').textContent = 'แสดง ' + list.length + ' จาก ' + all.length + ' คน';
     }
+
+    // ---------- ลงทะเบียนนิสิต ----------
+    $('cvEnroll').addEventListener('click', function () {
+        var o = data.offering;
+        EnrollDialog.open({
+            trigger: this,
+            offeringId: o.id_course_offerings,
+            versionId: o.program_versions_id,
+            courseId: o.courses_id,
+            title: o.course_code + ' ' + o.course_name,
+            sectionId: $('cvStuSection').value,
+            onSaved: function (sectionId) {
+                if ($('cvStuSection').value) {
+                    $('cvStuSection').value = String(sectionId);
+                }
+                refreshStudents();
+            }
+        });
+    });
 
     $('cvSections').addEventListener('click', function (e) {
         var b = e.target.closest('[data-section]');

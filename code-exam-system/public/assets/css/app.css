@@ -4661,57 +4661,6 @@ body.layout-auth {
   background: #FFF9E6;
 }
 
-.person-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.person-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 6px 0 16px;
-  border-radius: 999px;
-  background: var(--c-primary);
-  color: #FFF;
-  font-weight: 600;
-  font-size: 15px;
-}
-
-.person-chip:not(:has(.person-chip__remove)) {
-  padding-right: 16px;
-}
-
-.person-chip small {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .22);
-}
-
-.person-chip--lead {
-  background: var(--c-primary-dark);
-}
-
-.person-chip__remove {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  border: 0;
-  background: rgba(255, 255, 255, .18);
-  color: #FFF;
-  cursor: pointer;
-  font-size: 12px;
-}
-
-.person-chip__remove:hover {
-  background: rgba(255, 255, 255, .32);
-}
-
 .select--inline {
   width: auto;
   min-height: 40px;
@@ -13811,33 +13760,6 @@ button {
 }
 
 /* ==================== 54. จัดการนิสิต — admin students ==================== */
-.as-tabs button {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--tap);
-  padding: 0 18px;
-  margin-bottom: -1px;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  background: none;
-  font: inherit;
-  font-weight: 600;
-  color: var(--c-text-2);
-  cursor: pointer;
-}
-.as-tabs button:hover {
-  color: var(--c-primary);
-  background: var(--c-primary-soft);
-}
-.as-tabs button[aria-selected="true"] {
-  color: var(--c-primary);
-  border-bottom-color: var(--c-primary);
-}
-.as-tabs button:focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
-}
 .as-panel {
   display: flex;
   flex-direction: column;
@@ -13856,18 +13778,6 @@ button {
   background: var(--c-neutral-bg);
   color: var(--c-text-2);
   font-size: 15px;
-}
-.au-stats .as-stat--studying b {
-  color: var(--c-success);
-}
-.au-stats .as-stat--suspended b {
-  color: var(--c-warning);
-}
-.au-stats .as-stat--graduated b {
-  color: var(--c-primary-dark);
-}
-.au-stats .as-stat--none b {
-  color: var(--c-danger);
 }
 .au-stats .qb-stat {
   padding-left: 24px;
@@ -20294,40 +20204,6 @@ button.top-bell__item {
   padding-bottom: 20px;
 }
 
-.co-coord {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px 24px;
-}
-
-.co-coord__text {
-  flex: 1 1 340px;
-  min-width: 0;
-}
-
-.co-coord h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.co-coord h2 svg {
-  color: var(--c-primary);
-}
-
-.co-coord p {
-  margin: 4px 0 0;
-  font-size: 15px;
-  color: var(--c-text-2);
-}
-
-.co-coord__field {
-  flex: 0 1 360px;
-  margin: 0;
-}
-
 .co-pad {
   margin: 0;
   padding: 14px 22px 18px;
@@ -20341,51 +20217,8 @@ button.top-bell__item {
   vertical-align: middle;
 }
 
-.co-add {
-  border-style: dashed;
-  background: #FFF;
-  color: var(--c-primary);
-  font-weight: 600;
-}
-
-.co-add:disabled {
-  color: var(--c-text-2);
-}
-
-@media (max-width: 600px) {
-  .co-coord__field {
-    flex-basis: 100%;
-  }
-}
-
 .card--flush.groups {
   gap: 0;
-}
-
-.groups .person-chip {
-  white-space: nowrap;
-}
-
-.groups .person-chips {
-  min-width: 260px;
-}
-
-.person-chip__role {
-  min-height: 26px;
-  padding: 0 22px 0 8px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .22) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 7px center;
-  color: #FFF;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  appearance: none;
-  cursor: pointer;
-}
-
-.person-chip__role option {
-  color: var(--c-ink);
 }
 
 .ce-sec-head--split {
@@ -20850,20 +20683,9 @@ button.top-bell__item {
 
 /* ---------- 126. กลุ่มเรียนและผู้สอน: การ์ดเดียวแบบหน้ารายละเอียด ---------- */
 .pg-detail__acts { flex: none; }
-.co-sheet .co-coord { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 16px 18px; border-radius: 14px; background: var(--c-line-2); box-shadow: inset 0 0 0 1px var(--c-line); }
-.co-sheet .co-coord h2 { margin: 0; font-size: 1rem; color: var(--c-ink); }
-.co-sheet .co-coord p { margin: 2px 0 0; font-size: 14px; color: var(--c-muted); }
-.co-sheet .co-coord__field { flex: 0 1 340px; margin: 0; }
-.co-sheet .co-coord__field .select { background-color: #FFF; }
-.co-sheet .co-groups { display: flex; flex-direction: column; gap: 12px; }
-.co-sheet .co-table { overflow-x: auto; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--c-line); }
-.co-sheet .co-table > .muted, .co-sheet .co-table > .empty { margin: 0; padding: 18px; }
-.co-sheet .co-table .qb-table { margin: 0; }
-.co-sheet .co-table .qb-table td { vertical-align: middle; }
 @media (max-width: 760px) {
   .pg-detail__acts { width: 100%; }
   .pg-detail__acts .btn { flex: 1 1 auto; justify-content: center; }
-  .co-sheet .co-coord__field { flex-basis: 100%; }
 }
 
 /* ---------- 127. นิสิตตามรุ่น: จบการศึกษา ระยะเวลาเรียน ---------- */
@@ -21106,3 +20928,108 @@ button.top-bell__item {
 
 /* ---------- 136. รายงานผลสอบ: รอตรวจข้อเขียน ---------- */
 .er-stack__wait, .er-key--wait { background: #F2CE6B; }
+
+/* ---------- 137. จัดการนิสิต: โครงเดียวกับหน้าหลักสูตรและรายวิชา ---------- */
+.as-hero { grid-template-columns: auto minmax(0, 1fr) minmax(0, 430px) auto; }
+.as-hero:not(:has(.cat-hero__stats)) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.as-hero .cat-hero__stats { grid-template-columns: repeat(4, minmax(0, 1fr)); min-height: 79px; }
+.as-hero .cat-hero__stats dt { white-space: nowrap; }
+.as-hero .cat-hero__stats .is-warn dd { color: var(--c-danger); }
+.as-tabline { position: relative; display: flex; gap: 8px; }
+.as-tabline button { position: relative; z-index: 1; flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 14px; border: 0; border-radius: 0; background: none; box-shadow: none; font: inherit; font-size: 15.5px; font-weight: 700; color: var(--c-text-2); white-space: nowrap; cursor: pointer; }
+.as-tabline button svg { flex: none; color: var(--c-breeze); }
+.as-tabline button:hover,
+.as-tabline button:hover svg,
+.as-tabline button[aria-selected="true"],
+.as-tabline button[aria-selected="true"] svg { color: var(--c-primary); }
+.as-tabline button:focus-visible { outline: 3px solid var(--c-dewy); outline-offset: -3px; }
+.as-tabline .cv-tabs__ink:not(.is-instant) { transition: transform .42s cubic-bezier(.22, 1, .36, 1), width .42s cubic-bezier(.22, 1, .36, 1); }
+.content .as-card > .qb-filters { margin: 0; border: 0; border-top: 1px solid var(--c-line); border-radius: 0; background: none; box-shadow: none; }
+.content .as-card > .qb-filters[hidden] { display: none; }
+.as-card > .qb-filters .qb-search { min-height: 60px; border-color: var(--c-line); border-radius: 12px; background: #FFF; }
+.as-card > .qb-filters .qb-search:focus-within { border-color: var(--c-primary); }
+@media (min-width: 701px) {
+  .content .as-card.cat-card > .cat-tabbar--formal ~ .qb-filters .qb-filter { flex: 1 1 190px; }
+  .content .as-card.cat-card > .cat-tabbar--formal ~ .qb-filters .qb-search { flex: 1.6 1 260px; }
+}
+@media (max-width: 1250px) {
+  .as-hero { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .as-hero .cat-hero__stats { grid-column: 1 / -1; grid-row: 2; }
+  .as-hero .at-now__add { grid-column: auto; }
+}
+@media (max-width: 600px) {
+  .as-hero, .as-hero:not(:has(.cat-hero__stats)) { grid-template-columns: auto minmax(0, 1fr); }
+  .as-hero .cat-hero__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .as-hero .at-now__add { grid-column: 1 / -1; justify-self: stretch; }
+  .as-tabline { gap: 0; }
+  .as-tabline button { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 4px; min-height: 68px; padding: 8px 4px; font-size: 13.5px; line-height: 1.3; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .as-tabline .cv-tabs__ink:not(.is-instant) { transition: none; }
+}
+
+/* ---------- 138. หน้าต่างลงทะเบียนนิสิตบนมือถือ ---------- */
+@media (max-width: 600px) {
+  .en-items label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; }
+  .en-items label input { grid-row: 1 / span 2; }
+  .en-items label b { grid-column: 2 / -1; grid-row: 1; min-width: 0; }
+  .en-items label .code { grid-column: 2; grid-row: 2; }
+  .en-items label .muted { grid-column: 3; grid-row: 2; }
+  .en-items label .badge { grid-column: 2 / -1; justify-self: start; margin-top: 4px; }
+}
+
+/* ---------- 139. กลุ่มเรียนและผู้สอน ---------- */
+.co-sheet .pg-detail__head { margin-bottom: 0; padding-bottom: 0; }
+.co-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.co-meta__dot { width: 4px; height: 4px; border-radius: 50%; background: var(--c-muted); }
+.pg-sheet .co-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 24px; padding: 24px; }
+.co-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.co-cards { display: flex; flex-direction: column; gap: 16px; }
+.co-main .co-empty { padding: 36px 18px; border: 1px dashed var(--c-line); border-radius: 16px; }
+.co-card { overflow: hidden; border: 1px solid var(--c-line); border-radius: 16px; background: #FFF; box-shadow: 0 1px 2px rgba(31, 58, 95, .05); }
+.co-card__head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; padding: 16px 18px; border-bottom: 1px solid var(--c-line); }
+.co-card__no { display: grid; place-items: center; min-width: 48px; height: 48px; padding: 0 10px; border-radius: 12px; background: var(--c-butter); font-size: 19px; font-weight: 700; color: var(--c-accent-ink); }
+.co-card__title { flex: 1 1 140px; min-width: 0; }
+.co-card__title h3 { margin: 0; font-size: 18px; line-height: 1.4; color: var(--c-ink); }
+.co-card__title p { margin: 0; font-size: 14px; }
+.co-card__acts { display: flex; align-items: center; gap: 8px; }
+.co-card__acts .btn { min-height: 44px; }
+.co-card__none { margin: 0; padding: 24px 18px; text-align: center; }
+.co-people { margin: 0; padding: 0; list-style: none; }
+.co-person { display: grid; grid-template-columns: auto minmax(0, 1fr) 140px auto; align-items: center; gap: 14px; min-height: 72px; padding: 10px 10px 10px 18px; transition: background-color .15s ease; }
+.co-person + .co-person { border-top: 1px solid var(--c-line); }
+.co-person:hover { background: #FAFBFD; }
+.co-avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--c-primary-soft); font-size: 15px; font-weight: 700; color: var(--c-primary); }
+.co-avatar--lead { background: var(--c-primary); color: #FFF; }
+.co-avatar--none { background: var(--c-line-2); color: var(--c-muted); }
+.co-who { min-width: 0; }
+.co-who b { display: block; overflow-wrap: anywhere; line-height: 1.45; color: var(--c-ink); }
+.co-who small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--c-muted); }
+.co-person__tag { justify-self: start; padding: 4px 12px; border-radius: 999px; background: var(--c-line-2); font-size: 14px; font-weight: 600; color: var(--c-text-2); white-space: nowrap; }
+.co-person__tag--lead { background: var(--c-primary-soft); color: var(--c-primary); }
+.content .co-person__role { width: 100%; min-height: 44px; padding-top: 6px; padding-bottom: 6px; border-color: var(--c-line); font-size: 15px; }
+.co-person__remove { min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--c-text-2); cursor: pointer; }
+.co-person__remove:hover { background: var(--c-danger-bg, #FDECEC); color: var(--c-danger); }
+.co-person__remove:focus-visible { outline: 3px solid var(--c-dewy); }
+.co-side { display: flex; flex-direction: column; gap: 14px; padding: 18px; border: 1px solid var(--c-line); border-radius: 16px; background: #FAFBFD; }
+.co-side h2 { margin: 0; font-size: 17px; color: var(--c-ink); }
+.co-side__person { display: flex; align-items: center; gap: 12px; }
+.co-side .field { margin: 0; }
+.co-side__note { margin: 0; padding-top: 14px; border-top: 1px solid var(--c-line); font-size: 14px; line-height: 1.65; color: var(--c-text-2); }
+.co-pick label b { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 1100px) {
+  .pg-sheet .co-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .pg-sheet .co-layout { gap: 16px; padding: 16px; }
+  .co-card__head { padding: 14px; }
+  .co-card__acts { width: 100%; }
+  .co-card__acts .btn { flex: 1 1 auto; }
+  .co-person { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px 14px; }
+  .co-person .co-avatar { grid-row: 1 / span 2; align-self: start; }
+  .co-person .co-who { grid-column: 2 / -1; }
+}
+
+/* ---------- 140. แท็บนิสิต: ย้ายกลุ่มและถอน ---------- */
+.cv-stu-acts { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.content .cv-stu-acts .select { width: 150px; min-height: 44px; padding-top: 6px; padding-bottom: 6px; border-color: var(--c-line); font-size: 15px; }

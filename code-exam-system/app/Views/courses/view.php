@@ -3,7 +3,7 @@
 $isAcademic  = Security::hasPermission('program.manage');
 $crumbTitle  = $isAcademic ? 'หลักสูตรและรายวิชา' : 'จัดการรายวิชา';
 $pageTitle   = 'รายละเอียดรายวิชา';
-$pageScripts = ['/js/pages/course-view.js'];
+$pageScripts = ['/js/enroll-dialog.js', '/js/pages/course-view.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- แท็บ ----------
@@ -85,18 +85,18 @@ if (Security::hasPermission('exam.manage')) {
         <section class="ed-panel ed-panel--flush" role="tabpanel" id="cvPanel-sections" aria-labelledby="cvTab-sections" hidden>
             <div class="ed-panel__head"><h2 id="cvSecTitle">กลุ่มเรียน</h2><a class="btn btn--secondary btn--sm" data-manage href="#" hidden>จัดการกลุ่มเรียนและผู้สอน</a></div>
             <div class="table-wrap"><table class="table"><thead><tr><th scope="col">กลุ่มเรียน</th><th scope="col">ผู้สอน</th><th scope="col" class="center">ลงทะเบียน</th><th scope="col" class="center">ถอน</th><th scope="col" class="center">จัดการ</th></tr></thead><tbody id="cvSections"></tbody></table></div>
-            <p class="qf-hint cv-note">เพิ่มกลุ่มเรียน ผู้สอน และลงทะเบียนนิสิต ทำได้ที่ "จัดการกลุ่มเรียนและผู้สอน" (งานวิชาการหรือแอดมิน)</p>
+            <p class="qf-hint cv-note">เพิ่มกลุ่มเรียนและผู้สอนที่ "จัดการกลุ่มเรียนและผู้สอน" · ลงทะเบียนนิสิตที่แท็บ "นิสิต" (งานวิชาการหรือแอดมิน)</p>
         </section>
 
         <?php /* ---------- นิสิต ---------- */ ?>
         <section class="ed-panel ed-panel--flush" role="tabpanel" id="cvPanel-students" aria-labelledby="cvTab-students" hidden>
             <div class="ed-panel__head cv-tools">
-                <a class="btn btn--primary btn--sm cv-enroll" data-enroll href="#" hidden><?= ui_icon('users', 16) ?> ลงทะเบียนนิสิต</a>
+                <button class="btn btn--primary btn--sm cv-enroll" type="button" id="cvEnroll" hidden><?= ui_icon('users', 16) ?> ลงทะเบียนนิสิต</button>
                 <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="cvStuSearch" placeholder="ค้นหารหัสหรือชื่อนิสิต" autocomplete="off"></label>
                 <label class="cv-select"><span>กลุ่ม</span><select class="select" id="cvStuSection"><option value="">ทุกกลุ่ม</option></select></label>
                 <label class="cv-select"><span>สถานะ</span><select class="select" id="cvStuStatus"><option value="">ทั้งหมด</option><option value="enrolled">ลงทะเบียน</option><option value="dropped">ถอน</option></select></label>
             </div>
-            <div class="table-wrap"><table class="table"><thead><tr><th scope="col">รหัสนิสิต</th><th scope="col">ชื่อ-สกุล</th><th scope="col">อีเมล</th><th scope="col">กลุ่ม</th><th scope="col">สถานะการลงทะเบียน</th></tr></thead><tbody id="cvStudents"></tbody></table></div>
+            <div class="table-wrap"><table class="table"><thead><tr><th scope="col">รหัสนิสิต</th><th scope="col">ชื่อ-สกุล</th><th scope="col">อีเมล</th><th scope="col">กลุ่ม</th><th scope="col">สถานะการลงทะเบียน</th><?php if (Security::hasPermission('course.manage')): ?><th scope="col" class="center">จัดการ</th><?php endif; ?></tr></thead><tbody id="cvStudents"></tbody></table></div>
             <div class="ex-foot"><span id="cvStuCount" aria-live="polite"></span></div>
         </section>
 
@@ -255,6 +255,8 @@ if (Security::hasPermission('exam.manage')) {
         <?php endif; ?>
     </div>
 </div>
+
+<?php if (Security::hasPermission('course.manage')) { require dirname(__DIR__) . '/includes/enroll-modal.php'; } ?>
 
 <?php /* ---------- ดูเนื้อหา ---------- */ ?>
 <div class="modal" id="cvContentModal" role="dialog" aria-modal="true" aria-labelledby="cvContentModalTitle">

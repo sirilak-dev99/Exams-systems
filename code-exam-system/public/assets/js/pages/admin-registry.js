@@ -9,13 +9,37 @@
     // ---------- แท็บ ----------
     var tabs = Array.prototype.slice.call(root.querySelectorAll('[role="tab"]'));
 
+    var ink = document.createElement('span');
+    ink.className = 'cv-tabs__ink is-instant';
+    ink.setAttribute('aria-hidden', 'true');
+    tabs[0].parentNode.insertBefore(ink, tabs[0]);
+
+    function placeInk(instant) {
+        var on = tabs.filter(function (t) { return t.getAttribute('aria-selected') === 'true'; })[0];
+        ink.classList.toggle('is-instant', instant);
+        ink.style.width = on.offsetWidth + 'px';
+        ink.style.transform = 'translateX(' + on.offsetLeft + 'px)';
+        ink.classList.add('is-ready');
+    }
+
+    placeInk(true);
+    window.addEventListener('resize', function () { placeInk(true); });
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function () { placeInk(true); });
+    }
+
     function selectTab(tab, focus) {
         tabs.forEach(function (t) {
             var on = t === tab;
             t.setAttribute('aria-selected', String(on));
             t.tabIndex = on ? 0 : -1;
             document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+            var filters = root.querySelector('[data-panel="' + t.getAttribute('aria-controls') + '"]');
+            if (filters) {
+                filters.hidden = !on;
+            }
         });
+        placeInk(false);
         if (focus) {
             tab.focus();
         }
@@ -235,15 +259,13 @@
             var st = s.enrollment ? s.enrollment.status : 'none';
             count[st] = (count[st] || 0) + 1;
         });
-        [['total', 'นิสิตในรายการ'], ['studying', statusLabels.studying], ['suspended', statusLabels.suspended], ['graduated', statusLabels.graduated], ['none', 'ยังไม่ลงทะเบียนหลักสูตร']].forEach(function (c) {
-            if (c[0] === 'none' && !count.none) {
-                return;
-            }
-            var s = el('div', 'qb-stat as-stat--' + c[0]);
-            var t = el('div');
-            t.appendChild(el('small', '', c[1]));
-            t.appendChild(el('b', '', String(count[c[0]] || 0)));
-            s.appendChild(t);
+        var filtered = ['regSearch', 'regProgram', 'regYear', 'regStatus'].some(function (id) { return $(id).value.trim() !== ''; });
+        $('asHeroEyebrow').textContent = filtered ? 'นิสิตตามตัวกรอง' : 'นิสิตทั้งหมด';
+        $('asHeroTitle').textContent = count.total + ($('regMore').hidden ? '' : '+') + ' คน';
+        [['studying', 'กำลังศึกษา'], ['suspended', 'พักการศึกษา'], ['graduated', 'จบแล้ว'], ['none', 'ไม่มีหลักสูตร']].forEach(function (c) {
+            var s = el('div', c[0] === 'none' && count.none ? 'is-warn' : '');
+            s.appendChild(el('dt', '', c[1]));
+            s.appendChild(el('dd', '', String(count[c[0]] || 0)));
             box.appendChild(s);
         });
     }
@@ -274,8 +296,10 @@
             wrap.appendChild(t);
             who.appendChild(wrap);
             tr.appendChild(who);
-            tr.appendChild(el('td', 'code nowrap', s.student_code || '—'));
-            tr.appendChild(el('td', '', en ? en.program_code + ' · ฉบับ ' + en.version_no : 'ยังไม่ลงทะเบียน'));
+            var code = el('td', 'nowrap');
+            code.appendChild(s.student_code ? el('span', 'cat-code', s.student_code) : document.createTextNode('—'));
+            tr.appendChild(code);
+            tr.appendChild(el('td', en ? '' : 'muted', en ? en.program_code + ' · ฉบับ ' + en.version_no : 'ยังไม่ลงทะเบียน'));
             var lv = el('td', 'center', en && en.current_year_level ? String(en.current_year_level) : '—');
             var over = en ? yearsTag(en) : null;
             if (over) {
@@ -290,9 +314,11 @@
                 st.appendChild(el('span', 'muted', '—'));
             }
             tr.appendChild(st);
-            var act = el('td', 'center');
-            var b = el('button', 'btn btn--secondary btn--sm', 'ดูรายละเอียด');
+            var act = el('td', 'qb-actions');
+            var b = el('button', 'qb-act');
+            b.appendChild($('asEye').content.cloneNode(true));
             b.type = 'button';
+            b.title = 'ดูรายละเอียด';
             b.dataset.student = s.id_users;
             b.setAttribute('aria-label', 'ดูรายละเอียด ' + s.display_name);
             act.appendChild(b);
