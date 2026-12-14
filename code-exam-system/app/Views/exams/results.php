@@ -1,7 +1,6 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$staffResults = $staffResults ?? false;
-$crumbTitle  = $staffResults ? 'ติดตามผลการสอบ' : 'ผลสอบและรายงาน';
+$crumbTitle  = 'ผลสอบและรายงาน';
 $pageTitle   = $crumbTitle;
 $pageScripts = ['/js/pages/report-charts.js', '/js/pages/results-home.js'];
 require dirname(__DIR__) . '/includes/header.php';
@@ -20,11 +19,9 @@ $filters = [
         <span class="dash-hero__icon"><svg width="72" height="72" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="4" height="9" rx="1" fill="currentColor"/><rect x="10" y="6" width="4" height="15" rx="1" fill="currentColor"/><rect x="17" y="9" width="4" height="12" rx="1" fill="currentColor"/></svg></span>
         <div class="greet__text">
             <h1><?= Security::escape($pageTitle) ?></h1>
-            <p><?= $staffResults ? 'ติดตามคะแนนและคุณภาพข้อสอบของทุกรายวิชาที่เปิดสอน' : 'ติดตามคะแนน วิเคราะห์ผลสอบ และตรวจสอบคุณภาพข้อสอบ' ?></p>
+            <p>ติดตามคะแนน วิเคราะห์ผลสอบ และตรวจสอบคุณภาพข้อสอบ</p>
         </div>
     </section>
-
-    <?php if ($staffResults): $trackTab = 'exams'; require dirname(__DIR__) . '/reports/tabs.php'; endif; ?>
 
     <?php /* ---------- ตัวกรอง ---------- */ ?>
     <section class="card qb-filters" aria-label="ตัวกรองผลสอบ">

@@ -63,71 +63,13 @@
     var filters = { course: $('rhCourse'), term: $('rhTerm'), status: $('rhStatus'), section: $('rhSection') };
 
     // ---------- โหลดข้อมูล ----------
-    var staff = !Api.can('exam.manage');
-
-    function staffExams(offeringRes) {
-        if (!offeringRes.ok) {
-            return Promise.resolve(offeringRes);
-        }
-        var courseIds = [];
-        (offeringRes.data.course_offerings || []).forEach(function (o) {
-            if (courseIds.indexOf(String(o.courses_id)) === -1) {
-                courseIds.push(String(o.courses_id));
-            }
-        });
-        return Promise.all(courseIds.map(function (cid) {
-            return Api.get('/reports/courses/' + encodeURIComponent(cid) + '/scores');
-        })).then(function (all) {
-            if (all.length && all.every(function (x) { return !x.ok; })) {
-                return all[0];
-            }
-            var list = [];
-            all.forEach(function (x) {
-                if (x.ok) {
-                    list = list.concat(x.data.exams || []);
-                }
-            });
-            return { ok: true, data: { exams: list } };
-        });
-    }
-
-    function staffDetail(e, report) {
-        var rows = report ? report.students || [] : [];
-        var secs = {};
-        var max = 0;
-        rows.forEach(function (x) {
-            secs[x.section_no] = true;
-            max = Math.max(max, Number(x.max_score) || 0);
-        });
-        e.total_score = max || null;
-        return Object.keys(secs).sort().map(function (no) { return { section_no: no }; });
-    }
-
-    var source = staff
-        ? Api.get('/course-offerings').then(function (o) { return staffExams(o).then(function (x) { return [x, o]; }); })
-        : Promise.all([Api.get('/exams'), Api.get('/course-offerings')]);
-
-    source.then(function (r) {
+    Promise.all([Api.get('/exams'), Api.get('/course-offerings')]).then(function (r) {
         if (!r[0].ok) {
             emptyRows(r[0].error.message);
             return;
         }
         (r[1].ok ? r[1].data.course_offerings || [] : []).forEach(function (o) { offerings[o.id_course_offerings] = o; });
         var list = (r[0].data.exams || []).filter(function (e) { return e.status !== 'draft'; });
-        if (staff) {
-            return Promise.all(list.map(function (e) {
-                return Api.get('/reports/exams/' + encodeURIComponent(e.id_exams) + '/scores').then(function (x) {
-                    e.report = x.ok ? x.data : null;
-                    e.sections = staffDetail(e, e.report);
-                    e.offering = offerings[e.course_offerings_id] || null;
-                    return e;
-                });
-            })).then(function (all) {
-                exams = all.sort(function (a, b) { return Number(b.id_exams) - Number(a.id_exams); });
-                fillFilters();
-                render();
-            });
-        }
         return Promise.all(list.map(function (e) {
             return Promise.all([
                 Api.get('/reports/exams/' + encodeURIComponent(e.id_exams) + '/scores'),
@@ -262,15 +204,8 @@
             sc.appendChild(el('span', 'badge ex-status--' + st, statusLabels[st] || st));
             tr.appendChild(sc);
             var act = el('td', 'center');
-            var a;
-            if (staff) {
-                a = el('button', 'btn btn--secondary btn--sm', 'ดูผล');
-                a.type = 'button';
-                a.dataset.show = e.id_exams;
-            } else {
-                a = el('a', 'btn btn--secondary btn--sm', 'ดูรายงาน');
-                a.href = Api.url('/exams?report=' + encodeURIComponent(e.id_exams));
-            }
+            var a = el('a', 'btn btn--secondary btn--sm', 'ดูรายงาน');
+            a.href = Api.url('/exams?report=' + encodeURIComponent(e.id_exams));
             a.setAttribute('aria-label', a.textContent + ' ' + e.title);
             act.appendChild(a);
             tr.appendChild(act);
@@ -278,17 +213,6 @@
         });
         $('rhCount').textContent = 'แสดง ' + (start + 1) + ' – ' + (start + shown.length) + ' จาก ' + list.length + ' รายการ';
     }
-
-    $('rhRows').addEventListener('click', function (e) {
-        var b = e.target.closest('[data-show]');
-        if (!b) {
-            return;
-        }
-        $('rhExam').value = b.dataset.show;
-        renderSelected(findExam(b.dataset.show));
-        root.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        $('rhExam').focus({ preventScroll: true });
-    });
 
     $('rhPager').addEventListener('click', function (e) {
         var b = e.target.closest('[data-page]');
@@ -361,14 +285,8 @@
         $('rhQExam').textContent = e ? e.title + (e.offering ? ' · ' + e.offering.course_code : '') : '';
         ['rhP', 'rhR', 'rhKr'].forEach(function (id) { $(id).textContent = '—'; $(id + 'Tag').textContent = ''; $(id + 'Tag').className = ''; });
         $('rhQNote').textContent = '';
-        $('rhAnalyze').hidden = staff;
         $('rhAnalyze').href = e ? Api.url('/exams?report=' + encodeURIComponent(e.id_exams) + '#analysis') : '#';
-        if (staff) {
-            $('rhExport').href = e ? Api.url('/reports/exams/' + encodeURIComponent(e.id_exams) + '/export?format=csv') : '#';
-            $('rhExport').setAttribute('download', '');
-        } else {
-            $('rhExport').href = e ? Api.url('/exams?report=' + encodeURIComponent(e.id_exams) + '#export') : '#';
-        }
+        $('rhExport').href = e ? Api.url('/exams?report=' + encodeURIComponent(e.id_exams) + '#export') : '#';
         if (!e) {
             return;
         }
@@ -379,7 +297,7 @@
             var st = res.ok ? res.data.statistics : null;
             var items = res.ok ? res.data.item_statistics || [] : [];
             if (!st) {
-                $('rhQNote').textContent = 'ยังไม่มีสถิติของชุดสอบนี้ · ระบบคำนวณอัตโนมัติเมื่อมีผู้ส่งคำตอบ' + (staff ? '' : ' หรือกด "วิเคราะห์ข้อสอบ" เพื่อคำนวณ');
+                $('rhQNote').textContent = 'ยังไม่มีสถิติของชุดสอบนี้ · ระบบคำนวณอัตโนมัติเมื่อมีผู้ส่งคำตอบ' + ' หรือกด "วิเคราะห์ข้อสอบ" เพื่อคำนวณ';
                 return;
             }
             var avg = function (key) {

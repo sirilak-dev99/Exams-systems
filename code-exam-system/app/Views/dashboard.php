@@ -20,14 +20,7 @@ if ($homeView === 'reports' && $isStaffHome) {
     return;
 }
 if ($homeView === 'results' && $isStaffHome) {
-    if (isset($_GET['student'])) {
-        require __DIR__ . '/reports/student.php';
-    } elseif (($_GET['tab'] ?? '') === 'exams') {
-        $staffResults = true;
-        require __DIR__ . '/exams/results.php';
-    } else {
-        require __DIR__ . '/reports/tracking.php';
-    }
+    require __DIR__ . '/reports/tracking.php';
     return;
 }
 
@@ -116,7 +109,7 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
 <section class="card dash-live" aria-labelledby="dashLiveTitle" id="dashLive" hidden>
     <div class="dash-card__head">
         <h2 id="dashLiveTitle">การสอบตอนนี้</h2>
-        <a class="dash-card__more" href="<?= Security::escape($appUrl) ?>/?view=results&amp;tab=exams">ดูผลสอบทั้งหมด ›</a>
+        <a class="dash-card__more" href="<?= Security::escape($appUrl) ?>/?view=results">ติดตามผลการสอบ ›</a>
     </div>
     <dl class="dash-live__stats">
         <div><dt>กำลังทำข้อสอบ</dt><dd id="dlActive">—</dd></div>
