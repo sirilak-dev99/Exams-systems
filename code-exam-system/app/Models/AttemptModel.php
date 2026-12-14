@@ -548,7 +548,6 @@ final class AttemptModel
                     $userAgent
                 );
             } elseif ($forceExitPending && !$confirmReentry) {
-                // ชุดสอบไม่ได้ใช้รหัสเข้าสอบ แต่ถูกบังคับออก (force_exit): ต้องยืนยันการกลับเข้าสอบชัดเจน
                 $this->db->rollBack();
                 return [
                     'error' => [
@@ -1398,8 +1397,8 @@ final class AttemptModel
             JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
             JOIN questions q ON q.id_questions = eq.questions_id
             WHERE aa.attempts_id = :aid
-              AND q.type IN ('short_answer', 'essay', 'matching')
-              AND aa.score IS NULL
+            AND q.type IN ('short_answer', 'essay', 'matching')
+            AND aa.score IS NULL
         ");
         $stmt->execute([':aid' => $attemptId]);
 
