@@ -95,16 +95,15 @@
             if (pass !== null) {
                 txt.appendChild(el('span', 'stu-pill stu-pill--' + (pass ? 'done' : 'missed'), pass ? 'ผ่านเกณฑ์' : 'ยังไม่ผ่านเกณฑ์'));
             }
-            if (x.pending_manual) {
-                txt.appendChild(el('small', 'stu-score__note', 'รอตรวจข้ออัตนัย คะแนนอาจเปลี่ยน'));
-            }
             score.appendChild(txt);
         } else {
             score.classList.add('is-wait');
-            score.appendChild(S.icon('lock', 26));
+            score.appendChild(S.icon(x.score_pending ? 'clip' : 'lock', 26));
             var w = el('div', 'stu-score__text');
-            w.appendChild(el('b', '', x.show_answer === 'never' ? 'ไม่แสดงคะแนน' : 'รอประกาศผล'));
-            w.appendChild(el('span', '', x.release_note || showLabels[x.show_answer] || ''));
+            w.appendChild(el('b', '', x.score_pending ? 'รอตรวจข้อเขียน' : x.show_answer === 'never' ? 'ไม่แสดงคะแนน' : 'รอประกาศผล'));
+            w.appendChild(el('span', '', x.score_pending
+                ? (Number(x.pending_manual) ? 'เหลือ ' + x.pending_manual + ' ข้อ · ' : '') + 'คะแนนจะแสดงเมื่อตรวจครบ'
+                : x.release_note || showLabels[x.show_answer] || ''));
             score.appendChild(w);
         }
         card.appendChild(score);
@@ -155,7 +154,12 @@
         t.appendChild(h);
         t.appendChild(el('p', 'muted', 'ส่งเมื่อ ' + S.dateText(x.submitted_at, { day: true, time: true })));
         head.appendChild(t);
-        if (x.total_score !== null && x.total_score !== undefined) {
+        if (x.score_pending) {
+            var p = el('div', 'stu-detail__score');
+            p.appendChild(el('b', '', 'รอตรวจ'));
+            p.appendChild(el('span', '', 'ข้อเขียน ' + x.pending_manual + ' ข้อ'));
+            head.appendChild(p);
+        } else if (x.total_score !== null && x.total_score !== undefined) {
             var s = el('div', 'stu-detail__score');
             s.appendChild(el('b', '', S.num(x.total_score) + ' / ' + S.num(x.max_score)));
             s.appendChild(el('span', '', 'คะแนนรวม'));

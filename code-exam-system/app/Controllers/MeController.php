@@ -201,7 +201,7 @@ final class MeController extends Controller
     // 6. GET /me/profile
     public function profile(): void
     {
-        $userId = $this->requireAuthenticatedUserId();
+        $userId = $this->requireAuthenticatedUserId(null);
         if ($userId === null) {
             return;
         }
@@ -221,7 +221,7 @@ final class MeController extends Controller
     // 7. GET /me/teaching-sections
     public function teachingSections(): void
     {
-        $userId = $this->requireAuthenticatedUserId();
+        $userId = $this->requireAuthenticatedUserId(null);
         if ($userId === null) {
             return;
         }
@@ -260,7 +260,7 @@ final class MeController extends Controller
     // 8. POST /me/password
     public function changePassword(): void
     {
-        $userId = $this->requireAuthenticatedUserId();
+        $userId = $this->requireAuthenticatedUserId(null);
         if ($userId === null) {
             return;
         }
@@ -338,7 +338,7 @@ final class MeController extends Controller
     // 9. GET /me/notifications
     public function notifications(): void
     {
-        $userId = $this->requireAuthenticatedUserId();
+        $userId = $this->requireAuthenticatedUserId(null);
         if ($userId === null) {
             return;
         }
@@ -356,7 +356,7 @@ final class MeController extends Controller
     // 10. POST /me/notifications/{id}/read
     public function markNotificationRead(int|string $id): void
     {
-        $userId = $this->requireAuthenticatedUserId();
+        $userId = $this->requireAuthenticatedUserId(null);
         if ($userId === null) {
             return;
         }

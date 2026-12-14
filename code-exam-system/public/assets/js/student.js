@@ -113,13 +113,15 @@
 
     function result(r) {
         var visible = r.score_visible !== false;
+        var waiting = visible && (r.is_score_final === false || Number(r.pending_manual) > 0);
         return Object.assign({}, r, {
             kind: r.exam_kind,
             courses_id: r.id_courses,
             score_visible: visible,
             answers_visible: visible,
-            total_score: visible ? r.score : null,
-            percent: visible ? r.percent : null,
+            score_pending: waiting,
+            total_score: visible && !waiting ? r.score : null,
+            percent: visible && !waiting ? r.percent : null,
             release_note: visible ? null : releaseNotes[r.visibility_reason] || null
         });
     }
@@ -157,7 +159,11 @@
             return Object.assign({}, d, { results: (d.results || []).map(result) });
         },
         '/me/results/': function (d) {
-            var head = result(d.attempt || {});
+            var unchecked = (d.items || []).filter(function (i) {
+                return ['short_answer', 'essay', 'matching'].indexOf(i.question_type) !== -1
+                    && i.answered_at && (i.earned_score === null || i.earned_score === undefined);
+            }).length;
+            var head = result(Object.assign({ pending_manual: unchecked }, d.attempt || {}));
             if (!head.answers_visible) {
                 return { result: head, items: null };
             }

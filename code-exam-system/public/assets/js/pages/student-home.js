@@ -114,7 +114,7 @@
                 t.appendChild(el('span', '', [x.course_code, 'ส่ง ' + S.dateText(x.submitted_at, { year: false })].filter(Boolean).join(' · ')));
                 li.appendChild(t);
                 var visible = x.score_visible && x.total_score !== null && x.total_score !== undefined;
-                li.appendChild(el('span', 'stu-mini__score' + (visible ? '' : ' is-wait'), visible ? S.num(x.total_score) + '/' + S.num(x.max_score) : 'รอประกาศผล'));
+                li.appendChild(el('span', 'stu-mini__score' + (visible ? '' : ' is-wait'), visible ? S.num(x.total_score) + '/' + S.num(x.max_score) : x.score_pending ? 'รอตรวจข้อเขียน' : 'รอประกาศผล'));
                 box.appendChild(li);
             });
         });

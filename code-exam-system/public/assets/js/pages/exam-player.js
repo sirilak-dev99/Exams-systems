@@ -237,32 +237,46 @@
             var d = res.data;
             if (!d.has_active_attempt) {
                 show('xpIntro');
-                if (d.has_active_attempt === undefined && d.questions) {
-                    resumeUi();
-                }
                 return;
             }
             attempt = d.attempt;
-            if (d.questions && !d.require_code_on_resume) {
-                enter(d.questions, d.saved_answers || []);
-                return;
-            }
             show('xpIntro');
-            resumeUi();
+            resumeUi(resumeModeOf(d));
         });
     }
 
     // ---------- หน้ากลับเข้าสอบ ----------
-    function resumeUi() {
-        resumeMode = 'code';
+    var resumeTexts = {
+        code: 'กรอกรหัสเข้าสอบปัจจุบันจากผู้คุมสอบ เพื่อทำต่อจากที่ค้างไว้ คำตอบที่บันทึกไว้ยังอยู่ครบ',
+        confirm: 'ผู้คุมสอบให้คุณออกจากการสอบ กดยืนยันเพื่อกลับเข้าสอบ คำตอบที่บันทึกไว้ยังอยู่ครบ',
+        open: 'กดทำข้อสอบต่อเพื่อกลับเข้าสอบ คำตอบที่บันทึกไว้ยังอยู่ครบ'
+    };
+
+    function resumeModeOf(d) {
+        if (d.reentry_required) {
+            return 'code';
+        }
+        return d.attempt && Number(d.attempt.reentry_required) === 1 ? 'confirm' : 'open';
+    }
+
+    function resumeUi(mode) {
+        resumeMode = mode;
         clearTimeout(windowTimer);
-        $('xpStartBtn').disabled = false;
+        $('xpStartForm').hidden = false;
+        $('xpStartBtn').disabled = !!coolTimer;
         setAlert('');
+        setCodeError('');
         $('xpIntroEyebrow').textContent = 'กลับเข้าสอบ';
         $('xpResumeNote').hidden = false;
-        $('xpResumeText').textContent = 'กรอกรหัสเข้าสอบปัจจุบันจากผู้คุมสอบ เพื่อทำต่อจากที่ค้างไว้ คำตอบที่บันทึกไว้ยังอยู่ครบ';
+        $('xpResumeText').textContent = resumeTexts[mode];
+        $('xpCodeField').hidden = mode !== 'code';
         $('xpCodeHint').textContent = 'ต้องใช้รหัสปัจจุบัน รหัสเดิมอาจหมดอายุแล้ว';
-        $('xpStartBtn').textContent = 'ทำข้อสอบต่อ';
+        var label = mode === 'confirm' ? 'ยืนยันกลับเข้าสอบ' : 'ทำข้อสอบต่อ';
+        if (coolTimer) {
+            $('xpStartBtn').dataset.label = label;
+        } else {
+            $('xpStartBtn').textContent = label;
+        }
     }
 
     function activeIdFrom(err) {
@@ -338,6 +352,10 @@
         e.preventDefault();
         setAlert('');
         setCodeError('');
+        if (resumeMode === 'confirm' || resumeMode === 'open') {
+            resume('');
+            return;
+        }
         var code = codeValue();
         if (code && code.length !== 5) {
             setCodeError('รหัสเข้าสอบมี 5 ตัวอักษร');
@@ -386,18 +404,12 @@
             }
             if (c === 'ATTEMPT_ALREADY_IN_PROGRESS') {
                 var activeId = activeIdFrom(res.error);
-                if (!activeId) {
+                if (!activeId || !code) {
                     boot();
                     return;
                 }
                 attempt = { id_attempts: activeId };
-                if (code) {
-                    resume(code);
-                    return;
-                }
-                resumeUi();
-                setCodeError('กรอกรหัสเข้าสอบปัจจุบันจากผู้คุมสอบ เพื่อทำต่อจากที่ค้างไว้');
-                $('xpCode').focus();
+                resume(code);
                 return;
             }
             setAlert(startErrors[c] || res.error.message);
@@ -405,8 +417,12 @@
     }
 
     function resume(code) {
+        var body = code ? { access_code: code } : {};
+        if (resumeMode === 'confirm') {
+            body.confirm_reentry = true;
+        }
         busy(true);
-        Api.post('/attempts/' + encodeURIComponent(attempt.id_attempts) + '/resume', { access_code: code }, { quiet: true }).then(function (res) {
+        Api.post('/attempts/' + encodeURIComponent(attempt.id_attempts) + '/resume', body, { quiet: true }).then(function (res) {
             busy(false);
             if (tooFast(res)) {
                 return;
@@ -417,8 +433,13 @@
                 enter(res.data.questions || [], res.data.saved_answers || []);
                 return;
             }
+            if (res.error.code === 'FORCE_EXIT_CONFIRM_REQUIRED') {
+                resumeUi('confirm');
+                return;
+            }
             if (res.error.code === 'INVALID_ACCESS_CODE') {
-                setCodeError('รหัสไม่ถูกต้องหรือหมดอายุแล้ว ขอรหัสปัจจุบันจากผู้คุมสอบ');
+                resumeUi('code');
+                setCodeError(code ? 'รหัสไม่ถูกต้องหรือหมดอายุแล้ว ขอรหัสปัจจุบันจากผู้คุมสอบ' : 'กรุณากรอกรหัสเข้าสอบเพื่อกลับเข้าสอบ');
                 return;
             }
             if (res.error.code === 'ATTEMPT_NOT_IN_PROGRESS') {
@@ -590,7 +611,7 @@
                 return;
             }
             if (Number(d.attempt.reentry_required) === 1) {
-                lockForReentry();
+                lockForReentry(resumeModeOf(d));
                 return;
             }
             var dl = parseSql(d.attempt.deadline_at);
@@ -1207,18 +1228,17 @@
         }
     }
 
-    function lockForReentry() {
+    function lockForReentry(mode) {
         clearInterval(tick);
         clearInterval(locationTimer);
-        resumeMode = 'code';
-        show('xpIntro');
-        $('xpStartForm').hidden = false;
-        $('xpIntroEyebrow').textContent = 'กลับเข้าสอบ';
-        $('xpResumeNote').hidden = false;
-        $('xpResumeText').textContent = 'ผู้คุมสอบให้ยืนยันรหัสเข้าสอบอีกครั้ง คำตอบที่ยังไม่ได้บันทึกจะถูกส่งให้หลังยืนยัน';
-        $('xpStartBtn').textContent = 'ทำข้อสอบต่อ';
+        closeModal();
         $('xpCode').value = '';
-        $('xpCode').focus();
+        show('xpIntro');
+        resumeUi(mode || 'confirm');
+        $('xpResumeText').textContent = resumeMode === 'code'
+            ? 'ผู้คุมสอบให้ยืนยันรหัสเข้าสอบอีกครั้ง คำตอบที่ยังไม่ได้บันทึกจะถูกส่งให้หลังยืนยัน'
+            : 'ผู้คุมสอบให้คุณออกจากการสอบ กดยืนยันเพื่อกลับเข้าสอบ คำตอบที่ยังไม่ได้บันทึกจะถูกส่งให้หลังยืนยัน';
+        $(resumeMode === 'code' ? 'xpCode' : 'xpStartBtn').focus();
     }
 
     // ---------- ส่งข้อสอบ ----------
@@ -1308,6 +1328,16 @@
             submitting = false;
             $('xpSubmitOpen').disabled = false;
             closeModal();
+            if (res.error.code === 'REENTRY_REQUIRED') {
+                lockForReentry();
+                if (auto) {
+                    setAlert(startErrors.ATTEMPT_EXPIRED + ' ติดต่ออาจารย์ผู้คุมสอบ');
+                }
+                return;
+            }
+            if (!auto && $('xpExam').hidden && resumeMode) {
+                return;
+            }
             offline(true, 'ส่งข้อสอบไม่สำเร็จ: ' + res.error.message + ' กดส่งข้อสอบอีกครั้ง');
             if (auto) {
                 clearTimeout(retryTimer);

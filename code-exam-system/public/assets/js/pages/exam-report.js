@@ -674,13 +674,15 @@
             UI.toast('ยังไม่มีผู้ส่งคำตอบ', 'info');
             return;
         }
-        UI.confirm({ title: 'ตรวจข้อปรนัยใหม่ ' + ids.length + ' คน?', text: 'ระบบจะตรวจข้อปรนัยตามเฉลยปัจจุบันและแทนคะแนนเดิม · คะแนนข้อเขียนที่ตรวจแล้วไม่เปลี่ยน', ok: 'ตรวจใหม่' }).then(function (yes) {
+        UI.confirm({ title: 'ตรวจข้อปรนัยใหม่ ' + ids.length + ' คน?', text: 'ระบบจะตรวจข้อปรนัยตามเฉลยปัจจุบัน · ข้อที่มีประวัติการให้คะแนนแล้วระบบจะข้ามและคงคะแนนเดิม · คะแนนข้อเขียนไม่เปลี่ยน', ok: 'ตรวจใหม่' }).then(function (yes) {
             if (!yes) {
                 return;
             }
             btn.disabled = true;
             setAlert($('erError'), '');
             var fail = 0;
+            var graded = 0;
+            var skipped = 0;
             var i = 0;
             (function next() {
                 if (i >= ids.length) {
@@ -690,16 +692,26 @@
                         selectTab('analysis', false);
                         if (fail) {
                             setAlert($('erError'), 'ตรวจไม่สำเร็จ ' + fail + ' จาก ' + ids.length + ' คน กรุณาลองใหม่');
+                        } else if (skipped && !graded) {
+                            setAlert($('erError'), 'คะแนนไม่เปลี่ยน ระบบข้ามข้อปรนัยทั้ง ' + skipped + ' คำตอบ เพราะมีประวัติการให้คะแนนแล้ว');
                         } else {
-                            UI.toast('ตรวจปรนัยใหม่ ' + ids.length + ' คนแล้ว · สถิติอัปเดตอัตโนมัติ');
+                            UI.toast('ตรวจปรนัยใหม่ ' + graded + ' คำตอบแล้ว' + (skipped ? ' · ข้าม ' + skipped + ' คำตอบที่มีประวัติคะแนน' : '') + ' · สถิติอัปเดตอัตโนมัติ');
                         }
                     });
                     return;
                 }
                 btn.textContent = 'กำลังตรวจ ' + (i + 1) + '/' + ids.length + '…';
-                Api.post('/attempts/' + encodeURIComponent(ids[i++]) + '/grade-objective', {}).then(function (res) {
+                Api.post('/attempts/' + encodeURIComponent(ids[i++]) + '/grade-objective', {}, { quiet: true }).then(function (res) {
                     if (!res.ok) {
                         fail++;
+                    } else {
+                        (res.data.items || []).forEach(function (it) {
+                            if (it.skipped_manual_override) {
+                                skipped++;
+                            } else if (it.auto_graded) {
+                                graded++;
+                            }
+                        });
                     }
                     next();
                 });
