@@ -37,22 +37,25 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
         'add'     => ['programNewBtn', '+ เพิ่มหลักสูตร', 'data-program-new'],
     ]; require dirname(__DIR__) . '/includes/catalog-hero.php'; ?>
 
-    <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
+    <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
+    <div class="cat-card">
+        <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
 
-    <?php if ($programs): ?>
-    <?php /* ---------- ตัวกรอง ---------- */ ?>
-    <section class="card qb-filters" role="search" aria-label="ตัวกรองหลักสูตร">
-        <label class="qb-filter" for="pStatusFilter">
-            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('tag', 22) ?></span>
-            <span class="qb-filter__text"><b>สถานะ</b><select id="pStatusFilter">
-                <option value="">ทุกสถานะ</option>
-                <?php foreach ($statusLabels as $value => $label): ?>
-                    <option value="<?= Security::escape($value) ?>"><?= Security::escape($label) ?></option>
-                <?php endforeach; ?>
-            </select></span>
-        </label>
-    </section>
-    <?php endif; ?>
+        <?php if ($programs): ?>
+        <?php /* ---------- ตัวกรอง ---------- */ ?>
+        <section class="card qb-filters" role="search" aria-label="ตัวกรองหลักสูตร">
+            <label class="qb-filter" for="pStatusFilter">
+                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('tag', 22) ?></span>
+                <span class="qb-filter__text"><b>สถานะ</b><select id="pStatusFilter">
+                    <option value="">ทุกสถานะ</option>
+                    <?php foreach ($statusLabels as $value => $label): ?>
+                        <option value="<?= Security::escape($value) ?>"><?= Security::escape($label) ?></option>
+                    <?php endforeach; ?>
+                </select></span>
+            </label>
+        </section>
+        <?php endif; ?>
+    </div>
 
     <section class="card card--flush" aria-labelledby="programListTitle">
         <div class="card__head ex-head"><h2 id="programListTitle"><?= ui_icon('school', 24) ?> หลักสูตรทั้งหมด</h2></div>
@@ -158,7 +161,7 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
             <div class="pg-termbar">
                 <label class="pg-termbar__label" for="termSelect"><?= ui_icon('calendar', 20) ?> ดูการเปิดสอนของภาค</label>
                 <select class="select pg-termbar__select" id="termSelect" data-term="<?= $termId ?: '' ?>"><option value="">กำลังโหลด…</option></select>
-                <p class="pg-termbar__hint"><b>1</b> ใส่รายวิชา <b>2</b> เปิดสอนภาคนี้ <b>3</b> เพิ่มผู้สอนและนิสิต <?= ui_icon('users', 16) ?></p>
+                <p class="pg-termbar__hint"><span><b>1</b> ใส่รายวิชา</span> <span><b>2</b> เปิดสอนภาคนี้</span> <span><b>3</b> เพิ่มผู้สอนและนิสิต</span></p>
             </div>
 
             <?php /* ---------- กลุ่มวิชา ---------- */ ?>

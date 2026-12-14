@@ -34,12 +34,15 @@ $emptyGroups = count(array_filter($courseGroups, static fn ($g) => (int)$g['cour
         'add'     => ['groupNewBtn', '+ เพิ่มกลุ่มวิชา'],
     ]; require dirname(__DIR__) . '/includes/catalog-hero.php'; ?>
 
-    <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
+    <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
+    <div class="cat-card">
+        <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
 
-    <?php /* ---------- ตัวกรอง ---------- */ ?>
-    <section class="card qb-filters" role="search" aria-label="ค้นหากลุ่มวิชา">
-        <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหากลุ่มวิชา</span><input type="search" id="q" value="<?= Security::escape($q) ?>" placeholder="ค้นหาชื่อกลุ่มวิชา" autocomplete="off"></label>
-    </section>
+        <?php /* ---------- ตัวกรอง ---------- */ ?>
+        <section class="card qb-filters" role="search" aria-label="ค้นหากลุ่มวิชา">
+            <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหากลุ่มวิชา</span><input type="search" id="q" value="<?= Security::escape($q) ?>" placeholder="ค้นหาชื่อกลุ่มวิชา" autocomplete="off"></label>
+        </section>
+    </div>
 
     <?php /* ---------- ตาราง ---------- */ ?>
     <section class="card card--flush" aria-labelledby="groupListTitle">

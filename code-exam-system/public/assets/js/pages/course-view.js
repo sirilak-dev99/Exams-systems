@@ -297,6 +297,11 @@
         }, 150);
     }
 
+    function thaiDay(value) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || '');
+        return m ? Number(m[3]) + ' ' + months[Number(m[2]) - 1] + ' ' + (Number(m[1]) + 543) : value;
+    }
+
     function fact(dl, label, value) {
         var item = el('div');
         item.appendChild(el('dt', '', label));
@@ -314,7 +319,7 @@
         fact(dl, 'กลุ่มวิชา', data.course ? data.course.course_group_name : '—');
         if (data.program) {
             fact(dl, 'หลักสูตร', data.program.program.name + ' (' + data.program.program.code + ')');
-            fact(dl, 'ฉบับหลักสูตร', 'ฉบับที่ ' + data.program.version.version_no + (data.program.version.effective_from ? ' · ใช้ตั้งแต่ ' + data.program.version.effective_from : ''));
+            fact(dl, 'ฉบับหลักสูตร', 'ฉบับที่ ' + data.program.version.version_no + (data.program.version.effective_from ? ' · ใช้ตั้งแต่ ' + thaiDay(data.program.version.effective_from) : ''));
         }
         fact(dl, 'อยู่ในหลักสูตร', b ? [b.year_level ? 'ชั้นปีที่ ' + b.year_level : null, b.semester_no ? 'ภาคที่ ' + b.semester_no : null].filter(Boolean).join(' · ') || 'ไม่ระบุ' : '—');
         fact(dl, 'ปีการศึกษา / ภาค', o.academic_year + ' / ภาค ' + o.term_no);

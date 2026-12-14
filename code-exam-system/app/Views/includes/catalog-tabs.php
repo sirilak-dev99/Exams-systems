@@ -33,7 +33,7 @@ foreach ($catalogTabs as [$href, , , $can]) {
 
 <?php if ($catalogPart !== 'head'): ?>
 <?php /* ---------- แท็บ ---------- */ ?>
-<nav class="cv-tabbar cat-tabbar" aria-label="หลักสูตรและรายวิชา">
+<nav class="cv-tabbar cat-tabbar<?= Security::hasPermission('program.manage') ? ' cat-tabbar--formal' : '' ?>" aria-label="หลักสูตรและรายวิชา">
     <div class="cv-tabs cat-tabs">
         <?php foreach ($catalogTabs as [$href, $label, $icon, $can]): ?>
             <?php if (!$can) { continue; } ?>

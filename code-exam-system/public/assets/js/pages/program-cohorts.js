@@ -208,7 +208,7 @@
                 grad.setAttribute('aria-label', 'บันทึกจบการศึกษานิสิตรุ่น ' + c.year + ' ชั้นปี ' + FINAL_YEAR + ' (' + fin + ' คน) ที่หน้าจัดการนิสิต');
                 foot.appendChild(grad);
             }
-            if (canPromote && level && level < 8) {
+            if (canPromote && level && level < FINAL_YEAR) {
                 var up = el('a', 'btn btn--ghost btn--sm', 'เลื่อนเป็นปี ' + (level + 1));
                 up.href = Api.url('/admin/students?promote=' + encodeURIComponent(c.versionId) + '&from=' + level + '&admission=' + encodeURIComponent(c.year));
                 up.setAttribute('aria-label', 'เลื่อนนิสิตรุ่น ' + c.year + ' จากปี ' + level + ' เป็นปี ' + (level + 1));
@@ -260,7 +260,7 @@
         });
         if (!rows.length) {
             var tr0 = el('tr');
-            var td0 = el('td', '', 'ไม่พบนิสิตที่ตรงกับเงื่อนไข');
+            var td0 = el('td', '', st && !q ? 'ไม่มีนิสิตสถานะ' + statusLabels[st] + 'ในรุ่นนี้' : 'ไม่พบนิสิตที่ตรงกับเงื่อนไข');
             td0.colSpan = 4;
             tr0.appendChild(td0);
             body.appendChild(tr0);
@@ -278,12 +278,9 @@
         o0.value = '';
         sel.appendChild(o0);
         Object.keys(statusLabels).forEach(function (st) {
-            var n = count(c, st);
-            if (n) {
-                var o = el('option', '', statusLabels[st] + ' (' + n + ')');
-                o.value = st;
-                sel.appendChild(o);
-            }
+            var o = el('option', '', statusLabels[st] + ' (' + count(c, st) + ')');
+            o.value = st;
+            sel.appendChild(o);
         });
         $('cohSearch').value = '';
         $('cohGraduate').hidden = !(canPromote && finalists(c).length);
@@ -291,7 +288,8 @@
         var up = $('cohPromote');
         up.hidden = !(canPromote && level && level < 8);
         if (!up.hidden) {
-            up.textContent = 'เลื่อนเป็นปี ' + (level + 1);
+            up.textContent = (level >= FINAL_YEAR ? 'ยังไม่จบ · ' : '') + 'เลื่อนเป็นปี ' + (level + 1);
+            up.className = 'btn ' + (level >= FINAL_YEAR ? 'btn--secondary' : 'btn--primary');
             up.href = Api.url('/admin/students?promote=' + encodeURIComponent(c.versionId) + '&from=' + level + '&admission=' + encodeURIComponent(c.year));
         }
         renderMembers();

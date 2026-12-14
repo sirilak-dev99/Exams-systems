@@ -171,20 +171,26 @@
                 ink.classList.remove('is-instant');
                 place(curTab);
             });
-            window.addEventListener('resize', function () {
+            var settle = function () {
                 ink.classList.add('is-instant');
                 place(curTab);
                 requestAnimationFrame(function () { ink.classList.remove('is-instant'); });
-            });
+            };
+            window.addEventListener('resize', settle);
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(settle);
+            }
             if (moved) {
                 var dir = fromIdx < curIdx ? 'cv-enter-next' : 'cv-enter-prev';
-                var node = catTabs.closest('.cat-tabbar').nextElementSibling;
-                while (node) {
-                    if (node.tagName !== 'SCRIPT' && !node.classList.contains('modal')) {
-                        node.classList.add(dir);
+                [catTabs.closest('.cat-tabbar'), catTabs.closest('.cat-card')].forEach(function (box) {
+                    var node = box && box.nextElementSibling;
+                    while (node) {
+                        if (node.tagName !== 'SCRIPT' && !node.classList.contains('modal')) {
+                            node.classList.add(dir);
+                        }
+                        node = node.nextElementSibling;
                     }
-                    node = node.nextElementSibling;
-                }
+                });
                 var hero = document.querySelector('.cat-hero, .at-now');
                 if (hero) {
                     hero.classList.add('cat-fade');

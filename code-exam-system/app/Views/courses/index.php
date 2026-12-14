@@ -65,21 +65,24 @@ $latest = $latest[0] ?? null;
         'add'     => $canManage ? ['courseNewBtn', '+ เพิ่มรายวิชา'] : null,
     ]; require dirname(__DIR__) . '/includes/catalog-hero.php'; ?>
 
-    <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
+    <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
+    <div class="cat-card">
+        <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
 
-    <?php /* ---------- ตัวกรอง ---------- */ ?>
-    <section class="card qb-filters" role="search" aria-label="ตัวกรองรายวิชา">
-        <label class="qb-filter" for="fGroup">
-            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('folder', 22) ?></span>
-            <span class="qb-filter__text"><b>กลุ่มวิชา</b><select id="fGroup">
-                <option value="">ทุกกลุ่ม</option>
-                <?php foreach ($groupOptions as $id => $label): ?>
-                    <option value="<?= $id ?>"<?= $groupId === (string)$id ? ' selected' : '' ?>><?= Security::escape($label) ?></option>
-                <?php endforeach; ?>
-            </select></span>
-        </label>
-        <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหารายวิชา</span><input type="search" id="fQuery" value="<?= Security::escape($query) ?>" placeholder="ค้นหารหัสวิชาหรือชื่อวิชา" autocomplete="off"></label>
-    </section>
+        <?php /* ---------- ตัวกรอง ---------- */ ?>
+        <section class="card qb-filters" role="search" aria-label="ตัวกรองรายวิชา">
+            <label class="qb-filter" for="fGroup">
+                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('folder', 22) ?></span>
+                <span class="qb-filter__text"><b>กลุ่มวิชา</b><select id="fGroup">
+                    <option value="">ทุกกลุ่ม</option>
+                    <?php foreach ($groupOptions as $id => $label): ?>
+                        <option value="<?= $id ?>"<?= $groupId === (string)$id ? ' selected' : '' ?>><?= Security::escape($label) ?></option>
+                    <?php endforeach; ?>
+                </select></span>
+            </label>
+            <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหารายวิชา</span><input type="search" id="fQuery" value="<?= Security::escape($query) ?>" placeholder="ค้นหารหัสวิชาหรือชื่อวิชา" autocomplete="off"></label>
+        </section>
+    </div>
 
     <?php /* ---------- ตาราง ---------- */ ?>
     <section class="card card--flush" aria-labelledby="courseListTitle">

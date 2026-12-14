@@ -45,27 +45,30 @@ $termData = array_map(static function (array $t): array {
         <?php endif; ?>
     </section>
 
-    <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
-
     <div class="alert alert--warning" id="termWarn" role="status" hidden></div>
 
-    <?php /* ---------- ตัวกรอง ---------- */ ?>
-    <section class="card qb-filters" aria-label="ตัวกรองภาคการศึกษา">
-        <label class="qb-filter" for="fYear">
-            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('calendar', 22) ?></span>
-            <span class="qb-filter__text"><b>ปีการศึกษา</b><select id="fYear" data-value="<?= Security::escape($year) ?>"><option value="">ทุกปี</option></select></span>
-        </label>
-        <label class="qb-filter" for="fStatus">
-            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('tag', 22) ?></span>
-            <span class="qb-filter__text"><b>สถานะ</b><select id="fStatus">
-                <option value="">ทุกสถานะ</option>
-                <?php foreach ($statusLabels as $value => $label): ?>
-                    <option value="<?= Security::escape($value) ?>"<?= $status === $value ? ' selected' : '' ?>><?= Security::escape($label) ?></option>
-                <?php endforeach; ?>
-            </select></span>
-        </label>
-        <div class="at-chips" id="termChips" aria-live="polite"></div>
-    </section>
+    <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
+    <div class="cat-card">
+        <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
+
+        <?php /* ---------- ตัวกรอง ---------- */ ?>
+        <section class="card qb-filters" aria-label="ตัวกรองภาคการศึกษา">
+            <label class="qb-filter" for="fYear">
+                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('calendar', 22) ?></span>
+                <span class="qb-filter__text"><b>ปีการศึกษา</b><select id="fYear" data-value="<?= Security::escape($year) ?>"><option value="">ทุกปี</option></select></span>
+            </label>
+            <label class="qb-filter" for="fStatus">
+                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('tag', 22) ?></span>
+                <span class="qb-filter__text"><b>สถานะ</b><select id="fStatus">
+                    <option value="">ทุกสถานะ</option>
+                    <?php foreach ($statusLabels as $value => $label): ?>
+                        <option value="<?= Security::escape($value) ?>"<?= $status === $value ? ' selected' : '' ?>><?= Security::escape($label) ?></option>
+                    <?php endforeach; ?>
+                </select></span>
+            </label>
+            <div class="at-chips" id="termChips" aria-live="polite"></div>
+        </section>
+    </div>
 
     <?php /* ---------- ตาราง ---------- */ ?>
     <section class="card card--flush" aria-labelledby="termListTitle">
