@@ -21103,3 +21103,6 @@ button.top-bell__item {
   .rc-trend__scroll { overflow: visible; }
   .rc .rc-trend__scroll svg { width: 100% !important; }
 }
+
+/* ---------- 136. รายงานผลสอบ: รอตรวจข้อเขียน ---------- */
+.er-stack__wait, .er-key--wait { background: #F2CE6B; }

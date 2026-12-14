@@ -53,7 +53,9 @@
             }
             var visible = results.filter(function (x) { return x.score_visible && x.percent !== null && x.percent !== undefined; });
             $('srStats').hidden = false;
-            $('srCount').textContent = results.length;
+            var sent = {};
+            results.forEach(function (x) { sent[x.exams_id] = true; });
+            $('srCount').textContent = Object.keys(sent).length;
             $('srAvg').textContent = visible.length
                 ? S.num(visible.reduce(function (s, x) { return s + Number(x.percent); }, 0) / visible.length) + '%'
                 : '—';

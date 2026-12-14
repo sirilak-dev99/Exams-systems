@@ -72,8 +72,8 @@ $tabs = [
                 </section>
             </div>
             <div class="rh-two">
-                <section class="ed-panel" aria-labelledby="erChTitle"><div class="rh-panel-head"><h2 id="erChTitle">คะแนนเฉลี่ยรายบท</h2><button class="er-link" type="button" data-goto="topics">ดูตามบทและระดับ ›</button></div><div id="erChBars"></div></section>
-                <section class="ed-panel" aria-labelledby="erBlTitle"><div class="rh-panel-head"><h2 id="erBlTitle">คะแนนเฉลี่ยตามระดับ Bloom</h2><button class="er-link" type="button" data-goto="analysis">วิเคราะห์ข้อสอบ ›</button></div><div id="erBlBars"></div></section>
+                <section class="ed-panel" aria-labelledby="erChTitle"><div class="rh-panel-head"><h2 id="erChTitle">อัตราตอบถูกรายบท</h2><button class="er-link" type="button" data-goto="topics">ดูตามบทและระดับ ›</button></div><div id="erChBars"></div></section>
+                <section class="ed-panel" aria-labelledby="erBlTitle"><div class="rh-panel-head"><h2 id="erBlTitle">อัตราตอบถูกตามระดับ Bloom</h2><button class="er-link" type="button" data-goto="analysis">วิเคราะห์ข้อสอบ ›</button></div><div id="erBlBars"></div></section>
             </div>
         </div>
 
@@ -104,7 +104,7 @@ $tabs = [
                 </div>
             </div>
             <div class="er-stats-note" data-stats-note hidden></div>
-            <div class="table-wrap"><table class="table"><thead><tr><th scope="col" id="erTopicHead">บท</th><th scope="col" class="center">ข้อสอบ</th><th scope="col">คะแนนเฉลี่ย (เส้นดำ = เกณฑ์)</th><th scope="col" class="center">ร้อยละ</th></tr></thead><tbody id="erTopics"></tbody></table></div>
+            <div class="table-wrap"><table class="table"><thead><tr><th scope="col" id="erTopicHead">บท</th><th scope="col" class="center">ข้อสอบ</th><th scope="col">อัตราตอบถูก (เส้นดำ = เกณฑ์)</th><th scope="col" class="center">ร้อยละ</th></tr></thead><tbody id="erTopics"></tbody></table></div>
             <p class="qf-hint cv-note" id="erTopicsNote"></p>
         </section>
 
@@ -140,7 +140,7 @@ $tabs = [
                 <div class="table-wrap"><table class="table"><thead><tr><th scope="col">ข้อ</th><th scope="col">บท · ระดับ Bloom</th><th scope="col" class="center">p</th><th scope="col" class="center">r</th><th scope="col" class="center">ตอบถูก</th><th scope="col">ผล</th><th scope="col" class="center">จัดการ</th></tr></thead><tbody id="erItems"></tbody></table></div>
             </section>
             <section class="ed-panel ed-panel--flush">
-                <div class="ed-panel__head"><h2>คะแนนเฉลี่ย บท × ระดับ Bloom (%) · ช่องสีส้ม = ต่ำกว่าเกณฑ์</h2></div>
+                <div class="ed-panel__head"><h2>อัตราตอบถูก บท × ระดับ Bloom (%) · ช่องสีส้ม = ต่ำกว่าเกณฑ์</h2></div>
                 <div class="table-wrap"><table class="table ed-bloom"><thead><tr><th scope="col">บท</th><?php foreach ($bloomLevels as $label): ?><th scope="col" class="center"><?= Security::escape($label) ?></th><?php endforeach; ?></tr></thead><tbody id="erGrid"></tbody></table></div>
             </section>
         </div>

@@ -626,11 +626,22 @@
         box.appendChild(ul);
     }
 
+    function fetchCandidates(pv, offset, acc) {
+        return Api.get('/api/admin/students?status=studying&limit=200&offset=' + offset + '&program_versions_id=' + encodeURIComponent(pv)).then(function (res) {
+            if (!res.ok) {
+                return res;
+            }
+            var list = res.data.students || [];
+            acc = acc.concat(list);
+            return list.length === 200 ? fetchCandidates(pv, offset + 200, acc) : { ok: true, data: { students: acc } };
+        });
+    }
+
     function loadCandidates(pv) {
         $('enList').textContent = '';
         $('enList').appendChild(el('p', 'muted', 'กำลังโหลดรายชื่อนิสิต…'));
         return Promise.all([
-            Api.get('/api/admin/students?status=studying&limit=200&program_versions_id=' + encodeURIComponent(pv)),
+            fetchCandidates(pv, 0, []),
             Api.get('/program-versions/' + encodeURIComponent(pv) + '/courses')
         ]).then(function (r) {
             if (!r[0].ok) {
