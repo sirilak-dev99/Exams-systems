@@ -578,6 +578,10 @@
                     if (res.ok) {
                         var auto = Number(res.data.auto_submitted_attempts || 0);
                         UI.toast('ปิดการสอบแล้ว' + (auto ? ' · ส่งคำตอบอัตโนมัติ ' + auto + ' คน' : ''));
+                        var failed = (res.data.failed_attempt_ids || []).length;
+                        if (failed) {
+                            UI.toast('ส่งคำตอบอัตโนมัติไม่สำเร็จ ' + failed + ' คน · แจ้งผู้ดูแลระบบให้ตรวจสอบ', 'danger');
+                        }
                         loadExams();
                     }
                 });

@@ -509,6 +509,12 @@
                 detail.exam.status = 'closed';
                 var auto = Number(res.data.auto_submitted_attempts || 0);
                 UI.toast('ปิดการสอบแล้ว' + (auto ? ' · ส่งคำตอบอัตโนมัติ ' + auto + ' คน' : ''));
+                var failed = (res.data.failed_attempt_ids || []).map(String);
+                if (failed.length) {
+                    var names = students.filter(function (s) { return failed.indexOf(String(s.id_attempts)) !== -1; })
+                        .map(function (s) { return s.student_code + ' ' + s.display_name; });
+                    setAlert('pcError', 'ปิดการสอบแล้ว แต่ส่งคำตอบอัตโนมัติไม่สำเร็จ ' + failed.length + ' คน' + (names.length ? ': ' + names.join(', ') : '') + ' · แจ้งผู้ดูแลระบบให้ตรวจสอบ');
+                }
                 renderHead();
             });
         });

@@ -107,6 +107,7 @@
 
     var releaseNotes = {
         waiting_exam_close: 'แสดงผลหลังปิดการสอบ',
+        waiting_grant_close: 'แสดงผลเมื่อรอบสอบเพิ่มเติมสิ้นสุด',
         waiting_announcement: 'รออาจารย์ประกาศผล',
         hidden_by_policy: 'ชุดสอบนี้ไม่แสดงคะแนนและเฉลย'
     };

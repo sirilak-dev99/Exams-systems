@@ -153,8 +153,20 @@
         return send(method, path, body);
     }
 
-    function send(method, path, body, extra) {
+    function sendFresh(method, path, body, extra) {
+        var used = meta('csrf-token');
         return sendOnce(method, path, body, extra).then(function (result) {
+            if (!result.error || result.error.code !== 'CSRF_TOKEN_MISMATCH') {
+                return result;
+            }
+            return (meta('csrf-token') === used ? refreshCsrf() : Promise.resolve()).then(function () {
+                return meta('csrf-token') === used ? result : sendOnce(method, path, body, extra);
+            });
+        });
+    }
+
+    function send(method, path, body, extra) {
+        return sendFresh(method, path, body, extra).then(function (result) {
             if (result.status !== 401 || path === '/login' || unauthorized) {
                 return result;
             }
@@ -171,7 +183,17 @@
     // ---------- หมดเวลาเข้าสู่ระบบ: เข้าใหม่โดยไม่ทิ้งงาน ----------
     var relogin = null;
 
+    var refreshing = null;
+
     function refreshCsrf() {
+        if (refreshing) {
+            return refreshing;
+        }
+        refreshing = loadCsrf().then(function () { refreshing = null; });
+        return refreshing;
+    }
+
+    function loadCsrf() {
         return fetch(baseUrl + '/?view=profile', { credentials: 'same-origin' }).then(function (res) {
             return res.text();
         }).then(function (html) {
@@ -272,7 +294,7 @@
         var options = { method: method, headers: headers, credentials: 'same-origin' };
 
         if (body instanceof FormData) {
-            body.append('_csrf', meta('csrf-token'));
+            body.set('_csrf', meta('csrf-token'));
             options.body = body;
         } else if (body !== undefined && method !== 'GET') {
             var payload = Object.assign({}, body, { _csrf: meta('csrf-token') });
