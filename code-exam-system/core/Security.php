@@ -180,13 +180,15 @@ final class Security
         exit;
     }
 
-    public static function requireLogin(string $redirectTo = '/code-exam-system-starter/code-exam-system/public/login'): void
+    public static function requireLogin(?string $redirectTo = null): void
     {
         if (!self::isAuthenticated()) {
             if (self::wantsJson()) {
                 self::sendJsonError(401, 'UNAUTHORIZED', 'กรุณาเข้าสู่ระบบก่อนใช้งาน');
             }
-            header('Location: ' . $redirectTo);
+            $base = function_exists('env') ? rtrim((string)env('APP_URL', ''), '/') : '';
+            $target =$redirectTo ?? ($base !== '' ?$base . '/login' : '/login');
+            header('Location: ' . $target);
             exit;
         }
     }

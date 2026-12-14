@@ -226,7 +226,17 @@ final class AttemptModel
     ): array {
         $this->db->beginTransaction();
         try {
-            $exam = $this->findExamById($examId);
+            $stmtExam = $this->db->prepare("
+                SELECT *
+                FROM exams
+                WHERE id_exams = :id
+                    AND deleted_at IS NULL
+                LIMIT 1
+                FOR SHARE
+            ");
+            $stmtExam->execute([':id' => $examId]);
+            $exam = $stmtExam->fetch() ?: null;
+
             if (!$exam) {
                 $this->db->rollBack();
                 return ['error' => [404, 'EXAM_NOT_FOUND', 'ไม่พบข้อมูลชุดข้อสอบ']];
@@ -241,8 +251,8 @@ final class AttemptModel
                 SELECT id_attempts
                 FROM attempts
                 WHERE exams_id = :eid
-                  AND users_id = :uid
-                  AND status = 'in_progress'
+                    AND users_id = :uid
+                    AND status = 'in_progress'
                 LIMIT 1
                 FOR UPDATE
             ");
@@ -264,8 +274,8 @@ final class AttemptModel
                 SELECT *
                 FROM exam_eligibilities
                 WHERE exams_id = :eid
-                  AND users_id = :uid
-                  AND status = 'eligible'
+                    AND users_id = :uid
+                    AND status = 'eligible'
                 LIMIT 1
             ");
             $stmtElig->execute([':eid' => $examId, ':uid' => $userId]);
@@ -280,7 +290,7 @@ final class AttemptModel
                 SELECT *
                 FROM exam_eligibility_grants
                 WHERE exam_eligibilities_id = :elig_id
-                  AND status = 'active'
+                    AND status = 'active'
                 ORDER BY id_exam_eligibility_grants ASC
                 FOR UPDATE
             ");
@@ -352,7 +362,7 @@ final class AttemptModel
                 SELECT COALESCE(MAX(attempt_no), 0) + 1
                 FROM attempts
                 WHERE exams_id = :eid
-                  AND users_id = :uid
+                    AND users_id = :uid
             ");
             $stmtNo->execute([':eid' => $examId, ':uid' => $userId]);
             $nextAttemptNo = (int)$stmtNo->fetchColumn();
@@ -467,7 +477,7 @@ final class AttemptModel
     }
 
     /**
-     * [Task 37] กลับเข้าสอบด้วยรหัสปัจจุบันหรือยืนยันกลับเข้าสอบเมื่อถูกบังคับออก และใช้ Attempt เดิม
+     * [Task 38] กลับเข้าสอบด้วยรหัสปัจจุบันหรือยืนยันกลับเข้าสอบเมื่อถูกบังคับออก และใช้ Attempt เดิม
      */
     public function resumeAttempt(
         int $attemptId,
@@ -1403,5 +1413,24 @@ final class AttemptModel
         $stmt->execute([':aid' => $attemptId]);
 
         return (int)$stmt->fetchColumn();
+    }
+
+    public function getLatestActiveGrantCloseAt(int $examId): ?string
+    {
+        $stmt = $this->db->prepare("
+            SELECT MAX(COALESCE(g.close_at, ee.custom_close_at))
+            FROM exam_eligibilities ee
+            LEFT JOIN exam_eligibility_grants g
+                ON g.exam_eligibilities_id = ee.id_exam_eligibilities
+                AND g.status = 'active'
+            WHERE ee.exams_id = :eid
+                AND ee.status = 'eligible'
+        ");
+        $stmt->execute([':eid' => $examId]);
+        $val = $stmt->fetchColumn();
+
+        return ($val !== false && $val !== null && trim((string)$val) !== '')
+            ? (string)$val
+            : null;
     }
 }

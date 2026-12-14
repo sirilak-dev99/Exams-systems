@@ -174,8 +174,18 @@ final class AttemptController extends Controller
         if ($isFinished) {
             if ($showAnswerMode === 'after_submit') {
                 $canShowGrading = true;
-            } elseif ($showAnswerMode === 'after_close' && !empty($exam['close_at'])) {
-                $canShowGrading = (time() >= strtotime((string)$exam['close_at']));
+            } elseif ($showAnswerMode === 'after_close') {
+                $nowTs           = time();
+                $maxGrantClose   = $this->model->getLatestActiveGrantCloseAt((int)$attempt['exams_id']);
+                $maxGrantCloseTs = !empty($maxGrantClose) ? strtotime($maxGrantClose) : false;
+
+                if ($maxGrantCloseTs !== false && $nowTs < $maxGrantCloseTs) {
+                    $canShowGrading = false;
+                } else {
+                    $examCloseTs    = !empty($exam['close_at']) ? strtotime((string)$exam['close_at']) : false;
+                    $canShowGrading = ((string)($exam['status'] ?? '') === 'closed')
+                        || ($examCloseTs !== false && $nowTs >= $examCloseTs);
+                }
             } elseif ($showAnswerMode === 'after_announce') {
                 $canShowGrading = in_array((string)($exam['status'] ?? ''), ['closed', 'archived'], true);
             }

@@ -178,31 +178,59 @@ abstract class Controller
 
     protected function verifyCsrfIfWeb(): void
     {
-        $accept      = strtolower((string)($_SERVER['HTTP_ACCEPT'] ?? ''));
+        $secFetchSite = strtolower(trim((string)($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '')));
+        if ($secFetchSite === 'cross-site') {
+            $this->rejectCsrf('คำขอข้ามโดเมนไม่ได้รับอนุญาต (Cross-Site Blocked)');
+        }
+
+        $origin  = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
+        $referer = trim((string)($_SERVER['HTTP_REFERER'] ?? ''));
+        $host    = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+
+        foreach ([$origin, $referer] as $sourceUrl) {
+            if ($sourceUrl === '' || $host === '') {
+                continue;
+            }
+            $parsedHost = strtolower((string)(parse_url($sourceUrl, PHP_URL_HOST) ?? ''));
+            $parsedPort = parse_url($sourceUrl, PHP_URL_PORT);
+            $sourceHostPort = $parsedPort !== null ? "{$parsedHost}:{$parsedPort}" : $parsedHost;
+
+            if ($parsedHost !== '' && $sourceHostPort !== $host && $parsedHost !== explode(':', $host)[0]) {
+                $this->rejectCsrf('แหล่งที่มาของคำขอไม่ตรงกับโดเมนของระบบ');
+            }
+        }
+
+        // รองรับ Non-browser API client (เช่น Postman / CLI) ที่ส่ง JSON โดยไม่มี Origin/Referer/Sec-Fetch-Site
         $contentType = strtolower((string)($_SERVER['CONTENT_TYPE'] ?? ''));
-        $xhr         = strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? ''));
-
-        $hasApiHeader = str_contains($accept, 'application/json')
-            || str_contains($contentType, 'application/json')
-            || $xhr === 'xmlhttprequest';
-
-        if ($hasApiHeader) {
+        $isBrowserRequest = ($origin !== '' || $referer !== '' || $secFetchSite !== '');
+        if (!$isBrowserRequest && str_contains($contentType, 'application/json')) {
             return;
         }
 
-        $token = $_POST['csrf_token'] ?? $_POST['_csrf'] ?? null;
+        // ดึง CSRF token จาก Header (X-CSRF-Token), POST form หรือ JSON body
+        $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? $_POST['csrf_token'] ?? $_POST['_csrf'] ?? null;
+        if (!is_string($token) || $token === '') {
+            $input = $this->readInput();
+            $token = $input['csrf_token'] ?? $input['_csrf'] ?? null;
+        }
+
         if (!Security::verifyCsrf(is_string($token) ? $token : null)) {
-            if (Security::wantsJson()) {
-                $this->json(419, null, [
-                    'code'    => 'CSRF_TOKEN_MISMATCH',
-                    'message' => 'เซสชันฟอร์มหมดอายุหรือไม่ถูกต้อง กรุณารีเฟรชแล้วลองใหม่',
-                ]);
-                exit;
-            }
-            http_response_code(419);
-            echo '419 Page Expired - Invalid CSRF token';
+            $this->rejectCsrf('เซสชันฟอร์มหมดอายุหรือไม่ถูกต้อง กรุณารีเฟรชแล้วลองใหม่');
+        }
+    }
+
+    private function rejectCsrf(string $message): never
+    {
+        if (Security::wantsJson()) {
+            $this->json(403, null, [
+                'code'    => 'CSRF_TOKEN_MISMATCH',
+                'message' => $message,
+            ]);
             exit;
         }
+        http_response_code(403);
+        echo '403 Forbidden - Invalid CSRF token';
+        exit;
     }
 
     protected function clientIp(): ?string

@@ -444,6 +444,15 @@ final class MeModel
                 e.show_answer,
                 e.close_at AS exam_close_at,
                 e.status AS exam_status,
+                (
+                    SELECT MAX(COALESCE(g.close_at, ee.custom_close_at))
+                    FROM exam_eligibilities ee
+                    LEFT JOIN exam_eligibility_grants g
+                        ON g.exam_eligibilities_id = ee.id_exam_eligibilities
+                        AND g.status = 'active'
+                    WHERE ee.exams_id = e.id_exams
+                        AND ee.status = 'eligible'
+                ) AS max_grant_close_at,
                 c.id_courses,
                 c.code AS course_code,
                 c.name AS course_name,
@@ -454,16 +463,16 @@ final class MeModel
                     JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
                     JOIN questions q ON q.id_questions = eq.questions_id
                     WHERE aa.attempts_id = a.id_attempts
-                      AND q.type IN ('short_answer', 'essay', 'matching')
-                      AND aa.score IS NULL
+                        AND q.type IN ('short_answer', 'essay', 'matching')
+                        AND aa.score IS NULL
                 ) AS pending_manual
             FROM attempts a
             JOIN exams e ON e.id_exams = a.exams_id
             JOIN courses c ON c.id_courses = e.courses_id
             LEFT JOIN sections s ON s.id_sections = a.sections_id
             WHERE a.users_id = :uid
-              AND a.status IN ('submitted', 'auto_submitted')
-              AND e.deleted_at IS NULL
+                AND a.status IN ('submitted', 'auto_submitted')
+                AND e.deleted_at IS NULL
         ";
 
         $params = [':uid' => $userId];
@@ -540,6 +549,15 @@ final class MeModel
                 e.show_answer,
                 e.close_at AS exam_close_at,
                 e.status AS exam_status,
+                (
+                    SELECT MAX(COALESCE(g.close_at, ee.custom_close_at))
+                    FROM exam_eligibilities ee
+                    LEFT JOIN exam_eligibility_grants g
+                        ON g.exam_eligibilities_id = ee.id_exam_eligibilities
+                        AND g.status = 'active'
+                    WHERE ee.exams_id = e.id_exams
+                        AND ee.status = 'eligible'
+                ) AS max_grant_close_at,
                 c.id_courses,
                 c.code AS course_code,
                 c.name AS course_name,
@@ -549,7 +567,7 @@ final class MeModel
             JOIN courses c ON c.id_courses = e.courses_id
             LEFT JOIN sections s ON s.id_sections = a.sections_id
             WHERE a.id_attempts = :aid
-              AND e.deleted_at IS NULL
+                AND e.deleted_at IS NULL
             LIMIT 1
         ");
         $stmt->execute([':aid' => $attemptId]);
@@ -588,8 +606,8 @@ final class MeModel
             FROM exam_questions eq
             JOIN questions q ON q.id_questions = eq.questions_id
             LEFT JOIN attempt_answers aa
-              ON aa.attempts_id = :aid
-             AND aa.exam_question_id = eq.id_exam_questions
+                ON aa.attempts_id = :aid
+                AND aa.exam_question_id = eq.id_exam_questions
             WHERE eq.exams_id = :eid
             ORDER BY eq.sort_order ASC, eq.id_exam_questions ASC
         ");
@@ -652,10 +670,17 @@ final class MeModel
             }
         }
 
+        $pendingManual = 0;
+        $manualTypes   = ['short_answer', 'essay', 'matching'];
+
         $items = [];
         foreach ($rawItems as $row) {
             $aaId = $row['id_attempt_answers'] !== null ? (int)$row['id_attempt_answers'] : null;
             $vid  = $row['question_version_id'] !== null ? (int)$row['question_version_id'] : null;
+
+            if (in_array((string)$row['question_type'], $manualTypes, true) && $row['earned_score'] === null) {
+                $pendingManual++;
+            }
 
             $items[] = [
                 'sort_order'           => (int)$row['sort_order'],
@@ -675,8 +700,9 @@ final class MeModel
             ];
         }
 
-        $scoreVal = ($canView && $att['score'] !== null) ? round((float)$att['score'], 2) : null;
-        $maxVal   = ($canView && $att['max_score'] !== null) ? round((float)$att['max_score'], 2) : null;
+        $isFinalized = ($pendingManual === 0);
+        $scoreVal    = ($canView && $isFinalized && $att['score'] !== null) ? round((float)$att['score'], 2) : null;
+        $maxVal      = ($canView && $isFinalized && $att['max_score'] !== null) ? round((float)$att['max_score'], 2) : null;
 
         return [
             'data' => [
@@ -697,6 +723,8 @@ final class MeModel
                     'visibility_reason' => $policy['reason'],
                     'score'             => $scoreVal,
                     'max_score'         => $maxVal,
+                    'pending_manual'    => $pendingManual,
+                    'is_score_final'    => $canView && $isFinalized,
                 ],
                 'items' => $items,
             ],
@@ -1056,10 +1084,22 @@ final class MeModel
                 'reason'   => 'after_submit',
             ],
             'after_close' => (function () use ($row, $nowTs): array {
-                $examStatus = (string)($row['exam_status'] ?? '');
-                $closeAt    = $row['exam_close_at'] ?? null;
-                $closed     = ($examStatus === 'closed')
-                    || (!empty($closeAt) && $nowTs >= strtotime((string)$closeAt));
+                $maxGrantClose   = $row['max_grant_close_at'] ?? null;
+                $maxGrantCloseTs = !empty($maxGrantClose) ? strtotime((string)$maxGrantClose) : false;
+
+                if ($maxGrantCloseTs !== false && $nowTs < $maxGrantCloseTs) {
+                    return [
+                        'can_view' => false,
+                        'reason'   => 'waiting_grant_close',
+                    ];
+                }
+
+                $examStatus  = (string)($row['exam_status'] ?? '');
+                $examCloseAt = $row['exam_close_at'] ?? null;
+                $examCloseTs = !empty($examCloseAt) ? strtotime((string)$examCloseAt) : false;
+
+                $closed = ($examStatus === 'closed')
+                    || ($examCloseTs !== false && $nowTs >= $examCloseTs);
 
                 return [
                     'can_view' => $closed,
@@ -1284,7 +1324,7 @@ final class MeModel
             SELECT COUNT(*)
             FROM notifications
             WHERE users_id = :uid
-              AND is_read = 0
+                AND is_read = 0
         ");
         $stmtUnread->execute([':uid' => $userId]);
 
