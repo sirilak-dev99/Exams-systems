@@ -482,6 +482,7 @@ final class MeModel
                     WHERE aa.attempts_id = a.id_attempts
                         AND q.type IN ('short_answer', 'essay', 'matching')
                         AND aa.score IS NULL
+                        AND TRIM(COALESCE(aa.answer_text, '')) <> ''
                 ) AS pending_manual
             FROM attempts a
             JOIN exams e ON e.id_exams = a.exams_id
@@ -694,8 +695,14 @@ final class MeModel
         foreach ($rawItems as $row) {
             $aaId = $row['id_attempt_answers'] !== null ? (int)$row['id_attempt_answers'] : null;
             $vid  = $row['question_version_id'] !== null ? (int)$row['question_version_id'] : null;
+            $hasAnswerText = trim((string)($row['answer_text'] ?? '')) !== '';
 
-            if (in_array((string)$row['question_type'], $manualTypes, true) && $row['earned_score'] === null) {
+            if (
+                $aaId !== null
+                && $hasAnswerText
+                && in_array((string)$row['question_type'], $manualTypes, true)
+                && $row['earned_score'] === null
+            ) {
                 $pendingManual++;
             }
 
@@ -835,6 +842,16 @@ final class MeModel
     public function getAnnouncementsForTeacher(int $limit = 20): array
     {
         return $this->getAnnouncementsByTargetRoles(['teacher', 'all'], $limit);
+    }
+
+    public function getAnnouncementsForAcademicStaff(int $limit = 20): array
+    {
+        return $this->getAnnouncementsByTargetRoles(['academic_staff', 'all'], $limit);
+    }
+
+    public function getAnnouncementsForAdmin(int $limit = 20): array
+    {
+        return $this->getAnnouncementsByTargetRoles(['student', 'teacher', 'academic_staff', 'admin', 'all'], $limit);
     }
 
     private function getAnnouncementsByTargetRoles(array $roles, int $limit = 20): array

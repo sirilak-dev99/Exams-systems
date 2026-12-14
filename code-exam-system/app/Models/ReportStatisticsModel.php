@@ -1036,4 +1036,255 @@ final class ReportStatisticsModel
         $z = $t - (($c0 + $c1 * $t + $c2 * $t * $t) / (1.0 + $d1 * $t + $d2 * $t * $t + $d3 * $t * $t * $t));
         return $p >= 0.5 ? $z : -$z;
     }
+
+    /**
+     * สรุปผลสอบต่อชุดสอบ (ไม่ส่งชื่อหรือคะแนนดิบรายคน)
+     */
+    public function getExamSummaryReport(?int $academicTermId = null): array
+    {
+        $sql = "
+            SELECT
+                e.id_exams,
+                e.title,
+                e.status,
+                e.course_offerings_id,
+                c.code AS course_code,
+                c.name AS course_name,
+                p.name AS program_name,
+                COALESCE(co.pass_percent, 50.00) AS pass_percent
+            FROM exams e
+            JOIN courses c ON c.id_courses = e.courses_id
+            JOIN course_offerings co ON co.id_course_offerings = e.course_offerings_id
+            JOIN program_versions pv ON pv.id_program_versions = co.program_versions_id
+            JOIN programs p ON p.id_programs = pv.programs_id
+            WHERE e.deleted_at IS NULL
+              AND c.deleted_at IS NULL
+        ";
+
+        $params = [];
+        if ($academicTermId !== null) {
+            $sql .= " AND co.academic_terms_id = :term_id";
+            $params[':term_id'] = $academicTermId;
+        }
+        $sql .= " ORDER BY e.id_exams DESC";
+
+        $stmtExams = $this->db->prepare($sql);
+        $stmtExams->execute($params);
+        $exams = $stmtExams->fetchAll();
+
+        $stmtMaxQ = $this->db->prepare("
+            SELECT COALESCE(SUM(score), 0)
+            FROM exam_questions
+            WHERE exams_id = :eid
+        ");
+
+        $stmtStudents = $this->db->prepare("
+            SELECT
+                ee.users_id,
+                COALESCE(spe.current_year_level, 0) AS year_level,
+                best_att.id_attempts,
+                best_att.status AS attempt_status,
+                best_att.score,
+                best_att.max_score
+            FROM exam_eligibilities ee
+            JOIN course_offerings co ON co.id_course_offerings = ee.course_offerings_id
+            LEFT JOIN student_program_enrollments spe
+                ON spe.users_id = ee.users_id
+               AND spe.program_versions_id = co.program_versions_id
+            LEFT JOIN attempts best_att ON best_att.id_attempts = (
+                SELECT a2.id_attempts
+                FROM attempts a2
+                WHERE a2.exams_id = ee.exams_id
+                  AND a2.users_id = ee.users_id
+                  AND a2.status <> 'cancelled'
+                ORDER BY (a2.status IN ('submitted', 'auto_submitted')) DESC,
+                         COALESCE(a2.score, -1) DESC,
+                         a2.attempt_no DESC
+                LIMIT 1
+            )
+            WHERE ee.exams_id = :eid
+              AND ee.status = 'eligible'
+        ");
+
+        $result = [];
+        foreach ($exams as $ex) {
+            $examId = (int)$ex['id_exams'];
+            $passPct = (float)$ex['pass_percent'];
+
+            $stmtMaxQ->execute([':eid' => $examId]);
+            $fallbackMaxScore = (float)$stmtMaxQ->fetchColumn();
+
+            $stmtStudents->execute([':eid' => $examId]);
+            $rows = $stmtStudents->fetchAll();
+
+            $eligibleCount  = count($rows);
+            $submittedCount = 0;
+            $absentCount    = 0;
+            $scores         = [];
+            $passedCount    = 0;
+            $failedCount    = 0;
+            $failedByYear   = [];
+
+            foreach ($rows as $r) {
+                $attStatus = (string)($r['attempt_status'] ?? '');
+                $isSubmitted = in_array($attStatus, ['submitted', 'auto_submitted'], true);
+
+                if (!$isSubmitted) {
+                    $absentCount++;
+                    continue;
+                }
+
+                $submittedCount++;
+                $earned = (float)($r['score'] ?? 0);
+                $maxSc  = ($r['max_score'] !== null && (float)$r['max_score'] > 0)
+                    ? (float)$r['max_score']
+                    : $fallbackMaxScore;
+
+                $scores[] = round($earned, 2);
+                $pct = $maxSc > 0 ? (($earned / $maxSc) * 100.0) : 0.0;
+
+                if ($pct >= $passPct) {
+                    $passedCount++;
+                } else {
+                    $failedCount++;
+                    $yrKey = (string)(int)($r['year_level'] ?? 0);
+                    $failedByYear[$yrKey] = ($failedByYear[$yrKey] ?? 0) + 1;
+                }
+            }
+
+            ksort($failedByYear);
+
+            $result[] = [
+                'id_exams'             => $examId,
+                'title'                => (string)$ex['title'],
+                'course_code'          => (string)$ex['course_code'],
+                'course_name'          => (string)$ex['course_name'],
+                'program_name'         => (string)$ex['program_name'],
+                'status'               => (string)$ex['status'],
+                'pass_percent'         => round($passPct, 2),
+                'eligible_count'       => $eligibleCount,
+                'submitted_count'      => $submittedCount,
+                'absent_count'         => $absentCount,
+                'mean_score'           => $scores !== [] ? round(array_sum($scores) / count($scores), 2) : null,
+                'max_score'            => $scores !== [] ? round(max($scores), 2) : null,
+                'min_score'            => $scores !== [] ? round(min($scores), 2) : null,
+                'passed_count'         => $passedCount,
+                'failed_count'         => $failedCount,
+                'failed_by_year_level' => $failedByYear,
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * รายชื่อนิสิตที่ผลสอบต่ำกว่าเกณฑ์ (ไม่ส่งคะแนนดิบรายบุคคล)
+     */
+    public function getAtRiskStudentsReport(?int $academicTermId = null): array
+    {
+        $sql = "
+            SELECT
+                u.id_users,
+                u.student_code,
+                u.display_name,
+                p.name AS program_name,
+                spe.current_year_level,
+                c.id_courses,
+                c.code AS course_code,
+                c.name AS course_name,
+                co.pass_percent,
+                e.id_exams,
+                e.title AS exam_title,
+                best_att.score,
+                best_att.max_score,
+                (
+                    SELECT COALESCE(SUM(eq.score), 0)
+                    FROM exam_questions eq
+                    WHERE eq.exams_id = e.id_exams
+                ) AS fallback_max_score
+            FROM exam_eligibilities ee
+            JOIN users u ON u.id_users = ee.users_id
+            JOIN exams e ON e.id_exams = ee.exams_id
+            JOIN courses c ON c.id_courses = e.courses_id
+            JOIN course_offerings co ON co.id_course_offerings = ee.course_offerings_id
+            LEFT JOIN student_program_enrollments spe
+                ON spe.users_id = ee.users_id
+               AND spe.program_versions_id = co.program_versions_id
+            LEFT JOIN program_versions pv ON pv.id_program_versions = co.program_versions_id
+            LEFT JOIN programs p ON p.id_programs = pv.programs_id
+            LEFT JOIN attempts best_att ON best_att.id_attempts = (
+                SELECT a2.id_attempts
+                FROM attempts a2
+                WHERE a2.exams_id = ee.exams_id
+                  AND a2.users_id = ee.users_id
+                  AND a2.status IN ('submitted', 'auto_submitted')
+                ORDER BY COALESCE(a2.score, -1) DESC, a2.attempt_no DESC
+                LIMIT 1
+            )
+            WHERE ee.status = 'eligible'
+              AND best_att.id_attempts IS NOT NULL
+              AND e.deleted_at IS NULL
+              AND c.deleted_at IS NULL
+              AND u.deleted_at IS NULL
+        ";
+
+        $params = [];
+        if ($academicTermId !== null) {
+            $sql .= " AND co.academic_terms_id = :term_id";
+            $params[':term_id'] = $academicTermId;
+        }
+        $sql .= " ORDER BY u.student_code ASC, u.id_users ASC, c.code ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+
+        $grouped = [];
+        foreach ($rows as $r) {
+            $passPct = ($r['pass_percent'] !== null && (float)$r['pass_percent'] > 0)
+                ? (float)$r['pass_percent']
+                : 50.0;
+
+            $earned = (float)($r['score'] ?? 0);
+            $maxSc  = ($r['max_score'] !== null && (float)$r['max_score'] > 0)
+                ? (float)$r['max_score']
+                : (float)($r['fallback_max_score'] ?? 0);
+
+            $pct = $maxSc > 0 ? (($earned / $maxSc) * 100.0) : 0.0;
+            if ($pct >= $passPct) {
+                continue;
+            }
+
+            $uid = (int)$r['id_users'];
+            if (!isset($grouped[$uid])) {
+                $grouped[$uid] = [
+                    'student_code'       => $r['student_code'],
+                    'display_name'       => (string)$r['display_name'],
+                    'program_name'       => $r['program_name'] !== null ? (string)$r['program_name'] : null,
+                    'current_year_level' => $r['current_year_level'] !== null ? (int)$r['current_year_level'] : null,
+                    '_courses'           => [],
+                ];
+            }
+
+            $cid = (int)$r['id_courses'];
+            if (!isset($grouped[$uid]['_courses'][$cid])) {
+                $grouped[$uid]['_courses'][$cid] = [
+                    'id_courses'  => $cid,
+                    'course_code' => (string)$r['course_code'],
+                    'course_name' => (string)$r['course_name'],
+                ];
+            }
+        }
+
+        $result = [];
+        foreach ($grouped as $item) {
+            $courses = array_values($item['_courses']);
+            unset($item['_courses']);
+            $item['at_risk_courses']      = $courses;
+            $item['at_risk_course_count'] = count($courses);
+            $result[] = $item;
+        }
+
+        return $result;
+    }
 }

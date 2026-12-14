@@ -1,6 +1,11 @@
 Folder PATH listing for volume New Volume
 Volume serial number is 4467-7BB4
-D:
+D:.
+|   layout.txt
+|   readme.md
+|   
++---.vscode
+|       settings.json
 |       
 +---code-exam-system
 |   |   .env
@@ -75,6 +80,7 @@ D:
 |   |   |       PasswordResetModel.php
 |   |   |       ProgramModel.php
 |   |   |       ProgramVersionCourseModel.php
+|   |   |       QuestionImportParser.php
 |   |   |       QuestionModel.php
 |   |   |       QuestionScenarioModel.php
 |   |   |       ReportStatisticsModel.php
@@ -84,6 +90,21 @@ D:
 |   |   \---Views
 |   |       |   dashboard.php
 |   |       |   
+|   |       +---academic_terms
+|   |       |       index.php
+|   |       |       
+|   |       +---account
+|   |       |       profile.php
+|   |       |       
+|   |       +---admin
+|   |       |       audit.php
+|   |       |       logins.php
+|   |       |       news.php
+|   |       |       roles.php
+|   |       |       settings.php
+|   |       |       students.php
+|   |       |       users.php
+|   |       |       
 |   |       +---attempts
 |   |       |       .gitkeep
 |   |       |       
@@ -92,23 +113,68 @@ D:
 |   |       |       
 |   |       +---courses
 |   |       |       .gitkeep
+|   |       |       edit.php
+|   |       |       groups.php
+|   |       |       index.php
+|   |       |       mine.php
+|   |       |       view.php
+|   |       |       
+|   |       +---course_offerings
+|   |       |       index.php
 |   |       |       
 |   |       +---errors
+|   |       |       403.php
 |   |       |       404.php
+|   |       |       419.php
+|   |       |       500.php
 |   |       |       
 |   |       +---exams
 |   |       |       .gitkeep
+|   |       |       builder.php
 |   |       |       create.php
+|   |       |       detail.php
+|   |       |       grade.php
+|   |       |       grading.php
+|   |       |       proctor.php
+|   |       |       report.php
+|   |       |       results.php
+|   |       |       
+|   |       +---import
+|   |       |       courses.php
+|   |       |       index.php
+|   |       |       questions.php
+|   |       |       students.php
 |   |       |       
 |   |       +---includes
+|   |       |       catalog-hero.php
+|   |       |       catalog-tabs.php
+|   |       |       change-password.php
 |   |       |       footer.php
 |   |       |       header.php
+|   |       |       helpers.php
+|   |       |       navbar.php
+|   |       |       
+|   |       +---programs
+|   |       |       index.php
 |   |       |       
 |   |       +---questions
 |   |       |       .gitkeep
+|   |       |       create.php
+|   |       |       index.php
+|   |       |       scenarios.php
+|   |       |       view.php
 |   |       |       
 |   |       +---reports
 |   |       |       .gitkeep
+|   |       |       system.php
+|   |       |       tracking.php
+|   |       |       
+|   |       +---student
+|   |       |       courses.php
+|   |       |       exams.php
+|   |       |       news.php
+|   |       |       profile.php
+|   |       |       results.php
 |   |       |       
 |   |       \---users
 |   |               .gitkeep
@@ -145,8 +211,65 @@ D:
 |   |       +---css
 |   |       |       app.css
 |   |       |       
-|   |       \---js
-|   |               .gitkeep
+|   |       +---js
+|   |       |   |   .gitkeep
+|   |       |   |   api.js
+|   |       |   |   change-password.js
+|   |       |   |   question-version.js
+|   |       |   |   student.js
+|   |       |   |   topbar.js
+|   |       |   |   
+|   |       |   \---pages
+|   |       |           academic-terms.js
+|   |       |           admin-audit.js
+|   |       |           admin-logins.js
+|   |       |           admin-news.js
+|   |       |           admin-registry.js
+|   |       |           admin-roles.js
+|   |       |           admin-students.js
+|   |       |           admin-users.js
+|   |       |           auth.js
+|   |       |           course-edit.js
+|   |       |           course-groups.js
+|   |       |           course-offerings.js
+|   |       |           course-view.js
+|   |       |           courses-mine.js
+|   |       |           courses.js
+|   |       |           dashboard.js
+|   |       |           exam-builder.js
+|   |       |           exam-codes.js
+|   |       |           exam-detail.js
+|   |       |           exam-grading.js
+|   |       |           exam-player.js
+|   |       |           exam-proctor.js
+|   |       |           exam-report.js
+|   |       |           exam-written.js
+|   |       |           exams.js
+|   |       |           grading-manage.js
+|   |       |           grading-queue.js
+|   |       |           import-courses.js
+|   |       |           import-questions.js
+|   |       |           import-students.js
+|   |       |           offering-manage.js
+|   |       |           program-cohorts.js
+|   |       |           programs.js
+|   |       |           question-create.js
+|   |       |           question-scenarios.js
+|   |       |           question-view.js
+|   |       |           questions.js
+|   |       |           report-charts.js
+|   |       |           results-home.js
+|   |       |           student-courses.js
+|   |       |           student-exams.js
+|   |       |           student-home.js
+|   |       |           student-news.js
+|   |       |           student-profile.js
+|   |       |           student-results.js
+|   |       |           system-reports.js
+|   |       |           tracking.js
+|   |       |           
+|   |       \---templates
+|   |               question-import-template.docx
 |   |               
 |   +---routes
 |   |       web.php
@@ -161,7 +284,7 @@ D:
 |   |       
 |   \---storage
 |       +---backups
-|       |       
+|       |       exam_system_20261209_085303.sql.gz
 |       |       
 |       +---locks
 |       |       auto_submit_expired_attempts.lock
@@ -169,7 +292,8 @@ D:
 |       |       cleanup_location_logs.lock
 |       |       rotate_logs.lock
 |       |       
-|       +---rate_limits    
+|       +---rate_limits
+|       |       
 |       |       
 |       \---uploads
 |           |   .gitkeep
@@ -179,6 +303,8 @@ D:
 |                   
 |                   
 \---docs
+        api-check.md
         api_contract_updated.md
         api_reference_for_frontend_updated.md
+        student_api_spec.md
         

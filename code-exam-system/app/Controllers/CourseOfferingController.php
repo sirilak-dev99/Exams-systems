@@ -83,7 +83,7 @@ final class CourseOfferingController extends Controller
         if (!in_array($status, CourseOfferingModel::ALLOWED_STATUSES, true)) {
             $this->json(422, null, [
                 'code'    => 'INVALID_STATUS',
-                'message' => 'status ต้องเป็น open, closed หรือ archived',
+                'message' => 'status ต้องเป็น open, closed หรือ completed',
             ]);
             return;
         }
@@ -147,7 +147,7 @@ final class CourseOfferingController extends Controller
         if (!in_array($status, CourseOfferingModel::ALLOWED_STATUSES, true)) {
             $this->json(422, null, [
                 'code'    => 'INVALID_STATUS',
-                'message' => 'status ต้องเป็น open, closed หรือ archived',
+                'message' => 'status ต้องเป็น open, closed หรือ completed',
             ]);
             return;
         }
