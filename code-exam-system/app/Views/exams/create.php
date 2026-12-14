@@ -1,126 +1,309 @@
 <?php
+// ---------- หน้าจัดชุดสอบ ----------
+if (str_ends_with((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/exams/create')) {
+    require __DIR__ . '/builder.php';
+    return;
+}
+if (($_GET['view'] ?? '') === 'grading') {
+    require __DIR__ . (isset($_GET['exam']) ? '/grade.php' : '/grading.php');
+    return;
+}
+if (($_GET['view'] ?? '') === 'results') {
+    require __DIR__ . '/results.php';
+    return;
+}
+if (isset($_GET['proctor'])) {
+    require __DIR__ . '/proctor.php';
+    return;
+}
+if (isset($_GET['report'])) {
+    require __DIR__ . '/report.php';
+    return;
+}
+if (isset($_GET['exam'])) {
+    require __DIR__ . '/detail.php';
+    return;
+}
+
+// ---------- ค่าพื้นฐาน ----------
+$crumbTitle  = 'จัดการชุดสอบ';
+$pageScripts = ['/js/pages/exams.js'];
+require dirname(__DIR__) . '/includes/header.php';
+
+// ---------- ข้อความ ----------
 $kindLabels = [
     'quiz'     => 'สอบย่อย (Quiz)',
     'midterm'  => 'สอบกลางภาค',
     'final'    => 'สอบปลายภาค',
-    'pre_post' => 'สอบก่อนเรียน / หลังเรียน',
+    'pre_post' => 'สอบก่อน / หลังเรียน',
 ];
-
 $modeLabels = [
-    'fixed'     => 'กำหนดข้อสอบด้วยตนเอง',
-    'blueprint' => 'สุ่มข้อสอบตามสัดส่วนที่กำหนด',
+    'fixed'     => ['กำหนดข้อสอบเอง', 'เลือกข้อสอบจากคลังทีละข้อ'],
+    'blueprint' => ['สุ่มตามสัดส่วน', 'สุ่มจากคลังตาม Blueprint ที่กำหนด'],
 ];
-
-$statusLabels = [
+$statusFilters = [
+    'live'      => 'กำลังสอบ',
+    'published' => 'เผยแพร่',
+    'ended'     => 'หมดเวลาสอบ',
     'draft'     => 'ฉบับร่าง',
-    'published' => 'เผยแพร่แล้ว',
-    'closed'    => 'ปิดรับการเข้าสอบ',
-    'archived'  => 'จัดเก็บเข้าคลังแล้ว',
+    'closed'    => 'ปิดการสอบ',
+    'archived'  => 'เก็บถาวร',
+];
+$showAnswerLabels = [
+    'never'          => 'ไม่แสดงเฉลย',
+    'after_submit'   => 'หลังส่งข้อสอบ',
+    'after_close'    => 'หลังปิดการสอบ',
+    'after_announce' => 'หลังประกาศผล',
+];
+$filters = [
+    ['exCourse', 'school',   'รายวิชา',      []],
+    ['exTerm',   'calendar', 'ภาคการศึกษา',  []],
+    ['exKind',   'list',     'ประเภทการสอบ', ['quiz' => 'Quiz เก็บคะแนน', 'midterm' => 'กลางภาค', 'final' => 'ปลายภาค', 'pre_post' => 'Pre/Post-test']],
+    ['exStatus', 'tag',      'สถานะ',        $statusFilters],
+];
+$stats = [
+    ['all',       'file',   'ชุดสอบทั้งหมด', ''],
+    ['draft',     'pencil', 'ฉบับร่าง',      ''],
+    ['published', 'check',  'เผยแพร่',       'qb-stat--ok'],
+    ['closed',    'lock',   'ปิดการสอบ',     ''],
 ];
 ?>
+<?php /* ---------- แบนเนอร์ ---------- */ ?>
+<section class="greet hub-hero" aria-label="จัดการชุดสอบ">
+    <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
+    <span class="dash-hero__icon"><svg width="72" height="72" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2.5h6a1 1 0 0 1 1 1V5h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2V3.5a1 1 0 0 1 1-1z" fill="currentColor"/><path d="m8 13.5 3 3 5-6" stroke="#FFFFFF" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <div class="greet__text">
+        <h1>จัดการชุดสอบ</h1>
+        <p>สร้าง เปิดสอบ และติดตามการสอบในรายวิชาที่รับผิดชอบ · ใช้ "คัดลอกจากชุดสอบเดิม" เพื่อเปิดสอบซ้ำในภาคใหม่</p>
+    </div>
+    <div class="hub-hero__actions">
+        <a class="btn btn--primary" id="examNewBtn" href="<?= Security::escape($appUrl) ?>/exams/create">+ สร้างชุดสอบ</a>
+        <button class="btn btn--secondary" type="button" id="examCopyBtn"><?= ui_icon('copy', 20) ?> คัดลอกจากชุดสอบเดิม</button>
+    </div>
+</section>
 
-<?php require dirname(__DIR__) . '/includes/header.php'; ?>
+<?php /* ---------- ตัวกรอง ---------- */ ?>
+<section class="card qb-filters" aria-label="ตัวกรองชุดสอบ">
+    <?php foreach ($filters as [$id, $icon, $label, $options]): ?>
+        <label class="qb-filter" for="<?= $id ?>">
+            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon($icon, 22) ?></span>
+            <span class="qb-filter__text">
+                <b><?= Security::escape($label) ?></b>
+                <select id="<?= $id ?>">
+                    <option value="">ทั้งหมด</option>
+                    <?php foreach ($options as $value => $text): ?>
+                        <option value="<?= Security::escape($value) ?>"><?= Security::escape($text) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </span>
+        </label>
+    <?php endforeach; ?>
+    <label class="qb-search">
+        <?= ui_icon('search', 20) ?>
+        <span class="sr-only">ค้นหาชุดสอบ</span>
+        <input type="search" id="exSearch" placeholder="ค้นหาชื่อชุดสอบ" autocomplete="off">
+    </label>
+</section>
 
-<div class="container" style="max-width: 720px; margin: 2rem auto;">
-    <h2>สร้างชุดข้อสอบ</h2>
-
-    <?php if (!empty($error)): ?>
-        <div class="alert alert-danger"><?= Security::escape((string)$error) ?></div>
-    <?php endif; ?>
-
-    <form method="POST" action="/code-exam-system-starter/code-exam-system/public/exams/create">
-        <input type="hidden" name="csrf_token" value="<?= Security::escape(Security::csrfToken()) ?>">
-
-        <div style="margin-bottom: 1rem;">
-            <label>ชื่อชุดข้อสอบ</label><br>
-            <input type="text" name="title" required value="<?= Security::escape((string)($old['title'] ?? '')) ?>" placeholder="เช่น สอบกลางภาค 88734465">
+<?php /* ---------- สรุป ---------- */ ?>
+<section class="card qb-stats" aria-label="สรุปจำนวนชุดสอบ">
+    <?php foreach ($stats as [$key, $icon, $label, $mod]): ?>
+        <div class="qb-stat <?= $mod ?>">
+            <span class="qb-stat__icon" aria-hidden="true"><?= ui_icon($icon, 24) ?></span>
+            <span><small><?= Security::escape($label) ?></small><b><span data-stat="<?= $key ?>">—</span> ชุด</b></span>
         </div>
+    <?php endforeach; ?>
+</section>
 
-        <div style="margin-bottom: 1rem;">
-            <label>ประเภทการสอบ</label><br>
-            <select name="kind">
-                <?php foreach ($kindLabels as $value => $label): ?>
-                    <option value="<?= $value ?>" <?= (($old['kind'] ?? 'quiz') === $value) ? 'selected' : '' ?>>
-                        <?= Security::escape($label) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-
-        <div style="margin-bottom: 1rem;">
-            <label>โหมดข้อสอบ</label><br>
-            <select name="mode">
-                <?php foreach ($modeLabels as $value => $label): ?>
-                    <option value="<?= $value ?>" <?= (($old['mode'] ?? 'fixed') === $value) ? 'selected' : '' ?>>
-                        <?= Security::escape($label) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-
-        <div style="margin-bottom: 1rem;">
-            <label>ระยะเวลาสอบ (นาที)</label><br>
-            <input type="number" name="duration_min" min="1" required value="<?= Security::escape((string)($old['duration_min'] ?? '60')) ?>">
-        </div>
-
-        <div style="margin-bottom: 1rem;">
-            <label>จำนวนครั้งที่สอบได้สูงสุด</label><br>
-            <input type="number" name="max_attempts" min="1" required value="<?= Security::escape((string)($old['max_attempts'] ?? '1')) ?>">
-        </div>
-
-        <div style="margin-bottom: 1rem;">
-            <label>วัน-เวลาเปิดสอบ</label><br>
-            <input type="text" name="open_at" class="datetime-24h" required
-                value="<?= Security::escape((string)($old['open_at'] ?? date('Y-m-d H:i'))) ?>">
-        </div>
-
-        <div style="margin-bottom: 1rem;">
-            <label>วัน-เวลาปิดสอบ</label><br>
-            <input type="text" name="close_at" class="datetime-24h" required
-                value="<?= Security::escape((string)($old['close_at'] ?? date('Y-m-d H:i', strtotime('+7 days')))) ?>">
-        </div>
-
-        <button type="submit">บันทึกชุดข้อสอบ</button>
-    </form>
-
-    <hr style="margin: 2rem 0;">
-
-    <h3>ชุดข้อสอบที่สร้างไว้</h3>
-    <?php if (empty($exams)): ?>
-        <p>ยังไม่มีชุดข้อสอบ</p>
-    <?php else: ?>
-        <table border="1" cellpadding="8" cellspacing="0" style="width: 100%; border-collapse: collapse;">
+<?php /* ---------- รายการ ---------- */ ?>
+<section class="card card--flush" id="exRoundsCard">
+    <div class="card__head ex-head"><h2><?= ui_icon('list', 24) ?> รายการการสอบ</h2></div>
+    <div class="table-wrap">
+        <table class="table qb-table">
             <thead>
                 <tr>
-                    <th>ชื่อชุดข้อสอบ</th>
-                    <th>ประเภท</th>
-                    <th>เวลา (นาที)</th>
-                    <th>สถานะ</th>
+                    <th scope="col">ชื่อชุดสอบ</th>
+                    <th scope="col">รายวิชา</th>
+                    <th scope="col">ประเภทการสอบ</th>
+                    <th scope="col">วันและเวลาเปิดสอบ</th>
+                    <th scope="col">ระยะเวลา</th>
+                    <th scope="col">สถานะ</th>
+                    <th scope="col" class="center">จัดการ</th>
                 </tr>
             </thead>
-            <tbody>
-                <?php foreach ($exams as $exam): ?>
-                    <tr>
-                        <td><?= Security::escape((string)$exam['title']) ?></td>
-                        <td><?= Security::escape($kindLabels[$exam['kind']] ?? (string)$exam['kind']) ?></td>
-                        <td><?= Security::escape((string)$exam['duration_min']) ?></td>
-                        <td><?= Security::escape($statusLabels[$exam['status']] ?? (string)$exam['status']) ?></td>
-                    </tr>
-                <?php endforeach; ?>
+            <tbody id="exRows">
+                <tr><td colspan="7"><div class="empty"><b>กำลังโหลด…</b></div></td></tr>
             </tbody>
         </table>
-    <?php endif; ?>
+    </div>
+    <div class="ex-foot">
+        <span id="exCount" aria-live="polite"></span>
+        <nav class="pager" id="exPager" aria-label="เลือกหน้า"></nav>
+    </div>
+    <div class="ex-legend">
+        <b>ปุ่มในคอลัมน์จัดการ:</b>
+        <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('eye', 16) ?></i> ดูรายละเอียด</span>
+        <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('pencil', 16) ?></i> แก้ไข (เฉพาะฉบับร่าง)</span>
+        <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('more', 16) ?></i> เผยแพร่ · ปิดการสอบ · ดูผลสอบ · คัดลอก · ลบ</span>
+    </div>
+</section>
 
+<?php /* ---------- เมนูเพิ่มเติม ---------- */ ?>
+<div class="ex-menu" id="exMenu" role="menu" hidden>
+    <button type="button" role="menuitem" data-act="publish"><?= ui_icon('check', 18) ?> เผยแพร่ชุดสอบ</button>
+    <button type="button" role="menuitem" data-act="close"><?= ui_icon('lock', 18) ?> ปิดการสอบ</button>
+    <button type="button" role="menuitem" data-act="makeup"><?= ui_icon('file-plus', 18) ?> สร้างรอบสอบซ่อม</button>
+    <button type="button" role="menuitem" data-act="copy"><?= ui_icon('copy', 18) ?> คัดลอกเป็นชุดใหม่</button>
+    <button type="button" role="menuitem" data-act="proctor"><?= ui_icon('users', 18) ?> คุมสอบ</button>
+    <button type="button" role="menuitem" data-act="results"><?= ui_icon('chart', 18) ?> ดูผลสอบ</button>
+    <button type="button" role="menuitem" data-act="delete" class="is-danger" aria-describedby="exMenuDeleteNote"><?= ui_icon('trash', 18) ?> ลบชุดสอบ</button>
+    <p class="ex-menu__note" id="exMenuDeleteNote" hidden></p>
 </div>
 
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-<script>
-    flatpickr(".datetime-24h", {
-        enableTime: true,
-        time_24hr: true,
-        dateFormat: "Y-m-d H:i",
-    });
-</script>
+<?php /* ---------- เลือกชุดสอบต้นฉบับ ---------- */ ?>
+<div class="modal" id="exCopyModal" role="dialog" aria-modal="true" aria-labelledby="exCopyTitle">
+    <form class="modal__box modal__box--sm" id="exCopyForm" novalidate>
+        <div class="modal__head">
+            <h2 id="exCopyTitle">คัดลอกจากชุดสอบเดิม</h2>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <p class="muted">ระบบคัดลอกการตั้งค่าและรายการข้อสอบ (หรือตารางสุ่ม) ของชุดที่เลือกไปที่หน้าจัดชุดสอบ ข้อที่ไม่ได้เผยแพร่ในคลังแล้วจะไม่ถูกคัดลอก ปรับรายวิชา กลุ่มเรียน และเวลาสอบได้ก่อนบันทึก · ถ้าจะใช้ข้อชุดเดิมซ้ำทุกภาค แนะนำให้เก็บเป็น "ชุดข้อสอบ"</p>
+        <div class="field">
+            <label class="field__label" for="exCopySource">ชุดสอบต้นฉบับ<span class="req">*</span></label>
+            <select class="select" id="exCopySource" aria-describedby="exCopySourceError"><option value="">กำลังโหลด…</option></select>
+            <span class="field__error" id="exCopySourceError" hidden></span>
+        </div>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit">ใช้ชุดสอบนี้</button>
+        </div>
+    </form>
+</div>
 
+<?php /* ---------- ฟอร์มสร้างชุดสอบ ---------- */ ?>
+<div class="modal" id="examModal" role="dialog" aria-modal="true" aria-labelledby="examModalTitle" aria-describedby="examModalSub">
+    <form class="modal__box sheet" id="examForm" novalidate>
+        <div class="sheet__head">
+            <span class="sheet__icon" aria-hidden="true"><?= ui_icon('clip', 28) ?></span>
+            <div class="grow">
+                <h2 id="examModalTitle">สร้างชุดสอบ</h2>
+                <p id="examModalSub">บันทึกเป็นฉบับร่างก่อน แล้วค่อยเพิ่มข้อสอบและเผยแพร่ภายหลัง</p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+
+        <div class="sheet__body">
+            <div class="alert alert--danger" id="examFormError" role="alert" hidden><b></b></div>
+
+            <?php /* ---------- 1. รายวิชา ---------- */ ?>
+            <section class="sheet__section" aria-labelledby="eSecCourse">
+                <div class="sheet__section-head">
+                    <span class="form-section__num" aria-hidden="true">1</span>
+                    <h3 id="eSecCourse">รายวิชาและกลุ่มเรียน</h3>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="eOffering">รายวิชาที่เปิดสอน<span class="req">*</span></label>
+                    <select class="select" id="eOffering" required aria-describedby="eOfferingError"><option value="">กำลังโหลด…</option></select>
+                    <span class="field__error" id="eOfferingError" hidden></span>
+                </div>
+                <fieldset class="field" id="eSections" hidden>
+                    <legend class="field__label">กลุ่มเรียนที่เข้าสอบ</legend>
+                    <div class="choices" id="eSectionList"></div>
+                    <span class="field__hint">ไม่เลือกก็ได้ เพิ่มกลุ่มเรียนภายหลังได้</span>
+                </fieldset>
+            </section>
+
+            <?php /* ---------- 2. ข้อมูลชุดสอบ ---------- */ ?>
+            <section class="sheet__section" aria-labelledby="eSecInfo">
+                <div class="sheet__section-head">
+                    <span class="form-section__num" aria-hidden="true">2</span>
+                    <h3 id="eSecInfo">ข้อมูลชุดสอบ</h3>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="eTitle">ชื่อชุดสอบ<span class="req">*</span></label>
+                    <input class="input" id="eTitle" maxlength="150" required autocomplete="off" placeholder="เช่น สอบกลางภาค การพยาบาลพื้นฐาน" aria-describedby="eTitleError">
+                    <span class="field__error" id="eTitleError" hidden></span>
+                </div>
+                <fieldset class="choices">
+                    <legend>ประเภทการสอบ</legend>
+                    <?php foreach ($kindLabels as $value => $label): ?>
+                        <label class="choice"><input type="radio" name="kind" value="<?= Security::escape($value) ?>"<?= $value === 'quiz' ? ' checked' : '' ?>><span><?= Security::escape($label) ?></span></label>
+                    <?php endforeach; ?>
+                </fieldset>
+                <fieldset class="picks">
+                    <legend class="sr-only">รูปแบบการเลือกข้อสอบ</legend>
+                    <?php foreach ($modeLabels as $value => [$label, $desc]): ?>
+                        <label class="pick">
+                            <input type="radio" name="mode" value="<?= Security::escape($value) ?>"<?= $value === 'fixed' ? ' checked' : '' ?>>
+                            <span class="pick__icon" aria-hidden="true"><?= ui_icon($value === 'fixed' ? 'clip' : 'layers', 24) ?></span>
+                            <span class="pick__body"><b><?= Security::escape($label) ?></b><small><?= Security::escape($desc) ?></small></span>
+                        </label>
+                    <?php endforeach; ?>
+                </fieldset>
+            </section>
+
+            <?php /* ---------- 3. เวลาและการเข้าสอบ ---------- */ ?>
+            <section class="sheet__section" aria-labelledby="eSecTime">
+                <div class="sheet__section-head">
+                    <span class="form-section__num" aria-hidden="true">3</span>
+                    <h3 id="eSecTime">เวลาและการเข้าสอบ</h3>
+                </div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label class="field__label" for="eOpen">เปิดให้เข้าสอบ<span class="req">*</span></label>
+                        <input class="input" id="eOpen" type="datetime-local" required aria-describedby="eOpenError">
+                        <span class="field__error" id="eOpenError" hidden></span>
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="eClose">ปิดการสอบ<span class="req">*</span></label>
+                        <input class="input" id="eClose" type="datetime-local" required aria-describedby="eCloseError">
+                        <span class="field__error" id="eCloseError" hidden></span>
+                    </div>
+                </div>
+                <div class="sheet__grid">
+                    <div class="field">
+                        <label class="field__label" for="eDuration">เวลาทำข้อสอบ (นาที)<span class="req">*</span></label>
+                        <input class="input" id="eDuration" type="number" min="1" step="1" value="60" required aria-describedby="eDurationError">
+                        <span class="field__error" id="eDurationError" hidden></span>
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="eAttempts">จำนวนครั้งที่สอบได้<span class="req">*</span></label>
+                        <input class="input" id="eAttempts" type="number" min="1" step="1" value="1" required aria-describedby="eAttemptsError">
+                        <span class="field__error" id="eAttemptsError" hidden></span>
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="eGrace">เวลาผ่อนผัน (นาที)</label>
+                        <input class="input" id="eGrace" type="number" min="0" step="1" value="5">
+                    </div>
+                </div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label class="field__label" for="eShowAnswer">การแสดงเฉลย</label>
+                        <select class="select" id="eShowAnswer">
+                            <?php foreach ($showAnswerLabels as $value => $label): ?>
+                                <option value="<?= Security::escape($value) ?>"<?= $value === 'after_announce' ? ' selected' : '' ?>><?= Security::escape($label) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+                <div class="checks">
+                    <label class="check"><input type="checkbox" id="eShuffle"><span>สลับลำดับข้อสอบ<small>นิสิตแต่ละคนได้ลำดับข้อต่างกัน</small></span></label>
+                    <label class="check"><input type="checkbox" id="eCode"><span>ต้องใช้รหัสเข้าสอบ<small>ผู้คุมสอบออกรหัส 5 ตัวอักษรให้ก่อนเริ่มสอบ</small></span></label>
+                    <div class="field field--sm" id="eTtlField" hidden>
+                        <label class="field__label" for="eTtl">รหัสใช้ได้นาน (นาที)</label>
+                        <input class="input" id="eTtl" type="number" min="1" step="1" value="10">
+                    </div>
+                    <label class="check" id="eResumeField" hidden><input type="checkbox" id="eResume" checked><span>ขอรหัสอีกครั้งเมื่อกลับเข้าสอบต่อ</span></label>
+                    <label class="check"><input type="checkbox" id="eLocation"><span>ขอความยินยอมเก็บตำแหน่ง<small>ใช้ตรวจสอบว่าสอบในสถานที่ที่กำหนด</small></span></label>
+                </div>
+            </section>
+        </div>
+
+        <div class="sheet__foot">
+            <span class="sheet__req"><span class="req">*</span> จำเป็นต้องกรอก</span>
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit" id="examSubmit">บันทึกชุดสอบ</button>
+        </div>
+    </form>
+</div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

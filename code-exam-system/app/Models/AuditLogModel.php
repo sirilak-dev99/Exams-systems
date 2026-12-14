@@ -50,7 +50,8 @@ final class AuditLogModel
         ?string $entityTable = null,
         ?int $userId = null,
         ?string $action = null,
-        int $limit = 50
+        int $limit = 50,
+        ?int $scopeUserId = null
     ): array {
         $sql = "
             SELECT
@@ -62,6 +63,31 @@ final class AuditLogModel
             WHERE 1 = 1
         ";
         $params = [];
+
+        // จำกัดให้เห็นเฉพาะงานของตัวเองและชุดสอบในรายวิชาที่สอน
+        if ($scopeUserId !== null) {
+            $examScope = static fn (string $k): string => "
+                SELECT e.id_exams
+                FROM exams e
+                WHERE e.created_by = :owner_{$k}
+                   OR e.course_offerings_id IN (
+                        SELECT s.course_offerings_id
+                        FROM section_staff ss
+                        JOIN sections s ON s.id_sections = ss.section_id
+                        WHERE ss.user_id = :staff_{$k}
+                   )
+            ";
+            $sql .= " AND (
+                al.users_id = :scope_self
+                OR (al.entity_table = 'exams' AND al.entity_id IN (" . $examScope('a') . "))
+                OR (al.entity_table = 'exam_statistics' AND al.entity_id IN (
+                    SELECT st.id_exam_statistics FROM exam_statistics st WHERE st.exams_id IN (" . $examScope('b') . ")
+                ))
+            )";
+            foreach ([':scope_self', ':owner_a', ':staff_a', ':owner_b', ':staff_b'] as $key) {
+                $params[$key] = $scopeUserId;
+            }
+        }
 
         if ($entityTable !== null && $entityTable !== '') {
             $sql .= " AND al.entity_table = :entity_table";

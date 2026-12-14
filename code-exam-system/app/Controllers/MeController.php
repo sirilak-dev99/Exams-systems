@@ -172,7 +172,7 @@ final class MeController extends Controller
     // 5. GET /announcements
     public function announcements(): void
     {
-        $userId = $this->requireAuthenticatedUserId();
+        $userId = $this->requireAuthenticatedUserId(null);
         if ($userId === null) {
             return;
         }
@@ -201,7 +201,7 @@ final class MeController extends Controller
     // 6. GET /me/profile
     public function profile(): void
     {
-        $userId = $this->requireAuthenticatedUserId();
+        $userId = $this->requireAuthenticatedUserId(null);
         if ($userId === null) {
             return;
         }
@@ -221,7 +221,7 @@ final class MeController extends Controller
     // 7. GET /me/teaching-sections
     public function teachingSections(): void
     {
-        $userId = $this->requireAuthenticatedUserId();
+        $userId = $this->requireAuthenticatedUserId(null);
         if ($userId === null) {
             return;
         }
@@ -260,7 +260,7 @@ final class MeController extends Controller
     // 8. POST /me/password
     public function changePassword(): void
     {
-        $userId = $this->requireAuthenticatedUserId();
+        $userId = $this->requireAuthenticatedUserId(null);
         if ($userId === null) {
             return;
         }
@@ -307,7 +307,7 @@ final class MeController extends Controller
         $this->json(200, $result['data'], null);
     }
 
-    private function requireAuthenticatedUserId(): ?int
+    private function requireAuthenticatedUserId(?string $permission = 'attempt.view_own'): ?int
     {
         Security::startSession();
 
@@ -324,13 +324,21 @@ final class MeController extends Controller
             return null;
         }
 
+        if ($permission !== null && !Security::hasPermission($permission)) {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'ข้อมูลส่วนนี้สำหรับนิสิตเท่านั้น',
+            ]);
+            return null;
+        }
+
         return (int)$uid;
     }
 
     // 9. GET /me/notifications
     public function notifications(): void
     {
-        $userId = $this->requireAuthenticatedUserId();
+        $userId = $this->requireAuthenticatedUserId(null);
         if ($userId === null) {
             return;
         }
@@ -348,7 +356,7 @@ final class MeController extends Controller
     // 10. POST /me/notifications/{id}/read
     public function markNotificationRead(int|string $id): void
     {
-        $userId = $this->requireAuthenticatedUserId();
+        $userId = $this->requireAuthenticatedUserId(null);
         if ($userId === null) {
             return;
         }

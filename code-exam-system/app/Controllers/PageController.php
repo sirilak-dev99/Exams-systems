@@ -85,6 +85,12 @@ final class PageController extends Controller
         $this->renderPage('import/students', 'นำเข้านิสิตจาก Excel');
     }
 
+    public function importQuestions(): void
+    {
+        Security::requirePermission('question.manage');
+        $this->renderPage('import/questions', 'นำเข้าข้อสอบจากไฟล์');
+    }
+
     private function renderPage(string $viewPath, string $pageTitle): void
     {
         if (Security::wantsJson()) {
