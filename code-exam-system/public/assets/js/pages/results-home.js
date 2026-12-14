@@ -60,6 +60,7 @@
     var exams = [];
     var offerings = {};
     var page = 1;
+    var RECENT = 7;
     var filters = { course: $('rhCourse'), term: $('rhTerm'), status: $('rhStatus'), section: $('rhSection') };
 
     // ---------- โหลดข้อมูล ----------
@@ -118,6 +119,7 @@
     Object.keys(filters).forEach(function (k) { filters[k].addEventListener('change', function () { page = 1; render(); }); });
     $('rhSearch').addEventListener('input', function () { page = 1; render(); });
     $('rhExam').addEventListener('change', function () { renderSelected(findExam($('rhExam').value)); });
+    $('rhLineRange').addEventListener('change', function () { renderLine(findExam($('rhExam').value)); });
     $('rhPrint').addEventListener('click', function () { window.print(); });
 
     function findExam(id) {
@@ -131,6 +133,13 @@
 
     function passOf(e) {
         return e.offering && e.offering.pass_percent !== null && e.offering.pass_percent !== undefined ? Number(e.offering.pass_percent) : null;
+    }
+
+    var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+    function dayText(v) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || '');
+        return m ? Number(m[3]) + ' ' + months[Number(m[2]) - 1] + ' ' + (Number(m[1]) + 543) : '';
     }
 
     // ---------- วาดหน้า ----------
@@ -261,6 +270,8 @@
         var box = $('rhLine');
         var read = $('rhLineRead');
         read.textContent = '';
+        var range = $('rhLineRange');
+        range.hidden = true;
         if (!e || !e.offering) {
             box.textContent = '';
             return;
@@ -269,16 +280,33 @@
         $('rhLineTitle').lastChild.textContent = ' คะแนนเฉลี่ยรายชุดสอบ · ' + o.course_code;
         var same = exams.filter(function (x) { return x.offering && x.offering.courses_id === o.courses_id && x.offering.academic_terms_id === o.academic_terms_id; })
             .sort(function (a, b) { return String(a.open_at || '').localeCompare(String(b.open_at || '')); });
-        var points = same.map(function (x) { return { label: x.title, value: avgPercent(x) }; });
-        if (!points.some(function (p) { return p.value !== null; })) {
+        var scored = same.filter(function (x) { return avgPercent(x) !== null; });
+        if (!scored.length) {
             box.textContent = '';
             var em = el('div', 'empty empty--sm');
             em.appendChild(el('b', '', 'ยังไม่มีคะแนนของรายวิชานี้'));
             box.appendChild(em);
             return;
         }
-        read.appendChild(el('p', '', 'อ่านกราฟนี้: แต่ละจุด = คะแนนเฉลี่ยของชุดสอบหนึ่งในภาคนี้ เรียงตามวันสอบ · เส้นประ = เกณฑ์ผ่าน'));
-        ReportCharts.line(box, points, passOf(e));
+        var pass = passOf(e);
+        var shown = scored;
+        var older = false;
+        if (scored.length > RECENT) {
+            range.hidden = false;
+            range.options[1].textContent = 'ทั้งหมด (' + scored.length + ')';
+            if (range.value === 'recent') {
+                var last = scored.length - RECENT;
+                var at = scored.indexOf(e);
+                older = at !== -1 && at < last;
+                var from = older ? Math.max(0, at - Math.floor(RECENT / 2)) : last;
+                shown = scored.slice(from, from + RECENT);
+            }
+        }
+        read.appendChild(el('p', '', 'อ่านกราฟนี้: แต่ละจุด = คะแนนเฉลี่ยของชุดสอบหนึ่งในภาคนี้ เรียงตามวันสอบ' + (pass !== null ? ' · เส้นประ = เกณฑ์ผ่าน ' + pass + '%' : '') + ' · คลิกที่จุดเพื่อดูชื่อเต็ม'));
+        read.appendChild(el('p', '', 'แสดง ' + (shown.length < scored.length ? shown.length + ' จาก ' : '') + scored.length + ' ชุดสอบที่มีคะแนน' + (older ? ' (ช่วงของชุดที่เลือก)' : '') + (same.length > scored.length ? ' · อีก ' + (same.length - scored.length) + ' ชุดยังไม่มีคะแนน' : '')));
+        ReportCharts.line(box, shown.map(function (x) {
+            return { label: x.title, sub: dayText(x.open_at), value: avgPercent(x), current: x === e };
+        }), pass);
     }
 
     function renderQuality(e) {

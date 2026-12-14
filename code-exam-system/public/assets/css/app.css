@@ -21083,3 +21083,23 @@ button.top-bell__item {
   .pg-tabs__list .cv-tabs__ink:not(.is-instant),
   .cv-tabbar--line .cv-tabs__ink:not(.is-instant) { transition: none; }
 }
+
+/* ---------- 135. กราฟเส้นคะแนนเฉลี่ยรายชุดสอบ ---------- */
+.rc-trend { display: flex; }
+.rc-trend__axis { flex: none; }
+.rc-trend__scroll { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; border-radius: 8px; }
+.rc-trend__scroll:focus-visible { outline: 0; box-shadow: var(--focus); }
+.rc .rc-trend svg { width: auto; max-width: none; height: auto; }
+.rc-trend__name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 12px; line-height: 1.6; max-height: 36px; text-align: center; color: var(--c-text-2); overflow-wrap: anywhere; }
+.rc-trend__hit { cursor: pointer; }
+.rc-trend ~ .rc-tip { width: max-content; max-width: min(280px, calc(100% - 16px)); white-space: normal; overflow-wrap: anywhere; }
+.rc-trend__hit .rc-dot { transition: r .15s ease; }
+.rc-trend__hit:hover .rc-dot { r: 7px; }
+.rc-trend .rc-grid, .rc-trend .rc-line { pointer-events: none; }
+.rh-range { width: auto; min-width: 150px; }
+.rh-range[hidden] { display: none; }
+.rc-trend__value { paint-order: stroke; stroke: #FFF; stroke-width: 4px; stroke-linejoin: round; }
+@media print {
+  .rc-trend__scroll { overflow: visible; }
+  .rc .rc-trend__scroll svg { width: 100% !important; }
+}

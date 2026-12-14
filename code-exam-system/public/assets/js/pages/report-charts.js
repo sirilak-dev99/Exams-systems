@@ -32,14 +32,15 @@
         tip.hidden = true;
         box.appendChild(tip);
         return {
-            show: function (x, y, value, label) {
+            show: function (x, y, value, label, flip) {
                 tip.textContent = '';
                 tip.appendChild(el('b', '', value));
                 tip.appendChild(el('span', '', label));
                 tip.hidden = false;
                 var w = box.clientWidth;
                 tip.style.left = Math.min(Math.max(8, x - tip.offsetWidth / 2), w - tip.offsetWidth - 8) + 'px';
-                tip.style.top = Math.max(0, y - tip.offsetHeight - 10) + 'px';
+                var above = y - tip.offsetHeight - 10;
+                tip.style.top = (flip && above < 0 ? y + 14 : Math.max(0, above)) + 'px';
             },
             hide: function () { tip.hidden = true; }
         };
@@ -106,64 +107,107 @@
     }
 
     // ---------- เส้นคะแนนเฉลี่ย ----------
+    var SLOT = 108;
+    var MIN_SLOT = 52;
+    var redraw = null;
+    var closeTip = null;
+
     function line(box, points, passPercent) {
+        redraw = function () { drawLine(box, points, passPercent); };
+        redraw();
+    }
+
+    window.addEventListener('resize', function () {
+        if (redraw) {
+            redraw();
+        }
+    });
+
+    document.addEventListener('click', function (e) {
+        if (closeTip && !e.target.closest('.rc-trend__hit')) {
+            closeTip();
+        }
+    });
+    document.addEventListener('keydown', function (e) {
+        if (closeTip && e.key === 'Escape') {
+            closeTip();
+        }
+    });
+
+    function drawLine(box, points, passPercent) {
         box.textContent = '';
         box.classList.add('rc');
-        var W = 560;
-        var H = 230;
-        var left = 34;
-        var right = 16;
-        var top = 22;
-        var bottom = 34;
-        var plotW = W - left - right;
-        var plotH = H - top - bottom;
-        var svg = node('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'คะแนนเฉลี่ยร้อยละรายชุดสอบ' }, box);
+        var axisW = 34;
+        var H = 282;
+        var top = 28;
+        var plotH = 186;
+        var labelY = top + plotH + 26;
+        var wrap = el('div', 'rc-trend');
+        box.appendChild(wrap);
+        var axis = node('svg', { style: 'width:' + axisW + 'px;height:' + H + 'px', 'aria-hidden': 'true', class: 'rc-trend__axis' }, wrap);
+        var scroller = el('div', 'rc-trend__scroll');
+        scroller.tabIndex = 0;
+        scroller.setAttribute('role', 'region');
+        scroller.setAttribute('aria-label', 'กราฟคะแนนเฉลี่ยรายชุดสอบ เลื่อนซ้ายขวาได้');
+        wrap.appendChild(scroller);
+        var W = scroller.clientWidth / points.length >= MIN_SLOT ? scroller.clientWidth : points.length * SLOT;
+        var slot = W / points.length;
+        var svg = node('svg', { viewBox: '0 0 ' + W + ' ' + H, style: 'width:' + W + 'px', role: 'group', 'aria-label': 'คะแนนเฉลี่ยร้อยละรายชุดสอบ' }, scroller);
         var yOf = function (v) { return top + plotH - plotH * v / 100; };
-        var xOf = function (i) { return left + (points.length === 1 ? plotW / 2 : plotW * i / (points.length - 1)); };
+        var xOf = function (i) { return slot * (i + 0.5); };
         [0, 20, 40, 60, 80, 100].forEach(function (v) {
-            node('line', { x1: left, x2: W - right, y1: yOf(v), y2: yOf(v), class: 'rc-grid' }, svg);
-            var t = node('text', { x: left - 8, y: yOf(v) + 4, class: 'rc-label', 'text-anchor': 'end' }, svg);
-            t.textContent = String(v);
+            node('line', { x1: 0, x2: W, y1: yOf(v), y2: yOf(v), class: 'rc-grid' }, svg);
+            node('text', { x: axisW - 8, y: yOf(v) + 4, class: 'rc-label', 'text-anchor': 'end' }, axis).textContent = String(v);
         });
         if (passPercent !== null) {
-            node('line', { x1: left, x2: W - right, y1: yOf(passPercent), y2: yOf(passPercent), class: 'rc-threshold' }, svg);
-            var pt = node('text', { x: W - right, y: yOf(passPercent) - 6, class: 'rc-label', 'text-anchor': 'end' }, svg);
-            pt.textContent = 'เกณฑ์ผ่าน ' + passPercent + '%';
+            node('line', { x1: 0, x2: W, y1: yOf(passPercent), y2: yOf(passPercent), class: 'rc-threshold' }, svg);
         }
-        var valid = points.filter(function (p) { return p.value !== null; });
-        if (valid.length > 1) {
-            var d = '';
-            points.forEach(function (p, i) {
-                if (p.value !== null) {
-                    d += (d ? 'L' : 'M') + xOf(i) + ',' + yOf(p.value);
-                }
-            });
-            node('path', { d: d, class: 'rc-line' }, svg);
+        if (points.length > 1) {
+            node('path', { d: points.map(function (p, i) { return (i ? 'L' : 'M') + xOf(i) + ',' + yOf(p.value); }).join(''), class: 'rc-line' }, svg);
         }
         var tip = tooltip(box);
+        var opened = -1;
+        closeTip = function () {
+            tip.hide();
+            opened = -1;
+        };
         points.forEach(function (p, i) {
-            var anchor = points.length > 1 && i === 0 ? 'start' : (points.length > 1 && i === points.length - 1 ? 'end' : 'middle');
-            var lab = node('text', { x: anchor === 'start' ? xOf(i) - 6 : anchor === 'end' ? xOf(i) + 6 : xOf(i), y: H - 10, class: 'rc-label', 'text-anchor': anchor }, svg);
-            lab.textContent = p.label.length > 14 ? p.label.slice(0, 13) + '…' : p.label;
-            if (p.value === null) {
-                return;
+            var name = node('foreignObject', { x: xOf(i) - slot / 2 + 3, y: labelY, width: slot - 6, height: H - labelY, class: 'rc-trend__hit' }, svg);
+            name.appendChild(el('div', 'rc-trend__name', p.label.replace(/^\s*\[[^\]]*\]\s*/, '') || p.label));
+            var around = [points[i - 1], points[i + 1]].filter(Boolean);
+            var mean = around.reduce(function (a, n) { return a + n.value; }, 0) / (around.length || 1);
+            var below = around.length > 0 && p.value < mean;
+            var gap = passPercent === null ? 0 : (below ? 1 : -1) * (yOf(passPercent) - yOf(p.value));
+            if (gap > 5 && gap < 28 && Math.abs(p.value - mean) < 15) {
+                below = !below;
             }
-            var g = node('g', { class: 'rc-point', tabindex: '0', role: 'img', 'aria-label': p.label + ': ' + p.value.toFixed(0) + '%' }, svg);
+            var g = node('g', { class: 'rc-point rc-trend__hit', tabindex: '0', role: 'button', 'aria-label': p.label + ': ' + p.value.toFixed(0) + '%' }, svg);
             node('circle', { cx: xOf(i), cy: yOf(p.value), r: 14, fill: 'transparent' }, g);
             node('circle', { cx: xOf(i), cy: yOf(p.value), r: 5, class: 'rc-dot' }, g);
-            var v = node('text', { x: xOf(i), y: yOf(p.value) - 12, class: 'rc-value', 'text-anchor': 'middle' }, g);
-            v.textContent = p.value.toFixed(0) + '%';
-            var show = function () {
+            node('text', { x: xOf(i), y: yOf(p.value) + (below ? 22 : -12), class: 'rc-value rc-trend__value', 'text-anchor': 'middle' }, g).textContent = p.value.toFixed(0) + '%';
+            var toggle = function () {
+                if (opened === i) {
+                    closeTip();
+                    return;
+                }
+                opened = i;
                 var r = box.getBoundingClientRect();
                 var s = svg.getBoundingClientRect();
-                var scale = s.width / W;
-                tip.show(xOf(i) * scale + (s.left - r.left), yOf(p.value) * scale + (s.top - r.top), p.value.toFixed(1) + '%', p.label);
+                tip.show(xOf(i) + s.left - r.left, yOf(p.value) + s.top - r.top, p.value.toFixed(1) + '%', p.label + (p.sub ? ' · ' + p.sub : ''), true);
             };
-            g.addEventListener('pointerenter', show);
-            g.addEventListener('focus', show);
-            g.addEventListener('pointerleave', tip.hide);
-            g.addEventListener('blur', tip.hide);
+            g.addEventListener('click', toggle);
+            name.addEventListener('click', toggle);
+            g.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggle();
+                }
+            });
+            if (p.current) {
+                scroller.scrollLeft = xOf(i) - scroller.clientWidth / 2;
+            }
         });
+        scroller.addEventListener('scroll', closeTip);
     }
 
     // ---------- แถบเทียบเกณฑ์ ----------

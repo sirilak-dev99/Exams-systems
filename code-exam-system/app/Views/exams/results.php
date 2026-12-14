@@ -58,6 +58,11 @@ $filters = [
         <section class="ed-panel" aria-labelledby="rhLineTitle">
             <div class="rh-panel-head">
                 <h2 id="rhLineTitle"><?= ui_icon('chart', 22) ?> คะแนนเฉลี่ยรายชุดสอบ</h2>
+                <label class="sr-only" for="rhLineRange">จำนวนชุดสอบที่แสดงในกราฟ</label>
+                <select class="select rh-range" id="rhLineRange" hidden>
+                    <option value="recent">7 ชุดล่าสุด</option>
+                    <option value="all">ทั้งหมด</option>
+                </select>
             </div>
             <div class="rh-read" id="rhLineRead"></div>
             <div id="rhLine"></div>

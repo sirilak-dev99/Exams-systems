@@ -244,7 +244,7 @@
                     var latest = {};
                     (r.ok ? r.data.assignments || [] : []).forEach(function (ga) {
                         var k = ga.attempt_answer_id;
-                        if (['assigned', 'in_progress', 'completed'].indexOf(ga.status) !== -1 && (!latest[k] || Number(ga.id_grading_assignments) > Number(latest[k].id_grading_assignments))) {
+                        if (String(ga.exams_id) === String(x.id_exams) && ['assigned', 'in_progress', 'completed'].indexOf(ga.status) !== -1 && (!latest[k] || Number(ga.id_grading_assignments) > Number(latest[k].id_grading_assignments))) {
                             latest[k] = ga;
                         }
                     });
