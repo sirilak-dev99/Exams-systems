@@ -258,17 +258,24 @@ final class ExamControlEventModel
                 }
             }
 
+            $shouldRecalcStats = false;
             if ($eventType === 'close_early' && $sectionId === null && $attemptIds === null) {
-                $this->db->prepare("
+                $stmtCloseExam = $this->db->prepare("
                     UPDATE exams
                     SET status = 'closed',
                         updated_at = NOW()
                     WHERE id_exams = :eid
                       AND status = 'published'
-                ")->execute([':eid' => $examId]);
+                ");
+                $stmtCloseExam->execute([':eid' => $examId]);
+                $shouldRecalcStats = $stmtCloseExam->rowCount() > 0;
             }
 
             $this->db->commit();
+
+            if ($shouldRecalcStats) {
+                (new ReportStatisticsModel())->recalculateAutoStatistics($examId, $actorUserId);
+            }
 
             return [
                 'data' => [

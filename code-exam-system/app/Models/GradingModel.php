@@ -43,7 +43,7 @@ final class GradingModel
         return (bool)$stmt->fetchColumn();
     }
 
-    /**
+   /**
      * [Task 42] ตรวจคำตอบปรนัยและหลายตัวเลือกตาม question_options.is_correct และ scoring_logic
      * พร้อมคำนวณคะแนนรวม attempts.score ให้เท่ากับผลรวมรายข้อ
      */
@@ -64,6 +64,16 @@ final class GradingModel
             if (!$attempt) {
                 $this->db->rollBack();
                 return ['error' => [404, 'ATTEMPT_NOT_FOUND', 'ไม่พบข้อมูลรอบการสอบ']];
+            }
+            if (!in_array((string)($attempt['status'] ?? ''), ['submitted', 'auto_submitted'], true)) {
+                $this->db->rollBack();
+                return [
+                    'error' => [
+                        422,
+                        'ATTEMPT_NOT_SUBMITTED',
+                        'สามารถตรวจคะแนนได้เฉพาะรอบการสอบที่ส่งแล้วเท่านั้น',
+                    ],
+                ];
             }
 
             $examId = (int)$attempt['exams_id'];
@@ -99,6 +109,12 @@ final class GradingModel
             $stmtAns->execute([':aid' => $attemptId]);
             $answers = $stmtAns->fetchAll();
 
+            $stmtHasManual = $this->db->prepare("
+                SELECT 1
+                FROM score_versions
+                WHERE attempt_answer_id = :aaid
+                LIMIT 1
+            ");
             $stmtCorrect = $this->db->prepare("
                 SELECT id_question_options
                 FROM question_options
@@ -138,14 +154,31 @@ final class GradingModel
                     continue;
                 }
 
+                $itemMax = round((float)$eq['max_score'], 2);
+                $logic   = strtolower(trim((string)($eq['scoring_logic'] ?? 'all_or_nothing')));
+
+                // กันการเขียนทับข้อที่เคยถูกปรับคะแนนด้วยมือ/Rubric มาแล้ว
+                $stmtHasManual->execute([':aaid' => $aaId]);
+                if ($stmtHasManual->fetchColumn()) {
+                    $items[] = [
+                        'id_attempt_answers'      => $aaId,
+                        'exam_question_id'        => $eqId,
+                        'type'                    => $eq['type'],
+                        'scoring_logic'           => $logic,
+                        'is_correct'              => $ans['is_correct'] !== null ? (int)$ans['is_correct'] : null,
+                        'score'                   => $ans['score'] !== null ? round((float)$ans['score'], 2) : null,
+                        'max_score'               => $itemMax,
+                        'auto_graded'             => false,
+                        'skipped_manual_override' => true,
+                    ];
+                    continue;
+                }
+
                 $stmtCorrect->execute([':vid' => $vid]);
                 $correctIds = array_map('intval', $stmtCorrect->fetchAll(PDO::FETCH_COLUMN));
 
                 $stmtSelected->execute([':aaid' => $aaId]);
                 $selectedIds = array_map('intval', $stmtSelected->fetchAll(PDO::FETCH_COLUMN));
-
-                $itemMax = round((float)$eq['max_score'], 2);
-                $logic   = strtolower(trim((string)($eq['scoring_logic'] ?? 'all_or_nothing')));
 
                 [$isCorrect, $earned] = AttemptModel::calculateObjectiveScore($correctIds, $selectedIds, $itemMax, $logic);
 
@@ -600,12 +633,14 @@ final class GradingModel
             ");
             $stmtLockAtt->execute([':aid' => (int)$targetAttemptId]);
 
-            // 2. ล็อกแถว attempt_answers
+            // 2. ล็อกแถว attempt_answers พร้อมดึงสถานะของรอบการสอบ
             $stmtAns = $this->db->prepare("
                 SELECT
                     aa.*,
+                    a.status AS attempt_status,
                     eq.score AS question_max_score
                 FROM attempt_answers aa
+                JOIN attempts a ON a.id_attempts = aa.attempts_id
                 JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
                 WHERE aa.id_attempt_answers = :aaid
                 LIMIT 1
@@ -618,6 +653,19 @@ final class GradingModel
                 $this->db->rollBack();
                 return ['error' => [404, 'ATTEMPT_ANSWER_NOT_FOUND', 'ไม่พบคำตอบของนิสิตที่ระบุ']];
             }
+
+            $attemptStatus = (string)($ans['attempt_status'] ?? '');
+            if (!in_array($attemptStatus, ['submitted', 'auto_submitted'], true)) {
+                $this->db->rollBack();
+                return [
+                    'error' => [
+                        422,
+                        'ATTEMPT_NOT_SUBMITTED',
+                        'ไม่สามารถให้คะแนนได้เนื่องจากรอบการสอบยังไม่ได้ส่ง',
+                    ],
+                ];
+            }
+
             $oldScore        = $ans['score'] !== null ? round((float)$ans['score'], 2) : null;
             $questionMax     = round((float)$ans['question_max_score'], 2);
             $trimmedReason   = trim((string)$reason);
@@ -710,8 +758,6 @@ final class GradingModel
                     ':comments'    => $c['comments'],
                 ]);
             }
-
-
 
             // ตั้งค่าตัวแปร Session เพื่อบันทึกประวัติลง score_versions อัตโนมัติผ่าน Trigger
             $auditReason = $trimmedReason !== '' ? $trimmedReason : 'ให้คะแนนตามเกณฑ์ Rubric';

@@ -467,14 +467,15 @@ final class AttemptModel
     }
 
     /**
-     * [Task 37] กลับเข้าสอบด้วยรหัสปัจจุบันและใช้ Attempt เดิม
+     * [Task 37] กลับเข้าสอบด้วยรหัสปัจจุบันหรือยืนยันกลับเข้าสอบเมื่อถูกบังคับออก และใช้ Attempt เดิม
      */
     public function resumeAttempt(
         int $attemptId,
         int $userId,
         ?string $accessCode,
         ?string $ipAddress,
-        ?string $userAgent
+        ?string $userAgent,
+        bool $confirmReentry = false
     ): array {
         $this->db->beginTransaction();
         try {
@@ -482,7 +483,7 @@ final class AttemptModel
                 SELECT *
                 FROM attempts
                 WHERE id_attempts = :id
-                  AND users_id = :uid
+                    AND users_id = :uid
                 LIMIT 1
                 FOR UPDATE
             ");
@@ -517,14 +518,15 @@ final class AttemptModel
 
             $nowTs = time();
             $nowStr = date('Y-m-d H:i:s', $nowTs);
-            $graceSec = ((int)$exam['grace_period_min']) * 60;
+            $graceSec = $this->resolveEffectiveGraceMinutes($attempt, $exam) * 60;
             if ($nowTs > (strtotime((string)$attempt['deadline_at']) + $graceSec)) {
                 $this->db->rollBack();
                 return ['error' => [422, 'ATTEMPT_EXPIRED', 'หมดเวลาทำข้อสอบแล้ว']];
             }
 
+            $forceExitPending = ((int)$attempt['reentry_required'] === 1);
             $needCode = ((int)$exam['require_exam_code'] === 1)
-                && ((int)$exam['require_code_on_resume'] === 1 || (int)$attempt['reentry_required'] === 1);
+                && ((int)$exam['require_code_on_resume'] === 1 || $forceExitPending);
 
             if ($needCode) {
                 $codeRow = $this->findValidAccessCode(
@@ -545,6 +547,16 @@ final class AttemptModel
                     $ipAddress,
                     $userAgent
                 );
+            } elseif ($forceExitPending && !$confirmReentry) {
+                // ชุดสอบไม่ได้ใช้รหัสเข้าสอบ แต่ถูกบังคับออก (force_exit): ต้องยืนยันการกลับเข้าสอบชัดเจน
+                $this->db->rollBack();
+                return [
+                    'error' => [
+                        428,
+                        'FORCE_EXIT_CONFIRM_REQUIRED',
+                        'รอบการสอบนี้ถูกบังคับออกจากระบบ กรุณายืนยันการกลับเข้าสอบก่อนดำเนินการต่อ',
+                    ],
+                ];
             }
 
             $this->db->prepare("
@@ -649,7 +661,7 @@ final class AttemptModel
                 return ['error' => [404, 'EXAM_NOT_FOUND', 'ไม่พบข้อมูลชุดข้อสอบ']];
             }
 
-            $graceSec = ((int)$exam['grace_period_min']) * 60;
+            $graceSec = $this->resolveEffectiveGraceMinutes($attempt, $exam) * 60;
             if (time() > (strtotime((string)$attempt['deadline_at']) + $graceSec)) {
                 $this->db->rollBack();
                 return ['error' => [422, 'ATTEMPT_EXPIRED', 'หมดเวลาทำข้อสอบแล้ว ไม่สามารถบันทึกคำตอบได้']];
@@ -928,7 +940,7 @@ final class AttemptModel
 
         $nowTs = time();
         $nowStr = date('Y-m-d H:i:s', $nowTs);
-        $graceSec = ((int)$exam['grace_period_min']) * 60;
+        $graceSec = $this->resolveEffectiveGraceMinutes($attempt, $exam) * 60;
         $deadlineTs = strtotime((string)$attempt['deadline_at']);
 
         if (!$bypassTimeAndReentryCheck && $nowTs > ($deadlineTs + $graceSec) && !$isAutoSubmit) {
@@ -1033,6 +1045,9 @@ final class AttemptModel
         $finalScore    = round($totalScore, 2);
         $finalMaxScore = round($totalMaxScore, 2);
 
+        $effectiveIp = $isAutoSubmit ? null : $ipAddress;
+        $effectiveUa = $isAutoSubmit ? null : $userAgent;
+
         $this->db->prepare("
             UPDATE attempts
             SET status = :status,
@@ -1047,8 +1062,8 @@ final class AttemptModel
             ':submitted_at' => $nowStr,
             ':score'        => $finalScore,
             ':max_score'    => $finalMaxScore,
-            ':ip'           => $ipAddress,
-            ':ua'           => $userAgent,
+            ':ip'           => $effectiveIp,
+            ':ua'           => $effectiveUa,
             ':id'           => $attemptId,
         ]);
 
@@ -1298,7 +1313,7 @@ final class AttemptModel
 
         $nowTs = time();
         $deadlineTs = strtotime((string)$attempt['deadline_at']);
-        $graceSec = ((int)($exam['grace_period_min'] ?? 0)) * 60;
+        $graceSec = $this->resolveEffectiveGraceMinutes($attempt, $exam) * 60;
         $isExpired = $nowTs > ($deadlineTs + $graceSec);
         $remainingSeconds = max(0, $deadlineTs - $nowTs);
 
@@ -1350,4 +1365,44 @@ final class AttemptModel
         return [0, 0.00];
     }
 
+    private function resolveEffectiveGraceMinutes(array $attempt, array $exam): int
+    {
+        $grantId = isset($attempt['exam_eligibility_grant_id']) && $attempt['exam_eligibility_grant_id'] !== null
+            ? (int)$attempt['exam_eligibility_grant_id']
+            : 0;
+
+        if ($grantId > 0) {
+            $stmt = $this->db->prepare("
+                SELECT grace_period_min
+                FROM exam_eligibility_grants
+                WHERE id_exam_eligibility_grants = :gid
+                LIMIT 1
+            ");
+            $stmt->execute([':gid' => $grantId]);
+            $grantGrace = $stmt->fetchColumn();
+
+            if ($grantGrace !== false && $grantGrace !== null && is_numeric((string)$grantGrace)) {
+                return max(0, (int)$grantGrace);
+            }
+        }
+
+        $examGrace = $exam['grace_period_min'] ?? 0;
+        return max(0, is_numeric((string)$examGrace) ? (int)$examGrace : 0);
+    }
+
+    public function countPendingManualAnswers(int $attemptId): int
+    {
+        $stmt = $this->db->prepare("
+            SELECT COUNT(*)
+            FROM attempt_answers aa
+            JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
+            JOIN questions q ON q.id_questions = eq.questions_id
+            WHERE aa.attempts_id = :aid
+              AND q.type IN ('short_answer', 'essay', 'matching')
+              AND aa.score IS NULL
+        ");
+        $stmt->execute([':aid' => $attemptId]);
+
+        return (int)$stmt->fetchColumn();
+    }
 }

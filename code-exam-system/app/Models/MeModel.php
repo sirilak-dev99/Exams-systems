@@ -483,10 +483,12 @@ final class MeModel
         foreach ($rows as $r) {
             $policy  = $this->evaluateAnswerVisibility($r);
             $canView = $policy['can_view'];
+            $pendingManual = (int)($r['pending_manual'] ?? 0);
+            $isFinalized   = ($pendingManual === 0);
 
-            $scoreVal = ($canView && $r['score'] !== null) ? round((float)$r['score'], 2) : null;
-            $maxVal   = ($canView && $r['max_score'] !== null) ? round((float)$r['max_score'], 2) : null;
-            $percent  = ($canView && $scoreVal !== null && $maxVal !== null && $maxVal > 0)
+            $scoreVal = ($canView && $isFinalized && $r['score'] !== null) ? round((float)$r['score'], 2) : null;
+            $maxVal   = ($canView && $isFinalized && $r['max_score'] !== null) ? round((float)$r['max_score'], 2) : null;
+            $percent  = ($canView && $isFinalized && $scoreVal !== null && $maxVal !== null && $maxVal > 0)
                 ? round(($scoreVal / $maxVal) * 100, 2)
                 : null;
 
@@ -509,6 +511,7 @@ final class MeModel
                 'max_score'          => $maxVal,
                 'percent'            => $percent,
                 'pending_manual'     => (int)($r['pending_manual'] ?? 0),
+                'is_score_final' => $canView && $isFinalized,
             ];
         }
 
@@ -1035,26 +1038,41 @@ final class MeModel
      */
     private function evaluateAnswerVisibility(array $row): array
     {
-        $policy = strtolower((string)($row['show_answer'] ?? 'never'));
+        $policy = strtolower(trim((string)($row['show_answer'] ?? 'never')));
         $nowTs  = time();
+        $status = (string)($row['attempt_status'] ?? '');
+        $isFinished = in_array($status, ['submitted', 'auto_submitted'], true);
+
+        if (!$isFinished) {
+            return [
+                'can_view' => false,
+                'reason'   => 'attempt_not_submitted',
+            ];
+        }
 
         return match ($policy) {
             'after_submit' => [
-                'can_view' => in_array((string)($row['attempt_status'] ?? ''), ['submitted', 'auto_submitted'], true),
+                'can_view' => true,
                 'reason'   => 'after_submit',
             ],
             'after_close' => (function () use ($row, $nowTs): array {
-                $closed = ((string)($row['exam_status'] ?? '') === 'closed')
-                    || (!empty($row['exam_close_at']) && $nowTs >= strtotime((string)$row['exam_close_at']));
+                $examStatus = (string)($row['exam_status'] ?? '');
+                $closeAt    = $row['exam_close_at'] ?? null;
+                $closed     = ($examStatus === 'closed')
+                    || (!empty($closeAt) && $nowTs >= strtotime((string)$closeAt));
+
                 return [
                     'can_view' => $closed,
                     'reason'   => $closed ? 'after_close' : 'waiting_exam_close',
                 ];
             })(),
-            'after_announce' => [
-                'can_view' => false,
-                'reason'   => 'waiting_announcement',
-            ],
+            'after_announce' => (function () use ($row): array {
+                $announced = in_array((string)($row['exam_status'] ?? ''), ['closed', 'archived'], true);
+                return [
+                    'can_view' => $announced,
+                    'reason'   => $announced ? 'after_announce' : 'waiting_announcement',
+                ];
+            })(),
             default => [
                 'can_view' => false,
                 'reason'   => 'hidden_by_policy',
