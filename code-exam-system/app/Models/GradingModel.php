@@ -43,7 +43,7 @@ final class GradingModel
         return (bool)$stmt->fetchColumn();
     }
 
-   /**
+    /**
      * [Task 42] ตรวจคำตอบปรนัยและหลายตัวเลือกตาม question_options.is_correct และ scoring_logic
      * พร้อมคำนวณคะแนนรวม attempts.score ให้เท่ากับผลรวมรายข้อ
      */
@@ -113,6 +113,11 @@ final class GradingModel
                 SELECT 1
                 FROM score_versions
                 WHERE attempt_answer_id = :aaid
+                    AND COALESCE(reason, '') NOT IN (
+                        'Auto-graded on submit',
+                        'Auto-graded on auto-submit',
+                        'Auto-graded objective questions by scoring_logic'
+                    )
                 LIMIT 1
             ");
             $stmtCorrect = $this->db->prepare("
@@ -557,10 +562,13 @@ final class GradingModel
             $completedSql = "completed_at";
 
             if ($status === 'in_progress') {
-                $startedSql = "COALESCE(started_at, NOW())";
+                $startedSql   = "COALESCE(started_at, NOW())";
+                $completedSql = "NULL";
             } elseif ($status === 'completed') {
                 $startedSql   = "COALESCE(started_at, NOW())";
                 $completedSql = "NOW()";
+            } elseif (in_array($status, ['assigned', 'reassigned', 'cancelled'], true)) {
+                $completedSql = "NULL";
             }
 
             $stmt = $this->db->prepare("
@@ -730,12 +738,11 @@ final class GradingModel
                 ];
             }
 
-            // บันทึกเกณฑ์ Rubric ลง grading_details
+            // ใน saveRubricGrade() — ลบเกณฑ์ Rubric เดิมของคำตอบข้อนี้ทั้งหมดก่อนบันทึกชุดล่าสุด
             $this->db->prepare("
                 DELETE FROM grading_details
                 WHERE attempt_answer_id = :aaid
-                  AND grader_id = :gid
-            ")->execute([':aaid' => $attemptAnswerId, ':gid' => $graderId]);
+            ")->execute([':aaid' => $attemptAnswerId]);
 
             $stmtInsDet = $this->db->prepare("
                 INSERT INTO grading_details (

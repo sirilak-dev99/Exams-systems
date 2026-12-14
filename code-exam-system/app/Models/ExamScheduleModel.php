@@ -158,10 +158,13 @@ final class ExamScheduleModel
                 published_at = COALESCE(published_at, NOW()),
                 updated_at = NOW()
             WHERE id_exams = :id
-              AND deleted_at IS NULL
+                AND status IN ('draft', 'closed')
+                AND deleted_at IS NULL
         ");
 
-        return $stmt->execute([':id' => $examId]);
+        $stmt->execute([':id' => $examId]);
+
+        return $stmt->rowCount() > 0;
     }
 
     public function closeExam(int $examId, ?int $actorUserId = null): array
@@ -172,7 +175,7 @@ final class ExamScheduleModel
                 SELECT id_exams, status
                 FROM exams
                 WHERE id_exams = :id
-                  AND deleted_at IS NULL
+                    AND deleted_at IS NULL
                 LIMIT 1
                 FOR UPDATE
             ");
