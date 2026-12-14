@@ -49,8 +49,14 @@ final class AuthController extends Controller
         $users = new UserModel();
         $ip    = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45) ?: null;
 
-        $lockMinutes = 5;
-        if ($users->countRecentFailedAttempts($identifier, $ip, $lockMinutes) >= 5) {
+        $lockMinutes   = 5;
+        $pairThreshold = 5;
+        $ipThreshold   = 15;
+
+        $pairFailed = $users->countRecentFailedAttempts($identifier, $ip, $lockMinutes);
+        $ipFailed   = $users->countRecentFailedAttemptsByIp($ip, $lockMinutes);
+
+        if ($pairFailed >= $pairThreshold || $ipFailed >= $ipThreshold) {
             $users->logLoginAttempt(null, $identifier, false, 'rate_limited');
             $this->respondLoginError(
                 $isJson,
@@ -61,7 +67,7 @@ final class AuthController extends Controller
             );
             return;
         }
-
+        
         $user = $users->findByIdentifier($identifier);
 
         // กรณีไม่พบบัญชี

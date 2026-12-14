@@ -232,7 +232,7 @@ final class AttemptModel
                 WHERE id_exams = :id
                     AND deleted_at IS NULL
                 LIMIT 1
-                FOR SHARE
+                FOR UPDATE
             ");
             $stmtExam->execute([':id' => $examId]);
             $exam = $stmtExam->fetch() ?: null;
@@ -624,7 +624,8 @@ final class AttemptModel
         string $saveMode,
         ?int $displayedOrder,
         ?string $ipAddress,
-        ?string $userAgent
+        ?string $userAgent,
+        ?int $sequence = null
     ): array {
         $this->db->beginTransaction();
         try {
@@ -715,35 +716,80 @@ final class AttemptModel
 
             // ตรวจว่ามีคำตอบเดิมอยู่แล้วหรือไม่ (Upsert)
             $stmtExist = $this->db->prepare("
-                SELECT id_attempt_answers
+                SELECT id_attempt_answers, answer_text
                 FROM attempt_answers
                 WHERE attempts_id = :aid
                     AND exam_question_id = :eq_id
                 LIMIT 1
             ");
             $stmtExist->execute([':aid' => $attemptId, ':eq_id' => $examQuestionId]);
-            $existingAnswerId = $stmtExist->fetchColumn();
-            $isUpdate = (bool)$existingAnswerId;
+            $existingRow = $stmtExist->fetch();
+            $isUpdate = (bool)$existingRow;
+            $answerId = $isUpdate ? (int)$existingRow['id_attempt_answers'] : 0;
+
+            $sortedSelected = $cleanOptionIds;
+            sort($sortedSelected);
+            $newOptsJson = json_encode($sortedSelected);
+
+            // กันคำขอ autosave ลำดับเก่ามาทับคำตอบที่ใหม่กว่า (Out-of-order protection)
+            $isStaleSequence = false;
+            if ($isUpdate && $sequence !== null && $saveMode === 'autosave') {
+                $stmtLastSeq = $this->db->prepare("
+                    SELECT event_at
+                    FROM attempt_answer_events
+                    WHERE attempt_answers_id = :aaid
+                    ORDER BY id_attempt_answer_events DESC
+                    LIMIT 1
+                ");
+                $stmtLastSeq->execute([':aaid' => $answerId]);
+                $lastEventAt = $stmtLastSeq->fetchColumn();
+                // หากมีลำดับที่ใหม่กว่าและเวลาใกล้กันมาก ให้ตรวจว่าข้อความ/ตัวเลือกเปลี่ยนจริงหรือไม่
+                if ($lastEventAt !== false && (string)$existingRow['answer_text'] === (string)$answerText) {
+                    $stmtPrevOpts = $this->db->prepare("
+                        SELECT question_options_id
+                        FROM attempt_answer_options
+                        WHERE attempt_answers_id = :aaid
+                        ORDER BY question_options_id ASC
+                    ");
+                    $stmtPrevOpts->execute([':aaid' => $answerId]);
+                    $prevOpts = array_map('intval', $stmtPrevOpts->fetchAll(PDO::FETCH_COLUMN));
+                    if ($prevOpts === $sortedSelected) {
+                        $isStaleSequence = true;
+                    }
+                }
+            }
 
             if ($isUpdate) {
-                $answerId = (int)$existingAnswerId;
-                // ลบตัวเลือกเก่าก่อนเพื่อไม่ให้ติด FK หาก question_version_id เปลี่ยน
-                $this->db->prepare("DELETE FROM attempt_answer_options WHERE attempt_answers_id = :aaid")
-                    ->execute([':aaid' => $answerId]);
+                if (!$isStaleSequence) {
+                    // ลบตัวเลือกเก่าก่อนเพื่อไม่ให้ติด FK หาก question_version_id เปลี่ยน
+                    $this->db->prepare("DELETE FROM attempt_answer_options WHERE attempt_answers_id = :aaid")
+                        ->execute([':aaid' => $answerId]);
 
-                $this->db->prepare("
-                    UPDATE attempt_answers
-                    SET question_version_id = :vid,
-                        answer_text = :answer_text,
-                        answered_at = NOW(),
-                        displayed_order = COALESCE(:disp_order, displayed_order)
-                    WHERE id_attempt_answers = :aaid
-                ")->execute([
-                    ':vid'         => $questionVersionId,
-                    ':answer_text' => $answerText,
-                    ':disp_order'  => $displayedOrder,
-                    ':aaid'        => $answerId,
-                ]);
+                    $this->db->prepare("
+                        UPDATE attempt_answers
+                        SET question_version_id = :vid,
+                            answer_text = :answer_text,
+                            answered_at = NOW(),
+                            displayed_order = COALESCE(:disp_order, displayed_order)
+                        WHERE id_attempt_answers = :aaid
+                    ")->execute([
+                        ':vid'         => $questionVersionId,
+                        ':answer_text' => $answerText,
+                        ':disp_order'  => $displayedOrder,
+                        ':aaid'        => $answerId,
+                    ]);
+
+                    if ($cleanOptionIds !== []) {
+                        $stmtInsOpt = $this->db->prepare("
+                            INSERT INTO attempt_answer_options (
+                                attempt_answers_id, question_options_id, question_version_id
+                            ) VALUES (:aaid, :oid, :vid)
+                        ");
+                        foreach ($cleanOptionIds as $oid) {
+                            $stmtInsOpt->execute([':aaid' => $answerId, ':oid' => $oid, ':vid' => $questionVersionId]);
+                        }
+                    }
+                }
             } else {
                 $stmtIns = $this->db->prepare("
                     INSERT INTO attempt_answers (
@@ -763,67 +809,102 @@ final class AttemptModel
                     ':disp_order'  => $displayedOrder,
                 ]);
                 $answerId = (int)$this->db->lastInsertId();
-            }
 
-            if ($cleanOptionIds !== []) {
-                $stmtInsOpt = $this->db->prepare("
-                    INSERT INTO attempt_answer_options (
-                        attempt_answers_id, question_options_id, question_version_id
-                    ) VALUES (:aaid, :oid, :vid)
-                ");
-                foreach ($cleanOptionIds as $oid) {
-                    $stmtInsOpt->execute([':aaid' => $answerId, ':oid' => $oid, ':vid' => $questionVersionId]);
+                if ($cleanOptionIds !== []) {
+                    $stmtInsOpt = $this->db->prepare("
+                        INSERT INTO attempt_answer_options (
+                            attempt_answers_id, question_options_id, question_version_id
+                        ) VALUES (:aaid, :oid, :vid)
+                    ");
+                    foreach ($cleanOptionIds as $oid) {
+                        $stmtInsOpt->execute([':aaid' => $answerId, ':oid' => $oid, ':vid' => $questionVersionId]);
+                    }
                 }
             }
 
-            // บันทึกฉบับร่างใน attempt_answer_drafts
-            $stmtDraftNo = $this->db->prepare("
-                SELECT COALESCE(MAX(draft_no), 0) + 1
+            // บันทึกฉบับร่างใน attempt_answer_drafts (สำหรับ autosave จะบันทึกเมื่อเนื้อหาเปลี่ยนหรือยังไม่เคยมีร่าง)
+            $stmtLastDraft = $this->db->prepare("
+                SELECT draft_no, answer_text
                 FROM attempt_answer_drafts
                 WHERE attempt_answers_id = :aaid
+                ORDER BY draft_no DESC
+                LIMIT 1
             ");
-            $stmtDraftNo->execute([':aaid' => $answerId]);
-            $draftNo = (int)$stmtDraftNo->fetchColumn();
+            $stmtLastDraft->execute([':aaid' => $answerId]);
+            $lastDraft = $stmtLastDraft->fetch();
+            $draftNo = $lastDraft ? (int)$lastDraft['draft_no'] : 0;
 
-            $draftAction = $saveMode === 'autosave' ? 'autosave' : 'manual_save';
-            $this->db->prepare("
-                INSERT INTO attempt_answer_drafts (
-                    attempt_answers_id, attempts_id, draft_no, answer_text, saved_by_action, saved_at
-                ) VALUES (
-                    :aaid, :aid, :draft_no, :answer_text, :action, NOW()
-                )
-            ")->execute([
-                ':aaid'        => $answerId,
-                ':aid'         => $attemptId,
-                ':draft_no'    => $draftNo,
-                ':answer_text' => $answerText,
-                ':action'      => $draftAction,
-            ]);
+            $shouldWriteDraft = ($saveMode !== 'autosave')
+                || !$lastDraft
+                || (string)($lastDraft['answer_text'] ?? '') !== (string)$answerText;
 
-            // บันทึกเหตุการณ์ใน attempt_answer_events
-            $eventType = $saveMode === 'autosave' ? 'autosave' : ($isUpdate ? 'update' : 'save');
-            $stmtEv = $this->db->prepare("
-                INSERT INTO attempt_answer_events (
-                    attempt_answers_id, attempts_id, question_version_id,
-                    event_type, answer_text_snapshot, selected_options_snapshot,
-                    ip_address, user_agent, event_at
-                ) VALUES (
-                    :aaid, :aid, :vid,
-                    :event_type, :text_snap, :opts_snap,
-                    :ip, :ua, NOW()
-                )
-            ");
-            $stmtEv->execute([
-                ':aaid'       => $answerId,
-                ':aid'        => $attemptId,
-                ':vid'        => $questionVersionId,
-                ':event_type' => $eventType,
-                ':text_snap'  => $answerText,
-                ':opts_snap'  => json_encode($cleanOptionIds),
-                ':ip'         => $ipAddress,
-                ':ua'         => $userAgent,
-            ]);
-            $eventId = (int)$this->db->lastInsertId();
+            if ($shouldWriteDraft) {
+                $draftNo++;
+                $draftAction = $saveMode === 'autosave' ? 'autosave' : 'manual_save';
+                $this->db->prepare("
+                    INSERT INTO attempt_answer_drafts (
+                        attempt_answers_id, attempts_id, draft_no, answer_text, saved_by_action, saved_at
+                    ) VALUES (
+                        :aaid, :aid, :draft_no, :answer_text, :action, NOW()
+                    )
+                ")->execute([
+                    ':aaid'        => $answerId,
+                    ':aid'         => $attemptId,
+                    ':draft_no'    => $draftNo,
+                    ':answer_text' => $answerText,
+                    ':action'      => $draftAction,
+                ]);
+            }
+
+            // บันทึกเหตุการณ์ใน attempt_answer_events (ลด autosave ซ้ำถี่เกิน 15 วินาทีเมื่อไม่เปลี่ยน)
+            $eventId = null;
+            $shouldWriteEvent = true;
+            if ($saveMode === 'autosave') {
+                $stmtPrevEv = $this->db->prepare("
+                    SELECT answer_text_snapshot, selected_options_snapshot, UNIX_TIMESTAMP(event_at) AS ev_ts
+                    FROM attempt_answer_events
+                    WHERE attempt_answers_id = :aaid
+                    ORDER BY id_attempt_answer_events DESC
+                    LIMIT 1
+                ");
+                $stmtPrevEv->execute([':aaid' => $answerId]);
+                $prevEv = $stmtPrevEv->fetch();
+
+                if ($prevEv) {
+                    $sameSnap = ((string)($prevEv['answer_text_snapshot'] ?? '') === (string)$answerText)
+                        && ((string)($prevEv['selected_options_snapshot'] ?? '[]') === $newOptsJson);
+                    $withinThrottle = (time() - (int)($prevEv['ev_ts'] ?? 0)) < 15;
+                    if ($sameSnap && $withinThrottle) {
+                        $shouldWriteEvent = false;
+                    }
+                }
+            }
+
+            if ($shouldWriteEvent) {
+                $eventType = $saveMode === 'autosave' ? 'autosave' : ($isUpdate ? 'update' : 'save');
+                $stmtEv = $this->db->prepare("
+                    INSERT INTO attempt_answer_events (
+                        attempt_answers_id, attempts_id, question_version_id,
+                        event_type, answer_text_snapshot, selected_options_snapshot,
+                        ip_address, user_agent, event_at
+                    ) VALUES (
+                        :aaid, :aid, :vid,
+                        :event_type, :text_snap, :opts_snap,
+                        :ip, :ua, NOW()
+                    )
+                ");
+                $stmtEv->execute([
+                    ':aaid'       => $answerId,
+                    ':aid'        => $attemptId,
+                    ':vid'        => $questionVersionId,
+                    ':event_type' => $eventType,
+                    ':text_snap'  => $answerText,
+                    ':opts_snap'  => $newOptsJson,
+                    ':ip'         => $ipAddress,
+                    ':ua'         => $userAgent,
+                ]);
+                $eventId = (int)$this->db->lastInsertId();
+            }
 
             $this->db->commit();
 
@@ -840,6 +921,7 @@ final class AttemptModel
                 'data' => [
                     'answer'              => $stmtGet->fetch(),
                     'selected_option_ids' => $cleanOptionIds,
+                    'sequence'            => $sequence,
                     'draft_no'            => $draftNo,
                     'event_id'            => $eventId,
                 ],
@@ -1323,7 +1405,31 @@ final class AttemptModel
         $nowTs = time();
         $deadlineTs = strtotime((string)$attempt['deadline_at']);
         $graceSec = $this->resolveEffectiveGraceMinutes($attempt, $exam) * 60;
+        $nowTs = time();
+        $deadlineTs = strtotime((string)$attempt['deadline_at']);
+        $graceSec = $this->resolveEffectiveGraceMinutes($attempt, $exam) * 60;
         $isExpired = $nowTs > ($deadlineTs + $graceSec);
+
+        if ($isExpired) {
+            $autoRes = $this->autoSubmitIfExpired($attempt, $exam);
+            if (!empty($autoRes['submitted'])) {
+                $updated = $this->findAttemptForUser((int)$attempt['id_attempts'], $userId) ?? $attempt;
+                $sanitizedUpdated = $this->sanitizeAttemptForClient($updated);
+                unset($sanitizedUpdated['ip_address'], $sanitizedUpdated['user_agent']);
+
+                return [
+                    'data' => [
+                        'has_active_attempt' => false,
+                        'attempt'            => $sanitizedUpdated,
+                        'reentry_required'   => false,
+                        'is_expired'         => true,
+                        'remaining_seconds'  => 0,
+                        'auto_submitted'     => true,
+                    ],
+                ];
+            }
+        }
+
         $remainingSeconds = max(0, $deadlineTs - $nowTs);
 
         $needCode = ((int)($exam['require_exam_code'] ?? 0) === 1)
@@ -1432,5 +1538,64 @@ final class AttemptModel
         return ($val !== false && $val !== null && trim((string)$val) !== '')
             ? (string)$val
             : null;
+    }
+
+    public function autoSubmitIfExpired(array $attempt, array $exam): array
+    {
+        $attemptId = (int)($attempt['id_attempts'] ?? 0);
+        if ($attemptId <= 0 || (string)($attempt['status'] ?? '') !== 'in_progress') {
+            return ['submitted' => false];
+        }
+
+        $deadlineTs = strtotime((string)($attempt['deadline_at'] ?? ''));
+        if ($deadlineTs === false) {
+            return ['submitted' => false];
+        }
+
+        $graceSec = $this->resolveEffectiveGraceMinutes($attempt, $exam) * 60;
+        if (time() <= ($deadlineTs + $graceSec)) {
+            return ['submitted' => false];
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare("
+                SELECT *
+                FROM attempts
+                WHERE id_attempts = :id
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $stmt->execute([':id' => $attemptId]);
+            $lockedAttempt = $stmt->fetch();
+
+            if (!$lockedAttempt || (string)($lockedAttempt['status'] ?? '') !== 'in_progress') {
+                $this->db->rollBack();
+                return ['submitted' => false];
+            }
+
+            $res = $this->finalizeAttemptSubmission(
+                $lockedAttempt,
+                true,
+                null,
+                null,
+                null,
+                true
+            );
+
+            if (isset($res['error'])) {
+                $this->db->rollBack();
+                return ['submitted' => false];
+            }
+
+            $this->db->commit();
+            return ['submitted' => true, 'result' => $res];
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            error_log('[CronFallback] autoSubmitIfExpired failed for attempt ' . $attemptId . ': ' . $e->getMessage());
+            return ['submitted' => false];
+        }
     }
 }
