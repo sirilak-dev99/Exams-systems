@@ -670,10 +670,17 @@ final class MeModel
             }
         }
 
+        $pendingManual = 0;
+        $manualTypes   = ['short_answer', 'essay', 'matching'];
+
         $items = [];
         foreach ($rawItems as $row) {
             $aaId = $row['id_attempt_answers'] !== null ? (int)$row['id_attempt_answers'] : null;
             $vid  = $row['question_version_id'] !== null ? (int)$row['question_version_id'] : null;
+
+            if (in_array((string)$row['question_type'], $manualTypes, true) && $row['earned_score'] === null) {
+                $pendingManual++;
+            }
 
             $items[] = [
                 'sort_order'           => (int)$row['sort_order'],
@@ -693,8 +700,9 @@ final class MeModel
             ];
         }
 
-        $scoreVal = ($canView && $att['score'] !== null) ? round((float)$att['score'], 2) : null;
-        $maxVal   = ($canView && $att['max_score'] !== null) ? round((float)$att['max_score'], 2) : null;
+        $isFinalized = ($pendingManual === 0);
+        $scoreVal    = ($canView && $isFinalized && $att['score'] !== null) ? round((float)$att['score'], 2) : null;
+        $maxVal      = ($canView && $isFinalized && $att['max_score'] !== null) ? round((float)$att['max_score'], 2) : null;
 
         return [
             'data' => [
@@ -715,6 +723,8 @@ final class MeModel
                     'visibility_reason' => $policy['reason'],
                     'score'             => $scoreVal,
                     'max_score'         => $maxVal,
+                    'pending_manual'    => $pendingManual,
+                    'is_score_final'    => $canView && $isFinalized,
                 ],
                 'items' => $items,
             ],
@@ -1314,7 +1324,7 @@ final class MeModel
             SELECT COUNT(*)
             FROM notifications
             WHERE users_id = :uid
-              AND is_read = 0
+                AND is_read = 0
         ");
         $stmtUnread->execute([':uid' => $userId]);
 

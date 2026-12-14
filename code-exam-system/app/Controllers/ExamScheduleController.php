@@ -232,6 +232,7 @@ final class ExamScheduleController extends Controller
         $this->json(200, [
             'exam'                    => $this->model->findExamById($examId),
             'auto_submitted_attempts' => $closeResult['auto_submitted_count'] ?? 0,
+            'failed_attempt_ids'      => $closeResult['failed_attempt_ids'] ?? [],
             'statistics'              => $autoStats['current'] ?? null,
         ], null);
     }

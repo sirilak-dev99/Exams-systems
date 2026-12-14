@@ -22,7 +22,7 @@ final class ReportStatisticsController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสชุดข้อสอบต้องเป็นจำนวนเต็มบวก']);
             return;
         }
-        if (!$this->canAccessExam($examId)) {
+        if (!$this->canAccessExam($examId, false)) {
             return;
         }
 
@@ -614,10 +614,6 @@ final class ReportStatisticsController extends Controller
 
     private function canAccessCourse(int $courseId): bool
     {
-        if (Security::hasPermission('report.view') && Security::hasPermission('course.manage')) {
-            return true;
-        }
-
         $userId = $this->requireAuthenticatedUserId();
         if ($userId === null) {
             return false;
@@ -629,7 +625,7 @@ final class ReportStatisticsController extends Controller
 
         $this->json(403, null, [
             'code'    => 'FORBIDDEN',
-            'message' => 'คุณไม่มีสิทธิ์เข้าถึงรายงานของรายวิชานี้',
+            'message' => 'คุณไม่มีสิทธิ์เข้าถึงรายงานคะแนนของรายวิชานี้',
         ]);
         return false;
     }
