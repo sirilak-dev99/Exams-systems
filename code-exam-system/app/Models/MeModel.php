@@ -371,6 +371,23 @@ final class MeModel
             $attemptsUsed    = (int)$r['attempts_used'];
             $submittedCount  = (int)$r['submitted_count'];
             $activeAttemptId = $r['active_attempt_id'] !== null ? (int)$r['active_attempt_id'] : null;
+            $attemptsUsed    = (int)$r['attempts_used'];
+            $submittedCount  = (int)$r['submitted_count'];
+            $activeAttemptId = $r['active_attempt_id'] !== null ? (int)$r['active_attempt_id'] : null;
+
+            if ($activeAttemptId !== null) {
+                $attemptModel = new AttemptModel();
+                $activeAttemptRow = $attemptModel->findAttemptForUser($activeAttemptId, $userId);
+                $examRowForCheck  = $attemptModel->findExamById((int)$r['id_exams']);
+                if ($activeAttemptRow !== null && $examRowForCheck !== null) {
+                    $fallback = $attemptModel->autoSubmitIfExpired($activeAttemptRow, $examRowForCheck);
+                    if (!empty($fallback['submitted'])) {
+                        $activeAttemptId = null;
+                        $submittedCount++;
+                    }
+                }
+            }
+
             $remaining       = max(0, $maxAttempts - $attemptsUsed);
 
             $openTs  = strtotime((string)$effectiveOpen);

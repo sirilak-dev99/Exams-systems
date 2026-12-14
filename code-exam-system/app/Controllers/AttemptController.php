@@ -351,6 +351,10 @@ final class AttemptController extends Controller
             ? $this->parsePositiveId($input['displayed_order'])
             : null;
 
+        $sequence = isset($input['sequence']) && $input['sequence'] !== ''
+            ? $this->parsePositiveId($input['sequence'])
+            : null;
+
         $recordId = 0;
         if ($idemKey !== null) {
             $sortedOpts = $selectedOptionIds;
@@ -389,7 +393,8 @@ final class AttemptController extends Controller
                 $saveMode,
                 $displayedOrder,
                 $this->clientIp(),
-                $this->clientUserAgent()
+                $this->clientUserAgent(),
+                $sequence
             );
 
             if (isset($result['error'])) {
