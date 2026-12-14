@@ -8,14 +8,14 @@ $canManage = Security::hasPermission('user.manage');
 
 // ---------- รูปแบบไฟล์ (ตาม /api/import/students): [คอลัมน์, ชื่อ, ความหมาย, จำเป็น] ----------
 $importColumns = [
-    ['student_code',        'รหัสนิสิต',        'ตัวเลข 8 หลัก ไม่ซ้ำ',                                     true],
-    ['email',               'อีเมล',            'อีเมลมหาวิทยาลัย ไม่ซ้ำ',                                  true],
-    ['display_name',        'ชื่อ-นามสกุล',     'ไม่เกิน 100 ตัวอักษร',                                     true],
-    ['password',            'รหัสผ่าน',         'อย่างน้อย 6 ตัวอักษร · เว้นว่าง = ใช้รหัสนิสิต',            false],
+    ['student_code',        'รหัสนิสิต',        'ตัวเลข 8 หลัก ไม่ซ้ำกับในระบบ',                            true],
+    ['email',               'อีเมล',            'อีเมลที่ถูกรูปแบบ ไม่เกิน 254 ตัวอักษร ไม่ซ้ำกับในระบบ',   true],
+    ['display_name',        'ชื่อ-นามสกุล',     '1–100 ตัวอักษร',                                           true],
+    ['password',            'รหัสผ่าน',         'อย่างน้อย 6 ตัวอักษร · เว้นว่าง = ระบบสุ่มรหัสผ่านชั่วคราวให้', false],
     ['program_versions_id', 'รหัสฉบับหลักสูตร', 'เลขรหัสฉบับหลักสูตร (ดูด้านล่าง) · เว้นว่าง = ใช้ค่าที่เลือกในขั้นที่ 1', false],
-    ['admission_year',      'ปีที่เข้าศึกษา',   'ปี พ.ศ. · เว้นว่าง = ใช้ค่าที่เลือกในขั้นที่ 1',            false],
+    ['admission_year',      'ปีที่เข้าศึกษา',   'ปี พ.ศ. ตั้งแต่ 2500 · เว้นว่าง = ใช้ค่าที่กรอกในขั้นที่ 1', false],
     ['current_year_level',  'ชั้นปี',           '1–8 · เว้นว่าง = 1',                                       false],
-    ['started_at',          'วันที่เริ่มเรียน', 'YYYY-MM-DD · เว้นว่าง = วันนี้',                           false],
+    ['started_at',          'วันที่เริ่มเรียน', 'เช่น 2023-06-01, 01/06/2023 หรือ 01/06/2566 (วัน/เดือน/ปี) · เว้นว่าง = วันที่นำเข้า', false],
 ];
 $thisYear = (int)date('Y') + 543;
 ?>
@@ -24,7 +24,7 @@ $thisYear = (int)date('Y') + 543;
     <div class="qf-head">
         <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/admin/students">จัดการนิสิต</a> › นำเข้ารายชื่อนิสิต</nav>
         <h1>นำเข้ารายชื่อนิสิตจาก Excel</h1>
-        <p class="iq-sub">สร้างบัญชีนิสิตและลงทะเบียนเข้าหลักสูตรครั้งละหลายคน · ระบบตรวจไฟล์ก่อนบันทึก · นิสิตที่มีบัญชีอยู่แล้วจะถูกข้าม ไม่ทับข้อมูลเดิม</p>
+        <p class="iq-sub">สร้างบัญชีนิสิตและลงทะเบียนเข้าหลักสูตรครั้งละหลายคน · ระบบตรวจไฟล์ก่อนบันทึก · อีเมลหรือรหัสนิสิตที่มีอยู่แล้วหรือซ้ำในไฟล์จะถูกข้าม ไม่ทับข้อมูลเดิม</p>
     </div>
 
     <?php if (!$canManage): ?>
@@ -52,7 +52,8 @@ $thisYear = (int)date('Y') + 543;
                     <input class="input" type="number" id="isYear" min="2500" max="2700" step="1" inputmode="numeric" value="<?= $thisYear ?>">
                 </div>
             </div>
-            <p class="qf-hint">รหัสผ่านเริ่มต้น: ใช้คอลัมน์ password ในไฟล์ ถ้าเว้นว่างจะใช้รหัสนิสิตเป็นรหัสผ่าน</p>
+            <p class="qf-hint">ถ้าไม่กรอกปีที่เข้าศึกษา ระบบใช้ปี พ.ศ. ปัจจุบัน · แถวที่ไม่มีหลักสูตรจะสร้างเฉพาะบัญชี ไม่บันทึกปีที่เข้า ชั้นปี และวันที่เริ่มเรียน</p>
+            <p class="qf-hint">แถวที่เว้นรหัสผ่านไว้ ระบบจะสุ่มรหัสผ่านชั่วคราวให้ และแสดงครั้งเดียวหลังนำเข้าเสร็จ</p>
             <hr class="iq-hr">
             <h2>2. เลือกไฟล์รายชื่อ</h2>
             <label class="iq-drop" id="isDrop" for="isFile">
@@ -100,12 +101,13 @@ $thisYear = (int)date('Y') + 543;
         <div class="alert alert--success" id="isDone" role="status" tabindex="-1" hidden><b></b><span></span></div>
         <div class="table-wrap">
             <table class="table iq-table">
-                <thead><tr><th scope="col">แถว</th><th scope="col">รหัสนิสิต</th><th scope="col">ชื่อ-นามสกุล / อีเมล</th><th scope="col">หลักสูตร</th><th scope="col">ปีเข้า · ชั้นปี</th><th scope="col">ผล</th></tr></thead>
+                <thead><tr><th scope="col">แถว</th><th scope="col">รหัสนิสิต</th><th scope="col">ชื่อ-นามสกุล / อีเมล</th><th scope="col">หลักสูตร</th><th scope="col">ปีเข้า · ชั้นปี · วันที่เริ่ม</th><th scope="col">ผล</th></tr></thead>
                 <tbody id="isRows"></tbody>
             </table>
         </div>
         <div class="iq-save">
             <span class="qf-hint grow" id="isSaveHint" aria-live="polite"></span>
+            <button class="btn btn--primary" type="button" id="isPasswords" hidden></button>
             <a class="btn btn--secondary" id="isToList" href="<?= Security::escape($appUrl) ?>/admin/students" hidden>ไปที่ทะเบียนนิสิต</a>
             <button class="btn btn--primary" type="button" id="isSave">นำเข้า</button>
         </div>

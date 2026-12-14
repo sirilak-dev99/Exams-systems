@@ -10,7 +10,7 @@
     var MAX_BYTES = 5 * 1024 * 1024;
     var file = null;
     var upload = null;
-    var fixedDates = 0;
+    var unsaved = false;
     var rows = [];
     var versions = {};
 
@@ -32,6 +32,12 @@
 
     function num(n) {
         return (Number(n) || 0).toLocaleString('th-TH');
+    }
+
+    function thaiDay(value) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || '');
+        var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        return m ? Number(m[3]) + ' ' + months[Number(m[2]) - 1] + ' ' + (Number(m[1]) + 543) : value;
     }
 
     function setAlert(text) {
@@ -203,7 +209,8 @@
                 if (!sx) {
                     throw new Error('sheet');
                 }
-                return tags(xml(sx), 'row').map(function (rowNode) {
+                var lines = [];
+                tags(xml(sx), 'row').forEach(function (rowNode) {
                     var out = [];
                     tags(rowNode, 'c').forEach(function (c) {
                         var t = c.getAttribute('t');
@@ -216,72 +223,34 @@
                             out[i] = '';
                         }
                     }
-                    return out;
+                    var at = Number(rowNode.getAttribute('r')) || lines.length + 1;
+                    while (lines.length < at - 1) {
+                        lines.push([]);
+                    }
+                    lines.push(out);
                 });
+                return lines;
             });
         });
     }
 
-    // ---------- ปรับไฟล์ที่ Excel แก้รูปแบบ (วันที่ / ตัวเลข) ให้ตรงกับระบบ ----------
+    // ---------- ปรับหัวคอลัมน์และตัวเลขจาก Excel ----------
     var NUMERIC = ['student_code', 'program_versions_id', 'admission_year', 'current_year_level'];
 
-    function pad2(n) {
-        return String(n).padStart(2, '0');
-    }
-
-    function isoDate(v, fromXlsx) {
-        var t = String(v || '').trim();
-        if (!t) {
-            return t;
-        }
-        var m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T].*)?$/.exec(t);
-        if (m) {
-            return m[1] + '-' + pad2(m[2]) + '-' + pad2(m[3]);
-        }
-        m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})(?:\s.*)?$/.exec(t);
-        if (m) {
-            var a = +m[1];
-            var b = +m[2];
-            var y = +m[3];
-            y = y < 100 ? y + 2000 : y > 2400 ? y - 543 : y;
-            var d = a;
-            var mo = b;
-            if (a <= 12 && b > 12) {
-                d = b;
-                mo = a;
-            }
-            return y + '-' + pad2(mo) + '-' + pad2(d);
-        }
-        if (fromXlsx && /^\d+(\.\d+)?$/.test(t) && +t > 20000 && +t < 80000) {
-            var dt = new Date(Math.round((+t - 25569) * 86400000));
-            return dt.getUTCFullYear() + '-' + pad2(dt.getUTCMonth() + 1) + '-' + pad2(dt.getUTCDate());
-        }
-        return t;
-    }
-
-    function normalize(rows, fromXlsx) {
-        rows = rows.filter(function (r) { return r.some(function (c) { return String(c || '').trim() !== ''; }); });
+    function normalize(rows) {
         if (!rows.length) {
             return rows;
         }
-        var head = rows[0].map(function (h) { return String(h || '').replace(/^﻿/, '').trim().toLowerCase(); });
+        var head = rows[0].map(function (h) { return String(h || '').replace(/^\uFEFF/, '').trim().toLowerCase(); });
         rows[0] = head;
-        var dateAt = head.indexOf('started_at');
         var numAt = NUMERIC.map(function (k) { return head.indexOf(k); }).filter(function (i) { return i !== -1; });
-        fixedDates = 0;
         for (var i = 1; i < rows.length; i++) {
             var r = rows[i];
             numAt.forEach(function (k) {
-                r[k] = String(r[k] === undefined ? '' : r[k]).trim().replace(/\.0+$/, '');
-            });
-            if (dateAt !== -1 && r[dateAt] !== undefined) {
-                var before = String(r[dateAt]).trim();
-                var after = isoDate(before, fromXlsx);
-                if (after !== before) {
-                    fixedDates++;
+                if (r[k] !== undefined) {
+                    r[k] = String(r[k]).trim().replace(/\.0+$/, '');
                 }
-                r[dateAt] = after;
-            }
+            });
         }
         return rows;
     }
@@ -299,7 +268,7 @@
         return f.arrayBuffer().then(function (buf) {
             return xlsx ? parseXlsx(buf) : parseCsv(decodeText(buf));
         }).then(function (rows) {
-            return toCsvBlob(normalize(rows, xlsx));
+            return toCsvBlob(normalize(rows));
         });
     }
 
@@ -354,7 +323,6 @@
         $('isProgress').textContent = 'กำลังตรวจ ' + f.name + ' กับข้อมูลในระบบ…';
         drop.classList.add('is-busy');
         prepare(f).catch(function () {
-            fixedDates = 0;
             return f;
         }).then(function (blob) {
             upload = blob;
@@ -390,7 +358,7 @@
     function merge(data, okState) {
         var list = [];
         (okState === 'ready' ? data.preview_valid : data.inserted || []).forEach(function (r) {
-            list.push({ row: r.row_no, code: r.student_code, email: r.email, name: r.display_name, pv: r.program_versions_id, year: r.admission_year, level: r.current_year_level, state: okState, msgs: [] });
+            list.push({ row: r.row_no, code: r.student_code, email: r.email, name: r.display_name, pv: r.program_versions_id, year: r.admission_year, level: r.current_year_level, started: r.started_at, temp: r.temp_password, state: okState, msgs: [] });
         });
         (data.skipped || []).forEach(function (r) {
             list.push({ row: r.row_no, code: r.student_code, email: r.email, state: 'skip', msgs: [r.reason] });
@@ -415,6 +383,7 @@
         $('isReview').hidden = false;
         $('isDone').hidden = true;
         $('isToList').hidden = true;
+        $('isPasswords').hidden = true;
         $('isSave').hidden = false;
         $('isBack').disabled = false;
         $('isStep1').className = 'is-done';
@@ -427,13 +396,10 @@
         if (Number(data.error_count)) {
             parts.push('ข้อมูลไม่ถูกต้อง ' + num(data.error_count) + ' (จะไม่นำเข้า)');
         }
-        if (fixedDates) {
-            parts.push('ปรับวันที่เริ่มเรียนเป็น ปี-เดือน-วัน ' + num(fixedDates) + ' แถว');
-        }
         $('isReviewSub').textContent = parts.join(' · ');
         $('isSave').textContent = 'นำเข้า ' + num(good) + ' คน';
         $('isSave').disabled = good === 0;
-        $('isSaveHint').textContent = good ? 'ระบบบันทึกทั้งไฟล์ในครั้งเดียว · ถ้าผิดพลาดจะไม่มีบัญชีใดถูกสร้าง' : 'แก้ไขไฟล์แล้วเลือกไฟล์ใหม่';
+        $('isSaveHint').textContent = good ? 'บันทึกเฉพาะแถวที่พร้อมนำเข้าในครั้งเดียว · ถ้าผิดพลาดจะไม่มีบัญชีใดถูกสร้าง' : 'แก้ไขไฟล์แล้วเลือกไฟล์ใหม่';
         renderRows();
         $('isReview').scrollIntoView({ block: 'start' });
     }
@@ -459,16 +425,68 @@
             tr.appendChild(who);
             var v = versions[r.pv];
             tr.appendChild(el('td', 'nowrap', r.pv ? (v ? v.label : 'รหัส ' + r.pv) : (r.state === 'ready' || r.state === 'done' ? 'ไม่ลงหลักสูตร' : '—')));
-            tr.appendChild(el('td', 'nowrap', r.year ? r.year + ' · ปี ' + (r.level || 1) : '—'));
+            var study = el('td', 'nowrap', r.pv && r.year ? r.year + ' · ปี ' + (r.level || 1) : '—');
+            if (r.pv && r.started) {
+                study.appendChild(el('small', 'block muted', thaiDay(r.started)));
+            }
+            tr.appendChild(study);
             var st = el('td');
             st.appendChild(el('span', badges[r.state][0], badges[r.state][1]));
+            if (r.temp) {
+                var pw = el('small', 'block is-temp', 'รหัสผ่านชั่วคราว ');
+                pw.appendChild(el('b', 'code', r.temp));
+                st.appendChild(pw);
+            }
             r.msgs.forEach(function (m) { st.appendChild(el('small', 'block is-msg', m)); });
             tr.appendChild(st);
             body.appendChild(tr);
         });
     }
 
+    // ---------- รหัสผ่านชั่วคราว ----------
+    function tempRows() {
+        return rows.filter(function (r) { return r.temp; });
+    }
+
+    $('isPasswords').addEventListener('click', function () {
+        var esc = function (v) {
+            v = String(v || '');
+            return '"' + (/^[=+\-@\t\r]/.test(v) ? "'" + v : v).replace(/"/g, '""') + '"';
+        };
+        var csv = '\uFEFF' + [['รหัสนิสิต', 'ชื่อ-นามสกุล', 'อีเมล', 'รหัสผ่านชั่วคราว'].map(esc).join(',')].concat(tempRows().map(function (r) {
+            return [esc(r.code), esc(r.name), esc(r.email), '"=""' + r.temp + '"""'].join(',');
+        })).join('\r\n');
+        var a = el('a');
+        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        a.download = 'student-temp-passwords-' + new Date().toISOString().slice(0, 10) + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+        unsaved = false;
+    });
+
+    window.addEventListener('beforeunload', function (e) {
+        if (unsaved) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+
     $('isBack').addEventListener('click', function () {
+        (unsaved ? UI.confirm({
+            title: 'ยังไม่ได้ดาวน์โหลดรหัสผ่านชั่วคราว',
+            text: 'รหัสผ่านแสดงครั้งเดียว ถ้าออกจากหน้านี้จะเปิดดูอีกไม่ได้',
+            ok: 'ออกโดยไม่ดาวน์โหลด'
+        }) : Promise.resolve(true)).then(function (ok) {
+            if (ok) {
+                reset();
+            }
+        });
+    });
+
+    function reset() {
+        unsaved = false;
         $('isReview').hidden = true;
         $('isPick').hidden = false;
         $('isStep1').className = 'is-current';
@@ -478,7 +496,7 @@
         upload = null;
         setAlert('');
         $('isFile').focus();
-    });
+    }
 
     // ---------- นำเข้า ----------
     $('isSave').addEventListener('click', function () {
@@ -507,6 +525,7 @@
                     r.pv = prev.pv;
                     r.year = prev.year;
                     r.level = prev.level;
+                    r.started = prev.started;
                 }
                 return r;
             });
@@ -527,7 +546,11 @@
             box.focus();
             btn.hidden = true;
             $('isToList').hidden = false;
-            $('isSaveHint').textContent = parts.length ? 'แถวที่ไม่ได้นำเข้าแสดงเหตุผลในคอลัมน์ "ผล"' : '';
+            var temps = tempRows().length;
+            unsaved = temps > 0;
+            $('isPasswords').hidden = !temps;
+            $('isPasswords').textContent = 'ดาวน์โหลดรหัสผ่านชั่วคราว (' + num(temps) + ' คน)';
+            $('isSaveHint').textContent = [temps ? 'รหัสผ่านชั่วคราวแสดงครั้งเดียว · ดาวน์โหลดเก็บไว้แจ้งนิสิตก่อนออกจากหน้านี้' : '', parts.length ? 'แถวที่ไม่ได้นำเข้าแสดงเหตุผลในคอลัมน์ "ผล"' : ''].filter(Boolean).join(' · ');
             if (done) {
                 UI.toast('นำเข้านิสิต ' + done + ' คนเรียบร้อย', 'success');
             }
