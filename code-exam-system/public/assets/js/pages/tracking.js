@@ -149,13 +149,18 @@
             return;
         }
         body.textContent = '';
-        list.forEach(function (x) {
+        list.forEach(function (x, i) {
             var sent = Number(x.submitted_count) || 0;
             var pass = Number(x.passed_count) || 0;
             var fail = Number(x.failed_count) || 0;
-            var tr = el('tr');
+            var tr = el('tr', 'tk-row');
+            tr.dataset.i = i;
             var name = el('td');
-            name.appendChild(el('b', 'block', x.title));
+            var open = el('button', 'tk-open', x.title);
+            open.type = 'button';
+            open.dataset.i = i;
+            open.setAttribute('aria-haspopup', 'dialog');
+            name.appendChild(open);
             name.appendChild(el('small', 'muted', [x.course_code, x.course_name].filter(Boolean).join(' ') + ' · เกณฑ์ผ่าน ' + fixed(x.pass_percent) + '%'));
             tr.appendChild(name);
             tr.appendChild(el('td', 'center', num(x.eligible_count)));
@@ -185,6 +190,170 @@
             }
             tr.appendChild(res);
             body.appendChild(tr);
+        });
+    }
+
+    // ---------- ภาพรวมรายชุดสอบ ----------
+    var scoreList = [];
+    var exSeq = 0;
+    var exDialog = window.UI && UI.modal ? UI.modal($('tkExamModal')) : null;
+    var bloomNames = { remember: 'จำ', understand: 'เข้าใจ', apply: 'นำไปใช้', analyze: 'วิเคราะห์', evaluate: 'ประเมินค่า', create: 'สร้างสรรค์' };
+    var bloomOrder = ['remember', 'understand', 'apply', 'analyze', 'evaluate', 'create'];
+
+    function statBox(box, label, value, sub) {
+        var d = el('div');
+        d.appendChild(el('dt', '', label));
+        d.appendChild(el('dd', '', value));
+        if (sub) {
+            d.appendChild(el('small', '', sub));
+        }
+        box.appendChild(d);
+    }
+
+    function countBar(title, parts) {
+        var wrap = el('div', 'tk-ex__dist');
+        wrap.appendChild(el('h4', '', title));
+        var total = parts.reduce(function (s, p) { return s + p[1]; }, 0);
+        var bar = el('div', 'tk-ex__bar');
+        bar.setAttribute('aria-hidden', 'true');
+        var legend = el('ul', 'tk-ex__legend');
+        parts.forEach(function (p) {
+            if (total && p[1]) {
+                var seg = el('span', 'tk-ex__seg tk-ex__seg--' + p[2]);
+                seg.style.width = (p[1] / total * 100) + '%';
+                bar.appendChild(seg);
+            }
+            var li = el('li');
+            li.appendChild(el('i', 'tk-ex__dot tk-ex__dot--' + p[2]));
+            li.appendChild(document.createTextNode(p[0] + ' ' + num(p[1]) + ' ข้อ'));
+            legend.appendChild(li);
+        });
+        wrap.appendChild(bar);
+        wrap.appendChild(legend);
+        return wrap;
+    }
+
+    function renderQuality(box, data) {
+        box.textContent = '';
+        var st = data && (data.current || data.statistics);
+        if (!st) {
+            box.appendChild(el('p', 'muted tk-ex__empty', 'อาจารย์ยังไม่ได้คำนวณสถิติของชุดสอบนี้'));
+            return;
+        }
+        var items = data.item_statistics || [];
+        var grid = el('dl', 'tk-ex__grid');
+        statBox(grid, 'จำนวนข้อ', num(items.length) + ' ข้อ', 'คำนวณจาก ' + num(st.sample_size) + ' คน');
+        statBox(grid, 'ส่วนเบี่ยงเบนมาตรฐาน', fixed(st.sd_score), 'เฉลี่ย ' + fixed(st.mean_score));
+        statBox(grid, 'ความเชื่อมั่น KR-20', fixed(st.reliability_kr20), Number(st.reliability_kr20) >= 0.7 ? 'อยู่ในเกณฑ์ดี' : 'ต่ำกว่า 0.70');
+        statBox(grid, 'Cronbach’s alpha', fixed(st.reliability_cronbach_alpha), when(st.calculated_at));
+        box.appendChild(grid);
+        if (!items.length) {
+            return;
+        }
+        var diff = [0, 0, 0], disc = [0, 0, 0], blooms = {};
+        items.forEach(function (it) {
+            var p = Number(it.p_value);
+            var r = Number(it.r_value);
+            diff[p > 0.8 ? 0 : p >= 0.2 ? 1 : 2]++;
+            disc[r >= 0.4 ? 0 : r >= 0.2 ? 1 : 2]++;
+            var b = Api.bloomKey(it.bloom_levels_code);
+            blooms[b] = (blooms[b] || 0) + 1;
+        });
+        var dists = el('div', 'tk-ex__dists');
+        dists.appendChild(countBar('ความยาก (ค่า p)', [['ง่าย', diff[0], 'sky'], ['ปานกลาง', diff[1], 'ok'], ['ยาก', diff[2], 'warn']]));
+        dists.appendChild(countBar('อำนาจจำแนก (ค่า r)', [['ดี', disc[0], 'ok'], ['พอใช้', disc[1], 'sky'], ['ควรปรับปรุง', disc[2], 'warn']]));
+        box.appendChild(dists);
+        var bw = el('div', 'tk-ex__blooms');
+        bw.appendChild(el('h4', '', 'ระดับ Bloom'));
+        var tags = el('div', 'tk-courses');
+        bloomOrder.concat(Object.keys(blooms).filter(function (k) { return bloomOrder.indexOf(k) === -1; })).forEach(function (k) {
+            if (blooms[k]) {
+                tags.appendChild(el('span', 'tag', (bloomNames[k] || k) + ' · ' + num(blooms[k]) + ' ข้อ'));
+            }
+        });
+        bw.appendChild(tags);
+        box.appendChild(bw);
+    }
+
+    function openExam(x, trigger) {
+        if (!exDialog || !x) {
+            return;
+        }
+        var seq = ++exSeq;
+        var sent = Number(x.submitted_count) || 0;
+        var pass = Number(x.passed_count) || 0;
+        var fail = Number(x.failed_count) || 0;
+        $('tkExTitle').textContent = x.title || 'ภาพรวมชุดสอบ';
+        $('tkExSub').textContent = [x.course_code, x.course_name].filter(Boolean).join(' ') + ' · เกณฑ์ผ่าน ' + fixed(x.pass_percent) + '%';
+
+        var res = $('tkExResult');
+        res.textContent = '';
+        statBox(res, 'ผู้มีสิทธิ์สอบ', num(x.eligible_count) + ' คน');
+        statBox(res, 'ส่งคำตอบแล้ว', num(sent) + ' คน', Number(x.absent_count) ? 'ไม่ได้สอบ ' + num(x.absent_count) + ' คน' : 'สอบครบทุกคน');
+        var hasAvg = x.mean_score !== null && x.mean_score !== undefined;
+        statBox(res, 'คะแนนเฉลี่ย', hasAvg ? fixed(x.mean_score) : '—', hasAvg ? 'ต่ำสุด ' + fixed(x.min_score) + ' · สูงสุด ' + fixed(x.max_score) : 'ยังไม่มีผลสอบ');
+        statBox(res, 'ผ่านเกณฑ์', sent ? Math.round(pass / sent * 100) + '%' : '—', sent ? 'ผ่าน ' + num(pass) + ' · ไม่ผ่าน ' + num(fail) + ' คน' : '');
+
+        var pb = $('tkExPass');
+        pb.textContent = '';
+        var m = yearMap(x.failed_by_year_level);
+        var keys = Object.keys(m).filter(function (k) { return Number(m[k]) > 0; }).sort(function (a, b) { return a - b; });
+        if (sent) {
+            pb.appendChild(el('span', 'tk-ex__label', 'ไม่ผ่านเกณฑ์ แยกตามชั้นปี'));
+            var tags = el('div', 'tk-courses');
+            if (!keys.length) {
+                tags.appendChild(el('span', 'muted', 'ไม่มี'));
+            }
+            keys.forEach(function (k) {
+                tags.appendChild(el('span', 'tag tag--warm', (Number(k) ? 'ปี ' + k : 'ไม่ระบุชั้นปี') + ' · ' + num(m[k]) + ' คน'));
+            });
+            pb.appendChild(tags);
+        }
+        pb.hidden = !sent;
+
+        var rb = $('tkExRisk');
+        if (rb) {
+            var n = riskList.filter(function (s) {
+                return (s.at_risk_courses || []).some(function (c) { return c.course_code === x.course_code; });
+            }).length;
+            rb.hidden = !x.course_code || !n;
+            rb.textContent = 'ดูนิสิตต่ำกว่าเกณฑ์ของวิชานี้ (' + num(n) + ' คน)';
+            rb.dataset.code = x.course_code || '';
+        }
+
+        var q = $('tkExQuality');
+        q.textContent = '';
+        q.appendChild(el('p', 'muted tk-ex__empty', 'กำลังโหลด…'));
+        exDialog.open(trigger);
+        Api.get('/exams/' + encodeURIComponent(x.id_exams) + '/statistics').then(function (r) {
+            if (seq !== exSeq) {
+                return;
+            }
+            if (!r.ok) {
+                q.textContent = '';
+                q.appendChild(el('p', 'muted tk-ex__empty', r.status === 404 ? 'อาจารย์ยังไม่ได้คำนวณสถิติของชุดสอบนี้' : 'โหลดสถิติไม่สำเร็จ: ' + r.error.message));
+                return;
+            }
+            renderQuality(q, r.data || {});
+        });
+    }
+
+    $('tkScoreRows').addEventListener('click', function (e) {
+        var row = e.target.closest('.tk-row');
+        if (!row) {
+            return;
+        }
+        openExam(scoreList[Number(row.dataset.i)], row.querySelector('.tk-open'));
+    });
+
+    if ($('tkExRisk')) {
+        $('tkExRisk').addEventListener('click', function () {
+            var code = this.dataset.code;
+            exDialog.close();
+            $('tkRiskSearch').value = code;
+            renderRisk();
+            $('tkRisk').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            $('tkRiskSearch').focus({ preventScroll: true });
         });
     }
 
@@ -246,6 +415,7 @@
                 return;
             }
             var list = (res.data || {}).exams || [];
+            scoreList = list;
             renderScoreSummary(list);
             renderScoreRows(list);
         });

@@ -139,7 +139,7 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
     <section class="card card--flush dash-panel" aria-labelledby="dashNewsTitle" id="dashNews">
         <div class="card__head ex-head">
             <h2 id="dashNewsTitle"><?= ui_icon('news', 22) ?> ประกาศล่าสุด</h2>
-            <?php if ($canSettings): ?><a class="dash-card__more" href="<?= Security::escape($appUrl) ?>/admin/news">จัดการประกาศ ›</a><?php endif; ?>
+            <?php if ($canSettings || Security::hasAnyRole(['academic_staff'])): ?><a class="dash-card__more" href="<?= Security::escape($appUrl) ?>/admin/news">จัดการประกาศ ›</a><?php endif; ?>
         </div>
         <ul class="dash-list dash-panel__list" id="dashNewsList" aria-live="polite"></ul>
     </section>

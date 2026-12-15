@@ -7,8 +7,8 @@
     }
 
     // ---------- ข้อความ ----------
-    var targetLabels = { all: 'ทุกคน', student: 'นิสิต', teacher: 'อาจารย์', admin: 'ผู้ดูแลระบบ' };
-    var tabs = [['', 'ทั้งหมด'], ['all', 'ทุกคน'], ['student', 'นิสิต'], ['teacher', 'อาจารย์'], ['admin', 'ผู้ดูแลระบบ']];
+    var targetLabels = { all: 'ทุกคน', student: 'นิสิต', teacher: 'อาจารย์', academic_staff: 'เจ้าหน้าที่วิชาการ', admin: 'ผู้ดูแลระบบ' };
+    var tabs = [['', 'ทั้งหมด'], ['all', 'ทุกคน'], ['student', 'นิสิต'], ['teacher', 'อาจารย์'], ['academic_staff', 'เจ้าหน้าที่วิชาการ'], ['admin', 'ผู้ดูแลระบบ']];
     var days = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     var fileIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>';
@@ -62,12 +62,12 @@
     var searchTimer = null;
 
     // ---------- สิทธิ์ ----------
-    if (!Api.can('system.settings')) {
+    if (root.dataset.manage !== '1') {
         $('anNew').hidden = true;
         $('anTools').hidden = true;
         var note = el('div', 'empty');
         note.appendChild(el('b', '', 'บัญชีนี้ยังจัดการข่าวไม่ได้'));
-        note.appendChild(el('span', '', 'การสร้างและแก้ไขข่าวต้องมีสิทธิ์ "ตั้งค่าระบบ" ติดต่อผู้ดูแลระบบเพื่อขอสิทธิ์'));
+        note.appendChild(el('span', '', 'การสร้างและแก้ไขข่าวทำได้เฉพาะผู้ดูแลระบบและเจ้าหน้าที่ฝ่ายวิชาการ'));
         $('anList').appendChild(note);
         return;
     }

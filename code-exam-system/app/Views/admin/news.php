@@ -3,8 +3,10 @@
 $crumbTitle  = 'ประชาสัมพันธ์';
 $pageScripts = ['/js/pages/admin-news.js'];
 require dirname(__DIR__) . '/includes/header.php';
+
+$canManageNews = Security::hasAnyRole(['admin', 'super_admin', 'academic_staff']) || Security::hasPermission('system.settings');
 ?>
-<div id="adminNews">
+<div id="adminNews" data-manage="<?= $canManageNews ? '1' : '0' ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
     <section class="greet hub-hero stu-hero" aria-labelledby="anTitle">
         <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
@@ -57,6 +59,7 @@ require dirname(__DIR__) . '/includes/header.php';
                 <label class="qf-chip"><input type="radio" name="nTarget" value="all" checked><span>ทุกคน</span></label>
                 <label class="qf-chip"><input type="radio" name="nTarget" value="student"><span>นิสิต</span></label>
                 <label class="qf-chip"><input type="radio" name="nTarget" value="teacher"><span>อาจารย์</span></label>
+                <label class="qf-chip"><input type="radio" name="nTarget" value="academic_staff"><span>เจ้าหน้าที่วิชาการ</span></label>
                 <label class="qf-chip"><input type="radio" name="nTarget" value="admin"><span>ผู้ดูแลระบบ</span></label>
             </div>
         </fieldset>

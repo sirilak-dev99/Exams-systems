@@ -19,7 +19,7 @@
         ['เปิดสอนและกลุ่มเรียน', '/course-offerings', 'course.manage', 'section ผู้สอน'],
         ['นำเข้ารายวิชา', '/import/courses', 'course.manage', 'import excel'],
         ['นำเข้ารายชื่อนิสิต', '/import/students', 'user.manage', 'import excel'],
-        ['บทบาทและสิทธิ์', '/admin/roles', 'user.manage', 'role permission'],
+        ['บทบาทและสิทธิ์', '/admin/roles', 'system.settings', 'role permission'],
         ['โปรไฟล์ของฉัน', '/?view=profile', '', 'บัญชี รหัสผ่าน']
     ];
 

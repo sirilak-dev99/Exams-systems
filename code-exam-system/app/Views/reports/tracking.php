@@ -22,15 +22,17 @@ require dirname(__DIR__) . '/includes/header.php';
     <div class="alert alert--danger" id="tkError" role="alert" hidden><b></b></div>
 
     <?php /* ---------- สรุป ---------- */ ?>
-    <section class="card qb-stats" aria-label="สรุปชุดสอบ">
-        <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('file', 24) ?></span><span><small>ชุดสอบทั้งหมด</small><b id="tkAll">—</b><small class="tk-sub" id="tkAllSub"></small></span></div>
-        <div class="qb-stat qb-stat--ok"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('clip', 24) ?></span><span><small>อยู่ในช่วงเปิดสอบ</small><b id="tkOpen">—</b><small class="tk-sub">ชุดสอบ</small></span></div>
-        <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('users', 24) ?></span><span><small>กำลังทำข้อสอบ</small><b id="tkActive">—</b><small class="tk-sub">คน</small></span></div>
-        <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('check', 24) ?></span><span><small>ปิดสอบแล้ว</small><b id="tkClosed">—</b><small class="tk-sub">ชุดสอบ</small></span></div>
+    <section aria-label="สรุปชุดสอบ">
+        <dl class="tk-stats">
+            <div><span class="dash-live__ico dash-live__ico--sun" aria-hidden="true"><?= ui_icon('file', 22) ?></span><span><dt>ชุดสอบทั้งหมด</dt><dd id="tkAll">—</dd><small id="tkAllSub"></small></span></div>
+            <div><span class="dash-live__ico dash-live__ico--green" aria-hidden="true"><?= ui_icon('play', 22) ?></span><span><dt>อยู่ในช่วงเปิดสอบ</dt><dd id="tkOpen">—</dd><small>ชุดสอบ</small></span></div>
+            <div><span class="dash-live__ico dash-live__ico--blue" aria-hidden="true"><?= ui_icon('users', 22) ?></span><span><dt>กำลังทำข้อสอบ</dt><dd id="tkActive">—</dd><small>คน</small></span></div>
+            <div><span class="dash-live__ico dash-live__ico--blue" aria-hidden="true"><?= ui_icon('check', 22) ?></span><span><dt>ปิดสอบแล้ว</dt><dd id="tkClosed">—</dd><small>ชุดสอบ</small></span></div>
+        </dl>
     </section>
 
     <?php /* ---------- ชุดสอบที่เปิดอยู่ ---------- */ ?>
-    <section class="card card--flush" aria-labelledby="tkListTitle">
+    <section class="card card--flush tk-card" aria-labelledby="tkListTitle">
         <div class="card__head ex-head">
             <h2 id="tkListTitle"><?= ui_icon('clip', 24) ?> ชุดสอบที่อยู่ในช่วงเปิดสอบ</h2>
             <span class="muted" id="tkAsOf" aria-live="polite"></span>
@@ -44,7 +46,7 @@ require dirname(__DIR__) . '/includes/header.php';
     </section>
 
     <?php /* ---------- ผลคะแนน ---------- */ ?>
-    <section class="card card--flush" aria-labelledby="tkScoreTitle">
+    <section class="card card--flush tk-card" aria-labelledby="tkScoreTitle">
         <div class="card__head ex-head tk-score-head">
             <h2 class="tk-title" id="tkScoreTitle"><?= ui_icon('chart', 22) ?> สรุปผลคะแนน</h2>
             <label class="tk-term"><span class="sr-only">ภาคการศึกษา</span><select class="select" id="tkTerm" disabled><option value="">ทุกภาคการศึกษา</option></select></label>
@@ -66,7 +68,7 @@ require dirname(__DIR__) . '/includes/header.php';
 
     <?php if (Security::hasPermission('student.track')): ?>
     <?php /* ---------- นิสิตต่ำกว่าเกณฑ์ ---------- */ ?>
-    <section class="card card--flush" aria-labelledby="tkRiskTitle" id="tkRisk">
+    <section class="card card--flush tk-card" aria-labelledby="tkRiskTitle" id="tkRisk">
         <div class="card__head ex-head tk-score-head">
             <h2 class="tk-title" id="tkRiskTitle"><?= ui_icon('users', 22) ?> นิสิตที่ผลสอบต่ำกว่าเกณฑ์ <span class="badge" id="tkRiskCount" hidden></span></h2>
             <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="tkRiskSearch" placeholder="ค้นหารหัส ชื่อ หรือรหัสวิชา" autocomplete="off"></label>
@@ -80,5 +82,37 @@ require dirname(__DIR__) . '/includes/header.php';
         <p class="tk-foot muted">นับจากครั้งที่ได้คะแนนสูงสุดของแต่ละชุดสอบ เทียบกับเกณฑ์ผ่านของรายวิชา · ไม่แสดงคะแนนรายบุคคล</p>
     </section>
     <?php endif; ?>
+</div>
+
+<?php /* ---------- ภาพรวมรายชุดสอบ ---------- */ ?>
+<div class="modal" id="tkExamModal" role="dialog" aria-modal="true" aria-labelledby="tkExTitle">
+    <div class="modal__box tk-ex">
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="tkExTitle">ภาพรวมชุดสอบ</h2>
+                <p class="muted" id="tkExSub"></p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="tk-ex__body">
+            <section class="tk-ex__sec" aria-labelledby="tkExResTitle">
+                <h3 id="tkExResTitle"><?= ui_icon('chart', 20) ?> ผลการสอบ</h3>
+                <dl class="tk-ex__grid" id="tkExResult"></dl>
+                <div class="tk-ex__pass" id="tkExPass"></div>
+            </section>
+            <section class="tk-ex__sec" aria-labelledby="tkExQTitle">
+                <h3 id="tkExQTitle"><?= ui_icon('file', 20) ?> คุณภาพข้อสอบ</h3>
+                <div id="tkExQuality" aria-live="polite"></div>
+            </section>
+            <p class="tk-ex__note muted">แสดงเฉพาะภาพรวม ไม่แสดงคำตอบ คะแนนรายบุคคล หรือเนื้อหาข้อสอบ</p>
+        </div>
+        <div class="modal__foot">
+            <span class="grow"></span>
+            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
+            <?php if (Security::hasPermission('student.track')): ?>
+                <button class="btn btn--primary" type="button" id="tkExRisk" hidden>ดูนิสิตต่ำกว่าเกณฑ์ของวิชานี้</button>
+            <?php endif; ?>
+        </div>
+    </div>
 </div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>
