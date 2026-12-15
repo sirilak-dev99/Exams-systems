@@ -349,12 +349,12 @@
 
         var notes = bellNotes ? bellNotes.notifications || [] : [];
         if (canGrade) {
-            body.appendChild(bellHead('ข่าวสารถึงคุณ'));
+            body.appendChild(bellHead('ความเคลื่อนไหวล่าสุด'));
         }
         if (!bellNotes) {
             body.appendChild(bellEmpty('โหลดการแจ้งเตือนไม่สำเร็จ', 'ลองรีเฟรชหน้าอีกครั้ง'));
         } else if (!notes.length) {
-            body.appendChild(bellEmpty('ยังไม่มีการแจ้งเตือน', canGrade ? '' : 'ข่าวสารที่ส่งถึงคุณจะขึ้นที่นี่'));
+            body.appendChild(bellEmpty('ยังไม่มีการแจ้งเตือน', canGrade ? '' : 'เรื่องที่เกี่ยวกับการสอบของคุณจะขึ้นที่นี่'));
         } else {
             var nl = document.createElement('ul');
             nl.className = 'top-bell__list';

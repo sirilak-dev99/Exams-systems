@@ -1233,6 +1233,8 @@
     var muCurrent = null;
     var muDecision = 'approved';
 
+    var muJumped = false;
+
     function loadMakeUps() {
         if (!Api.can('exam.manage')) {
             return Promise.resolve();
@@ -1245,6 +1247,13 @@
                 return pa - pb || String(b.created_at).localeCompare(String(a.created_at));
             });
             renderMakeUps();
+            var panel = $('edMuPanel');
+            if (!muJumped && window.location.hash === '#edMuPanel' && !panel.hidden) {
+                muJumped = true;
+                panel.setAttribute('tabindex', '-1');
+                panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                panel.focus({ preventScroll: true });
+            }
         });
     }
 
