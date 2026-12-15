@@ -7,7 +7,7 @@ require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- ข้อมูลผู้ใช้ ----------
 $user      = $authUser ?? Security::currentUser() ?? [];
-$roleNames = ['student' => 'นิสิต', 'teacher' => 'อาจารย์ผู้สอน', 'instructor' => 'อาจารย์ผู้สอน (เดิม)', 'academic_staff' => 'เจ้าหน้าที่วิชาการ', 'admin' => 'ผู้ดูแลระบบ'];
+$roleNames = ['student' => 'นิสิต', 'teacher' => 'อาจารย์ผู้สอน', 'academic_staff' => 'เจ้าหน้าที่วิชาการ', 'admin' => 'ผู้ดูแลระบบ'];
 $roles     = array_values(array_unique(array_map(static fn ($r) => $roleNames[$r] ?? $r, (array)($user['roles'] ?? []))));
 $permNames = [
     'user.manage'      => 'จัดการผู้ใช้ บทบาท และสิทธิ์',

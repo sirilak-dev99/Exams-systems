@@ -13475,8 +13475,7 @@ button {
   background: #E0F2FE;
   color: #075985;
 }
-.au-pill--teacher,
-.au-pill--instructor {
+.au-pill--teacher {
   background: var(--c-primary-soft);
   color: var(--c-primary-dark);
 }
@@ -21360,4 +21359,11 @@ button.top-bell__item {
 @media (prefers-reduced-motion: reduce) {
   .an-seg__thumb, .an-seg__btn, .an-list { transition: none; }
   .an-list.is-in > * { animation: none; }
+}
+
+/* ---------- 157. พื้นที่กดบนมือถือ ---------- */
+.qb-hit { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -12px; border-radius: 10px; cursor: pointer; }
+.qb-hit:hover { background: var(--c-primary-soft); }
+@media (max-width: 700px) {
+  .er-link { display: inline-flex; align-items: center; min-height: 44px; }
 }

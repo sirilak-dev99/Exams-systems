@@ -9,8 +9,8 @@
     // ---------- ค่าพื้นฐาน ----------
     var canUsers = root.dataset.users === '1';
     var canSettings = root.dataset.settings === '1';
-    var roleLabels = { admin: 'ผู้ดูแลระบบ', academic_staff: 'เจ้าหน้าที่วิชาการ', teacher: 'อาจารย์', instructor: 'อาจารย์ (instructor)', student: 'นิสิต' };
-    var roleOrder = ['admin', 'academic_staff', 'teacher', 'instructor', 'student'];
+    var roleLabels = { admin: 'ผู้ดูแลระบบ', academic_staff: 'เจ้าหน้าที่วิชาการ', teacher: 'อาจารย์', student: 'นิสิต' };
+    var roleOrder = ['admin', 'academic_staff', 'teacher', 'student'];
     var cache = {};
     var current = null;
     var csvRows = null;

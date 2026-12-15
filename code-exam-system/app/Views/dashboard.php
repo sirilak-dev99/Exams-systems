@@ -2,11 +2,11 @@
 // ---------- ค่าพื้นฐาน ----------
 $user        = $user ?? Security::currentUser() ?? [];
 $userRoles   = (array)($user['roles'] ?? []);
-$isStaffHome = array_intersect($userRoles, ['admin', 'academic_staff']) && !array_intersect($userRoles, ['instructor', 'teacher']);
+$isStaffHome = array_intersect($userRoles, ['admin', 'academic_staff']) && !array_intersect($userRoles, ['teacher']);
 
 // ---------- หน้าย่อย ----------
 $homeView = (string)($_GET['view'] ?? '');
-if ($homeView === 'news' && array_intersect($userRoles, ['instructor', 'teacher'])) {
+if ($homeView === 'news' && array_intersect($userRoles, ['teacher'])) {
     $pageTitle = 'ข่าวประชาสัมพันธ์';
     require __DIR__ . '/student/news.php';
     return;
@@ -26,13 +26,13 @@ if ($homeView === 'results' && $isStaffHome) {
 
 $crumbTitle  = 'หน้าหลัก';
 $pageScripts = ['/js/pages/dashboard.js'];
-if (!$isStaffHome && !array_intersect($userRoles, ['instructor', 'teacher'])) {
+if (!$isStaffHome && !array_intersect($userRoles, ['teacher'])) {
     $pageScripts = ['/js/student.js', '/js/pages/student-home.js'];
 }
 require __DIR__ . '/includes/header.php';
 
 $name          = (string)($user['display_name'] ?? '');
-$isTeacher     = (bool)array_intersect($userRoles, ['instructor', 'teacher']);
+$isTeacher     = (bool)array_intersect($userRoles, ['teacher']);
 $isStudent     = !$isStaffHome && !$isTeacher;
 $currentTerm   = $currentTerm ?? null;
 $announcements = (array)($announcements ?? []);

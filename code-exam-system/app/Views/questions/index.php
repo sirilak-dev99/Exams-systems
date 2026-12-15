@@ -110,7 +110,7 @@ $stats = [
         <table class="table qb-table">
             <thead>
                 <tr>
-                    <th scope="col" class="qb-table__check"><input type="checkbox" id="qbAll" aria-label="เลือกทั้งหมดในหน้านี้"></th>
+                    <th scope="col" class="qb-table__check"><label class="qb-hit"><input type="checkbox" id="qbAll" aria-label="เลือกทั้งหมดในหน้านี้"></label></th>
                     <th scope="col">รหัสข้อสอบ</th>
                     <th scope="col">ตัวอย่างข้อความโจทย์</th>
                     <th scope="col">รายวิชา / บท</th>

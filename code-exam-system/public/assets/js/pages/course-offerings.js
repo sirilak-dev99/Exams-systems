@@ -117,16 +117,12 @@
     // ---------- รายชื่อผู้สอนในระบบ ----------
     function loadPeople() {
         if (Api.can('user.manage')) {
-            return Promise.all(['teacher', 'instructor'].map(function (role) {
-                return Api.get('/api/admin/users?active=1&limit=200&role=' + role);
-            })).then(function (rs) {
-                rs.forEach(function (r) {
-                    (r.ok ? r.data.users || [] : []).forEach(function (u) {
-                        if (u.active === undefined || Number(u.active) === 1 || u.active === true) {
-                            people[u.id_users] = u.display_name || u.email;
-                            emails[u.id_users] = u.email || '';
-                        }
-                    });
+            return Api.get('/api/admin/users?active=1&limit=200&role=teacher').then(function (r) {
+                (r.ok ? r.data.users || [] : []).forEach(function (u) {
+                    if (u.active === undefined || Number(u.active) === 1 || u.active === true) {
+                        people[u.id_users] = u.display_name || u.email;
+                        emails[u.id_users] = u.email || '';
+                    }
                 });
             });
         }

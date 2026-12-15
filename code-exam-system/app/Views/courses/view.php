@@ -45,7 +45,7 @@ if (Security::hasPermission('exam.manage')) {
                     <h1 id="cvTitle"></h1>
                     <p><span class="badge" id="cvStatus"></span> <span id="cvMeta"></span></p>
                 </div>
-                <?php if (Security::hasAnyRole(['teacher', 'instructor'])): ?>
+                <?php if (Security::hasAnyRole(['teacher'])): ?>
                     <a class="btn btn--secondary pg-detail__edit" href="<?= Security::escape($appUrl) ?>/courses?edit=<?= $offeringId ?>"><?= ui_icon('list', 18) ?> จัดการเนื้อหารายวิชา</a>
                 <?php elseif (Security::hasPermission('course.manage')): ?>
                     <a class="btn btn--secondary pg-detail__edit" href="<?= Security::escape($appUrl) ?>/courses?edit=<?= $offeringId ?>"><?= ui_icon('list', 18) ?> เกณฑ์ผ่านและเนื้อหา (ดูอย่างเดียว)</a>
@@ -102,7 +102,7 @@ if (Security::hasPermission('exam.manage')) {
 
         <?php /* ---------- หัวข้อหลักและหัวข้อรอง ---------- */ ?>
         <?php $topicManager = false; ?>
-        <?php $canTopic = $topicManager || Security::hasAnyRole(['teacher', 'instructor']); ?>
+        <?php $canTopic = $topicManager || Security::hasAnyRole(['teacher']); ?>
         <section class="ed-panel" role="tabpanel" id="cvPanel-topics" aria-labelledby="cvTab-topics" hidden>
             <div class="cv-two">
                 <div class="cv-topics">
@@ -158,7 +158,7 @@ if (Security::hasPermission('exam.manage')) {
         <?php /* ---------- เนื้อหาการเรียน ---------- */ ?>
         <div role="tabpanel" id="cvPanel-contents" aria-labelledby="cvTab-contents" class="cv-contents" hidden>
         <?php $contentManager = false; ?>
-        <?php $canContent = $contentManager || Security::hasAnyRole(['teacher', 'instructor']); ?>
+        <?php $canContent = $contentManager || Security::hasAnyRole(['teacher']); ?>
         <?php if ($canContent): ?>
         <form class="ed-panel cv-cform" id="cvCForm" novalidate hidden>
             <h2 id="cvCFormTitle">เพิ่มเนื้อหาการเรียน</h2>
