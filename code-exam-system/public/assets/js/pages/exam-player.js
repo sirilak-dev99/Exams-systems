@@ -555,6 +555,7 @@
         startClock();
         keepAwake();
         recoverAway();
+        awayStatus();
         window.addEventListener('beforeunload', guard);
         window.addEventListener('online', flushAll);
         if (waiting().length) {
@@ -745,8 +746,37 @@
             return;
         }
         lastSent[k] = t;
-        Api.post('/attempts/' + encodeURIComponent(attempt.id_attempts) + '/proctor-events', { event_type: type, meta: meta || {} }, { quiet: true });
+        Api.post('/attempts/' + encodeURIComponent(attempt.id_attempts) + '/proctor-events', { event_type: type, meta: meta || {} }, { quiet: true }).then(function (res) {
+            if (res.ok && AWAY_TYPES.indexOf(type) !== -1) {
+                awayStatus();
+            }
+        });
     }
+
+    // ---------- คำเตือนการออกจากหน้าสอบ ----------
+    var AWAY_TYPES = ['tab_switch', 'window_blur', 'visibility_hidden', 'fullscreen_exit'];
+    var awaySeen = 0;
+
+    function awayStatus() {
+        if (!attempt || finished) {
+            return;
+        }
+        Api.get('/attempts/' + encodeURIComponent(attempt.id_attempts) + '/proctor-status').then(function (res) {
+            if (!res.ok || finished) {
+                return;
+            }
+            var n = Number(res.data.switch_count) || 0;
+            if (n > awaySeen) {
+                awaySeen = n;
+                $('xpAwayCount').textContent = n;
+                $('xpAway').hidden = false;
+            }
+        });
+    }
+
+    $('xpAwayClose').addEventListener('click', function () {
+        $('xpAway').hidden = true;
+    });
 
     function leave(type) {
         if (!watching() || awayFrom) {
@@ -1547,6 +1577,7 @@
         window.removeEventListener('beforeunload', guard);
         closeModal();
         $('xpLowTime').hidden = true;
+        $('xpAway').hidden = true;
         ['pending', 'flags', 'at', 'consent', 'mode', 'submitKey', 'away'].forEach(function (k) { store(key(k), null); });
         var done = questions.filter(answered).length;
         var a = data && data.attempt ? data.attempt : attempt;

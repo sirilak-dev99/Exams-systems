@@ -351,6 +351,8 @@
             var code = this.dataset.code;
             exDialog.close();
             $('tkRiskSearch').value = code;
+            $('tkRiskYear').value = '';
+            $('tkRiskProgram').value = '';
             renderRisk();
             $('tkRisk').scrollIntoView({ behavior: 'smooth', block: 'start' });
             $('tkRiskSearch').focus({ preventScroll: true });
@@ -359,24 +361,82 @@
 
     // ---------- นิสิตต่ำกว่าเกณฑ์ ----------
     var riskList = [];
+    var riskShown = [];
 
-    function renderRisk() {
-        var body = $('tkRiskRows');
-        if (!body) {
-            return;
+    function courseCount(s) {
+        return Number(s.at_risk_course_count) || (s.at_risk_courses || []).length;
+    }
+
+    function fillSelect(sel, values, label) {
+        var keep = sel.value;
+        while (sel.options.length > 1) {
+            sel.remove(1);
         }
+        values.forEach(function (v) {
+            var o = el('option', '', label(v));
+            o.value = v;
+            sel.appendChild(o);
+        });
+        sel.value = values.indexOf(keep) !== -1 ? keep : '';
+    }
+
+    function buildRiskFilters() {
+        var years = {}, programs = {};
+        riskList.forEach(function (s) {
+            years[s.current_year_level ? String(s.current_year_level) : '0'] = true;
+            if (s.program_name) {
+                programs[s.program_name] = true;
+            }
+        });
+        fillSelect($('tkRiskYear'), Object.keys(years).sort(function (a, b) { return (Number(a) || 99) - (Number(b) || 99); }), function (v) {
+            return Number(v) ? 'ปี ' + v : 'ไม่ระบุชั้นปี';
+        });
+        fillSelect($('tkRiskProgram'), Object.keys(programs).sort(function (a, b) { return a.localeCompare(b, 'th'); }), function (v) { return v; });
+    }
+
+    function filteredRisk() {
         var q = ($('tkRiskSearch').value || '').trim().toLowerCase();
+        var year = $('tkRiskYear').value;
+        var prog = $('tkRiskProgram').value;
+        var sort = $('tkRiskSort').value;
         var list = riskList.filter(function (s) {
+            if (year && String(s.current_year_level || 0) !== year) {
+                return false;
+            }
+            if (prog && s.program_name !== prog) {
+                return false;
+            }
             if (!q) {
                 return true;
             }
             var hay = [s.student_code, s.display_name, s.program_name].concat((s.at_risk_courses || []).map(function (c) { return c.course_code + ' ' + c.course_name; })).join(' ').toLowerCase();
             return hay.indexOf(q) !== -1;
         });
+        var byCode = function (a, b) { return String(a.student_code || '').localeCompare(String(b.student_code || '')); };
+        list.sort(function (a, b) {
+            if (sort === 'count') {
+                return courseCount(b) - courseCount(a) || byCode(a, b);
+            }
+            if (sort === 'year') {
+                return (Number(a.current_year_level) || 99) - (Number(b.current_year_level) || 99) || byCode(a, b);
+            }
+            return byCode(a, b);
+        });
+        return list;
+    }
+
+    function renderRisk() {
+        var body = $('tkRiskRows');
+        if (!body) {
+            return;
+        }
+        var list = riskShown = filteredRisk();
         $('tkRiskCount').textContent = num(riskList.length) + ' คน';
         $('tkRiskCount').hidden = !riskList.length;
+        $('tkRiskShown').textContent = riskList.length && list.length !== riskList.length ? 'แสดง ' + num(list.length) + ' จาก ' + num(riskList.length) + ' คน' : '';
+        $('tkRiskExport').disabled = !list.length;
         if (!list.length) {
-            tableEmpty(body, 4, riskList.length ? 'ไม่พบนิสิตที่ตรงกับคำค้น' : 'ไม่มีนิสิตที่ผลสอบต่ำกว่าเกณฑ์');
+            tableEmpty(body, 4, riskList.length ? 'ไม่พบนิสิตที่ตรงกับเงื่อนไข' : 'ไม่มีนิสิตที่ผลสอบต่ำกว่าเกณฑ์');
             return;
         }
         body.textContent = '';
@@ -410,12 +470,15 @@
                 return;
             }
             if (!res.ok) {
+                scoreList = [];
+                $('tkScoreExport').disabled = true;
                 $('tkScoreSum').hidden = true;
                 tableEmpty($('tkScoreRows'), 5, 'โหลดสรุปผลคะแนนไม่สำเร็จ: ' + res.error.message);
                 return;
             }
             var list = (res.data || {}).exams || [];
             scoreList = list;
+            $('tkScoreExport').disabled = !list.length;
             renderScoreSummary(list);
             renderScoreRows(list);
         });
@@ -428,12 +491,73 @@
             }
             if (!res.ok) {
                 riskList = [];
+                riskShown = [];
+                buildRiskFilters();
                 $('tkRiskCount').hidden = true;
+                $('tkRiskShown').textContent = '';
+                $('tkRiskExport').disabled = true;
                 tableEmpty($('tkRiskRows'), 4, 'โหลดรายชื่อไม่สำเร็จ: ' + res.error.message);
                 return;
             }
             riskList = (res.data || {}).students || [];
+            buildRiskFilters();
             renderRisk();
+        });
+    }
+
+    // ---------- ส่งออก ----------
+    function cell(v) {
+        var s = String(v === null || v === undefined ? '' : v);
+        if (/^[=+\-@\t\r]/.test(s)) {
+            s = "'" + s;
+        }
+        return '"' + s.replace(/"/g, '""') + '"';
+    }
+
+    function termText() {
+        var sel = $('tkTerm');
+        return sel.value ? sel.options[sel.selectedIndex].textContent.replace(/\s*\(ปัจจุบัน\)$/, '') : 'ทุกภาคการศึกษา';
+    }
+
+    function download(name, rows) {
+        var csv = '﻿' + rows.map(function (r) { return r.map(cell).join(','); }).join('\r\n');
+        var a = el('a');
+        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        a.download = name + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    }
+
+    function plain(v) {
+        var n = Number(v);
+        return v !== null && v !== undefined && v !== '' && isFinite(n) ? Math.round(n * 100) / 100 : '';
+    }
+
+    $('tkScoreExport').addEventListener('click', function () {
+        var rows = [['ภาคการศึกษา', 'ชุดสอบ', 'รหัสวิชา', 'ชื่อวิชา', 'หลักสูตร', 'สถานะ', 'เกณฑ์ผ่าน (%)', 'ผู้มีสิทธิ์สอบ', 'ส่งคำตอบแล้ว', 'ไม่ได้สอบ', 'คะแนนเฉลี่ย', 'คะแนนต่ำสุด', 'คะแนนสูงสุด', 'ผ่าน', 'ไม่ผ่าน', 'ร้อยละที่ผ่าน', 'ไม่ผ่านแยกตามชั้นปี']];
+        var term = termText();
+        var statusText = { draft: 'ร่าง', published: 'เผยแพร่', closed: 'ปิดสอบแล้ว', archived: 'เก็บถาวร' };
+        scoreList.forEach(function (x) {
+            var sent = Number(x.submitted_count) || 0;
+            var m = yearMap(x.failed_by_year_level);
+            var years = Object.keys(m).filter(function (k) { return Number(m[k]) > 0; }).sort(function (a, b) { return a - b; }).map(function (k) {
+                return (Number(k) ? 'ปี ' + k : 'ไม่ระบุชั้นปี') + ': ' + m[k];
+            }).join(' / ');
+            rows.push([term, x.title, x.course_code, x.course_name, x.program_name, statusText[x.status] || x.status, plain(x.pass_percent), plain(x.eligible_count), sent, plain(x.absent_count), plain(x.mean_score), plain(x.min_score), plain(x.max_score), plain(x.passed_count), plain(x.failed_count), sent ? Math.round((Number(x.passed_count) || 0) / sent * 100) : '', years]);
+        });
+        download('exam-summary', rows);
+    });
+
+    if ($('tkRiskExport')) {
+        $('tkRiskExport').addEventListener('click', function () {
+            var rows = [['ภาคการศึกษา', 'รหัสนิสิต', 'ชื่อ-นามสกุล', 'หลักสูตร', 'ชั้นปี', 'จำนวนวิชาที่ต่ำกว่าเกณฑ์', 'วิชาที่ต่ำกว่าเกณฑ์']];
+            var term = termText();
+            riskShown.forEach(function (s) {
+                rows.push([term, s.student_code, s.display_name, s.program_name, s.current_year_level || '', courseCount(s), (s.at_risk_courses || []).map(function (c) { return c.course_code + ' ' + (c.course_name || ''); }).join(' / ')]);
+            });
+            download('at-risk-students', rows);
         });
     }
 
@@ -482,6 +606,9 @@
     $('tkTerm').addEventListener('change', loadScores);
     if ($('tkRiskSearch')) {
         $('tkRiskSearch').addEventListener('input', renderRisk);
+        ['tkRiskYear', 'tkRiskProgram', 'tkRiskSort'].forEach(function (id) {
+            $(id).addEventListener('change', renderRisk);
+        });
     }
     load();
     loadTerms().then(loadScores);

@@ -83,6 +83,11 @@ require dirname(__DIR__) . '/includes/header.php';
             <?= ui_icon('bolt', 22) ?>
             <div><b>เหลือเวลาไม่ถึง 5 นาที</b><span>ตรวจคำตอบให้ครบแล้วกดส่งข้อสอบ เมื่อหมดเวลาระบบจะส่งคำตอบที่บันทึกไว้ให้อัตโนมัติ</span></div>
         </div>
+        <div class="alert alert--warning xp-offline xp-away" id="xpAway" role="status" aria-live="polite" hidden>
+            <?= ui_icon('eye', 22) ?>
+            <div><b>ระบบบันทึกว่าคุณออกจากหน้าสอบ <span id="xpAwayCount">0</span> ครั้ง</b><span>ทุกครั้งที่สลับแท็บหรือสลับไปหน้าต่างอื่น ระบบจะบันทึกไว้และอาจารย์ผู้คุมสอบดูได้ กรุณาอยู่ที่หน้านี้จนกว่าจะส่งข้อสอบ</span></div>
+            <button class="xp-away__close" type="button" id="xpAwayClose" aria-label="ปิดคำเตือน">×</button>
+        </div>
 
         <div class="xp-layout">
             <section class="xp-q card" id="xpQuestion" aria-labelledby="xpQNo" tabindex="-1">

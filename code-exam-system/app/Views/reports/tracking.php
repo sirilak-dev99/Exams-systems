@@ -49,7 +49,10 @@ require dirname(__DIR__) . '/includes/header.php';
     <section class="card card--flush tk-card" aria-labelledby="tkScoreTitle">
         <div class="card__head ex-head tk-score-head">
             <h2 class="tk-title" id="tkScoreTitle"><?= ui_icon('chart', 22) ?> สรุปผลคะแนน</h2>
-            <label class="tk-term"><span class="sr-only">ภาคการศึกษา</span><select class="select" id="tkTerm" disabled><option value="">ทุกภาคการศึกษา</option></select></label>
+            <div class="tk-tools">
+                <label class="tk-term"><span class="sr-only">ภาคการศึกษา</span><select class="select" id="tkTerm" disabled><option value="">ทุกภาคการศึกษา</option></select></label>
+                <button class="btn btn--secondary" type="button" id="tkScoreExport" disabled><?= ui_icon('upload', 18) ?> ส่งออก CSV</button>
+            </div>
         </div>
         <div class="tk-score-sum" id="tkScoreSum" hidden>
             <div><small>ชุดสอบที่มีผลสอบ</small><b id="tkSumExams">—</b></div>
@@ -71,7 +74,14 @@ require dirname(__DIR__) . '/includes/header.php';
     <section class="card card--flush tk-card" aria-labelledby="tkRiskTitle" id="tkRisk">
         <div class="card__head ex-head tk-score-head">
             <h2 class="tk-title" id="tkRiskTitle"><?= ui_icon('users', 22) ?> นิสิตที่ผลสอบต่ำกว่าเกณฑ์ <span class="badge" id="tkRiskCount" hidden></span></h2>
+            <button class="btn btn--secondary" type="button" id="tkRiskExport" disabled><?= ui_icon('upload', 18) ?> ส่งออก CSV</button>
+        </div>
+        <div class="tk-filters" role="group" aria-label="กรองรายชื่อนิสิต">
             <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="tkRiskSearch" placeholder="ค้นหารหัส ชื่อ หรือรหัสวิชา" autocomplete="off"></label>
+            <label class="tk-filter"><span>ชั้นปี</span><select class="select" id="tkRiskYear"><option value="">ทุกชั้นปี</option></select></label>
+            <label class="tk-filter"><span>หลักสูตร</span><select class="select" id="tkRiskProgram"><option value="">ทุกหลักสูตร</option></select></label>
+            <label class="tk-filter"><span>เรียงตาม</span><select class="select" id="tkRiskSort"><option value="count">ต่ำกว่าเกณฑ์หลายวิชาก่อน</option><option value="code">รหัสนิสิต</option><option value="year">ชั้นปี</option></select></label>
+            <span class="muted tk-filters__shown" id="tkRiskShown" aria-live="polite"></span>
         </div>
         <div class="table-wrap">
             <table class="table qb-table">

@@ -21192,3 +21192,29 @@ button.top-bell__item {
   .tk-ex__dists { grid-template-columns: 1fr; }
   .tk-ex__sec { padding: 14px; }
 }
+
+/* ---------- 147. ทำข้อสอบ: คำเตือนการออกจากหน้าสอบ ---------- */
+.xp-away > div { flex: 1; min-width: 0; }
+.xp-away > div > span { display: block; }
+.xp-away__close { flex: none; width: 32px; height: 32px; margin: -4px -6px 0 0; border: 0; border-radius: 8px; background: transparent; color: var(--c-warning); font-size: 22px; line-height: 1; cursor: pointer; }
+.xp-away__close:hover { background: rgba(0, 0, 0, .06); }
+.xp-away__close:focus-visible { outline: 2px solid var(--c-warning); outline-offset: 2px; }
+
+/* ---------- 148. ติดตามผลการสอบ: ตัวกรองและส่งออก ---------- */
+.tk-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tk-tools .btn, .tk-score-head > .btn { min-height: 44px; }
+.tk-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 0 24px 18px; border-bottom: 1px solid var(--c-line-2); }
+.tk-filters .qb-search { flex: 1 1 260px; max-width: 360px; }
+.tk-filter { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--c-muted); }
+.tk-filter .select { min-width: 170px; max-width: 240px; min-height: 44px; text-overflow: ellipsis; }
+.tk-filters__shown { align-self: center; margin-left: auto; font-size: 14px; }
+
+@media (max-width: 700px) {
+  .tk-tools, .tk-tools .btn, .tk-score-head > .btn { width: 100%; }
+  .tk-tools .btn, .tk-score-head > .btn { justify-content: center; }
+  .tk-filters { padding: 0 16px 16px; }
+  .tk-filters .qb-search { max-width: none; flex-basis: 100%; }
+  .tk-filter { flex: 1 1 calc(50% - 6px); }
+  .tk-filter .select { min-width: 0; max-width: none; width: 100%; }
+  .tk-filters__shown { margin-left: 0; flex-basis: 100%; }
+}
