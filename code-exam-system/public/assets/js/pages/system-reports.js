@@ -16,6 +16,9 @@
     var csvRows = null;
     var csvName = '';
     var searchFn = null;
+    var PAGE_SIZE = 10;
+    var groupSeq = 0;
+    var closedGroups = {};
 
     // ---------- ตัวช่วย ----------
     function $(id) {
@@ -44,7 +47,12 @@
         return cache[key];
     }
 
+    function pageNums(page, pages) {
+        return [1, page - 1, page, page + 1, pages].filter(function (n, i, a) { return n >= 1 && n <= pages && a.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
+    }
+
     function table(head, rows) {
+        var box = el('div', 'sr-paged');
         var wrap = el('div', 'table-wrap');
         var t = el('table', 'table qb-table sr-table');
         var thead = el('thead');
@@ -57,22 +65,87 @@
         thead.appendChild(tr);
         t.appendChild(thead);
         var body = el('tbody');
-        rows.forEach(function (r) {
-            var row = el('tr');
-            r.forEach(function (c, i) {
-                var td = el('td', head[i][1] || '');
-                if (c instanceof Node) {
-                    td.appendChild(c);
-                } else {
-                    td.textContent = c === null || c === undefined || c === '' ? '—' : c;
-                }
-                row.appendChild(td);
-            });
-            body.appendChild(row);
-        });
         t.appendChild(body);
         wrap.appendChild(t);
-        return wrap;
+        box.appendChild(wrap);
+        var pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+        var foot = null;
+        var count = null;
+        var nav = null;
+        if (pages > 1) {
+            foot = el('div', 'ex-foot sr-foot');
+            count = el('span', '');
+            count.setAttribute('aria-live', 'polite');
+            nav = el('nav', 'pager');
+            nav.setAttribute('aria-label', 'เลือกหน้า');
+            foot.appendChild(count);
+            foot.appendChild(nav);
+            box.appendChild(foot);
+        }
+        function cell(c, i) {
+            var td = el('td', head[i][1] || '');
+            if (c instanceof Node) {
+                td.appendChild(c);
+            } else {
+                td.textContent = c === null || c === undefined || c === '' ? '—' : c;
+            }
+            return td;
+        }
+        function go(page) {
+            var start = (page - 1) * PAGE_SIZE;
+            var slice = rows.slice(start, start + PAGE_SIZE);
+            body.textContent = '';
+            slice.forEach(function (r) {
+                var row = el('tr');
+                r.forEach(function (c, i) { row.appendChild(cell(c, i)); });
+                body.appendChild(row);
+            });
+            if (!foot) {
+                return;
+            }
+            count.textContent = 'แสดง ' + num(start + 1) + '–' + num(start + slice.length) + ' จาก ' + num(rows.length) + ' รายการ';
+            nav.textContent = '';
+            var prev = el('button', 'pager__btn', '‹');
+            prev.type = 'button';
+            prev.disabled = page === 1;
+            prev.dataset.page = page - 1;
+            prev.setAttribute('aria-label', 'หน้าก่อนหน้า');
+            nav.appendChild(prev);
+            var nums = pageNums(page, pages);
+            nums.forEach(function (n, i) {
+                if (i && n - nums[i - 1] > 1) {
+                    nav.appendChild(el('span', 'pager__gap', '…'));
+                }
+                var b = el('button', 'pager__btn' + (n === page ? ' is-current' : ''), String(n));
+                b.type = 'button';
+                b.dataset.page = n;
+                b.setAttribute('aria-label', 'หน้า ' + n);
+                if (n === page) {
+                    b.setAttribute('aria-current', 'page');
+                }
+                nav.appendChild(b);
+            });
+            var next = el('button', 'pager__btn', '›');
+            next.type = 'button';
+            next.disabled = page === pages;
+            next.dataset.page = page + 1;
+            next.setAttribute('aria-label', 'หน้าถัดไป');
+            nav.appendChild(next);
+        }
+        if (nav) {
+            nav.addEventListener('click', function (e) {
+                var b = e.target.closest('[data-page]');
+                if (b && !b.disabled) {
+                    go(Number(b.dataset.page));
+                    var focus = nav.querySelector('[aria-current]');
+                    if (focus) {
+                        focus.focus();
+                    }
+                }
+            });
+        }
+        go(1);
+        return box;
     }
 
     function note(title, text, tone) {
@@ -96,14 +169,38 @@
     }
 
     function group(title, count, inner) {
-        var det = el('details', 'sr-group');
-        det.open = true;
-        var s = el('summary');
-        s.appendChild(el('b', '', title));
-        s.appendChild(el('span', 'sr-group__count', num(count) + ' รายการ'));
-        det.appendChild(s);
-        det.appendChild(inner);
-        return det;
+        var box = el('section', 'sr-group');
+        var head = el('div', 'sr-group__head');
+        var name = el('h3', 'sr-group__title', title);
+        name.id = 'srGroup' + (++groupSeq);
+        head.appendChild(name);
+        head.appendChild(el('span', 'sr-group__count', num(count) + ' รายการ'));
+        var btn = el('button', 'sr-group__toggle');
+        btn.type = 'button';
+        btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+        var label = el('span', '');
+        btn.appendChild(label);
+        head.appendChild(btn);
+        box.setAttribute('aria-labelledby', name.id);
+        inner.id = name.id + 'Body';
+        btn.setAttribute('aria-controls', inner.id);
+        box.appendChild(head);
+        box.appendChild(inner);
+        function set(open) {
+            inner.hidden = !open;
+            box.classList.toggle('is-closed', !open);
+            btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            label.textContent = open ? 'ย่อ' : 'ขยาย';
+            btn.setAttribute('aria-label', (open ? 'ย่อ' : 'ขยาย') + 'กลุ่ม ' + title);
+            if (open) {
+                delete closedGroups[title];
+            } else {
+                closedGroups[title] = true;
+            }
+        }
+        btn.addEventListener('click', function () { set(inner.hidden); });
+        set(!closedGroups[title]);
+        return box;
     }
 
     // ---------- ส่งออก CSV ----------
@@ -163,7 +260,7 @@
             var active = r.users.filter(function (u) { return u.active; }).length;
             $('srSub').textContent = 'ผู้ใช้ทั้งหมด ' + num(r.users.length) + ' คน · ใช้งานอยู่ ' + num(active) + ' · ระงับ ' + num(r.users.length - active);
             box.appendChild(summary(keys.map(function (k) { return [roleLabels[k] || (k === 'none' ? 'ไม่มีบทบาท' : k), num(byRole[k].length) + ' คน']; })));
-            var holder = el('div');
+            var holder = el('div', 'sr-stack');
             box.appendChild(holder);
             function draw(q) {
                 holder.textContent = '';
@@ -230,7 +327,7 @@
             });
             var emptyGroups = r.groups.filter(function (g) { return !byGroup[g.name]; }).length;
             $('srSub').textContent = 'รายวิชาทั้งหมด ' + num(r.courses.length) + ' วิชา · ' + num(r.groups.length) + ' กลุ่มวิชา' + (emptyGroups ? ' (ยังไม่มีวิชา ' + emptyGroups + ' กลุ่ม)' : '');
-            var holder = el('div');
+            var holder = el('div', 'sr-stack');
             box.appendChild(holder);
             function draw(q) {
                 holder.textContent = '';
@@ -395,7 +492,7 @@
             }
             var byCourse = {};
             chapters.forEach(function (ch) { (byCourse[ch.courses_id] = byCourse[ch.courses_id] || []).push(ch); });
-            var holder = el('div');
+            var holder = el('div', 'sr-stack');
             box.appendChild(holder);
             function draw(q) {
                 holder.textContent = '';
@@ -441,7 +538,7 @@
                 box.appendChild(note('ยังไม่มีแนวคิดหลัก'));
                 return;
             }
-            var holder = el('div');
+            var holder = el('div', 'sr-stack');
             box.appendChild(holder);
             function draw(q) {
                 holder.textContent = '';
@@ -476,7 +573,7 @@
                 box.appendChild(note('ยังไม่มีข้อมูล'));
                 return;
             }
-            var holder = el('div');
+            var holder = el('div', 'sr-stack');
             box.appendChild(holder);
             function draw(q) {
                 holder.textContent = '';
@@ -514,11 +611,12 @@
     };
 
     function show(key) {
-        if (!handlers[key]) {
-            key = 'users';
+        if (!handlers[key] || !root.querySelector('[data-report="' + key + '"]')) {
+            key = root.querySelector('[data-report]').dataset.report;
         }
         current = key;
         csvRows = null;
+        closedGroups = {};
         searchFn = null;
         $('srCsv').hidden = true;
         $('srSearchWrap').hidden = true;
@@ -527,7 +625,7 @@
         root.querySelectorAll('[data-report]').forEach(function (a) {
             if (a.dataset.report === key) {
                 a.setAttribute('aria-current', 'true');
-                $('srTitle').textContent = a.querySelector('.sr-menu__text').firstChild.textContent.trim();
+                $('srTitle').textContent = a.dataset.title;
             } else {
                 a.removeAttribute('aria-current');
             }
