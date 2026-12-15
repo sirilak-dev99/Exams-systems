@@ -160,6 +160,10 @@ $router->post('/attempts/{id}/submit', [AttemptController::class, 'submit']);
 // กู้คืนเมื่อหลุดการเชื่อมต่อ (ลำดับ 41)
 $router->get('/exams/{id}/attempts/active', [AttemptController::class, 'activeAttempt']);
 
+// เวลาที่เหลือและการสลับหน้าจอในหน้าคุมสอบ
+$router->post('/attempts/{id}/proctor-events', [AttemptController::class, 'logProctorEvent']);
+$router->get('/attempts/{id}/proctor-status', [AttemptController::class, 'proctorStatus']);
+
 // ตรวจปรนัย มอบหมายงานตรวจอัตนัย ให้คะแนน Rubric และประวัติแก้คะแนน (ลำดับ 42, 43, 45)
 $router->post('/attempts/{id}/grade-objective', [GradingController::class, 'gradeObjective']);
 $router->get('/exams/{id}/grading-assignments', [GradingController::class, 'indexAssignments']);
@@ -184,6 +188,10 @@ $router->get('/reports/exams/{id}/export', [ReportStatisticsController::class, '
 
 // ส่งออกคำตอบข้อสอบอัตนัยเป็นไฟล์ Word (FR-19)
 $router->get('/reports/exams/{id}/subjective-export', [ReportStatisticsController::class, 'exportSubjectiveAnswersWord']);
+
+// รายงานสรุปผลสอบและรายชื่อนิสิตต่ำกว่าเกณฑ์ (Admin & Academic Staff Reports)
+$router->get('/api/admin/reports/exam-summary', [ReportStatisticsController::class, 'examSummary']);
+$router->get('/api/admin/reports/at-risk-students', [ReportStatisticsController::class, 'atRiskStudents']);
 
 // ประวัติการทำงาน audit_logs (ลำดับ 50)
 $router->get('/audit-logs', [ReportStatisticsController::class, 'indexAuditLogs']);

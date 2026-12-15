@@ -228,9 +228,10 @@ final class AttemptController extends Controller
         return $dir . '/code_' . hash('sha256', $scopeKey) . '.json';
     }
 
-    private function checkAccessCodeRateLimit(string $scopeKey): bool
+    private function checkAccessCodeRateLimit(string $scopeKey, int $userId = 0): bool
     {
-        $file   = $this->accessCodeRateLimitFile($scopeKey);
+        $scoped = $userId > 0 ? "{$scopeKey}:u{$userId}" : $scopeKey;
+        $file   = $this->accessCodeRateLimitFile($scoped);
         $now    = time();
         $cutoff = $now - self::CODE_RATE_LIMIT_WINDOW_SEC;
 
@@ -261,9 +262,10 @@ final class AttemptController extends Controller
         return true;
     }
 
-    private function recordAccessCodeFailure(string $scopeKey): void
+    private function recordAccessCodeFailure(string $scopeKey, int $userId = 0): void
     {
-        $file   = $this->accessCodeRateLimitFile($scopeKey);
+        $scoped = $userId > 0 ? "{$scopeKey}:u{$userId}" : $scopeKey;
+        $file   = $this->accessCodeRateLimitFile($scoped);
         $now    = time();
         $cutoff = $now - self::CODE_RATE_LIMIT_WINDOW_SEC;
 
@@ -285,9 +287,10 @@ final class AttemptController extends Controller
         fclose($fp);
     }
 
-    private function clearAccessCodeFailures(string $scopeKey): void
+    private function clearAccessCodeFailures(string $scopeKey, int $userId = 0): void
     {
-        $file = $this->accessCodeRateLimitFile($scopeKey);
+        $scoped = $userId > 0 ? "{$scopeKey}:u{$userId}" : $scopeKey;
+        $file   = $this->accessCodeRateLimitFile($scoped);
         if (is_file($file)) {
             @unlink($file);
         }
@@ -569,5 +572,85 @@ final class AttemptController extends Controller
         }
 
         return $key;
+    }
+
+    // POST /attempts/{id}/proctor-events
+    public function logProctorEvent(int|string $id): void
+    {
+        Security::requirePermission('attempt.take');
+
+        $userId = $this->requireLoggedInUserId();
+        if ($userId === null) {
+            return;
+        }
+        $this->verifyCsrfIfWeb();
+
+        $attemptId = $this->parsePositiveId($id);
+        if ($attemptId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสรอบการสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $input = $this->readInput();
+        $eventType = trim((string)($input['event_type'] ?? ''));
+        if ($eventType === '') {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณาระบุ event_type']);
+            return;
+        }
+
+        $meta = isset($input['meta']) && is_array($input['meta']) ? $input['meta'] : null;
+
+        $result = $this->model->recordProctorEvent(
+            $attemptId,
+            $userId,
+            $eventType,
+            $meta,
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
+
+        if (isset($result['error'])) {
+            [$status, $code, $message] = $result['error'];
+            $this->json($status, null, ['code' => $code, 'message' => $message]);
+            return;
+        }
+
+        $this->json(201, $result['data'], null);
+    }
+
+    // GET /attempts/{id}/proctor-status
+    public function proctorStatus(int|string $id): void
+    {
+        Security::requirePermission(['attempt.take', 'attempt.view_own']);
+
+        $userId = $this->requireLoggedInUserId();
+        if ($userId === null) {
+            return;
+        }
+
+        $attemptId = $this->parsePositiveId($id);
+        if ($attemptId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสรอบการสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $attempt = $this->model->findAttemptForUser($attemptId, $userId);
+        if (!$attempt) {
+            $this->json(404, null, ['code' => 'ATTEMPT_NOT_FOUND', 'message' => 'ไม่พบข้อมูลรอบการสอบ']);
+            return;
+        }
+
+        $summary = $this->model->getProctorSummaryForAttempt($attemptId);
+
+        $this->json(200, [
+            'attempt_id'        => $attemptId,
+            'status'            => (string)$attempt['status'],
+            'deadline_at'       => $attempt['deadline_at'],
+            'remaining_seconds' => $this->model->computeRemainingSeconds($attempt),
+            'switch_count'      => $summary['switch_count'],
+            'total_events'      => $summary['total_events'],
+            'by_type'           => $summary['by_type'],
+            'events'            => $summary['events'],
+        ], null);
     }
 }

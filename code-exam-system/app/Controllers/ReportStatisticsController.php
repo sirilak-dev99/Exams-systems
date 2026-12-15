@@ -691,4 +691,44 @@ final class ReportStatisticsController extends Controller
         ]);
         return false;
     }
+
+    public function examSummary(): void
+    {
+        Security::requireRole(['admin', 'academic_staff']);
+
+        $termId = isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== ''
+            ? $this->parsePositiveId($_GET['academic_terms_id'])
+            : null;
+
+        if (isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== '' && $termId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'academic_terms_id ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $items = $this->model->getExamSummaryReport($termId);
+        $this->json(200, [
+            'academic_terms_id' => $termId,
+            'exams'             => $items,
+        ], null);
+    }
+
+    public function atRiskStudents(): void
+    {
+        Security::requirePermission('student.track');
+
+        $termId = isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== ''
+            ? $this->parsePositiveId($_GET['academic_terms_id'])
+            : null;
+
+        if (isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== '' && $termId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'academic_terms_id ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $students = $this->model->getAtRiskStudentsReport($termId);
+        $this->json(200, [
+            'academic_terms_id' => $termId,
+            'students'          => $students,
+        ], null);
+    }
 }

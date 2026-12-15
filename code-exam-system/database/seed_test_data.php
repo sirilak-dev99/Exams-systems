@@ -124,6 +124,13 @@ try {
             'role'         => 'teacher',
         ],
         [
+            'email'        => 'staff.test@buu.ac.th',
+            'student_code' => null,
+            'display_name' => 'เจ้าหน้าที่งานวิชาการทดสอบ',
+            'password'     => '123456',
+            'role'         => 'academic_staff',
+        ],
+        [
             'email'        => 'student02@buu.ac.th',
             'student_code' => '66160002',
             'display_name' => 'นิสิตทดสอบ 02',
@@ -169,6 +176,7 @@ try {
     // ดึง ID ผู้ใช้หลัก
     $adminId   = (int)$pdo->query("SELECT id_users FROM users WHERE email = 'admin@buu.ac.th' LIMIT 1")->fetchColumn();
     $teacherId = (int)$pdo->query("SELECT id_users FROM users WHERE email = 'prof.test@buu.ac.th' LIMIT 1")->fetchColumn();
+    $staffId   = (int)$pdo->query("SELECT id_users FROM users WHERE email = 'staff.test@buu.ac.th' LIMIT 1")->fetchColumn();
     $stu02Id   = (int)$pdo->query("SELECT id_users FROM users WHERE email = 'student02@buu.ac.th' LIMIT 1")->fetchColumn();
     $stu99Id   = (int)$pdo->query("SELECT id_users FROM users WHERE email = 'stu.test@buu.ac.th' LIMIT 1")->fetchColumn();
 
@@ -594,7 +602,7 @@ try {
         $examId = (int)$examId;
     }
 
-   // ผูกข้อสอบเข้ากับชุดข้อสอบ
+    // ผูกข้อสอบเข้ากับชุดข้อสอบ
     $stmtFindEq = $pdo->prepare("
         SELECT id_exam_questions FROM exam_questions
         WHERE exams_id = :eid AND question_version_id = :qvid LIMIT 1

@@ -1598,4 +1598,131 @@ final class AttemptModel
             return ['submitted' => false];
         }
     }
+
+    public function computeRemainingSeconds(array $attempt, ?string $nowStr = null): int
+    {
+        $status = (string)($attempt['status'] ?? '');
+        if (!in_array($status, ['in_progress', 'paused'], true)) {
+            return 0;
+        }
+
+        $deadlineRaw = $attempt['deadline_at'] ?? null;
+        if (!$deadlineRaw) {
+            return 0;
+        }
+
+        $nowTs = $nowStr !== null ? strtotime($nowStr) : time();
+        $deadlineTs = strtotime((string)$deadlineRaw);
+        if ($nowTs === false || $deadlineTs === false) {
+            return 0;
+        }
+
+        return max(0, $deadlineTs - $nowTs);
+    }
+
+    public function recordProctorEvent(
+        int $attemptId,
+        int $userId,
+        string $eventType,
+        ?array $meta = null,
+        ?string $ipAddress = null,
+        ?string $userAgent = null
+    ): array {
+        $allowedEvents = [
+            'tab_switch',
+            'window_blur',
+            'visibility_hidden',
+            'fullscreen_exit',
+            'copy_paste',
+        ];
+        $normalizedType = strtolower(trim($eventType));
+        if (!in_array($normalizedType, $allowedEvents, true)) {
+            return ['error' => [422, 'INVALID_EVENT_TYPE', 'ประเภทเหตุการณ์คุมสอบไม่ถูกต้อง']];
+        }
+
+        $attempt = $this->findAttemptForUser($attemptId, $userId);
+        if (!$attempt) {
+            return ['error' => [404, 'ATTEMPT_NOT_FOUND', 'ไม่พบข้อมูลรอบการสอบ']];
+        }
+
+        if ((string)($attempt['status'] ?? '') !== 'in_progress') {
+            return ['error' => [409, 'ATTEMPT_NOT_IN_PROGRESS', 'รอบการสอบนี้ไม่ได้อยู่ในสถานะกำลังทำข้อสอบ']];
+        }
+
+        $stmt = $this->db->prepare("
+            INSERT INTO attempt_proctor_events (
+                attempts_id, exams_id, users_id, event_type,
+                occurred_at, meta_json, ip_address, user_agent, created_at
+            ) VALUES (
+                :aid, :eid, :uid, :etype,
+                NOW(), :meta_json, :ip, :ua, NOW()
+            )
+        ");
+        $stmt->execute([
+            ':aid'       => $attemptId,
+            ':eid'       => (int)$attempt['exams_id'],
+            ':uid'       => $userId,
+            ':etype'     => $normalizedType,
+            ':meta_json' => $meta !== null ? json_encode($meta, JSON_UNESCAPED_UNICODE) : null,
+            ':ip'        => $ipAddress,
+            ':ua'        => $userAgent,
+        ]);
+
+        $eventId = (int)$this->db->lastInsertId();
+        $summary = $this->getProctorSummaryForAttempt($attemptId);
+
+        return [
+            'data' => [
+                'event_id'          => $eventId,
+                'event_type'        => $normalizedType,
+                'remaining_seconds' => $this->computeRemainingSeconds($attempt),
+                'is_paused'         => $this->isAttemptPaused($attempt),
+                'switch_count'      => $summary['switch_count'],
+                'total_events'      => $summary['total_events'],
+            ],
+        ];
+    }
+
+    public function getProctorSummaryForAttempt(int $attemptId): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT
+                id_attempt_proctor_events,
+                event_type,
+                occurred_at,
+                meta_json
+            FROM attempt_proctor_events
+            WHERE attempts_id = :aid
+            ORDER BY id_attempt_proctor_events DESC
+            LIMIT 50
+        ");
+        $stmt->execute([':aid' => $attemptId]);
+        $rows = $stmt->fetchAll();
+
+        $switchTypes = ['tab_switch', 'window_blur', 'visibility_hidden', 'fullscreen_exit'];
+        $switchCount = 0;
+        $byType = [];
+        $events = [];
+
+        foreach ($rows as $r) {
+            $type = (string)$r['event_type'];
+            $byType[$type] = ($byType[$type] ?? 0) + 1;
+            if (in_array($type, $switchTypes, true)) {
+                $switchCount++;
+            }
+            $events[] = [
+                'id'          => (int)$r['id_attempt_proctor_events'],
+                'event_type'  => $type,
+                'occurred_at' => (string)$r['occurred_at'],
+                'meta'        => $r['meta_json'] !== null ? json_decode((string)$r['meta_json'], true) : null,
+            ];
+        }
+
+        return [
+            'total_events' => count($rows),
+            'switch_count' => $switchCount,
+            'by_type'      => $byType,
+            'events'       => $events,
+        ];
+    }
 }

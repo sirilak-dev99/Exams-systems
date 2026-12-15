@@ -1507,6 +1507,29 @@ CREATE TABLE IF NOT EXISTS `attempt_access_logs` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
+-- Table `attempt_proctor_events` (บันทึกเหตุการณ์คุมสอบรายบุคคล เช่น การสลับหน้าจอ)
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS `attempt_proctor_events` (
+    `id_attempt_proctor_events` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `attempts_id` INT UNSIGNED NOT NULL,
+    `exams_id` INT UNSIGNED NOT NULL,
+    `users_id` INT UNSIGNED NOT NULL,
+    `event_type` VARCHAR(40) NOT NULL,
+    `occurred_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `meta_json` TEXT NULL,
+    `ip_address` VARCHAR(45) NULL,
+    `user_agent` VARCHAR(255) NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id_attempt_proctor_events`),
+    INDEX `idx_proctor_attempt` (`attempts_id` ASC, `occurred_at` ASC),
+    INDEX `idx_proctor_exam` (`exams_id` ASC, `event_type` ASC),
+    INDEX `idx_proctor_user` (`users_id` ASC),
+    CONSTRAINT `fk_proctor_attempt`
+        FOREIGN KEY (`attempts_id`) REFERENCES `attempts` (`id_attempts`)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------
 --  `login_attempt_logs` (บันทึกการเข้าสู่ระบบ)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `login_attempt_logs` (
@@ -2054,7 +2077,20 @@ CREATE TABLE IF NOT EXISTS `announcements` (
         OR `target_role` IS NULL
     )
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
+ALTER TABLE `announcements`
+DROP CONSTRAINT `chk_announcements_role`;
 
+ALTER TABLE `announcements`
+ADD CONSTRAINT `chk_announcements_role` CHECK (
+    `target_role` IN (
+        'student',
+        'teacher',
+        'academic_staff',
+        'all',
+        'admin'
+    )
+    OR `target_role` IS NULL
+);
 -- -----------------------------------------------------
 --  `announcement_attachments` (ไฟล์แนบประกาศ)
 -- -----------------------------------------------------
@@ -3282,6 +3318,18 @@ FROM `roles` r
     )
 WHERE
     r.`name` = 'student';
+
+INSERT IGNORE INTO `permissions` (`code`, `description`)
+VALUES (
+    'student.track',
+    'ติดตามรายชื่อนิสิตที่ผลสอบต่ำกว่าเกณฑ์'
+);
+
+INSERT IGNORE INTO `role_permissions` (`roles_id`, `permissions_id`)
+SELECT r.`id_roles`, p.`id_permissions`
+FROM `roles` r
+JOIN `permissions` p ON p.`code` = 'student.track'
+WHERE r.`name` = 'academic_staff';
 
 INSERT IGNORE INTO
     `bloom_levels` (

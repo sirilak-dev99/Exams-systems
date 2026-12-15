@@ -163,9 +163,44 @@ final class AdminDashboardModel
         return [
             'by_course'           => $this->getQuestionsByCourse(),
             'by_chapter'          => $this->getQuestionsByChapter(),
+            'by_main_concept'     => $this->getQuestionsByMainConcept(),
             'by_creator'          => $this->getCountsByCreator(),
             'duplicate_questions' => $this->getDuplicateQuestionsSummary(),
         ];
+    }
+
+    private function getQuestionsByMainConcept(): array
+    {
+        $sql = "
+            SELECT
+                mc.id_main_concepts AS main_concepts_id,
+                mc.courses_id,
+                c.code AS course_code,
+                mc.name AS main_concept_name,
+                COUNT(DISTINCT q.id_questions) AS question_count
+            FROM main_concepts mc
+            JOIN courses c
+                ON c.id_courses = mc.courses_id
+                AND c.deleted_at IS NULL
+            LEFT JOIN question_version_main_concepts qvmc
+                ON qvmc.main_concepts_id = mc.id_main_concepts
+            LEFT JOIN question_versions qv
+                ON qv.id_question_versions = qvmc.question_version_id
+            LEFT JOIN questions q
+                ON q.id_questions = qv.questions_id
+                AND q.deleted_at IS NULL
+            GROUP BY mc.id_main_concepts, mc.courses_id, c.code, mc.name
+            ORDER BY question_count DESC, mc.id_main_concepts ASC
+        ";
+        $rows = $this->db->query($sql)->fetchAll();
+
+        return array_map(static fn(array $r): array => [
+            'main_concepts_id' => (int)$r['main_concepts_id'],
+            'courses_id'       => (int)$r['courses_id'],
+            'course_code'      => (string)$r['course_code'],
+            'main_concept_name'=> (string)$r['main_concept_name'],
+            'question_count'   => (int)$r['question_count'],
+        ], $rows);
     }
 
     private function getQuestionsByCourse(): array
