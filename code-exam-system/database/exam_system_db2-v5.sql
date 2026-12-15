@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS `users` (
     `active` TINYINT(1) NOT NULL DEFAULT 1,
     `password_hash` VARCHAR(255) NULL,
     `google_id` VARCHAR(255) NULL,
+    `avatar_url` VARCHAR(255) NULL DEFAULT NULL,
     `created_at` DATETIME NOT NULL,
     `updated_at` DATETIME NOT NULL,
     `deleted_at` DATETIME NULL,
@@ -3117,7 +3118,7 @@ BEGIN
         SELECT 1
         FROM `attempts`
         WHERE `exams_id` = OLD.`exams_id`
-          AND `status` = 'in_progress'
+            AND `status` = 'in_progress'
     ) THEN
         SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'Cannot delete exam question while an exam attempt is in progress';
@@ -3180,8 +3181,8 @@ BEGIN
     INTO v_consent_given, v_revoked_at, v_consent_attempt_id
     FROM `exam_location_consents`
     WHERE `id_exam_location_consents` = NEW.`consent_id`
-      AND `users_id` = NEW.`users_id`
-      AND `exams_id` = NEW.`exams_id`;
+        AND `users_id` = NEW.`users_id`
+        AND `exams_id` = NEW.`exams_id`;
 
     IF v_consent_given IS NULL OR v_consent_given <> 1 OR v_revoked_at IS NOT NULL THEN
         SIGNAL SQLSTATE '45000'

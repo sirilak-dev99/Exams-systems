@@ -432,6 +432,56 @@
         });
     }
 
+    // ---------- 5. ข้อสอบแยกตามแนวคิดหลัก ----------
+    function reportQuestionsByConcept(box) {
+        withBank(box, function (d) {
+            var rows = (d.by_main_concept || []).slice().sort(function (a, b) {
+                return b.question_count - a.question_count
+                    || String(a.course_code).localeCompare(String(b.course_code))
+                    || String(a.main_concept_name).localeCompare(String(b.main_concept_name), 'th');
+            });
+            var total = rows.reduce(function (s, c) { return s + (Number(c.question_count) || 0); }, 0);
+            var none = rows.filter(function (c) { return !Number(c.question_count); }).length;
+            $('srSub').textContent = 'แนวคิดหลักทั้งหมด ' + num(rows.length) + ' แนวคิด · รวม ' + num(total) + ' ข้อ';
+            box.appendChild(summary([
+                ['แนวคิดหลักทั้งหมด', num(rows.length) + ' แนวคิด'],
+                ['แนวคิดที่มีข้อสอบ', num(rows.length - none) + ' แนวคิด'],
+                ['แนวคิดที่ยังไม่มีข้อสอบ', num(none) + ' แนวคิด']
+            ]));
+            if (!rows.length) {
+                box.appendChild(note('ยังไม่มีข้อมูลแนวคิดหลัก'));
+                return;
+            }
+            var holder = el('div');
+            box.appendChild(holder);
+            function draw(q) {
+                holder.textContent = '';
+                var list = rows.filter(function (c) {
+                    return !q || (c.course_code + ' ' + c.main_concept_name).toLowerCase().indexOf(q) !== -1;
+                });
+                if (!list.length) {
+                    holder.appendChild(note('ไม่พบแนวคิดหลักตามคำค้น'));
+                    return;
+                }
+                holder.appendChild(table(
+                    [['รหัสวิชา'], ['แนวคิดหลัก'], ['จำนวนข้อสอบ', 'center']],
+                    list.map(function (c) {
+                        return [el('span', 'cat-code', c.course_code), c.main_concept_name, num(c.question_count)];
+                    })
+                ));
+            }
+            draw('');
+            searchFn = draw;
+            $('srSearchWrap').hidden = false;
+            csvName = 'questions-by-main-concept';
+            csvRows = [['รหัสวิชา', 'แนวคิดหลัก', 'จำนวนข้อสอบ']];
+            rows.forEach(function (c) {
+                csvRows.push([c.course_code, c.main_concept_name, c.question_count]);
+            });
+            $('srCsv').hidden = false;
+        });
+    }
+
     // ---------- 6-7. ข้อสอบและชุดสอบแยกตามอาจารย์ผู้ออก ----------
     function reportByAuthor(box, key, unit, file) {
         withBank(box, function (d) {
@@ -473,7 +523,7 @@
         courses: reportCourses,
         duplicates: reportDuplicates,
         'q-course': reportQuestionsByCourse,
-        'q-concept': function (b) { reportPending(b, 'ข้อสอบแยกตามแนวคิดหลัก'); },
+        'q-concept': reportQuestionsByConcept,
         'q-author': function (b) { reportByAuthor(b, 'question_count', 'ข้อ', 'questions-by-author'); },
         'e-author': function (b) { reportByAuthor(b, 'exam_count', 'ชุด', 'exams-by-author'); },
         concepts: reportConcepts,

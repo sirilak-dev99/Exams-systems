@@ -1010,11 +1010,12 @@ final class MeModel
                 email,
                 student_code,
                 display_name,
+                avatar_url,
                 active,
                 created_at
             FROM users
             WHERE id_users = :uid
-              AND deleted_at IS NULL
+                AND deleted_at IS NULL
             LIMIT 1
         ");
         $stmtUser->execute([':uid' => $userId]);
@@ -1042,7 +1043,7 @@ final class MeModel
             JOIN programs p ON p.id_programs = pv.programs_id
             WHERE spe.users_id = :uid
             ORDER BY FIELD(spe.status, 'studying', 'suspended', 'graduated', 'resigned', 'dismissed'),
-                     spe.id_enrollments DESC
+                    spe.id_enrollments DESC
         ");
         $stmtEnroll->execute([':uid' => $userId]);
         $enrollments = [];
@@ -1079,6 +1080,7 @@ final class MeModel
                 'email'        => $user['email'],
                 'student_code' => $user['student_code'],
                 'display_name' => $user['display_name'],
+                'avatar_url'   => $user['avatar_url'] ?? null,
                 'active'       => (int)$user['active'] === 1,
                 'roles'        => $roles,
             ],
@@ -1409,4 +1411,21 @@ final class MeModel
             error_log('[Notification] create failed: ' . $e->getMessage());
         }
     }
+
+    public function updateAvatarUrl(int $userId, string $avatarUrl): bool
+    {
+        $stmt = $this->db->prepare("
+            UPDATE users
+            SET avatar_url = :avatar_url,
+                updated_at = NOW()
+            WHERE id_users = :uid
+            LIMIT 1
+        ");
+        return $stmt->execute([
+            ':avatar_url' => $avatarUrl,
+            ':uid'        => $userId,
+        ]);
+    }
+
+
 }

@@ -382,4 +382,151 @@ final class MeController extends Controller
         $this->json(200, $result['data'], null);
     }
 
+    // GET /uploads/avatars/{filename}
+    public function serveAvatar(string $filename): void
+    {
+        Security::requireLogin();
+
+        $safeName = basename($filename);
+        if ($safeName === '' || $safeName !== $filename || str_contains($safeName, '..')) {
+            http_response_code(400);
+            echo 'Invalid filename';
+            return;
+        }
+
+        $filePath = dirname(__DIR__, 2) . '/storage/uploads/avatars/' . $safeName;
+        if (!is_file($filePath) || !is_readable($filePath)) {
+            http_response_code(404);
+            echo 'Avatar not found';
+            return;
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = $finfo ? (finfo_file($finfo, $filePath) ?: 'application/octet-stream') : 'application/octet-stream';
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+
+        header('Content-Type: ' . $mime);
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Length: ' . (string)filesize($filePath));
+        header('Content-Disposition: inline; filename="' . rawurlencode($safeName) . '"');
+        header('Cache-Control: private, max-age=3600');
+        readfile($filePath);
+    }
+
+    // POST /me/avatar
+    public function uploadAvatar(): void
+    {
+        Security::requireLogin();
+        $this->verifyCsrfIfWeb();
+
+        Security::startSession();
+        $user = Security::currentUser();
+        $userId = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? ($user['id_users'] ?? null);
+        if ($userId === null || (int)$userId <= 0) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return;
+        }
+        $userId = (int)$userId;
+
+        $fileKey = isset($_FILES['avatar']) ? 'avatar' : (isset($_FILES['image']) ? 'image' : (isset($_FILES['file']) ? 'file' : null));
+        if ($fileKey === null || !is_array($_FILES[$fileKey])) {
+            $this->json(422, null, ['code' => 'FILE_REQUIRED', 'message' => 'กรุณาแนบรูปโปรไฟล์ในฟิลด์ avatar, image หรือ file']);
+            return;
+        }
+
+        $file = $_FILES[$fileKey];
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $this->json(422, null, ['code' => 'UPLOAD_ERROR', 'message' => 'อัปโหลดรูปโปรไฟล์ไม่สำเร็จ']);
+            return;
+        }
+
+        $tmpName = (string)($file['tmp_name'] ?? '');
+        if ($tmpName === '' || !is_file($tmpName) || !is_uploaded_file($tmpName)) {
+            $this->json(422, null, ['code' => 'INVALID_UPLOAD_SOURCE', 'message' => 'ไม่พบไฟล์อัปโหลดชั่วคราวที่ถูกต้อง']);
+            return;
+        }
+
+        $maxBytes = 2 * 1024 * 1024; // 2 MB
+        $size = (int)($file['size'] ?? 0);
+        if ($size <= 0 || $size > $maxBytes) {
+            $this->json(422, null, ['code' => 'INVALID_FILE_SIZE', 'message' => 'ขนาดรูปโปรไฟล์ต้องไม่เกิน 2 MB']);
+            return;
+        }
+
+        $originalName = basename((string)($file['name'] ?? 'avatar'));
+        $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+        $allowedExt = ['jpg', 'jpeg', 'png', 'webp'];
+        if ($ext === '' || !in_array($ext, $allowedExt, true)) {
+            $this->json(422, null, ['code' => 'INVALID_FILE_TYPE', 'message' => 'รองรับเฉพาะไฟล์รูปภาพ jpg, jpeg, png, webp']);
+            return;
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $detectedMime = $finfo ? (string)finfo_file($finfo, $tmpName) : '';
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+
+        $allowedMimes = [
+            'jpg'  => ['image/jpeg'],
+            'jpeg' => ['image/jpeg'],
+            'png'  => ['image/png'],
+            'webp' => ['image/webp'],
+        ];
+        if ($detectedMime === '' || !in_array($detectedMime, $allowedMimes[$ext] ?? [], true)) {
+            $this->json(422, null, ['code' => 'MIME_MISMATCH', 'message' => 'เนื้อหาไฟล์ไม่ตรงกับชนิดรูปภาพที่ระบุ']);
+            return;
+        }
+
+        $uploadDir = dirname(__DIR__, 2) . '/storage/uploads/avatars';
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0775, true) && !is_dir($uploadDir)) {
+            $this->json(500, null, ['code' => 'UPLOAD_DIR_ERROR', 'message' => 'ไม่สามารถสร้างโฟลเดอร์เก็บรูปโปรไฟล์ได้']);
+            return;
+        }
+
+        $existingProfile = $this->model->getMyProfile($userId);
+        $oldAvatarUrl = is_array($existingProfile) ? (string)($existingProfile['user']['avatar_url'] ?? '') : '';
+
+        $storedName = 'avatar_' . $userId . '_' . date('YmdHis') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        $targetPath = $uploadDir . '/' . $storedName;
+
+        if (!move_uploaded_file($tmpName, $targetPath)) {
+            $this->json(500, null, ['code' => 'MOVE_FILE_FAILED', 'message' => 'บันทึกรูปโปรไฟล์ลงเซิร์ฟเวอร์ไม่สำเร็จ']);
+            return;
+        }
+
+        $avatarUrl = '/uploads/avatars/' . $storedName;
+        if (!$this->model->updateAvatarUrl($userId, $avatarUrl)) {
+            @unlink($targetPath);
+            $this->json(500, null, ['code' => 'UPDATE_AVATAR_FAILED', 'message' => 'บันทึกข้อมูลรูปโปรไฟล์ไม่สำเร็จ']);
+            return;
+        }
+
+        if ($oldAvatarUrl !== '' && $oldAvatarUrl !== $avatarUrl) {
+            $oldFileName = basename(parse_url($oldAvatarUrl, PHP_URL_PATH) ?: '');
+            $realUploadDir = realpath($uploadDir);
+            $candidateOldPath = $realUploadDir !== false ? realpath($realUploadDir . '/' . $oldFileName) : false;
+
+            if (
+                $oldFileName !== ''
+                && $realUploadDir !== false
+                && $candidateOldPath !== false
+                && $candidateOldPath !== realpath($targetPath)
+                && str_starts_with($candidateOldPath, $realUploadDir . DIRECTORY_SEPARATOR)
+                && is_file($candidateOldPath)
+            ) {
+                @unlink($candidateOldPath);
+            }
+        }
+
+        $this->json(201, [
+            'avatar_url' => $avatarUrl,
+            'file_name'  => $originalName,
+            'file_type'  => $ext,
+            'size'       => $size,
+        ], null);
+    }
+
 }
