@@ -507,10 +507,14 @@
 
     function homeEmpty(box, title, hint) {
         var old = box.querySelector('.empty, ul');
+        var ico = old && old.classList.contains('empty') ? old.querySelector('svg') : null;
         if (old) {
             old.remove();
         }
         var e = el('div', 'empty empty--sm');
+        if (ico) {
+            e.appendChild(ico);
+        }
         e.appendChild(el('b', '', title));
         if (hint) {
             e.appendChild(el('span', '', hint));
@@ -550,7 +554,7 @@
                 return (b.current ? 1 : 0) - (a.current ? 1 : 0) || String(a.o.course_code).localeCompare(String(b.o.course_code));
             });
             if (!rows.length) {
-                homeEmpty(homeCourses, 'ยังไม่มีข้อมูลรายวิชาที่สอน', 'จะแสดงเมื่อมีการกำหนดผู้สอนในกลุ่มเรียน');
+                homeEmpty(homeCourses, 'ยังไม่มีรายวิชาที่สอน', 'เมื่อเจ้าหน้าที่วิชาการเพิ่มคุณเป็นผู้สอนในกลุ่มเรียน รายวิชาจะแสดงที่นี่');
                 if (homeContents && !homeContents.dataset.filled) {
                     homeEmpty(homeContents, 'ยังไม่มีเนื้อหาการเรียน', 'จะแสดงเมื่อเพิ่มเนื้อหาในรายวิชาที่สอน');
                 }

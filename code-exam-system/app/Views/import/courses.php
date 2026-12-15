@@ -57,19 +57,14 @@ $importColumns = [
         <aside class="ed-panel iq-example" aria-labelledby="icExTitle">
             <h2 id="icExTitle">รูปแบบคอลัมน์ในไฟล์</h2>
             <p class="muted">แถวแรกเป็นหัวคอลัมน์ ใช้ชื่อภาษาอังกฤษตามนี้</p>
-            <div class="table-wrap">
-                <table class="table is-cols">
-                    <thead><tr><th scope="col">หัวคอลัมน์</th><th scope="col">ความหมาย</th></tr></thead>
-                    <tbody>
-                        <?php foreach ($importColumns as [$col, $label, $required]): ?>
-                            <tr>
-                                <td class="nowrap"><b class="code"><?= Security::escape($col) ?></b><?= $required ? '<span class="req">*</span>' : '' ?></td>
-                                <td><?= Security::escape($label) ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
+            <dl class="iq-cols">
+                <?php foreach ($importColumns as [$col, $label, $required]): ?>
+                    <div>
+                        <dt><code><?= Security::escape($col) ?></code><?= $required ? '<span class="iq-cols__req">จำเป็น</span>' : '' ?></dt>
+                        <dd><?= Security::escape($label) ?></dd>
+                    </div>
+                <?php endforeach; ?>
+            </dl>
             <a class="btn btn--secondary btn--block" href="<?= Security::escape($appUrl) ?>/api/import/courses/template" download><?= ui_icon('file', 18) ?> ดาวน์โหลดไฟล์ตัวอย่าง (.csv)</a>
         </aside>
     </div>

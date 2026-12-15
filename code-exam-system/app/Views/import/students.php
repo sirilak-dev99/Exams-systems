@@ -70,19 +70,14 @@ $thisYear = (int)date('Y') + 543;
         <aside class="ed-panel iq-example" aria-labelledby="isExTitle">
             <h2 id="isExTitle">รูปแบบคอลัมน์ในไฟล์</h2>
             <p class="muted">แถวแรกเป็นหัวคอลัมน์ ใช้ชื่อภาษาอังกฤษตามนี้</p>
-            <div class="table-wrap">
-                <table class="table is-cols">
-                    <thead><tr><th scope="col">หัวคอลัมน์</th><th scope="col">ความหมาย</th></tr></thead>
-                    <tbody>
-                        <?php foreach ($importColumns as [$col, $th, $label, $required]): ?>
-                            <tr>
-                                <td class="nowrap"><b class="code"><?= Security::escape($col) ?></b><?= $required ? '<span class="req">*</span>' : '' ?><small class="block muted"><?= Security::escape($th) ?></small></td>
-                                <td><?= Security::escape($label) ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
+            <dl class="iq-cols">
+                <?php foreach ($importColumns as [$col, $th, $label, $required]): ?>
+                    <div>
+                        <dt><code><?= Security::escape($col) ?></code><?= $required ? '<span class="iq-cols__req">จำเป็น</span>' : '' ?><span class="iq-cols__th"><?= Security::escape($th) ?></span></dt>
+                        <dd><?= Security::escape($label) ?></dd>
+                    </div>
+                <?php endforeach; ?>
+            </dl>
             <h3 class="is-pv-title">รหัสฉบับหลักสูตร (program_versions_id)</h3>
             <ul class="is-pv-list" id="isPvList" aria-live="polite"><li class="muted">กำลังโหลด…</li></ul>
             <a class="btn btn--secondary btn--block" id="isTemplate" href="#"><?= ui_icon('file', 18) ?> ดาวน์โหลดไฟล์ตัวอย่าง (.csv)</a>

@@ -39,6 +39,14 @@ $editIcon = static fn (string $key, string $label): string =>
             <p id="ebIntro">ระบบเตรียมทุกอย่างให้จากค่าของวิชาแล้ว · ตรวจด้านล่าง ถ้าถูกต้องกด <b>เปิดสอบ</b> ได้เลย</p>
         </header>
 
+        <div class="alert eb-locks" id="ebLocks" role="note" hidden>
+            <?= ui_icon('lock', 22) ?>
+            <div>
+                <b>ส่วนที่แก้ไขไม่ได้แล้ว</b>
+                <ul id="ebLockList"></ul>
+            </div>
+        </div>
+
         <div class="alert alert--danger" id="ebError" role="alert" hidden><b></b></div>
 
         <?php /* ---------- รายวิชา กลุ่ม ประเภท ---------- */ ?>

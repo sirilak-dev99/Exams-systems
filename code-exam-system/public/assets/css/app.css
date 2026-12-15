@@ -21218,3 +21218,28 @@ button.top-bell__item {
   .tk-filter .select { min-width: 0; max-width: none; width: 100%; }
   .tk-filters__shown { margin-left: 0; flex-basis: 100%; }
 }
+
+/* ---------- 149. แก้ระยะหน้าเข้าสู่ระบบ และการ์ดผลสอบนิสิตที่ผ่านเกณฑ์ ---------- */
+.auth__card > div:not([hidden]) { display: flex; flex-direction: column; gap: 18px; }
+.stu-score.is-pass { flex-direction: row; gap: 14px; }
+
+/* ---------- 150. นำเข้าข้อมูล: รายการคอลัมน์ในไฟล์ ---------- */
+.iq-cols { display: flex; flex-direction: column; margin: 0 0 16px; border: 1px solid var(--c-line); border-radius: 12px; overflow: hidden; }
+.iq-cols > div { padding: 12px 14px; border-top: 1px solid var(--c-line-2); }
+.iq-cols > div:first-child { border-top: 0; }
+.iq-cols dt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.iq-cols code { padding: 2px 8px; border-radius: 6px; background: var(--c-primary-soft); color: var(--c-ink); font-family: Consolas, "Courier New", monospace; font-size: 14px; font-weight: 700; word-break: break-all; }
+.iq-cols__req { padding: 1px 8px; border-radius: 999px; background: var(--c-danger-bg); color: var(--c-danger); font-size: 12px; font-weight: 700; }
+.iq-cols__th { flex-basis: 100%; font-size: 14px; color: var(--c-muted); }
+.iq-cols dd { margin: 4px 0 0; font-size: 15px; color: var(--c-text-2); line-height: 1.5; }
+
+/* ---------- 151. แก้ไขชุดสอบ: ส่วนที่แก้ไขไม่ได้ ---------- */
+.eb-locks { margin-bottom: 16px; }
+.eb-locks > svg { flex: none; color: var(--c-primary); }
+.eb-locks ul { margin: 6px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; color: var(--c-text-2); }
+
+/* ---------- 152. หน้าหลักผู้สอน: รายวิชาที่สอนว่าง ---------- */
+.layout-main > #homeCourses { align-self: stretch; display: flex; flex-direction: column; }
+#homeCourses > .empty { flex: 1; justify-content: center; gap: 8px; }
+#homeCourses > .empty svg { box-sizing: content-box; padding: 14px; border-radius: 50%; background: var(--c-primary-soft); color: var(--c-primary); }
+#homeCourses > .empty span { max-width: 360px; }
