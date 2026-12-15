@@ -55,10 +55,10 @@ $reportGroups = [
         </nav>
 
         <?php /* ---------- เนื้อหารายงาน ---------- */ ?>
-        <section class="card card--flush sr-body" aria-labelledby="srTitle">
-            <div class="sr-body__head">
+        <section class="card card--flush sr-body" aria-labelledby="srHeading">
+            <div class="card__head sr-body__head">
                 <div>
-                    <h2 id="srTitle" tabindex="-1">—</h2>
+                    <h2 id="srHeading" tabindex="-1"><?= ui_icon('list', 24) ?><span id="srTitle">—</span></h2>
                     <p class="muted" id="srSub"></p>
                 </div>
                 <div class="sr-body__tools">

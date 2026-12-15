@@ -626,6 +626,11 @@
             if (a.dataset.report === key) {
                 a.setAttribute('aria-current', 'true');
                 $('srTitle').textContent = a.dataset.title;
+                var ico = a.querySelector('.sr-menu__ico svg').cloneNode(true);
+                ico.setAttribute('width', '24');
+                ico.setAttribute('height', '24');
+                var head = $('srHeading');
+                head.replaceChild(ico, head.firstElementChild);
             } else {
                 a.removeAttribute('aria-current');
             }
@@ -642,7 +647,7 @@
         if (k !== current) {
             show(k);
             if (window.innerWidth < 900) {
-                $('srTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                $('srHeading').scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
         }
     });
