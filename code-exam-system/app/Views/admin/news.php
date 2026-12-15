@@ -6,11 +6,11 @@ require dirname(__DIR__) . '/includes/header.php';
 
 $canManageNews = Security::hasAnyRole(['admin', 'super_admin', 'academic_staff']) || Security::hasPermission('system.settings');
 ?>
-<div id="adminNews" data-manage="<?= $canManageNews ? '1' : '0' ?>">
+<div class="rh an-page" id="adminNews" data-manage="<?= $canManageNews ? '1' : '0' ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
-    <section class="greet hub-hero stu-hero" aria-labelledby="anTitle">
+    <section class="greet hub-hero" aria-labelledby="anTitle">
         <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
-        <span class="stu-hero__icon" aria-hidden="true"><?= ui_icon('news', 34) ?></span>
+        <span class="dash-hero__icon" aria-hidden="true"><?= ui_icon('news', 64) ?></span>
         <div class="greet__text">
             <h1 id="anTitle">ข่าวประชาสัมพันธ์</h1>
             <p>สร้างและเผยแพร่ข่าวให้นิสิต อาจารย์ หรือทุกคนในระบบ</p>
@@ -22,18 +22,17 @@ $canManageNews = Security::hasAnyRole(['admin', 'super_admin', 'academic_staff']
 
     <div class="alert alert--danger" id="anError" role="alert" hidden><b></b></div>
 
-    <?php /* ---------- ตัวกรอง ---------- */ ?>
-    <div class="an-tools" id="anTools">
-        <div class="stu-tabs" id="anTabs" role="group" aria-label="กรองตามผู้รับ"></div>
-        <div class="field an-search">
-            <label class="sr-only" for="anSearch">ค้นหาข่าว</label>
-            <input class="input" id="anSearch" type="search" placeholder="ค้นหาหัวข้อหรือเนื้อหา" autocomplete="off">
-        </div>
-    </div>
-
     <?php /* ---------- รายการ ---------- */ ?>
-    <section aria-label="รายการข่าว">
-        <div class="stu-list" id="anList" aria-live="polite"></div>
+    <section class="card card--flush an-card" aria-labelledby="anListTitle">
+        <div class="card__head an-card__head">
+            <h2 id="anListTitle"><?= ui_icon('news', 24) ?> รายการข่าว</h2>
+            <span class="an-count" id="anCount" aria-live="polite"></span>
+        </div>
+        <div class="an-tools" id="anTools">
+            <div class="an-seg" id="anTabs" role="group" aria-label="กรองตามผู้รับ"></div>
+            <label class="qb-search an-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาข่าว</span><input id="anSearch" type="search" placeholder="ค้นหาหัวข้อหรือเนื้อหา" autocomplete="off"></label>
+        </div>
+        <div class="an-list" id="anList" aria-live="polite"></div>
     </section>
 </div>
 

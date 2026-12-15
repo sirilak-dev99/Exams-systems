@@ -11,6 +11,7 @@
     var tabs = [['', 'ทั้งหมด'], ['all', 'ทุกคน'], ['student', 'นิสิต'], ['teacher', 'อาจารย์'], ['academic_staff', 'เจ้าหน้าที่วิชาการ'], ['admin', 'ผู้ดูแลระบบ']];
     var days = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    var editIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/></svg>';
     var fileIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>';
 
     // ---------- ตัวช่วย ----------
@@ -73,6 +74,8 @@
     }
 
     // ---------- โหลดข้อมูล ----------
+    var loadSeq = 0;
+
     function load() {
         var p = new URLSearchParams();
         if (target) {
@@ -83,9 +86,15 @@
         }
         p.set('limit', '100');
         var list = $('anList');
+        var seq = ++loadSeq;
         list.setAttribute('aria-busy', 'true');
+        list.classList.add('is-loading');
         Api.get('/api/admin/announcements?' + p.toString()).then(function (res) {
+            if (seq !== loadSeq) {
+                return;
+            }
             list.removeAttribute('aria-busy');
+            list.classList.remove('is-loading');
             if (!res.ok) {
                 setAlert('anError', res.error.message);
                 return;
@@ -95,29 +104,82 @@
                 return (parseSql(b.created_at) || 0) - (parseSql(a.created_at) || 0);
             });
             render();
+            list.classList.remove('is-in');
+            void list.offsetWidth;
+            list.classList.add('is-in');
         });
     }
+
+    // ---------- แท็บผู้รับ ----------
+    var thumb = el('span', 'an-seg__thumb');
+    thumb.setAttribute('aria-hidden', 'true');
 
     function renderTabs() {
         var box = $('anTabs');
         box.textContent = '';
+        box.appendChild(thumb);
         tabs.forEach(function (t) {
-            var b = el('button', 'stu-tab' + (t[0] === target ? ' is-on' : ''), t[1]);
+            var b = el('button', 'an-seg__btn', t[1]);
             b.type = 'button';
             b.dataset.target = t[0];
-            b.setAttribute('aria-pressed', String(t[0] === target));
             box.appendChild(b);
         });
+        markTab(false);
+    }
+
+    function markTab(animate) {
+        var on = null;
+        $('anTabs').querySelectorAll('[data-target]').forEach(function (b) {
+            var hit = b.dataset.target === target;
+            b.classList.toggle('is-on', hit);
+            b.setAttribute('aria-pressed', String(hit));
+            b.tabIndex = hit ? 0 : -1;
+            if (hit) {
+                on = b;
+            }
+        });
+        if (!on) {
+            return;
+        }
+        thumb.classList.toggle('is-still', !animate);
+        thumb.style.width = on.offsetWidth + 'px';
+        thumb.style.transform = 'translateX(' + on.offsetLeft + 'px)';
+        var box = $('anTabs');
+        if (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth) {
+            box.scrollTo({ left: on.offsetLeft - 16, behavior: animate ? 'smooth' : 'auto' });
+        }
+    }
+
+    function pick(b) {
+        if (!b || b.dataset.target === target) {
+            return;
+        }
+        target = b.dataset.target;
+        markTab(true);
+        load();
     }
 
     $('anTabs').addEventListener('click', function (e) {
-        var b = e.target.closest('[data-target]');
-        if (b) {
-            target = b.dataset.target;
-            renderTabs();
-            load();
-        }
+        pick(e.target.closest('[data-target]'));
     });
+
+    $('anTabs').addEventListener('keydown', function (e) {
+        var btns = Array.prototype.slice.call(this.querySelectorAll('[data-target]'));
+        var i = btns.indexOf(document.activeElement);
+        if (i === -1) {
+            return;
+        }
+        var next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: btns.length - 1 }[e.key];
+        if (next === undefined) {
+            return;
+        }
+        e.preventDefault();
+        var b = btns[(next + btns.length) % btns.length];
+        b.focus();
+        pick(b);
+    });
+
+    window.addEventListener('resize', function () { markTab(false); });
 
     $('anSearch').addEventListener('input', function () {
         clearTimeout(searchTimer);
@@ -128,16 +190,18 @@
     function render() {
         var list = $('anList');
         list.textContent = '';
+        $('anCount').textContent = items.length ? items.length + ' ข่าว' : '';
         if (!items.length) {
             var e = el('div', 'empty');
-            e.appendChild(el('b', '', target || $('anSearch').value.trim() ? 'ไม่พบข่าวตามที่เลือก' : 'ยังไม่มีข่าวประชาสัมพันธ์'));
-            e.appendChild(el('span', '', 'กด "สร้างข่าว" เพื่อเผยแพร่ข่าวแรก'));
+            var filtered = target || $('anSearch').value.trim();
+            e.appendChild(el('b', '', filtered ? 'ไม่พบข่าวตามที่เลือก' : 'ยังไม่มีข่าวประชาสัมพันธ์'));
+            e.appendChild(el('span', '', filtered ? 'ลองเปลี่ยนผู้รับหรือคำค้น' : 'กด "สร้างข่าว" เพื่อเผยแพร่ข่าวแรก'));
             list.appendChild(e);
             return;
         }
         items.forEach(function (a) {
             var d = parseSql(a.created_at);
-            var art = el('article', 'card stu-news an-item');
+            var art = el('article', 'stu-news an-item');
             var date = el('div', 'stu-news__date');
             date.setAttribute('aria-hidden', 'true');
             date.appendChild(el('b', '', d ? String(d.getDate()) : '—'));
@@ -167,7 +231,9 @@
             }
             art.appendChild(body);
             var act = el('div', 'an-item__actions');
-            var edit = el('button', 'btn btn--secondary btn--sm', 'แก้ไข');
+            var edit = el('button', 'btn btn--secondary btn--sm an-edit');
+            edit.innerHTML = editIcon;
+            edit.appendChild(document.createTextNode(' แก้ไข'));
             edit.type = 'button';
             edit.dataset.edit = a.id_announcements;
             edit.setAttribute('aria-label', 'แก้ไขข่าว ' + a.title);
@@ -356,5 +422,8 @@
 
     // ---------- เริ่มต้น ----------
     renderTabs();
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function () { markTab(false); });
+    }
     load();
 })();
