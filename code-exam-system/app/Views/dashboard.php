@@ -58,8 +58,8 @@ $canUsers    = Security::hasPermission('user.manage');
 $canSettings = Security::hasPermission('system.settings');
 $canUserPage = Security::hasAnyRole(['admin', 'super_admin']);
 $tiles = array_values(array_filter([
-    $canUsers ? ['users', 'ผู้ใช้ทั้งหมด', $canUserPage ? '/admin/users' : ''] : null,
-    $canUsers ? ['instructors', 'อาจารย์', $canUserPage ? '/admin/users?role=teacher' : ''] : null,
+    $canUsers && $canUserPage ? ['users', 'ผู้ใช้ทั้งหมด', '/admin/users'] : null,
+    $canUsers && $canUserPage ? ['instructors', 'อาจารย์', '/admin/users?role=teacher'] : null,
     $canUsers ? ['students', 'นิสิต', '/admin/students'] : null,
     Security::hasPermission('program.manage') ? ['programs', 'หลักสูตร', '/programs'] : null,
     Security::hasPermission('course.view') ? ['courses', 'รายวิชา', '/courses'] : null,
@@ -89,7 +89,7 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
 </section>
 
 <?php /* ---------- ตัวเลขสรุป ---------- */ ?>
-<ul class="dash-tiles" id="adminTiles">
+<ul class="dash-tiles dash-tiles--n<?= count($tiles) ?>" id="adminTiles">
     <?php foreach ($tiles as [$key, $label, $href]): ?>
         <li data-tile="<?= Security::escape($key) ?>">
             <?php $tag = $href !== '' ? 'a' : 'div'; ?>
