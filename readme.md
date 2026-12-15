@@ -99,7 +99,7 @@ code-exam-system/
 │       └── includes/ (header.php, footer.php)
 ├── config/                   # ไฟล์ตั้งค่าระบบและฐานข้อมูล (app.php, database.php, env.php)
 ├── core/                     # คลาสแกนกลาง (App, Controller, CronLock, Database, Logger, Mailer, Router, Security)
-├── database/                 # โครงสร้างฐานข้อมูล v5 (exam_system_db2-v5.sql) และ seed_test_data.php
+├── database/                 # โครงสร้างฐานข้อมูล v5.2 (exam_system_db2-v5.2.sql) และ seed_test_data.php
 ├── logs/                     # ไฟล์ Log การทำงานและ Error (ไม่ commit ขึ้น Git)
 ├── public/                   # Document Root (index.php, .htaccess, assets/)
 ├── routes/web.php            # กำหนดเส้นทาง URL (GET / POST) ทั้งหมดของระบบ
@@ -151,7 +151,7 @@ MAIL_FROM_NAME="ระบบสอบกลางคณะ"
 > **ข้อควรระวัง:** ห้าม commit ไฟล์ `.env`, รหัสผ่านจริง, ข้อมูล SMTP จริง, ไฟล์เทสต์ชั่วคราว หรือข้อมูลผู้ใช้จริงขึ้น Git โดยเด็ดขาด และตรวจสอบว่า PHP CLI เปิดใช้งาน `pdo_mysql`
 
 ### 3. ติดตั้งฐานข้อมูล (`exam_system` v5) และข้อมูลจำลอง (Seed)
-1. นำเข้า (Import) ไฟล์โครงสร้างฐานข้อมูล `database/exam_system_db2-v5.sql` ลงในฐานข้อมูล `exam_system`
+1. นำเข้า (Import) ไฟล์โครงสร้างฐานข้อมูล `database/exam_system_db2-v5.2.sql` ลงในฐานข้อมูล `exam_system`
 2. รันสคริปต์สร้างข้อมูลจำลองผ่าน Terminal (รองรับการรันซ้ำโดยไม่สร้างข้อมูลซ้ำ):
    ```bash
    php database/seed_test_data.php
@@ -233,9 +233,7 @@ git commit -m "feat: อธิบายสิ่งที่ทำ"
 git push -u origin feature/your-feature-name
 ```
 
----
-
-## สถานะการพัฒนาปัจจุบัน
+## สถานะการพัฒนา
 - [x] โครงสร้างโปรเจกต์ MVC, Hybrid View/JSON API และฐานข้อมูล `exam_system` v5 พร้อม `seed_test_data.php`
 - [x] ระบบ Login / Logout, Session, CSRF, Permission-based RBAC และ Rate Limiting
 - [x] ระบบหลักสูตร รายวิชา กลุ่มเรียน บทเรียน แนวคิด ผลการเรียนรู้ (LO) และเนื้อหาการเรียน
@@ -243,3 +241,34 @@ git push -u origin feature/your-feature-name
 - [x] ระบบยืนยันพิกัด GPS ระหว่างสอบ การควบคุมห้องสอบ (`force_exit`, `pause`, `resume`, `extend_time`, `close_early`) และการปิดชุดสอบ
 - [x] ระบบเข้าสอบ Autosave กู้คืนการเชื่อมต่อ ส่งข้อสอบ (`submitted` / `auto_submitted`) `Idempotency-Key` และการตรวจคะแนน (Objective & Rubric)
 - [x] ระบบแจ้งเตือน เปลี่ยนรหัสผ่าน รายงานสถิติ ส่งออกไฟล์ Audit Logs Admin APIs และสคริปต์ CLI พร้อม `CronLock`
+
+## ประวัติการอัปเดตระบบ (15 ธันวาคม 2569)
+
+### 1. ระบบตั้งค่าส่วนกลาง (`SystemSettingModel` & `AdminSettingController`)
+- เพิ่ม API `GET /api/admin/settings` และ `POST /api/admin/settings` สำหรับผู้มีสิทธิ์ `system.settings`
+- ตรวจสอบความถูกต้องและช่วงค่า (`min`–`max`) แบบ All-or-Nothing หากค่าใดผิดจะไม่บันทึกค่าอื่นเลย และคืนสถานะ `422` พร้อมระบุคีย์ที่มีปัญหา
+- บันทึกประวัติการเปลี่ยนแปลงลง `audit_logs` พร้อมค่าเดิม ค่าใหม่ เหตุผล และผู้แก้ไขล่าสุด (`updated_by`, `updated_at`)
+- เชื่อมค่าตั้งค่าระบบจริงเข้ากับ:
+  - การจำกัดการล็อกอินผิดพลาด (`login_rate_window_min`, `login_rate_threshold`)
+  - เวลาออกจากระบบอัตโนมัติเมื่อไม่ใช้งาน (`idle_timeout_min`)
+  - อายุลิงก์รีเซ็ตรหัสผ่าน (`password_reset_ttl_min`)
+  - ค่าเริ่มต้นของชุดข้อสอบ (`default_pass_percent`, `default_max_attempts`, `default_grace_period_min`)
+  - ขนาดไฟล์นำเข้าสูงสุด (`max_import_file_mb`)
+
+### 2. ระบบแจ้งเตือนและสรุปงานรอตรวจ (`NotificationModel`, `MeController` & `GradingController`)
+- รวมแจ้งเตือนการส่งคำตอบให้เหลือ 1 รายการต่อชุดสอบ (ขณะยังไม่ถูกอ่าน) และแสดงรหัสนิสิต/ชื่อพร้อมชื่อชุดข้อสอบแทน `#id`
+- เพิ่มการแจ้งเตือนฝั่งผู้สอนและนิสิตให้ครอบคลุม:
+  - **ผู้สอน:** ได้รับมอบหมายงานตรวจข้อสอบอัตนัย, ชุดสอบใกล้เปิด/ใกล้ปิด, และแจ้งเตือนเมื่อนิสิตสลับหน้าจอผิดปกติ
+  - **นิสิต:** มีชุดสอบใหม่, มีประกาศใหม่, ผลการพิจารณาคำร้องขอสอบซ่อม, และประกาศผลสอบแล้ว
+- เคลียร์แจ้งเตือนที่จัดการแล้วเป็นสถานะอ่านแล้วอัตโนมัติ (เช่น คำร้องขอสอบซ่อมที่พิจารณาแล้ว)
+- เพิ่ม Endpoint `POST /me/notifications/read-all` สำหรับอ่านแจ้งเตือนทั้งหมด และ `GET /me/grading-summary` สำหรับสรุปงานรอตรวจรวมทุกชุดสอบในคำขอเดียว
+
+### 3. การควบคุมสิทธิ์ รายงาน และความปลอดภัย
+- จำกัดการสร้าง/แก้ไข/เปลี่ยนบทบาทผู้ใช้และแก้ไขสิทธิ์บทบาทให้เฉพาะผู้ดูแลระบบ (`admin`)
+- เพิ่มสิทธิ์ `student.track` ให้ `admin` เรียกดูรายงานนิสิตที่ต้องติดตาม (`at-risk-students`) ได้
+- ปรับรายงานสรุปผลสอบและกลุ่มเสี่ยงให้ไม่นับรอบสอบที่ยังมีข้อสอบอัตนัยรอตรวจ (`pending_manual > 0`)
+- จำกัดการล็อกอินผิดพลาดเฉพาะคู่บัญชีและ IP เพื่อป้องกันผลกระทบต่อผู้สอบอื่นที่ใช้เครือข่ายเดียวกัน
+- เพิ่มเส้นทาง `GET /reset-password` เพื่อเปลี่ยนเส้นทางไปยังหน้าล็อกอินพร้อมโทเค็นรีเซ็ต และเปิดให้ผู้คุมสอบดู `proctor-status` พร้อมนับจำนวนการสลับหน้าจอทั้งหมด
+
+### 4. ฐานข้อมูล
+- อัปเดตสคริปต์ฐานข้อมูลเป็น `exam_system_db2-v5.2.sql` และเพิ่มข้อมูลตั้งต้นใน `system_settings` ครบทั้ง 8 รายการ
