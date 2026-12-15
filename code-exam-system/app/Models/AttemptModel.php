@@ -43,6 +43,20 @@ final class AttemptModel
         return $row ?: null;
     }
 
+    public function findAttemptById(int $attemptId): ?array
+    {
+        $stmt = $this->db->prepare("
+            SELECT *
+            FROM attempts
+            WHERE id_attempts = :id
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $attemptId]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
     public function getExamQuestionsForPlayer(int $examId, ?int $attemptId = null, bool $shuffleQuestions = false): array
     {
         $stmt = $this->db->prepare("
@@ -1175,29 +1189,22 @@ final class AttemptModel
         $stmtStaff->execute([':sid' => (int)$attempt['sections_id']]);
         $staffIds = $stmtStaff->fetchAll(PDO::FETCH_COLUMN);
 
-        if ($staffIds !== []) {
-            $stmtNotif = $this->db->prepare("
-                INSERT INTO notifications (
-                    users_id, type, title, message, target_url, ref_table, ref_id, created_at
-                ) VALUES (
-                    :uid, 'new_submission', :title, :message, :target_url, 'attempts', :ref_id, NOW()
-                )
-            ");
-            $title = 'มีการส่งคำตอบชุดข้อสอบ: ' . (string)$exam['title'];
-            $msg = 'ผู้เข้าสอบรหัสผู้ใช้ #' . $userId . ' ส่งคำตอบรอบที่ ' . (int)$attempt['attempt_no']
-                . ($isAutoSubmit ? ' (ส่งอัตโนมัติ)' : '');
-            $url = '/exams/' . $examId . '/attempts/' . $attemptId;
-
-            foreach ($staffIds as $staffUid) {
-                $stmtNotif->execute([
-                    ':uid'        => (int)$staffUid,
-                    ':title'      => $title,
-                    ':message'    => $msg,
-                    ':target_url' => $url,
-                    ':ref_id'     => $attemptId,
-                ]);
-            }
+        if ($essayAnswerIds !== []) {
+            $this->createEssayGradingAssignmentsIfMissing(
+                $examId,
+                (int)$attempt['sections_id'],
+                $essayAnswerIds,
+                $actorUserId ?? $userId
+            );
         }
+
+        (new NotificationModel())->notifyExamSubmissionAggregated(
+            $examId,
+            (int)$attempt['sections_id'],
+            $userId,
+            (int)$attempt['attempt_no'],
+            $isAutoSubmit
+        );
 
         return [
             'attempt_id' => $attemptId,
@@ -1254,6 +1261,7 @@ final class AttemptModel
         $graderCount = count($graders);
         $cursor = 0;
 
+        $assignedGraders = [];
         foreach ($attemptAnswerIds as $aaId) {
             $aaId = (int)$aaId;
             $stmtExists->execute([':aaid' => $aaId]);
@@ -1263,6 +1271,7 @@ final class AttemptModel
 
             $chosenGraderId = (int)$graders[$cursor % $graderCount]['grader_id'];
             $cursor++;
+            $assignedGraders[$chosenGraderId] = true;
 
             $stmtIns->execute([
                 ':aaid'        => $aaId,
@@ -1271,6 +1280,11 @@ final class AttemptModel
                 ':assigned_by' => $assignedBy,
                 ':note'        => 'มอบหมายอัตโนมัติเมื่อปิดรอบการสอบ',
             ]);
+        }
+
+        $notifModel = new NotificationModel();
+        foreach (array_keys($assignedGraders) as $gid) {
+            $notifModel->notifyGradingAssigned((int)$gid, $examId);
         }
     }
 
@@ -1670,6 +1684,16 @@ final class AttemptModel
 
         $eventId = (int)$this->db->lastInsertId();
         $summary = $this->getProctorSummaryForAttempt($attemptId);
+        $switchTypes = ['tab_switch', 'window_blur', 'visibility_hidden', 'fullscreen_exit'];
+        if (in_array($normalizedType, $switchTypes, true) && (int)$summary['switch_count'] >= 3) {
+            (new NotificationModel())->notifyProctorAlert(
+                $attemptId,
+                (int)$attempt['exams_id'],
+                (int)$attempt['sections_id'],
+                $userId,
+                (int)$summary['switch_count']
+            );
+        }
 
         return [
             'data' => [
@@ -1685,6 +1709,31 @@ final class AttemptModel
 
     public function getProctorSummaryForAttempt(int $attemptId): array
     {
+        // นับยอดรวมทั้งหมดแยกตาม event_type (ไม่ติดเพดาน LIMIT 50)
+        $stmtAgg = $this->db->prepare("
+            SELECT event_type, COUNT(*) AS cnt
+            FROM attempt_proctor_events
+            WHERE attempts_id = :aid
+            GROUP BY event_type
+        ");
+        $stmtAgg->execute([':aid' => $attemptId]);
+
+        $switchTypes = ['tab_switch', 'window_blur', 'visibility_hidden', 'fullscreen_exit'];
+        $totalEvents = 0;
+        $switchCount = 0;
+        $byType      = [];
+
+        foreach ($stmtAgg->fetchAll() as $agg) {
+            $type = (string)$agg['event_type'];
+            $cnt  = (int)$agg['cnt'];
+            $byType[$type] = $cnt;
+            $totalEvents += $cnt;
+            if (in_array($type, $switchTypes, true)) {
+                $switchCount += $cnt;
+            }
+        }
+
+        // ดึงรายการเหตุการณ์ล่าสุด 50 รายการเพื่อแสดงประวัติ
         $stmt = $this->db->prepare("
             SELECT
                 id_attempt_proctor_events,
@@ -1699,30 +1748,22 @@ final class AttemptModel
         $stmt->execute([':aid' => $attemptId]);
         $rows = $stmt->fetchAll();
 
-        $switchTypes = ['tab_switch', 'window_blur', 'visibility_hidden', 'fullscreen_exit'];
-        $switchCount = 0;
-        $byType = [];
         $events = [];
-
         foreach ($rows as $r) {
-            $type = (string)$r['event_type'];
-            $byType[$type] = ($byType[$type] ?? 0) + 1;
-            if (in_array($type, $switchTypes, true)) {
-                $switchCount++;
-            }
             $events[] = [
                 'id'          => (int)$r['id_attempt_proctor_events'],
-                'event_type'  => $type,
+                'event_type'  => (string)$r['event_type'],
                 'occurred_at' => (string)$r['occurred_at'],
                 'meta'        => $r['meta_json'] !== null ? json_decode((string)$r['meta_json'], true) : null,
             ];
         }
 
         return [
-            'total_events' => count($rows),
+            'total_events' => $totalEvents,
             'switch_count' => $switchCount,
             'by_type'      => $byType,
             'events'       => $events,
         ];
     }
+    
 }

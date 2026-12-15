@@ -1253,6 +1253,7 @@ final class MeModel
      */
     public function getMyNotifications(int $userId, bool $unreadOnly = false, int $limit = 30): array
     {
+        (new NotificationModel())->syncTimeBasedNotificationsForUser($userId);
         $safeLimit = max(1, min(100, $limit));
 
         $sql = "
@@ -1371,6 +1372,27 @@ final class MeModel
                 'read_at'          => $after['read_at'] ?? null,
                 'unread_count'     => (int)$stmtUnread->fetchColumn(),
             ],
+        ];
+    }
+
+    /**
+     * 10.1 POST /me/notifications/read-all
+     * ทำเครื่องหมายว่าอ่านแล้วทั้งหมดสำหรับผู้ใช้ที่ล็อกอินอยู่
+     */
+    public function markAllNotificationsRead(int $userId): array
+    {
+        $stmt = $this->db->prepare("
+            UPDATE notifications
+            SET is_read = 1,
+                read_at = NOW()
+            WHERE users_id = :uid
+                AND is_read = 0
+        ");
+        $stmt->execute([':uid' => $userId]);
+
+        return [
+            'updated_count' => $stmt->rowCount(),
+            'unread_count'  => 0,
         ];
     }
 

@@ -46,6 +46,9 @@ final class AdminUserRoleController extends Controller
     public function userStore(): void
     {
         Security::requirePermission('user.manage');
+        if (!$this->requireAdminRole()) {
+            return;
+        }
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -131,6 +134,9 @@ final class AdminUserRoleController extends Controller
     public function userUpdate(int|string $id): void
     {
         Security::requirePermission('user.manage');
+        if (!$this->requireAdminRole()) {
+            return;
+        }
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -202,6 +208,9 @@ final class AdminUserRoleController extends Controller
     public function userToggleActive(int|string $id): void
     {
         Security::requirePermission('user.manage');
+        if (!$this->requireAdminRole()) {
+            return;
+        }
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -229,6 +238,9 @@ final class AdminUserRoleController extends Controller
     public function userDestroy(int|string $id): void
     {
         Security::requirePermission('user.manage');
+        if (!$this->requireAdminRole()) {
+            return;
+        }
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -256,6 +268,9 @@ final class AdminUserRoleController extends Controller
     public function syncUserRoles(int|string $id): void
     {
         Security::requirePermission('user.manage');
+        if (!$this->requireAdminRole()) {
+            return;
+        }
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -318,6 +333,9 @@ final class AdminUserRoleController extends Controller
     public function syncRolePermissions(int|string $id): void
     {
         Security::requirePermission('user.manage');
+        if (!$this->requireAdminRole()) {
+            return;
+        }
         $this->verifyCsrfIfWeb();
 
         $roleId = $this->parsePositiveId($id);
@@ -379,6 +397,18 @@ final class AdminUserRoleController extends Controller
         }
 
         return (int)$uid;
+    }
+
+    private function requireAdminRole(): bool
+    {
+        if (!Security::hasAnyRole(['admin', 'super_admin'])) {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'การดำเนินการนี้สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น',
+            ]);
+            return false;
+        }
+        return true;
     }
 
 }

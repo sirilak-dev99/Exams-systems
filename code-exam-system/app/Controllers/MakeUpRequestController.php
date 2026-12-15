@@ -122,6 +122,13 @@ final class MakeUpRequestController extends Controller
             return;
         }
 
+        $reqId = (int)($result['data']['make_up_request']['id_exam_make_up_requests']
+            ?? $result['data']['id_exam_make_up_requests']
+            ?? 0);
+        if ($reqId > 0) {
+            (new NotificationModel())->notifyMakeUpRequestSubmitted($reqId, $userId);
+        }
+
         $this->json(201, $result['data'], null);
     }
 
@@ -151,6 +158,7 @@ final class MakeUpRequestController extends Controller
             return;
         }
 
+        (new NotificationModel())->resolveNotificationsByReference('exam_make_up_requests', $requestId);
         $this->json(200, $result['data'], null);
     }
 
@@ -297,6 +305,8 @@ final class MakeUpRequestController extends Controller
             $this->json($status, null, ['code' => $code, 'message' => $message]);
             return;
         }
+
+        (new NotificationModel())->notifyMakeUpRequestReviewed($requestId, $decision, $reviewNote);
 
         $this->json(200, $result['data'], null);
     }

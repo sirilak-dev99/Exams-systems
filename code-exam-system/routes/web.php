@@ -65,6 +65,8 @@ $router->post('/course-members/{id}', [SectionMemberController::class, 'memberUp
 $router->post('/course-members/{id}/drop', [SectionMemberController::class, 'memberDrop']);
 $router->get('/me/notifications', [MeController::class, 'notifications']);
 $router->post('/me/notifications/{id}/read', [MeController::class, 'markNotificationRead']);
+$router->post('/me/notifications/read-all', [MeController::class, 'markAllNotificationsRead']);
+$router->get('/me/grading-summary', [GradingController::class, 'gradingSummary']);
 
 $router->get('/sections/{id}/staff', [SectionMemberController::class, 'staffIndex']);
 $router->post('/sections/{id}/staff', [SectionMemberController::class, 'staffStore']);
@@ -302,6 +304,7 @@ $router->post('/questions/{id}/versions/{versionId}/learning-outcomes', [Learnin
 // กลุ่ม API รีเซ็ตรหัสผ่าน (Password Reset API)
 $router->post('/forgot-password', [PasswordResetController::class, 'forgotPassword']);
 $router->post('/reset-password', [PasswordResetController::class, 'resetPassword']);
+$router->get('/reset-password', [PasswordResetController::class, 'redirectResetPage']);
 
 // ลบชุดข้อสอบ (รองรับเรียกตรงผ่าน /exams/{id}/delete หรือส่ง _method=DELETE มาที่ /exams/{id})
 $router->post('/exams/{id}/delete', [ExamController::class, 'destroy']);
@@ -316,6 +319,10 @@ $router->post('/learning-contents/{id}/upload', [LearningContentController::clas
 // กลุ่ม API ภาพรวมระบบสำหรับหน้า Dashboard แอดมิน
 $router->get('/api/admin/dashboard/overview', [AdminDashboardController::class, 'overview']);
 $router->get('/api/admin/dashboard/question-bank-summary', [AdminDashboardController::class, 'questionBankSummary']);
+
+// กลุ่ม API ตั้งค่าระบบฝั่งแอดมิน (Admin System Settings API)
+$router->get('/api/admin/settings', [AdminSettingController::class, 'index']);
+$router->post('/api/admin/settings', [AdminSettingController::class, 'update']);
 
 // health check endpoint สำหรับตรวจสอบสถานะของระบบ (FR-20)
 $router->get('/health', [HomeController::class, 'health']);

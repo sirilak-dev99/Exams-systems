@@ -90,10 +90,16 @@ final class Security
             return;
         }
 
+        $defaultMin = (int)(self::IDLE_TIMEOUT_SECONDS / 60);
+        $timeoutMin = class_exists('SystemSettingModel')
+            ? SystemSettingModel::getInt('idle_timeout_min', $defaultMin)
+            : $defaultMin;
+        $timeoutSec = max(60, $timeoutMin * 60);
+
         $now = time();
         $lastActivity = (int)($_SESSION['_last_activity'] ?? $now);
 
-        if (($now - $lastActivity) > self::IDLE_TIMEOUT_SECONDS) {
+        if (($now - $lastActivity) > $timeoutSec) {
             self::destroySessionData();
             return;
         }

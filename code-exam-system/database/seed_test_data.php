@@ -41,7 +41,8 @@ try {
         ('exam.grade', 'ตรวจให้คะแนนและประกาศผลสอบ'),
         ('attempt.take', 'เข้าทำข้อสอบและบันทึกคำตอบ'),
         ('attempt.view_own', 'ดูประวัติและผลสอบของตนเอง'),
-        ('report.view', 'ดูรายงานสรุปผลสอบและสถิติ')
+        ('report.view', 'ดูรายงานสรุปผลสอบและสถิติ'),
+        ('student.track', 'ติดตามรายชื่อนิสิตที่มีผลการเรียน/ผลสอบต่ำกว่าเกณฑ์')
     ");
 
     // ลบสิทธิ์ส่วนเกินของ admin ออก (กรณีเคยรัน seed เวอร์ชันเก่าที่แจกครบทุกสิทธิ์)
@@ -51,14 +52,14 @@ try {
         JOIN roles r ON r.id_roles = rp.roles_id
         JOIN permissions p ON p.id_permissions = rp.permissions_id
         WHERE r.name = 'admin'
-        AND p.code NOT IN ('user.manage', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view')
+        AND p.code NOT IN ('user.manage', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track')
     ");
 
     $pdo->exec("
         INSERT IGNORE INTO role_permissions (roles_id, permissions_id)
         SELECT r.id_roles, p.id_permissions
         FROM roles r
-        JOIN permissions p ON p.code IN ('user.manage', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view')
+        JOIN permissions p ON p.code IN ('user.manage', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track')
         WHERE r.name = 'admin'
     ");
 

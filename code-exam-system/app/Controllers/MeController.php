@@ -382,6 +382,19 @@ final class MeController extends Controller
         $this->json(200, $result['data'], null);
     }
 
+    // 10.1 POST /me/notifications/read-all
+    public function markAllNotificationsRead(): void
+    {
+        $userId = $this->requireAuthenticatedUserId(null);
+        if ($userId === null) {
+            return;
+        }
+        $this->verifyCsrfIfWeb();
+
+        $data = $this->model->markAllNotificationsRead($userId);
+        $this->json(200, $data, null);
+    }
+
     // GET /uploads/avatars/{filename}
     public function serveAvatar(string $filename): void
     {
