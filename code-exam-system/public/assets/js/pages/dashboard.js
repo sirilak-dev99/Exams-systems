@@ -71,7 +71,7 @@
 
     function loadAdmin() {
         // ---------- ตัวเลขสรุป ----------
-        var targetLabels = { all: 'ทุกคน', student: 'นิสิต', teacher: 'อาจารย์', admin: 'ผู้ดูแลระบบ' };
+        var targetLabels = { all: 'ทุกคน', student: 'นิสิต', teacher: 'อาจารย์', academic_staff: 'เจ้าหน้าที่วิชาการ', admin: 'ผู้ดูแลระบบ' };
         var methodLabels = { password: 'รหัสผ่าน', google: 'Google', sso: 'SSO' };
         var thMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 

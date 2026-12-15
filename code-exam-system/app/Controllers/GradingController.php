@@ -144,11 +144,10 @@ final class GradingController extends Controller
             $this->json($status, null, ['code' => $code, 'message' => $message]);
             return;
         }
-
+        (new NotificationModel())->notifyGradingAssigned($graderId, $examId);
         $this->json(201, $result['data'], null);
     }
 
-    // POST /grading-assignments/{id}/status (Task 43)
     // POST /grading-assignments/{id}/status (Task 43)
     public function updateAssignmentStatus(int|string $id): void
     {
@@ -192,6 +191,10 @@ final class GradingController extends Controller
             [$codeStatus, $code, $message] = $result['error'];
             $this->json($codeStatus, null, ['code' => $code, 'message' => $message]);
             return;
+        }
+
+        if (in_array($status, ['completed', 'cancelled', 'reassigned'], true)) {
+            (new NotificationModel())->resolveGraderExamNotification($actorId, $examId);
         }
 
         $this->json(200, $result['data'], null);
@@ -283,6 +286,15 @@ final class GradingController extends Controller
             [$status, $code, $message] = $result['error'];
             $this->json($status, null, ['code' => $code, 'message' => $message]);
             return;
+        }
+
+        $notif = new NotificationModel();
+        $notif->resolveGraderExamNotification($actorId, $examId);
+        $stmtAtt = Database::getConnection()->prepare("SELECT attempts_id FROM attempt_answers WHERE id_attempt_answers = :id LIMIT 1");
+        $stmtAtt->execute([':id' => $attemptAnswerId]);
+        $attId = (int)$stmtAtt->fetchColumn();
+        if ($attId > 0) {
+            $notif->notifyResultsAnnouncedForAttempt($attId);
         }
 
         $this->json(200, $result['data'], null);
@@ -426,5 +438,96 @@ final class GradingController extends Controller
         $stmt->execute([':id' => $assignmentId]);
         $val = $stmt->fetchColumn();
         return $val !== false ? (int)$val : null;
+    }
+
+    // GET /me/grading-summary
+    public function gradingSummary(): void
+    {
+        Security::requirePermission('exam.manage');
+
+        $userId = $this->requireAuthenticatedUserId();
+        if ($userId === null) {
+            return;
+        }
+
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare("
+            SELECT
+                e.id_exams,
+                e.title AS exam_title,
+                e.status AS exam_status,
+                c.id_courses,
+                c.code AS course_code,
+                c.name AS course_name,
+                COUNT(DISTINCT aa.id_attempt_answers) AS pending_answers_count,
+                COUNT(DISTINCT CASE
+                    WHEN ga.grader_id = :uid_assigned AND ga.status IN ('assigned', 'in_progress')
+                    THEN aa.id_attempt_answers
+                END) AS assigned_to_me_count,
+                MAX(a.submitted_at) AS latest_submitted_at
+            FROM exams e
+            JOIN courses c ON c.id_courses = e.courses_id
+            JOIN attempts a ON a.exams_id = e.id_exams AND a.status IN ('submitted', 'auto_submitted')
+            JOIN attempt_answers aa ON aa.attempts_id = a.id_attempts
+            JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
+            JOIN questions q ON q.id_questions = eq.questions_id
+            LEFT JOIN grading_assignments ga
+                ON ga.attempt_answer_id = aa.id_attempt_answers
+               AND ga.status IN ('assigned', 'in_progress')
+            WHERE e.deleted_at IS NULL
+              AND c.deleted_at IS NULL
+              AND q.type IN ('short_answer', 'essay', 'matching')
+              AND aa.score IS NULL
+              AND TRIM(COALESCE(aa.answer_text, '')) <> ''
+              AND (
+                  e.created_by = :uid_creator
+                  OR EXISTS (
+                      SELECT 1
+                      FROM section_staff ss
+                      JOIN sections s ON s.id_sections = ss.section_id
+                      WHERE ss.user_id = :uid_staff
+                        AND s.course_offerings_id = e.course_offerings_id
+                  )
+                  OR ga.grader_id = :uid_grader
+              )
+            GROUP BY e.id_exams
+            ORDER BY assigned_to_me_count DESC, pending_answers_count DESC, latest_submitted_at DESC
+        ");
+        $stmt->execute([
+            ':uid_assigned' => $userId,
+            ':uid_creator'  => $userId,
+            ':uid_staff'    => $userId,
+            ':uid_grader'   => $userId,
+        ]);
+
+        $exams               = [];
+        $totalPendingAnswers = 0;
+        $totalAssignedToMe   = 0;
+
+        foreach ($stmt->fetchAll() as $r) {
+            $pending    = (int)$r['pending_answers_count'];
+            $assignedMe = (int)$r['assigned_to_me_count'];
+            $totalPendingAnswers += $pending;
+            $totalAssignedToMe   += $assignedMe;
+
+            $exams[] = [
+                'id_exams'              => (int)$r['id_exams'],
+                'exam_title'            => (string)$r['exam_title'],
+                'exam_status'           => (string)$r['exam_status'],
+                'id_courses'            => (int)$r['id_courses'],
+                'course_code'           => (string)$r['course_code'],
+                'course_name'           => (string)$r['course_name'],
+                'pending_answers_count' => $pending,
+                'assigned_to_me_count'  => $assignedMe,
+                'latest_submitted_at'   => $r['latest_submitted_at'],
+            ];
+        }
+
+        $this->json(200, [
+            'total_exams_pending'   => count($exams),
+            'total_pending_answers' => $totalPendingAnswers,
+            'total_assigned_to_me'  => $totalAssignedToMe,
+            'exams'                 => $exams,
+        ], null);
     }
 }

@@ -526,38 +526,49 @@
     // ---------- 5. ข้อสอบแยกตามแนวคิดหลัก ----------
     function reportQuestionsByConcept(box) {
         withBank(box, function (d) {
-            var names = {};
-            (d.by_course || []).forEach(function (c) { names[c.courses_id] = c.course_name; });
             var rows = (d.by_main_concept || []).slice().sort(function (a, b) {
-                return String(a.course_code).localeCompare(String(b.course_code)) || b.question_count - a.question_count || String(a.main_concept_name).localeCompare(String(b.main_concept_name), 'th');
+                return b.question_count - a.question_count
+                    || String(a.course_code).localeCompare(String(b.course_code))
+                    || String(a.main_concept_name).localeCompare(String(b.main_concept_name), 'th');
             });
-            var none = rows.filter(function (r) { return !Number(r.question_count); }).length;
-            $('srSub').textContent = 'แนวคิดหลัก ' + num(rows.length) + ' หัวข้อ · ข้อสอบ 1 ข้ออาจผูกได้หลายแนวคิด จึงรวมแล้วอาจมากกว่าจำนวนข้อจริง';
-            box.appendChild(summary([['แนวคิดหลักทั้งหมด', num(rows.length) + ' หัวข้อ'], ['มีข้อสอบผูกแล้ว', num(rows.length - none) + ' หัวข้อ'], ['ยังไม่มีข้อสอบ', num(none) + ' หัวข้อ']]));
+            var total = rows.reduce(function (s, c) { return s + (Number(c.question_count) || 0); }, 0);
+            var none = rows.filter(function (c) { return !Number(c.question_count); }).length;
+            $('srSub').textContent = 'แนวคิดหลักทั้งหมด ' + num(rows.length) + ' แนวคิด · รวม ' + num(total) + ' ข้อ';
+            box.appendChild(summary([
+                ['แนวคิดหลักทั้งหมด', num(rows.length) + ' แนวคิด'],
+                ['แนวคิดที่มีข้อสอบ', num(rows.length - none) + ' แนวคิด'],
+                ['แนวคิดที่ยังไม่มีข้อสอบ', num(none) + ' แนวคิด']
+            ]));
             if (!rows.length) {
-                box.appendChild(note('ยังไม่มีแนวคิดหลัก'));
+                box.appendChild(note('ยังไม่มีข้อมูลแนวคิดหลัก'));
                 return;
             }
-            var holder = el('div', 'sr-stack');
+            var holder = el('div');
             box.appendChild(holder);
             function draw(q) {
                 holder.textContent = '';
-                var list = rows.filter(function (r) { return !q || (r.course_code + ' ' + (names[r.courses_id] || '') + ' ' + r.main_concept_name).toLowerCase().indexOf(q) !== -1; });
+                var list = rows.filter(function (c) {
+                    return !q || (c.course_code + ' ' + c.main_concept_name).toLowerCase().indexOf(q) !== -1;
+                });
                 if (!list.length) {
                     holder.appendChild(note('ไม่พบแนวคิดหลักตามคำค้น'));
                     return;
                 }
                 holder.appendChild(table(
-                    [['รหัสวิชา'], ['ชื่อวิชา'], ['แนวคิดหลัก'], ['จำนวนข้อสอบ', 'center']],
-                    list.map(function (r) { return [el('span', 'cat-code', r.course_code), names[r.courses_id] || '—', r.main_concept_name, num(r.question_count)]; })
+                    [['รหัสวิชา'], ['แนวคิดหลัก'], ['จำนวนข้อสอบ', 'center']],
+                    list.map(function (c) {
+                        return [el('span', 'cat-code', c.course_code), c.main_concept_name, num(c.question_count)];
+                    })
                 ));
             }
             draw('');
             searchFn = draw;
             $('srSearchWrap').hidden = false;
             csvName = 'questions-by-main-concept';
-            csvRows = [['รหัสวิชา', 'ชื่อวิชา', 'แนวคิดหลัก', 'จำนวนข้อสอบ']];
-            rows.forEach(function (r) { csvRows.push([r.course_code, names[r.courses_id] || '', r.main_concept_name, r.question_count]); });
+            csvRows = [['รหัสวิชา', 'แนวคิดหลัก', 'จำนวนข้อสอบ']];
+            rows.forEach(function (c) {
+                csvRows.push([c.course_code, c.main_concept_name, c.question_count]);
+            });
             $('srCsv').hidden = false;
         });
     }

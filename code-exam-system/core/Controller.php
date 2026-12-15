@@ -200,10 +200,17 @@ abstract class Controller
             }
         }
 
-        // รองรับ Non-browser API client (เช่น Postman / CLI) ที่ส่ง JSON โดยไม่มี Origin/Referer/Sec-Fetch-Site
+        // รองรับ Non-browser API client (เช่น Postman / CLI) ที่ไม่มี Origin/Referer/Sec-Fetch-Site
+        // ทั้งแบบ JSON และแบบอัปโหลดไฟล์ (multipart/form-data) ที่ระบุ Accept: application/json
         $contentType = strtolower((string)($_SERVER['CONTENT_TYPE'] ?? ''));
+        $accept      = strtolower((string)($_SERVER['HTTP_ACCEPT'] ?? ''));
         $isBrowserRequest = ($origin !== '' || $referer !== '' || $secFetchSite !== '');
-        if (!$isBrowserRequest && str_contains($contentType, 'application/json')) {
+        if (
+            !$isBrowserRequest && (
+                str_contains($contentType, 'application/json')
+                || (str_contains($contentType, 'multipart/form-data') && str_contains($accept, 'application/json'))
+            )
+        ) {
             return;
         }
 

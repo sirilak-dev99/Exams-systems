@@ -49,14 +49,13 @@ final class AuthController extends Controller
         $users = new UserModel();
         $ip    = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45) ?: null;
 
-        $lockMinutes   = 5;
-        $pairThreshold = 5;
-        $ipThreshold   = 15;
+        $lockMinutes   = SystemSettingModel::getInt('login_rate_window_min', 15);
+        $pairThreshold = SystemSettingModel::getInt('login_rate_threshold', 5);
 
+        // ล็อกเฉพาะบัญชี (identifier) + IP เพื่อไม่ให้ห้องสอบที่ใช้ IP ร่วมกันโดนล็อกทั้งห้อง
         $pairFailed = $users->countRecentFailedAttempts($identifier, $ip, $lockMinutes);
-        $ipFailed   = $users->countRecentFailedAttemptsByIp($ip, $lockMinutes);
 
-        if ($pairFailed >= $pairThreshold || $ipFailed >= $ipThreshold) {
+        if ($pairFailed >= $pairThreshold) {
             $users->logLoginAttempt(null, $identifier, false, 'rate_limited');
             $this->respondLoginError(
                 $isJson,

@@ -621,10 +621,11 @@ final class AttemptController extends Controller
     // GET /attempts/{id}/proctor-status
     public function proctorStatus(int|string $id): void
     {
-        Security::requirePermission(['attempt.take', 'attempt.view_own']);
+        Security::requireLogin();
 
-        $userId = $this->requireLoggedInUserId();
+        $userId = $this->authUserId();
         if ($userId === null) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
             return;
         }
 
@@ -634,10 +635,21 @@ final class AttemptController extends Controller
             return;
         }
 
-        $attempt = $this->model->findAttemptForUser($attemptId, $userId);
+        $attempt = $this->model->findAttemptById($attemptId);
         if (!$attempt) {
             $this->json(404, null, ['code' => 'ATTEMPT_NOT_FOUND', 'message' => 'ไม่พบข้อมูลรอบการสอบ']);
             return;
+        }
+
+        $isOwner = ((int)$attempt['users_id'] === $userId);
+        if (!$isOwner) {
+            if (!Security::hasAnyPermission(['exam.manage', 'report.view'])) {
+                $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'ไม่มีสิทธิ์ดูข้อมูลคุมสอบของรอบสอบนี้']);
+                return;
+            }
+            if (!$this->assertCanAccessExamId((int)$attempt['exams_id'])) {
+                return;
+            }
         }
 
         $summary = $this->model->getProctorSummaryForAttempt($attemptId);
@@ -653,4 +665,5 @@ final class AttemptController extends Controller
             'events'            => $summary['events'],
         ], null);
     }
+    
 }

@@ -69,7 +69,14 @@ final class ReportStatisticsModel
                 att.status AS attempt_status,
                 att.score,
                 COALESCE(att.max_score, eq_max.max_score, 0) AS max_score,
-                att.submitted_at
+                att.submitted_at,
+                att.deadline_at,
+                COALESCE((
+                    SELECT COUNT(*)
+                    FROM attempt_proctor_events ape
+                    WHERE ape.attempts_id = att.id_attempts
+                        AND ape.event_type IN ('tab_switch', 'window_blur', 'visibility_hidden', 'fullscreen_exit')
+                ), 0) AS switch_count
             FROM exam_eligibilities ee
             JOIN users u ON u.id_users = ee.users_id
             JOIN sections s ON s.id_sections = ee.sections_id
@@ -83,10 +90,10 @@ final class ReportStatisticsModel
                 SELECT a2.id_attempts
                 FROM attempts a2
                 WHERE a2.exams_id = ee.exams_id
-                  AND a2.users_id = ee.users_id
+                    AND a2.users_id = ee.users_id
                 ORDER BY (a2.status IN ('submitted', 'auto_submitted')) DESC,
-                         COALESCE(a2.score, -1) DESC,
-                         a2.attempt_no DESC
+                            COALESCE(a2.score, -1) DESC,
+                            a2.attempt_no DESC
                 LIMIT 1
             )
             WHERE ee.exams_id = :eid
@@ -110,6 +117,7 @@ final class ReportStatisticsModel
         $inProgressCount = 0;
 
         foreach ($allRows as &$r) {
+            $r['switch_count'] = (int)($r['switch_count'] ?? 0);
             $attStatus = $r['attempt_status'] ?? null;
             if ($attStatus === 'submitted' || $attStatus === 'auto_submitted') {
                 $r['participation_status'] = 'submitted';
@@ -192,7 +200,7 @@ final class ReportStatisticsModel
             FROM exams e
             LEFT JOIN attempts a ON a.exams_id = e.id_exams
             WHERE e.courses_id = :cid
-              AND e.deleted_at IS NULL
+                AND e.deleted_at IS NULL
             GROUP BY e.id_exams
             ORDER BY e.id_exams ASC
         ");
@@ -220,11 +228,11 @@ final class ReportStatisticsModel
             JOIN course_members cm ON cm.user_id = u.id_users
             JOIN course_offerings co ON co.id_course_offerings = cm.course_offerings_id
             LEFT JOIN attempts a
-              ON a.users_id = u.id_users
-             AND a.course_offerings_id = co.id_course_offerings
+                ON a.users_id = u.id_users
+                AND a.course_offerings_id = co.id_course_offerings
             WHERE co.courses_id = :cid
-              AND cm.enrollment_status = 'enrolled'
-              AND u.deleted_at IS NULL
+                AND cm.enrollment_status = 'enrolled'
+                AND u.deleted_at IS NULL
             GROUP BY u.id_users
             ORDER BY u.student_code ASC, u.id_users ASC
         ");
@@ -1058,7 +1066,7 @@ final class ReportStatisticsModel
             JOIN program_versions pv ON pv.id_program_versions = co.program_versions_id
             JOIN programs p ON p.id_programs = pv.programs_id
             WHERE e.deleted_at IS NULL
-              AND c.deleted_at IS NULL
+                AND c.deleted_at IS NULL
         ";
 
         $params = [];
@@ -1085,25 +1093,35 @@ final class ReportStatisticsModel
                 best_att.id_attempts,
                 best_att.status AS attempt_status,
                 best_att.score,
-                best_att.max_score
+                best_att.max_score,
+                (
+                    SELECT COUNT(*)
+                    FROM attempt_answers aa
+                    JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
+                    JOIN questions q ON q.id_questions = eq.questions_id
+                    WHERE aa.attempts_id = best_att.id_attempts
+                      AND q.type IN ('short_answer', 'essay', 'matching')
+                      AND aa.score IS NULL
+                      AND TRIM(COALESCE(aa.answer_text, '')) <> ''
+                ) AS pending_manual
             FROM exam_eligibilities ee
             JOIN course_offerings co ON co.id_course_offerings = ee.course_offerings_id
             LEFT JOIN student_program_enrollments spe
                 ON spe.users_id = ee.users_id
-               AND spe.program_versions_id = co.program_versions_id
+                AND spe.program_versions_id = co.program_versions_id
             LEFT JOIN attempts best_att ON best_att.id_attempts = (
                 SELECT a2.id_attempts
                 FROM attempts a2
                 WHERE a2.exams_id = ee.exams_id
-                  AND a2.users_id = ee.users_id
-                  AND a2.status <> 'cancelled'
+                    AND a2.users_id = ee.users_id
+                    AND a2.status <> 'cancelled'
                 ORDER BY (a2.status IN ('submitted', 'auto_submitted')) DESC,
-                         COALESCE(a2.score, -1) DESC,
-                         a2.attempt_no DESC
+                            COALESCE(a2.score, -1) DESC,
+                            a2.attempt_no DESC
                 LIMIT 1
             )
             WHERE ee.exams_id = :eid
-              AND ee.status = 'eligible'
+                AND ee.status = 'eligible'
         ");
 
         $result = [];
@@ -1135,6 +1153,9 @@ final class ReportStatisticsModel
                 }
 
                 $submittedCount++;
+                if ((int)($r['pending_manual'] ?? 0) > 0) {
+                    continue;
+                }
                 $earned = (float)($r['score'] ?? 0);
                 $maxSc  = ($r['max_score'] !== null && (float)$r['max_score'] > 0)
                     ? (float)$r['max_score']
@@ -1209,23 +1230,33 @@ final class ReportStatisticsModel
             JOIN course_offerings co ON co.id_course_offerings = ee.course_offerings_id
             LEFT JOIN student_program_enrollments spe
                 ON spe.users_id = ee.users_id
-               AND spe.program_versions_id = co.program_versions_id
+                AND spe.program_versions_id = co.program_versions_id
             LEFT JOIN program_versions pv ON pv.id_program_versions = co.program_versions_id
             LEFT JOIN programs p ON p.id_programs = pv.programs_id
             LEFT JOIN attempts best_att ON best_att.id_attempts = (
                 SELECT a2.id_attempts
                 FROM attempts a2
                 WHERE a2.exams_id = ee.exams_id
-                  AND a2.users_id = ee.users_id
-                  AND a2.status IN ('submitted', 'auto_submitted')
+                    AND a2.users_id = ee.users_id
+                    AND a2.status IN ('submitted', 'auto_submitted')
                 ORDER BY COALESCE(a2.score, -1) DESC, a2.attempt_no DESC
                 LIMIT 1
             )
             WHERE ee.status = 'eligible'
-              AND best_att.id_attempts IS NOT NULL
-              AND e.deleted_at IS NULL
-              AND c.deleted_at IS NULL
-              AND u.deleted_at IS NULL
+                AND best_att.id_attempts IS NOT NULL
+                AND e.deleted_at IS NULL
+                AND c.deleted_at IS NULL
+                AND u.deleted_at IS NULL
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM attempt_answers aa
+                    JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
+                    JOIN questions q ON q.id_questions = eq.questions_id
+                    WHERE aa.attempts_id = best_att.id_attempts
+                        AND q.type IN ('short_answer', 'essay', 'matching')
+                        AND aa.score IS NULL
+                        AND TRIM(COALESCE(aa.answer_text, '')) <> ''
+                )
         ";
 
         $params = [];

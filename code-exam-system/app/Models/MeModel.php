@@ -1010,11 +1010,12 @@ final class MeModel
                 email,
                 student_code,
                 display_name,
+                avatar_url,
                 active,
                 created_at
             FROM users
             WHERE id_users = :uid
-              AND deleted_at IS NULL
+                AND deleted_at IS NULL
             LIMIT 1
         ");
         $stmtUser->execute([':uid' => $userId]);
@@ -1042,7 +1043,7 @@ final class MeModel
             JOIN programs p ON p.id_programs = pv.programs_id
             WHERE spe.users_id = :uid
             ORDER BY FIELD(spe.status, 'studying', 'suspended', 'graduated', 'resigned', 'dismissed'),
-                     spe.id_enrollments DESC
+                    spe.id_enrollments DESC
         ");
         $stmtEnroll->execute([':uid' => $userId]);
         $enrollments = [];
@@ -1079,6 +1080,7 @@ final class MeModel
                 'email'        => $user['email'],
                 'student_code' => $user['student_code'],
                 'display_name' => $user['display_name'],
+                'avatar_url'   => $user['avatar_url'] ?? null,
                 'active'       => (int)$user['active'] === 1,
                 'roles'        => $roles,
             ],
@@ -1251,6 +1253,7 @@ final class MeModel
      */
     public function getMyNotifications(int $userId, bool $unreadOnly = false, int $limit = 30): array
     {
+        (new NotificationModel())->syncTimeBasedNotificationsForUser($userId);
         $safeLimit = max(1, min(100, $limit));
 
         $sql = "
@@ -1373,6 +1376,27 @@ final class MeModel
     }
 
     /**
+     * 10.1 POST /me/notifications/read-all
+     * ทำเครื่องหมายว่าอ่านแล้วทั้งหมดสำหรับผู้ใช้ที่ล็อกอินอยู่
+     */
+    public function markAllNotificationsRead(int $userId): array
+    {
+        $stmt = $this->db->prepare("
+            UPDATE notifications
+            SET is_read = 1,
+                read_at = NOW()
+            WHERE users_id = :uid
+                AND is_read = 0
+        ");
+        $stmt->execute([':uid' => $userId]);
+
+        return [
+            'updated_count' => $stmt->rowCount(),
+            'unread_count'  => 0,
+        ];
+    }
+
+    /**
      * ตัวช่วยสร้างแจ้งเตือนให้ผู้รับ (เรียกใช้จาก Model อื่นได้โดยไม่ขัดจังหวะ flow หลัก)
      */
     public function createNotification(
@@ -1409,4 +1433,21 @@ final class MeModel
             error_log('[Notification] create failed: ' . $e->getMessage());
         }
     }
+
+    public function updateAvatarUrl(int $userId, string $avatarUrl): bool
+    {
+        $stmt = $this->db->prepare("
+            UPDATE users
+            SET avatar_url = :avatar_url,
+                updated_at = NOW()
+            WHERE id_users = :uid
+            LIMIT 1
+        ");
+        return $stmt->execute([
+            ':avatar_url' => $avatarUrl,
+            ':uid'        => $userId,
+        ]);
+    }
+
+
 }

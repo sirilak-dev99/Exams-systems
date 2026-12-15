@@ -240,6 +240,16 @@
         if (expired) {
             loadCodes();
         }
+        Array.prototype.forEach.call($('pcRows').querySelectorAll('[data-student-deadline]'), function (n) {
+            var ms = parseSql(n.dataset.studentDeadline) - new Date();
+            if (ms <= 0) {
+                n.textContent = 'หมดเวลา';
+                n.classList.add('is-warn');
+            } else {
+                n.textContent = 'เหลือ ' + span(ms);
+                n.classList.toggle('is-warn', ms < 300000); // น้อยกว่า 5 นาทีให้เน้นสีเตือน
+            }
+        });
     }
 
     function clock(d) {
@@ -460,19 +470,23 @@
             tr.appendChild(el('td', '', s.section_no || '—'));
             var td = el('td');
             td.appendChild(el('span', 'badge ex-status--' + stClass[st], stLabels[st]));
+            if (Number(s.switch_count) > 0) {
+                td.appendChild(el('small', 'block is-warn', 'สลับจอ ' + Number(s.switch_count) + ' ครั้ง'));
+            }
             tr.appendChild(td);
             tr.appendChild(el('td', 'center', s.attempt_no ? String(s.attempt_no) : '—'));
-            tr.appendChild(el('td', 'nowrap', st === 'submitted' ? dayTime(s.submitted_at) : '—'));
-            tr.appendChild(el('td', 'center nowrap', st === 'submitted' && s.score !== null ? Number(s.score) + ' / ' + Number(s.max_score) : '—'));
-            var act = el('td', 'num nowrap');
-            if (st === 'in_progress' && s.id_attempts) {
-                var cb = el('button', 'link-btn', 'สั่งการ');
-                cb.type = 'button';
-                cb.dataset.ctrlAttempt = s.id_attempts;
-                cb.setAttribute('aria-label', 'สั่งการเฉพาะ ' + s.display_name);
-                act.appendChild(cb);
+
+            var timeTd = el('td', 'nowrap');
+            if (st === 'submitted') {
+                timeTd.textContent = dayTime(s.submitted_at);
+            } else if (st === 'in_progress' && s.deadline_at) {
+                var rem = el('span', 'pc-rem');
+                rem.dataset.studentDeadline = s.deadline_at;
+                timeTd.appendChild(rem);
+            } else {
+                timeTd.textContent = '—';
             }
-            tr.appendChild(act);
+            tr.appendChild(timeTd);
             body.appendChild(tr);
         });
         $('pcCount').textContent = 'แสดง ' + list.length + ' จาก ' + students.length + ' คน';

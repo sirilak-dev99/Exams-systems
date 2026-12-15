@@ -114,7 +114,7 @@ final class MakeUpRequestModel
                     SELECT ee.id_exam_eligibilities, ee.exams_id, ee.sections_id, ee.course_offerings_id, ee.status
                     FROM exam_eligibilities ee
                     WHERE ee.id_exam_eligibilities = :elig_id
-                      AND ee.users_id = :uid
+                        AND ee.users_id = :uid
                     LIMIT 1
                     FOR UPDATE
                 ");
@@ -208,42 +208,10 @@ final class MakeUpRequestModel
 
             $newId = (int)$this->db->lastInsertId();
 
-            // ดึงรายชื่อผู้สอนประจำกลุ่มเรียน (section_staff) ของ sections_id ก่อน commit
-            $staffUserIds = [];
-            if ($sectionId !== null && $sectionId > 0) {
-                $stmtStaff = $this->db->prepare("
-                    SELECT DISTINCT ss.user_id
-                    FROM section_staff ss
-                    JOIN users u ON u.id_users = ss.user_id
-                    WHERE ss.section_id = :sid
-                      AND u.deleted_at IS NULL
-                      AND u.active = 1
-                ");
-                $stmtStaff->execute([':sid' => $sectionId]);
-                $staffUserIds = array_map('intval', $stmtStaff->fetchAll(PDO::FETCH_COLUMN));
-            }
-
             $this->db->commit();
 
-            // ส่งแจ้งเตือนประเภท makeup_request ให้ผู้สอนประจำกลุ่มเรียนหลัง commit สำเร็จ
-            if ($staffUserIds !== []) {
-                $meModel = new MeModel();
-                foreach ($staffUserIds as $staffUserId) {
-                    if ($staffUserId > 0) {
-                        $meModel->createNotification(
-                            $staffUserId,
-                            'makeup_request',
-                            'มีคำร้องขอสอบซ่อมใหม่',
-                            "มีคำร้องขอสอบซ่อม #{$newId} สำหรับชุดข้อสอบ #{$parentExamId} รอการพิจารณา",
-                            "/exams/{$parentExamId}/make-up-requests",
-                            'exam_make_up_requests',
-                            $newId
-                        );
-                    }
-                }
-            }
-
             return ['data' => ['make_up_request' => $this->findById($newId)]];
+            
         } catch (PDOException $e) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();

@@ -51,16 +51,30 @@ final class ExamController extends Controller
             fn(array $exam): bool => $this->canAccessExam($exam)
         ));
 
+        $defaultSettings = class_exists('SystemSettingModel') ? [
+            'default_pass_percent'     => SystemSettingModel::getFloat('default_pass_percent', 50.0),
+            'default_max_attempts'     => SystemSettingModel::getInt('default_max_attempts', 1),
+            'default_grace_period_min' => SystemSettingModel::getInt('default_grace_period_min', 5),
+        ] : [
+            'default_pass_percent'     => 50.0,
+            'default_max_attempts'     => 1,
+            'default_grace_period_min' => 5,
+        ];
+
         if (Security::wantsJson()) {
-            $this->json(200, ['exams' => $exams], null);
+            $this->json(200, [
+                'exams'            => $exams,
+                'default_settings' => $defaultSettings,
+            ], null);
             return;
         }
 
         $this->view('exams/create', [
-            'pageTitle' => 'สร้างชุดข้อสอบ',
-            'exams'     => $exams,
-            'error'     => null,
-            'old'       => [],
+            'pageTitle'       => 'สร้างชุดข้อสอบ',
+            'exams'           => $exams,
+            'defaultSettings' => $defaultSettings,
+            'error'           => null,
+            'old'             => [],
         ]);
     }
 
@@ -124,11 +138,18 @@ final class ExamController extends Controller
             }
         }
 
+        $defaultMaxAttempts = class_exists('SystemSettingModel')
+            ? SystemSettingModel::getInt('default_max_attempts', 1)
+            : 1;
+        $defaultGraceMin = class_exists('SystemSettingModel')
+            ? SystemSettingModel::getInt('default_grace_period_min', 5)
+            : 5;
+
         $kind        = trim((string)($input['kind'] ?? 'quiz'));
         $title       = trim((string)($input['title'] ?? ''));
         $mode        = trim((string)($input['mode'] ?? 'fixed'));
         $durationMin = $this->parsePositiveId($input['duration_min'] ?? '');
-        $maxAttempts = $this->parsePositiveId($input['max_attempts'] ?? 1);
+        $maxAttempts = $this->parsePositiveId($input['max_attempts'] ?? $defaultMaxAttempts);
         $openAt      = trim((string)($input['open_at'] ?? ''));
         $closeAt     = trim((string)($input['close_at'] ?? ''));
         $status      = 'draft';
@@ -203,7 +224,9 @@ final class ExamController extends Controller
             'title'                    => $title,
             'mode'                     => $mode,
             'duration_min'             => $durationMin,
-            'grace_period_min'         => isset($input['grace_period_min']) ? max(0, (int)$input['grace_period_min']) : 5,
+            'grace_period_min' => isset($input['grace_period_min']) && $input['grace_period_min'] !== ''
+                ? max(0, (int)$input['grace_period_min'])
+                : $defaultGraceMin,
             'max_attempts'             => $maxAttempts,
             'open_at'                  => $openAt,
             'close_at'                 => $closeAt,

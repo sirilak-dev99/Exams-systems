@@ -38,7 +38,8 @@ final class PasswordResetController extends Controller
             return;
         }
 
-        $result = $this->model->createResetToken($identifier, $ip, 30);
+        $ttlMinutes = SystemSettingModel::getInt('password_reset_ttl_min', 30);
+        $result     = $this->model->createResetToken($identifier, $ip, $ttlMinutes);
 
         if (isset($result['error'])) {
             [$status, $code, $message] = $result['error'];
@@ -52,7 +53,7 @@ final class PasswordResetController extends Controller
             $token       = (string)$result['mail']['token'];
 
             $appUrl   = rtrim((string)($_ENV['APP_URL'] ?? getenv('APP_URL') ?: 'http://localhost'), '/');
-            $resetUrl = $appUrl . '/reset-password?token=' . urlencode($token);
+            $resetUrl = $appUrl . '/login?reset=' . urlencode($token);
 
             $html = "<p>สวัสดีคุณ {$displayName}</p>"
                 . "<p>คุณได้ขอรีเซ็ตรหัสผ่านสำหรับระบบจัดการข้อสอบ</p>"
@@ -63,6 +64,14 @@ final class PasswordResetController extends Controller
         }
 
         $this->json(200, $result['data'], null);
+    }
+
+    // GET /reset-password?token=...
+    public function redirectResetPage(): void
+    {
+        $token = trim((string)($_GET['token'] ?? ''));
+        $target = $token !== '' ? '/login?reset=' . urlencode($token) : '/login';
+        $this->redirect($target);
     }
 
     // POST /reset-password

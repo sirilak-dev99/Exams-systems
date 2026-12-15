@@ -103,6 +103,7 @@ final class AdminAnnouncementController extends Controller
             'target_role' => $targetRole,
             'created_by'  => $actorId,
         ], $parsedAttachments['items']);
+        (new NotificationModel())->notifyNewAnnouncement($newId, $title, $targetRole, $actorId);
 
         $this->json(201, ['announcement' => $this->model->findById($newId)], null);
     }

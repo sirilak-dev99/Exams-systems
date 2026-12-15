@@ -204,9 +204,14 @@ final class ImportController extends Controller
             return ['error' => [422, 'UPLOAD_FAILED', 'การอัปโหลดไฟล์ไม่สำเร็จ (รหัสข้อผิดพลาด: ' . (int)($f['error'] ?? -1) . ')']];
         }
 
+        $maxFileMb = class_exists('SystemSettingModel')
+            ? SystemSettingModel::getInt('max_import_file_mb', 10)
+            : 10;
+        $maxBytes = max(1, $maxFileMb) * 1024 * 1024;
+
         $size = (int)($f['size'] ?? 0);
-        if ($size <= 0 || $size > self::MAX_FILE_SIZE_BYTES) {
-            return ['error' => [422, 'FILE_TOO_LARGE', 'ขนาดไฟล์ต้องมากกว่า 0 และไม่เกิน 5 MB']];
+        if ($size <= 0 || $size > $maxBytes) {
+            return ['error' => [422, 'FILE_TOO_LARGE', "ขนาดไฟล์ต้องมากกว่า 0 และไม่เกิน {$maxFileMb} MB"]];
         }
 
         $originalName = (string)($f['name'] ?? '');
