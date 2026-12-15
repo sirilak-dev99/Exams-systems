@@ -65,6 +65,12 @@ $scripts   = array_merge(['/js/api.js'], $authUser !== null ? ['/js/topbar.js'] 
                     <div class="profile__head"><b>การแจ้งเตือน</b></div>
                     <div id="topBellBody"><div class="empty empty--sm"><?= ui_icon('inbox', 32) ?><b>กำลังโหลด…</b></div></div>
                 </div>
+                <template id="topBellIcons">
+                    <i data-type="new_submission"><?= ui_icon('clip', 18) ?></i>
+                    <i data-type="makeup_request"><?= ui_icon('refresh', 18) ?></i>
+                    <i data-type="grading"><?= ui_icon('pencil', 18) ?></i>
+                    <i data-type="default"><?= ui_icon('bell', 18) ?></i>
+                </template>
             </details>
             <span class="topbar__sep" aria-hidden="true"></span>
             <?php /* ---------- เมนูโปรไฟล์ ---------- */ ?>

@@ -21243,3 +21243,17 @@ button.top-bell__item {
 #homeCourses > .empty { flex: 1; justify-content: center; gap: 8px; }
 #homeCourses > .empty svg { box-sizing: content-box; padding: 14px; border-radius: 50%; background: var(--c-primary-soft); color: var(--c-primary); }
 #homeCourses > .empty span { max-width: 360px; }
+
+/* ---------- 153. กระดิ่ง: ไอคอนแยกประเภท ---------- */
+.top-bell__note,
+.top-bell__grade { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: start; gap: 10px; padding-left: 14px; }
+.top-bell__txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.top-bell__ico { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; font-style: normal; background: var(--c-line-2); color: var(--c-text-2); }
+.top-bell__ico--new_submission { background: var(--c-primary-soft); color: var(--c-primary); }
+.top-bell__ico--makeup_request { background: var(--c-success-bg); color: var(--c-success); }
+.top-bell__ico--grading { background: var(--c-warning-bg); color: var(--c-warning); }
+.top-bell__note.is-unread::before { top: 6px; left: 42px; width: 10px; height: 10px; border: 2px solid #FFF; box-sizing: content-box; z-index: 1; }
+.top-bell__note:not(.is-unread) .top-bell__ico { opacity: .65; }
+@media (max-width: 600px) {
+  .top-bell__menu { position: fixed; top: 68px; left: 12px; right: 12px; width: auto; }
+}
