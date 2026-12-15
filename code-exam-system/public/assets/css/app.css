@@ -21033,3 +21033,21 @@ button.top-bell__item {
 /* ---------- 140. แท็บนิสิต: ย้ายกลุ่มและถอน ---------- */
 .cv-stu-acts { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .content .cv-stu-acts .select { width: 150px; min-height: 44px; padding-top: 6px; padding-bottom: 6px; border-color: var(--c-line); font-size: 15px; }
+
+/* ---------- 141. ติดตามผลการสอบ: สรุปผลคะแนนและนิสิตต่ำกว่าเกณฑ์ ---------- */
+.tk-score-head { flex-wrap: wrap; gap: 12px; }
+.tk-score-head .qb-search { flex: 0 1 320px; }
+.tk-term .select { min-width: 220px; min-height: 44px; }
+.tk-score-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--c-line-2); }
+.tk-score-sum small { display: block; font-size: 14px; color: var(--c-muted); }
+.tk-score-sum b { display: block; margin-top: 4px; font-size: 18px; color: var(--c-ink); }
+.tk-years { display: flex !important; flex-wrap: wrap; gap: 6px; font-size: 15px !important; }
+.tk-pass { height: 8px; margin-top: 6px; border-radius: 999px; background: var(--c-danger-bg); overflow: hidden; }
+.tk-pass span { display: block; height: 100%; background: var(--c-success-line); }
+.tk-courses { display: flex; flex-wrap: wrap; gap: 6px; }
+.tk-foot { margin: 0; padding: 12px 20px 16px; font-size: 14px; }
+
+@media (max-width: 700px) {
+  .tk-score-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px 16px; }
+  .tk-term, .tk-term .select, .tk-score-head .qb-search { width: 100%; flex-basis: 100%; }
+}

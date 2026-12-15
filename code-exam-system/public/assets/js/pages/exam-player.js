@@ -554,6 +554,7 @@
         setMode(store(key('mode')) === 'all' ? 'all' : 'one');
         startClock();
         keepAwake();
+        recoverAway();
         window.addEventListener('beforeunload', guard);
         window.addEventListener('online', flushAll);
         if (waiting().length) {
@@ -722,6 +723,95 @@
         if (pausedUntil || Date.now() - lastBeat > HEARTBEAT_MS) {
             heartbeat();
         }
+    });
+
+    // ---------- บันทึกการออกจากหน้าสอบ ----------
+    var lastSent = {};
+    var awayFrom = null;
+    var awayType = null;
+    var blurTimer = null;
+
+    function watching() {
+        return !!attempt && !finished && !submitting && !pausedUntil && !$('xpExam').hidden;
+    }
+
+    function logEvent(type, meta, slot) {
+        if (!attempt || finished) {
+            return;
+        }
+        var t = Date.now();
+        var k = slot || type;
+        if (lastSent[k] && t - lastSent[k] < 3000) {
+            return;
+        }
+        lastSent[k] = t;
+        Api.post('/attempts/' + encodeURIComponent(attempt.id_attempts) + '/proctor-events', { event_type: type, meta: meta || {} }, { quiet: true });
+    }
+
+    function leave(type) {
+        if (!watching() || awayFrom) {
+            return;
+        }
+        awayFrom = Date.now();
+        awayType = type;
+        store(key('away'), { type: type, at: awayFrom });
+    }
+
+    function back() {
+        if (!awayFrom) {
+            return;
+        }
+        var ms = Date.now() - awayFrom;
+        var type = awayType;
+        awayFrom = null;
+        awayType = null;
+        store(key('away'), null);
+        if (type === 'window_blur' && ms < 1500) {
+            return;
+        }
+        logEvent(type, { away_ms: ms });
+    }
+
+    function recoverAway() {
+        var a = store(key('away'));
+        store(key('away'), null);
+        if (a && a.type) {
+            logEvent(a.type, { away_ms: null, recovered: true });
+        }
+    }
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') {
+            clearTimeout(blurTimer);
+            if (awayType === 'window_blur') {
+                awayType = 'visibility_hidden';
+                store(key('away'), { type: awayType, at: awayFrom });
+            }
+            leave('visibility_hidden');
+        } else {
+            back();
+        }
+    });
+    window.addEventListener('blur', function () {
+        clearTimeout(blurTimer);
+        blurTimer = setTimeout(function () {
+            if (document.visibilityState === 'visible' && !document.hasFocus()) {
+                leave('window_blur');
+            }
+        }, 400);
+    });
+    window.addEventListener('focus', function () {
+        clearTimeout(blurTimer);
+        if (awayType === 'window_blur') {
+            back();
+        }
+    });
+    ['copy', 'paste'].forEach(function (name) {
+        $('xpExam').addEventListener(name, function () {
+            if (watching()) {
+                logEvent('copy_paste', { action: name }, 'copy_paste-' + name);
+            }
+        });
     });
 
     // ---------- เต็มจอ ----------
@@ -1457,7 +1547,7 @@
         window.removeEventListener('beforeunload', guard);
         closeModal();
         $('xpLowTime').hidden = true;
-        ['pending', 'flags', 'at', 'consent', 'mode', 'submitKey'].forEach(function (k) { store(key(k), null); });
+        ['pending', 'flags', 'at', 'consent', 'mode', 'submitKey', 'away'].forEach(function (k) { store(key(k), null); });
         var done = questions.filter(answered).length;
         var a = data && data.attempt ? data.attempt : attempt;
         $('xpDoneText').textContent = note || 'คำตอบของคุณถูกบันทึกและส่งให้อาจารย์เรียบร้อย';

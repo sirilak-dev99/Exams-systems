@@ -56,9 +56,10 @@ $more = fn (string $href, string $text): string =>
 // ---------- ข้อมูล Dashboard: [คีย์, ชื่อ, path] ----------
 $canUsers    = Security::hasPermission('user.manage');
 $canSettings = Security::hasPermission('system.settings');
+$canUserPage = Security::hasAnyRole(['admin', 'super_admin']);
 $tiles = array_values(array_filter([
-    $canUsers ? ['users', 'ผู้ใช้ทั้งหมด', '/admin/users'] : null,
-    $canUsers ? ['instructors', 'อาจารย์', '/admin/users?role=teacher'] : null,
+    $canUsers ? ['users', 'ผู้ใช้ทั้งหมด', $canUserPage ? '/admin/users' : ''] : null,
+    $canUsers ? ['instructors', 'อาจารย์', $canUserPage ? '/admin/users?role=teacher' : ''] : null,
     $canUsers ? ['students', 'นิสิต', '/admin/students'] : null,
     Security::hasPermission('program.manage') ? ['programs', 'หลักสูตร', '/programs'] : null,
     Security::hasPermission('course.view') ? ['courses', 'รายวิชา', '/courses'] : null,
@@ -91,15 +92,16 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
 <ul class="dash-tiles" id="adminTiles">
     <?php foreach ($tiles as [$key, $label, $href]): ?>
         <li data-tile="<?= Security::escape($key) ?>">
-            <a class="dash-tile dash-tile--<?= Security::escape($tileTone[$key] ?? 'blue') ?>" href="<?= Security::escape($appUrl . $href) ?>">
+            <?php $tag = $href !== '' ? 'a' : 'div'; ?>
+            <<?= $tag ?> class="dash-tile dash-tile--<?= Security::escape($tileTone[$key] ?? 'blue') ?>"<?php if ($href !== ''): ?> href="<?= Security::escape($appUrl . $href) ?>"<?php endif; ?>>
                 <span class="dash-tile__top">
                     <span class="dash-tile__icon" aria-hidden="true"><?= ui_icon($tileIcons[$key] ?? 'chart', 24) ?></span>
                     <span class="dash-tile__label"><?= Security::escape($label) ?></span>
-                    <span class="dash-tile__go" aria-hidden="true"><?= ui_icon('arrow', 18) ?></span>
+                    <?php if ($href !== ''): ?><span class="dash-tile__go" aria-hidden="true"><?= ui_icon('arrow', 18) ?></span><?php endif; ?>
                 </span>
                 <b data-tile-value="<?= Security::escape($key) ?>">—</b>
                 <span class="dash-tile__sub" data-tile-sub="<?= Security::escape($key) ?>">กำลังโหลด…</span>
-            </a>
+            </<?= $tag ?>>
         </li>
     <?php endforeach; ?>
 </ul>

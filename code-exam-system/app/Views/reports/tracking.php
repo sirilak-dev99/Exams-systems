@@ -12,7 +12,7 @@ require dirname(__DIR__) . '/includes/header.php';
         <span class="dash-hero__icon" aria-hidden="true"><svg width="64" height="64" viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="9" rx="1" fill="currentColor"/><rect x="10" y="6" width="4" height="15" rx="1" fill="currentColor"/><rect x="17" y="9" width="4" height="12" rx="1" fill="currentColor"/></svg></span>
         <div class="greet__text">
             <h1 id="tkTitle">ติดตามผลการสอบ</h1>
-            <p>ภาพรวมการสอบของทุกรายวิชา ไม่แสดงรายชื่อหรือคะแนนของนิสิต</p>
+            <p><?= Security::hasPermission('student.track') ? 'ภาพรวมการสอบของทุกรายวิชา และรายชื่อนิสิตที่ต้องติดตาม · ไม่แสดงคะแนนรายบุคคล' : 'ภาพรวมการสอบของทุกรายวิชา ไม่แสดงรายชื่อหรือคะแนนของนิสิต' ?></p>
         </div>
         <div class="hub-hero__actions">
             <button class="btn btn--secondary" type="button" id="tkReload" disabled>โหลดข้อมูลใหม่</button>
@@ -44,12 +44,41 @@ require dirname(__DIR__) . '/includes/header.php';
     </section>
 
     <?php /* ---------- ผลคะแนน ---------- */ ?>
-    <section class="ed-panel" aria-labelledby="tkScoreTitle">
-        <div class="rh-panel-head"><h2 class="tk-title" id="tkScoreTitle"><?= ui_icon('chart', 22) ?> สรุปผลคะแนน</h2></div>
-        <div class="empty sr-note sr-note--wait">
-            <b>รอข้อมูลจากระบบ</b>
-            <span>คะแนนเฉลี่ย จำนวนผ่าน/ไม่ผ่านเกณฑ์ และสรุปแยกตามชั้นปี จะแสดงเมื่อระบบส่งตัวเลขสรุปมาให้</span>
+    <section class="card card--flush" aria-labelledby="tkScoreTitle">
+        <div class="card__head ex-head tk-score-head">
+            <h2 class="tk-title" id="tkScoreTitle"><?= ui_icon('chart', 22) ?> สรุปผลคะแนน</h2>
+            <label class="tk-term"><span class="sr-only">ภาคการศึกษา</span><select class="select" id="tkTerm" disabled><option value="">ทุกภาคการศึกษา</option></select></label>
         </div>
+        <div class="tk-score-sum" id="tkScoreSum" hidden>
+            <div><small>ชุดสอบที่มีผลสอบ</small><b id="tkSumExams">—</b></div>
+            <div><small>ส่งคำตอบแล้ว</small><b id="tkSumSent">—</b></div>
+            <div><small>ผ่านเกณฑ์</small><b id="tkSumPass">—</b></div>
+            <div><small>ไม่ผ่านเกณฑ์ แยกตามชั้นปี</small><b id="tkSumYear" class="tk-years">—</b></div>
+        </div>
+        <div class="table-wrap">
+            <table class="table qb-table">
+                <thead><tr><th scope="col">ชุดสอบ</th><th scope="col" class="center">ผู้มีสิทธิ์</th><th scope="col" class="center">ส่งแล้ว</th><th scope="col" class="center">คะแนนเฉลี่ย</th><th scope="col">ผ่าน / ไม่ผ่านเกณฑ์</th></tr></thead>
+                <tbody id="tkScoreRows"><tr><td colspan="5"><div class="empty"><b>กำลังโหลด…</b></div></td></tr></tbody>
+            </table>
+        </div>
+        <p class="tk-foot muted">ผู้ที่ยังรอตรวจข้อเขียนจะถูกนับจากคะแนนที่ตรวจแล้วเท่านั้น ตัวเลขอาจเปลี่ยนเมื่ออาจารย์ตรวจเสร็จ</p>
     </section>
+
+    <?php if (Security::hasPermission('student.track')): ?>
+    <?php /* ---------- นิสิตต่ำกว่าเกณฑ์ ---------- */ ?>
+    <section class="card card--flush" aria-labelledby="tkRiskTitle" id="tkRisk">
+        <div class="card__head ex-head tk-score-head">
+            <h2 class="tk-title" id="tkRiskTitle"><?= ui_icon('users', 22) ?> นิสิตที่ผลสอบต่ำกว่าเกณฑ์ <span class="badge" id="tkRiskCount" hidden></span></h2>
+            <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="tkRiskSearch" placeholder="ค้นหารหัส ชื่อ หรือรหัสวิชา" autocomplete="off"></label>
+        </div>
+        <div class="table-wrap">
+            <table class="table qb-table">
+                <thead><tr><th scope="col">นิสิต</th><th scope="col">หลักสูตร</th><th scope="col" class="center">ชั้นปี</th><th scope="col">วิชาที่ต่ำกว่าเกณฑ์</th></tr></thead>
+                <tbody id="tkRiskRows"><tr><td colspan="4"><div class="empty"><b>กำลังโหลด…</b></div></td></tr></tbody>
+            </table>
+        </div>
+        <p class="tk-foot muted">นับจากครั้งที่ได้คะแนนสูงสุดของแต่ละชุดสอบ เทียบกับเกณฑ์ผ่านของรายวิชา · ไม่แสดงคะแนนรายบุคคล</p>
+    </section>
+    <?php endif; ?>
 </div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

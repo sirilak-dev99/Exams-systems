@@ -23,7 +23,7 @@ $permNames = [
     'report.view'      => 'ดูรายงานและสถิติข้อสอบ',
 ];
 $perms       = (array)($user['permissions'] ?? []);
-$canUsers    = in_array('user.manage', $perms, true);
+$canUsers    = Security::hasAnyRole(['admin', 'super_admin']);
 $idleMinutes = intdiv(Security::IDLE_TIMEOUT_SECONDS, 60);
 $name        = (string)($user['display_name'] ?? '');
 ?>
