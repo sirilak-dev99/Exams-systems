@@ -3,6 +3,7 @@
 $crumbTitle  = 'นำเข้าข้อมูล';
 $pageScripts = ['/js/pages/import-students.js'];
 require dirname(__DIR__) . '/includes/header.php';
+$maxImportMb = class_exists('SystemSettingModel') ? SystemSettingModel::getInt('max_import_file_mb', 10) : 10;
 
 $canManage = Security::hasPermission('user.manage');
 
@@ -19,7 +20,7 @@ $importColumns = [
 ];
 $thisYear = (int)date('Y') + 543;
 ?>
-<div class="iq" id="importStudents">
+<div class="iq" id="importStudents" data-max-mb="<?= (int)$maxImportMb ?>">
     <?php /* ---------- หัวข้อ ---------- */ ?>
     <div class="qf-head">
         <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/admin/students">จัดการนิสิต</a> › นำเข้ารายชื่อนิสิต</nav>
@@ -61,7 +62,7 @@ $thisYear = (int)date('Y') + 543;
                 <b>ลากไฟล์มาวางตรงนี้</b>
                 <span class="muted">หรือ</span>
                 <span class="btn btn--primary">เลือกไฟล์จากเครื่อง</span>
-                <span class="qf-hint">Excel (.xlsx) หรือ .csv · ใช้ชีตแรก · ไม่เกิน 5 MB</span>
+                <span class="qf-hint">Excel (.xlsx) หรือ .csv · ใช้ชีตแรก · ไม่เกิน <?= (int)$maxImportMb ?> MB</span>
                 <input type="file" id="isFile" accept=".xlsx,.csv" class="sr-only">
             </label>
             <p class="iq-progress" id="isProgress" aria-live="polite"></p>

@@ -21367,3 +21367,135 @@ button.top-bell__item {
 @media (max-width: 700px) {
   .er-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* ---------- 158. คุมสอบ: เวลาที่เหลือและการสลับจอรายคน ---------- */
+#pcRows .pc-rem { font-weight: 700; color: var(--c-ink); font-variant-numeric: tabular-nums; }
+#pcRows .pc-rem.is-warn { color: var(--c-danger); }
+#pcRows small.is-warn { margin-top: 4px; color: var(--c-warning); font-weight: 600; }
+
+/* ---------- 159. กระดิ่ง: สีไอคอนประเภทใหม่ ---------- */
+.top-bell__ico--makeup_reviewed,
+.top-bell__ico--exam_results_announced { background: var(--c-success-bg); color: var(--c-success); }
+.top-bell__ico--grading_assigned,
+.top-bell__ico--exam_closing_soon { background: var(--c-warning-bg); color: var(--c-warning); }
+.top-bell__ico--proctor_alert { background: var(--c-danger-bg); color: var(--c-danger); }
+.top-bell__ico--new_exam,
+.top-bell__ico--exam_upcoming,
+.top-bell__ico--new_announcement { background: var(--c-primary-soft); color: var(--c-primary); }
+
+/* ---------- 160. กระดิ่ง: หัวกล่องและปุ่มอ่านทั้งหมด ---------- */
+.top-bell__head { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.top-bell__readall { font-size: 14px; font-weight: 600; min-height: 32px; padding: 0 4px; white-space: nowrap; }
+.top-bell__readall:disabled { opacity: .55; cursor: progress; }
+@media (max-width: 700px) {
+  .top-bell__readall { min-height: 44px; }
+}
+
+/* ---------- 161. ตั้งค่าระบบ: ฟอร์มปรับค่า ---------- */
+.as-form { display: flex; flex-direction: column; gap: 18px; }
+#asGroups { display: flex; flex-direction: column; gap: 18px; }
+.as-group .card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.as-group__count { font-size: 14px; font-weight: 600; color: var(--c-text-2); background: var(--c-primary-soft); border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.as-list { display: flex; flex-direction: column; }
+.as-row { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px 28px; align-items: start; padding: 18px 24px; border-top: 1px solid var(--c-line-2); position: relative; transition: background-color .2s ease; }
+.as-row.is-changed { background: var(--c-warning-bg); }
+.as-row.is-changed::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c-warning); }
+.as-row__info .field__label { display: block; }
+.as-row__desc { margin: 4px 0 0; color: var(--c-text-2); font-size: 15px; }
+.as-row__meta { margin: 6px 0 0; color: var(--c-muted); font-size: 14px; }
+.as-row__ctl { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.as-row__input { width: 100%; font-variant-numeric: tabular-nums; }
+.as-row__reset { align-self: flex-start; font-size: 14px; min-height: 32px; }
+.content .as-save { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 16px 24px; position: sticky; bottom: 12px; z-index: 5; box-shadow: 0 8px 28px rgba(24, 39, 75, .12); }
+.content .as-save[hidden] { display: none; }
+.as-save__reason { flex: 1 1 320px; margin: 0; }
+.as-save__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-left: auto; }
+.as-save__count { color: var(--c-muted); font-weight: 600; }
+.as-save.is-dirty .as-save__count { color: var(--c-warning); }
+#asError:focus { outline: 2px solid var(--c-danger); outline-offset: 2px; }
+@media (max-width: 700px) {
+  .as-row { grid-template-columns: 1fr; padding: 16px; }
+  .as-row__reset { min-height: 44px; }
+  .content .as-save { position: static; box-shadow: none; }
+  .as-save__bar { width: 100%; margin-left: 0; }
+  .as-save__bar .btn { flex: 1 1 auto; }
+  .as-save__count { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .as-row { transition: none; }
+}
+
+/* ---------- 162. รูปโปรไฟล์ ---------- */
+.user__avatar, .profile-card__avatar { position: relative; overflow: hidden; }
+.user__avatar .avatar-img, .profile-card__avatar .avatar-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; background: var(--c-surface, #fff); }
+.user__avatar.has-img > svg, .profile-card__avatar.has-img > svg { visibility: hidden; }
+.avatar-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
+.avatar-edit .btn { display: inline-flex; align-items: center; gap: 8px; }
+.avatar-edit .btn[aria-busy="true"] { cursor: progress; }
+.avatar-edit .field__error { flex-basis: 100%; }
+@media (max-width: 700px) {
+  .avatar-edit .btn { min-height: 44px; }
+}
+
+/* ---------- 163. ภาพประกอบข้อสอบ ---------- */
+.qf-image__preview, .qv-media, .xp-q__img { margin: 0; max-width: 560px; border: 1px solid var(--c-line); border-radius: var(--radius); background: var(--c-line-2); overflow: hidden; }
+.qf-image__preview[hidden], .qv-media[hidden], .xp-q__img[hidden] { display: none; }
+.qf-image__preview img, .qv-media img, .xp-q__img img { display: block; width: 100%; height: auto; max-height: 420px; object-fit: contain; }
+.qf-image__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.qf-image__actions .btn { display: inline-flex; align-items: center; gap: 8px; }
+.qf-image__actions .btn[aria-busy="true"] { cursor: progress; }
+.qf-image .qf-image__preview { margin-bottom: 4px; }
+.qf-preview__img { display: block; max-width: 100%; max-height: 220px; object-fit: contain; margin: 8px 0; border-radius: var(--radius-sm); }
+.qf-preview__img[hidden] { display: none; }
+.qv-media { margin: 4px 0 14px; }
+.xp-q__img { margin: 12px 0 16px; }
+.xp-opt__img { display: block; flex-basis: 100%; max-width: 280px; max-height: 200px; object-fit: contain; margin-top: 8px; border-radius: var(--radius-sm); }
+@media (max-width: 700px) {
+  .qf-image__actions .btn { min-height: 44px; }
+  .qf-image__preview img, .qv-media img, .xp-q__img img { max-height: 320px; }
+}
+.xp-opt:has(.xp-opt__img) { flex-wrap: wrap; }
+
+/* ---------- 164. แจ้งเตือน: งานรอตรวจและหน้าต่างอ่าน ---------- */
+.note-modal__box { max-width: 520px; }
+.note-modal .modal__head { align-items: flex-start; gap: 14px; }
+.note-modal__ico .top-bell__ico { width: 44px; height: 44px; }
+.note-modal__msg { margin: 0; font-size: 17px; line-height: 1.65; color: var(--c-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-modal__msg[hidden] { display: none; }
+
+/* ---------- 165. กระดิ่ง: ดีไซน์กล่องแจ้งเตือน ---------- */
+.profile__menu.top-bell__menu { width: min(400px, calc(100vw - 24px)); padding: 0; gap: 0; border-radius: 20px; overflow: hidden; box-shadow: 0 18px 48px rgba(24, 39, 75, .18); }
+.top-bell__menu .top-bell__head { padding: 16px 18px 14px; border-bottom: 1px solid var(--c-line); background: linear-gradient(180deg, #FFFFFF 0%, #F8FBFF 100%); }
+.top-bell__head > b { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; }
+.top-bell__new { padding: 2px 10px; border-radius: 999px; background: var(--c-primary-soft); color: var(--c-primary); font-size: 13px; font-weight: 700; }
+.top-bell__new[hidden] { display: none; }
+#topBellBody { max-height: min(72vh, 560px); overscroll-behavior: contain; }
+.top-bell__menu .top-bell__list { padding: 6px 0; }
+.top-bell__menu .top-bell__list > li + li > .top-bell__note:not(.top-bell__task) { border-top: 1px solid var(--c-line-2); }
+.top-bell__menu .top-bell__note { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; padding: 14px 18px; border-radius: 0; transition: background-color .15s ease; }
+.top-bell__menu .top-bell__note:hover, .top-bell__menu .top-bell__note:focus-visible { background: #F3F7FC; }
+.top-bell__menu .top-bell__note.is-unread { background: #F5F9FE; }
+.top-bell__menu .top-bell__note.is-unread:hover { background: #EBF2FB; }
+.top-bell__menu .top-bell__note.is-unread::before { top: 50%; left: auto; right: 16px; width: 9px; height: 9px; margin-top: -4.5px; border: 0; background: var(--c-primary); }
+.top-bell__menu .top-bell__note.is-unread { padding-right: 34px; }
+.top-bell__menu .top-bell__ico { width: 40px; height: 40px; border-radius: 12px; }
+.top-bell__menu .top-bell__txt b { font-size: 15px; line-height: 1.4; color: var(--c-ink); }
+.top-bell__menu .top-bell__note:not(.is-unread):not(.top-bell__task) b { font-weight: 600; color: var(--c-text-2); }
+.top-bell__menu .top-bell__note small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--c-text-2); }
+.top-bell__menu .top-bell__note time { margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--c-muted); }
+.top-bell__menu .top-bell__task { margin: 6px 12px 8px; padding: 14px; border-radius: 16px; background: linear-gradient(135deg, #FFF8E6 0%, #FFF2D2 100%); box-shadow: inset 0 0 0 1px #F6DFA6; }
+.top-bell__menu .top-bell__task:hover, .top-bell__menu .top-bell__task:focus-visible { background: linear-gradient(135deg, #FFF3D6 0%, #FFEBBE 100%); }
+.top-bell__menu .top-bell__task .top-bell__ico { background: #FFF; color: var(--c-warning); box-shadow: 0 2px 6px rgba(122, 74, 0, .12); }
+.top-bell__menu .top-bell__task small { color: #6B4E16; }
+.top-bell__tag { align-self: flex-start; margin-top: 6px; padding: 2px 10px; border-radius: 999px; background: rgba(255, 255, 255, .75); color: var(--c-warning); font-size: 12px; font-weight: 700; }
+.top-bell__go { align-self: center; font-size: 22px; line-height: 1; color: var(--c-warning); }
+.top-bell__menu .top-bell__all { padding: 14px 18px; border-top: 1px solid var(--c-line); background: #FBFCFE; color: var(--c-primary); font-size: 15px; }
+.top-bell__menu .top-bell__all:hover { background: var(--c-primary-soft); text-decoration: none; }
+.top-bell__menu .empty { padding: 32px 20px; gap: 6px; }
+.top-bell__menu .empty .top-bell__ico { width: 56px; height: 56px; margin-bottom: 6px; border-radius: 50%; background: var(--c-primary-soft); color: var(--c-primary); opacity: 1; }
+@media (max-width: 600px) {
+  .profile__menu.top-bell__menu { left: 12px; right: 12px; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .top-bell__menu .top-bell__note { transition: none; }
+}

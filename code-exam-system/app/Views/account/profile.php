@@ -2,7 +2,7 @@
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle = 'โปรไฟล์ของฉัน';
 $pageTitle  = 'โปรไฟล์ของฉัน';
-$pageScripts = ['/js/change-password.js'];
+$pageScripts = ['/js/change-password.js', '/js/avatar-upload.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- ข้อมูลผู้ใช้ ----------
@@ -24,7 +24,7 @@ $permNames = [
 ];
 $perms       = (array)($user['permissions'] ?? []);
 $canUsers    = Security::hasAnyRole(['admin', 'super_admin']);
-$idleMinutes = intdiv(Security::IDLE_TIMEOUT_SECONDS, 60);
+$idleMinutes = class_exists('SystemSettingModel') ? SystemSettingModel::getInt('idle_timeout_min', intdiv(Security::IDLE_TIMEOUT_SECONDS, 60)) : intdiv(Security::IDLE_TIMEOUT_SECONDS, 60);
 $name        = (string)($user['display_name'] ?? '');
 ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
@@ -41,10 +41,16 @@ $name        = (string)($user['display_name'] ?? '');
     <?php /* ---------- บัญชี ---------- */ ?>
     <section class="card profile-card" aria-labelledby="apName">
         <div class="profile-card__head">
-            <span class="profile-card__avatar" aria-hidden="true"><?= ui_icon('user', 40) ?></span>
+            <span class="profile-card__avatar" data-my-avatar aria-hidden="true"><?= ui_icon('user', 40) ?></span>
             <div>
                 <h2 id="apName"><?= Security::escape($name) ?></h2>
                 <p class="muted"><?= Security::escape(implode(' · ', $roles)) ?></p>
+            <div class="avatar-edit">
+                <input type="file" id="avatarFile" accept="image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1" aria-hidden="true">
+                <button type="button" class="btn btn--ghost btn--sm" id="avatarPick" aria-describedby="avatarHint"><?= ui_icon('upload', 18) ?><span>เปลี่ยนรูปโปรไฟล์</span></button>
+                <span class="field__hint" id="avatarHint">JPG, PNG หรือ WebP ไม่เกิน 2 MB</span>
+                <span class="field__error" id="avatarError" role="alert" hidden></span>
+            </div>
             </div>
         </div>
         <dl class="info-list">

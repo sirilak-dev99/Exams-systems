@@ -247,7 +247,7 @@
                 n.classList.add('is-warn');
             } else {
                 n.textContent = 'เหลือ ' + span(ms);
-                n.classList.toggle('is-warn', ms < 300000); // น้อยกว่า 5 นาทีให้เน้นสีเตือน
+                n.classList.toggle('is-warn', ms < 300000);
             }
         });
     }
@@ -487,6 +487,16 @@
                 timeTd.textContent = '—';
             }
             tr.appendChild(timeTd);
+            tr.appendChild(el('td', 'center nowrap', st === 'submitted' && s.score !== null && s.score !== undefined ? Number(s.score) + ' / ' + Number(s.max_score) : '—'));
+            var act = el('td', 'num nowrap');
+            if (st === 'in_progress' && s.id_attempts) {
+                var cb = el('button', 'link-btn', 'สั่งการ');
+                cb.type = 'button';
+                cb.dataset.ctrlAttempt = s.id_attempts;
+                cb.setAttribute('aria-label', 'สั่งการเฉพาะ ' + s.display_name);
+                act.appendChild(cb);
+            }
+            tr.appendChild(act);
             body.appendChild(tr);
         });
         $('pcCount').textContent = 'แสดง ' + list.length + ' จาก ' + students.length + ' คน';

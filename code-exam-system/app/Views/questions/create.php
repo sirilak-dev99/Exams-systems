@@ -137,6 +137,21 @@ $scenarioNew = ($_GET['scenario'] ?? '') === 'new' && empty($_GET['edit']);
             <span class="field__error" id="qTextError" hidden></span>
         </div>
 
+        <?php /* ---------- ภาพประกอบโจทย์ ---------- */ ?>
+        <div class="field qf-image" role="group" aria-labelledby="qImageLabel">
+            <span class="qf-label" id="qImageLabel">ภาพประกอบโจทย์ <small>(ไม่บังคับ)</small></span>
+            <figure class="qf-image__preview" id="qImagePreview" hidden>
+                <img id="qImageImg" alt="ภาพประกอบโจทย์">
+            </figure>
+            <div class="qf-image__actions">
+                <input type="file" id="qImageFile" accept="image/jpeg,image/png,image/webp,image/gif" class="sr-only" tabindex="-1" aria-hidden="true">
+                <button type="button" class="btn btn--ghost btn--sm" id="qImagePick" aria-describedby="qImageHint"><?= ui_icon('upload', 18) ?><span>แนบรูปภาพ</span></button>
+                <button type="button" class="btn btn--ghost btn--sm qf-image__remove" id="qImageRemove" hidden><?= ui_icon('trash', 18) ?><span>ลบรูป</span></button>
+                <span class="field__hint" id="qImageHint">JPG, PNG, WebP หรือ GIF ไม่เกิน 5 MB</span>
+            </div>
+            <span class="field__error" id="qImageError" role="alert" hidden></span>
+        </div>
+
         <?php /* ---------- 5. ตัวเลือก ---------- */ ?>
         <div class="qf-block" id="qOptionsCard">
             <span class="qf-label">5. ตัวเลือก</span>
@@ -194,6 +209,7 @@ $scenarioNew = ($_GET['scenario'] ?? '') === 'new' && empty($_GET['edit']);
             <h2 id="qPreviewTitle">นิสิตจะเห็นแบบนี้</h2>
             <p class="qf-preview__scenario" id="qPreviewScenario" hidden></p>
             <p class="qf-preview__stem" id="qPreviewStem">[โจทย์]</p>
+            <img class="qf-preview__img" id="qPreviewImg" alt="ภาพประกอบโจทย์" hidden>
             <span class="qf-hint" id="qPreviewHint"></span>
             <div class="qf-preview__options" id="qPreviewOptions"></div>
         </section>

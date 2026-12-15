@@ -62,13 +62,21 @@ $scripts   = array_merge(['/js/api.js'], $authUser !== null ? ['/js/topbar.js'] 
             <details class="profile top-bell" id="topBell" data-grading="<?= Security::hasPermission('exam.manage') ? '1' : '0' ?>">
                 <summary class="topbar__bell" aria-label="การแจ้งเตือน" id="topBellBtn"><?= ui_icon('bell', 26) ?><span class="top-bell__n" id="topBellN" hidden></span></summary>
                 <div class="profile__menu top-bell__menu">
-                    <div class="profile__head"><b>การแจ้งเตือน</b></div>
+                    <div class="profile__head top-bell__head"><b>การแจ้งเตือน <span class="top-bell__new" id="topBellNew" hidden></span></b><button type="button" class="link-btn top-bell__readall" id="topBellReadAll" hidden>อ่านทั้งหมด</button></div>
                     <div id="topBellBody"><div class="empty empty--sm"><?= ui_icon('inbox', 32) ?><b>กำลังโหลด…</b></div></div>
                 </div>
                 <template id="topBellIcons">
                     <i data-type="new_submission"><?= ui_icon('clip', 18) ?></i>
                     <i data-type="makeup_request"><?= ui_icon('refresh', 18) ?></i>
+                    <i data-type="makeup_reviewed"><?= ui_icon('refresh', 18) ?></i>
                     <i data-type="grading"><?= ui_icon('pencil', 18) ?></i>
+                    <i data-type="grading_assigned"><?= ui_icon('pencil', 18) ?></i>
+                    <i data-type="proctor_alert"><?= ui_icon('eye', 18) ?></i>
+                    <i data-type="new_exam"><?= ui_icon('file-plus', 18) ?></i>
+                    <i data-type="exam_upcoming"><?= ui_icon('calendar', 18) ?></i>
+                    <i data-type="exam_closing_soon"><?= ui_icon('bolt', 18) ?></i>
+                    <i data-type="exam_results_announced"><?= ui_icon('check', 18) ?></i>
+                    <i data-type="new_announcement"><?= ui_icon('news', 18) ?></i>
                     <i data-type="default"><?= ui_icon('bell', 18) ?></i>
                 </template>
             </details>

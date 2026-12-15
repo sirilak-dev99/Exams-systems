@@ -6,6 +6,8 @@
         return;
     }
 
+    var MAX_MB = Number(root.dataset.maxMb) || 10;
+
     // ---------- ตัวช่วย ----------
     function $(id) {
         return document.getElementById(id);
@@ -98,8 +100,8 @@
             setAlert('รองรับเฉพาะไฟล์ .xlsx หรือ .csv (ถ้าเป็น .xls ให้บันทึกเป็น .xlsx ก่อน)');
             return;
         }
-        if (f.size > 5 * 1024 * 1024) {
-            setAlert('ไฟล์ต้องมีขนาดไม่เกิน 5 MB');
+        if (f.size > MAX_MB * 1024 * 1024) {
+            setAlert('ไฟล์ต้องมีขนาดไม่เกิน ' + MAX_MB + ' MB');
             return;
         }
         file = f;

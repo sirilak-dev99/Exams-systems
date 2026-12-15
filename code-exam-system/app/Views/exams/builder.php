@@ -5,6 +5,14 @@ $pageTitle   = 'จัดชุดสอบ';
 $pageScripts = ['/js/pages/exam-builder.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
+// ---------- ค่าเริ่มต้นจากตั้งค่าระบบ ----------
+$defAttempts = max(1, (int)($defaultSettings['default_max_attempts'] ?? 1));
+$defGrace    = max(0, (int)($defaultSettings['default_grace_period_min'] ?? 5));
+$attemptOpts = array_unique(array_merge([1, 2, 3], [$defAttempts]));
+$graceOpts   = array_unique(array_merge([0, 5, 10], [$defGrace]));
+sort($attemptOpts);
+sort($graceOpts);
+
 // ---------- ข้อความ ----------
 $kindLabels = [
     'quiz'     => 'เก็บคะแนน',
@@ -200,8 +208,8 @@ $editIcon = static fn (string $key, string $label): string =>
                     <span class="qf-hint">นิสิตเห็นคะแนนเสมอหลังประกาศผล · ข้อที่ปิด "ให้นิสิตเห็น" จะไม่แสดงเฉลย</span>
                 </fieldset>
                 <div class="eb-row3">
-                    <div class="field"><label class="field__label" for="ebAttempts">สอบได้</label><select class="select" id="ebAttempts"><option value="1">1 ครั้ง</option><option value="2">2 ครั้ง</option><option value="3">3 ครั้ง</option></select></div>
-                    <div class="field"><label class="field__label" for="ebGrace">ผ่อนผันหลังหมดเวลา</label><select class="select" id="ebGrace"><option value="0">0 นาที</option><option value="5" selected>5 นาที</option><option value="10">10 นาที</option></select></div>
+                    <div class="field"><label class="field__label" for="ebAttempts">สอบได้</label><select class="select" id="ebAttempts"><?php foreach ($attemptOpts as $n): ?><option value="<?= $n ?>"<?= $n === $defAttempts ? ' selected' : '' ?>><?= $n ?> ครั้ง</option><?php endforeach; ?></select></div>
+                    <div class="field"><label class="field__label" for="ebGrace">ผ่อนผันหลังหมดเวลา</label><select class="select" id="ebGrace"><?php foreach ($graceOpts as $n): ?><option value="<?= $n ?>"<?= $n === $defGrace ? ' selected' : '' ?>><?= $n ?> นาที</option><?php endforeach; ?></select></div>
                 </div>
                 <span class="qf-hint">ผ่อนผัน = ส่งคำตอบที่ค้างได้อีกช่วงสั้น ๆ หลังหมดเวลา (เช่น เน็ตช้าตอนกดส่ง)</span>
                 <fieldset class="eb-field">

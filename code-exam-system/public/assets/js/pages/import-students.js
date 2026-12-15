@@ -7,7 +7,8 @@
     }
 
     // ---------- ค่าคงที่ ----------
-    var MAX_BYTES = 5 * 1024 * 1024;
+    var MAX_MB = Number(root.dataset.maxMb) || 10;
+    var MAX_BYTES = MAX_MB * 1024 * 1024;
     var file = null;
     var upload = null;
     var unsaved = false;
@@ -313,7 +314,7 @@
             return;
         }
         if (f.size > MAX_BYTES) {
-            setAlert('ไฟล์ต้องมีขนาดไม่เกิน 5 MB');
+            setAlert('ไฟล์ต้องมีขนาดไม่เกิน ' + MAX_MB + ' MB');
             return;
         }
         if (!defaultsOk()) {

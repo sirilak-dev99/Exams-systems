@@ -267,7 +267,7 @@
             $('seReqReason').focus();
             return;
         }
-        if (file && !/^https?://S+$/i.test(file)) {
+        if (file && !/^https?:\/\/\S+$/i.test(file)) {
             reqError('seReqFile', 'ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://');
             $('seReqFile').focus();
             return;

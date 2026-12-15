@@ -3,6 +3,7 @@
 $crumbTitle  = 'นำเข้าข้อมูล';
 $pageScripts = ['/js/pages/import-courses.js'];
 require dirname(__DIR__) . '/includes/header.php';
+$maxImportMb = class_exists('SystemSettingModel') ? SystemSettingModel::getInt('max_import_file_mb', 10) : 10;
 
 $canManage = Security::hasPermission('course.manage');
 
@@ -14,7 +15,7 @@ $importColumns = [
     ['course_group_name', 'ชื่อกลุ่มวิชา ถ้ายังไม่มีในระบบจะสร้างกลุ่มใหม่ให้',        false],
 ];
 ?>
-<div class="iq" id="importCourses">
+<div class="iq" id="importCourses" data-max-mb="<?= (int)$maxImportMb ?>">
     <?php /* ---------- หัวข้อ ---------- */ ?>
     <div class="qf-head">
         <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/import">นำเข้าข้อมูล</a> › นำเข้ารายวิชา</nav>
@@ -48,7 +49,7 @@ $importColumns = [
                 <b>ลากไฟล์มาวางตรงนี้</b>
                 <span class="muted">หรือ</span>
                 <span class="btn btn--primary">เลือกไฟล์จากเครื่อง</span>
-                <span class="qf-hint">Excel (.xlsx) หรือ .csv · ใช้ชีตแรก · ไม่เกิน 5 MB</span>
+                <span class="qf-hint">Excel (.xlsx) หรือ .csv · ใช้ชีตแรก · ไม่เกิน <?= (int)$maxImportMb ?> MB</span>
                 <input type="file" id="icFile" accept=".xlsx,.csv" class="sr-only">
             </label>
             <p class="iq-progress" id="icProgress" aria-live="polite"></p>

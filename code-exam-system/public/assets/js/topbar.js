@@ -274,62 +274,36 @@
     }
 
     function loadGrading() {
-        var cacheKey = 'topBell:' + ((document.querySelector('meta[name="user-id"]') || {}).content || '');
-        var cached = null;
-        try {
-            cached = JSON.parse(window.sessionStorage.getItem(cacheKey) || 'null');
-        } catch (e) { cached = null; }
-        if (cached && Date.now() - cached.at < 60000) {
-            return Promise.resolve(cached.items);
-        }
-        return Api.get('/exams').then(function (res) {
+        return Api.get('/me/grading-summary').then(function (res) {
             if (!res.ok) {
                 return null;
             }
-            var exams = (res.data.exams || []).filter(function (x) { return x.status !== 'draft'; });
-            var items = [];
-            var i = 0;
-            function next() {
-                var x = exams[i++];
-                if (!x) {
-                    return Promise.resolve();
-                }
-                return Api.get('/exams/' + encodeURIComponent(x.id_exams) + '/grading-assignments?grader_id=self').then(function (r) {
-                    var latest = {};
-                    (r.ok ? r.data.assignments || [] : []).forEach(function (ga) {
-                        var k = ga.attempt_answer_id;
-                        if (String(ga.exams_id) === String(x.id_exams) && ['assigned', 'in_progress', 'completed'].indexOf(ga.status) !== -1 && (!latest[k] || Number(ga.id_grading_assignments) > Number(latest[k].id_grading_assignments))) {
-                            latest[k] = ga;
-                        }
-                    });
-                    var n = Object.keys(latest).filter(function (k) {
-                        var ga = latest[k];
-                        return ga.status !== 'completed' && (ga.current_score === null || ga.current_score === undefined);
-                    }).length;
-                    if (n) {
-                        items.push({ id: x.id_exams, title: x.title, n: n });
-                    }
-                }).then(next);
-            }
-            var pool = [];
-            for (var k = 0; k < Math.min(4, exams.length); k++) {
-                pool.push(next());
-            }
-            return Promise.all(pool).then(function () {
-                items.sort(function (a, b) { return b.n - a.n; });
-                try {
-                    window.sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), items: items }));
-                } catch (e) { /* ไม่มีที่เก็บ */ }
-                return items;
+            return (res.data.exams || []).filter(function (x) {
+                return Number(x.pending_answers_count) > 0;
+            }).map(function (x) {
+                return {
+                    id: x.id_exams,
+                    title: x.exam_title,
+                    course: x.course_code,
+                    n: Number(x.pending_answers_count) || 0,
+                    mine: Number(x.assigned_to_me_count) || 0
+                };
             });
         });
     }
 
     function noteHref(n) {
         var u = String(n.target_url || '');
-        var m = /^\/exams\/(\d+)\/attempts\/\d+/.exec(u);
+        var m = /^\/exams\/(\d+)\/(attempts\/\d+|grading)\b/.exec(u);
         if (m) {
             return '/exams?view=grading&exam=' + m[1];
+        }
+        m = /^\/exams\/(\d+)\/proctor\b/.exec(u);
+        if (m) {
+            return '/exams?proctor=' + m[1];
+        }
+        if (/^\/announcements\b/.test(u)) {
+            return Api.can('exam.manage') ? '/?view=news' : (Api.can('attempt.take') ? '/student/news' : '/admin/news');
         }
         m = /^\/exams\/(\d+)\/make-up-requests/.exec(u);
         if (m) {
@@ -372,13 +346,6 @@
         return e;
     }
 
-    function bellHead(text) {
-        var h = document.createElement('div');
-        h.className = 'top-bell__sec';
-        h.textContent = text;
-        return h;
-    }
-
     function readNote(n) {
         if (n.is_read) {
             return Promise.resolve();
@@ -392,11 +359,52 @@
         var badge = document.getElementById('topBellN');
         var btn = document.getElementById('topBellBtn');
         var unread = bellNotes ? Number(bellNotes.unread_count) || 0 : 0;
-        var grading = (bellGrading || []).reduce(function (s, x) { return s + x.n; }, 0);
+        var grading = canGrade && bellGrading ? bellGrading.length : 0;
         var total = unread + grading;
+        var readAll = document.getElementById('topBellReadAll');
+        if (readAll) {
+            readAll.hidden = !unread;
+        }
         badge.hidden = !total;
         badge.textContent = total > 99 ? '99+' : String(total);
-        btn.setAttribute('aria-label', 'การแจ้งเตือน' + (unread ? ': ยังไม่อ่าน ' + unread + ' รายการ' : '') + (grading ? (unread ? ' · ' : ': ') + 'งานรอตรวจ ' + grading + ' คำตอบ' : ''));
+        var fresh = document.getElementById('topBellNew');
+        if (fresh) {
+            fresh.hidden = !unread;
+            fresh.textContent = 'ใหม่ ' + unread;
+        }
+        btn.setAttribute('aria-label', 'การแจ้งเตือน' + (unread ? ': ยังไม่อ่าน ' + unread + ' รายการ' : '') + (grading ? (unread ? ' · ' : ': ') + 'งานรอตรวจ ' + grading + ' ชุดสอบ' : ''));
+    }
+
+    // ---------- หน้าต่างอ่านแจ้งเตือน ----------
+    var noteModal = null;
+
+    function openNote(n, trigger) {
+        if (!noteModal) {
+            var box = document.createElement('div');
+            box.className = 'modal note-modal';
+            box.id = 'noteModal';
+            box.setAttribute('role', 'dialog');
+            box.setAttribute('aria-modal', 'true');
+            box.setAttribute('aria-labelledby', 'noteModalTitle');
+            box.innerHTML = '<div class="modal__box note-modal__box">'
+                + '<div class="modal__head"><span class="note-modal__ico" id="noteModalIco"></span><div class="grow"><h2 id="noteModalTitle"></h2><p class="muted" id="noteModalTime"></p></div>'
+                + '<button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button></div>'
+                + '<p class="note-modal__msg" id="noteModalMsg"></p>'
+                + '<div class="modal__foot"><button class="btn btn--primary" type="button" data-modal-close>ปิด</button></div>'
+                + '</div>';
+            document.body.appendChild(box);
+            noteModal = UI.modal(box);
+        }
+        var ico = document.getElementById('noteModalIco');
+        ico.textContent = '';
+        ico.appendChild(bellIcon(n.type));
+        document.getElementById('noteModalTitle').textContent = n.title || 'การแจ้งเตือน';
+        document.getElementById('noteModalTime').textContent = noteTime(n.created_at);
+        var msg = document.getElementById('noteModalMsg');
+        msg.textContent = n.message || '';
+        msg.hidden = !n.message;
+        bell.open = false;
+        noteModal.open(document.getElementById('topBellBtn'));
     }
 
     function drawBell() {
@@ -406,102 +414,196 @@
         drawBadge();
 
         var notes = bellNotes ? bellNotes.notifications || [] : [];
-        if (canGrade) {
-            body.appendChild(bellHead('ความเคลื่อนไหวล่าสุด'));
-        }
-        if (!bellNotes) {
+        var tasks = canGrade && bellGrading ? bellGrading : [];
+        if (!bellNotes && !tasks.length) {
             body.appendChild(bellEmpty('โหลดการแจ้งเตือนไม่สำเร็จ', 'ลองรีเฟรชหน้าอีกครั้ง'));
-        } else if (!notes.length) {
-            body.appendChild(bellEmpty('ยังไม่มีการแจ้งเตือน', canGrade ? '' : 'เรื่องที่เกี่ยวกับการสอบของคุณจะขึ้นที่นี่'));
-        } else {
-            var nl = document.createElement('ul');
-            nl.className = 'top-bell__list';
-            notes.forEach(function (n) {
-                var li = document.createElement('li');
-                var href = noteHref(n);
-                var a = document.createElement(href ? 'a' : 'button');
-                a.className = 'top-bell__item top-bell__note' + (n.is_read ? '' : ' is-unread');
-                if (href) {
-                    a.href = base + href;
-                } else {
-                    a.type = 'button';
-                }
-                a.appendChild(bellIcon(n.type));
-                var txt = document.createElement('div');
-                txt.className = 'top-bell__txt';
-                var t = document.createElement('b');
-                t.textContent = n.title;
-                txt.appendChild(t);
-                if (n.message) {
-                    var msg = document.createElement('small');
-                    msg.textContent = n.message;
-                    txt.appendChild(msg);
-                }
-                var when = document.createElement('time');
-                when.textContent = noteTime(n.created_at);
-                txt.appendChild(when);
-                a.appendChild(txt);
-                if (!n.is_read) {
-                    var sr = document.createElement('span');
-                    sr.className = 'sr-only';
-                    sr.textContent = 'ยังไม่อ่าน';
-                    a.appendChild(sr);
-                }
-                a.addEventListener('click', function (e) {
-                    if (n.is_read) {
-                        return;
-                    }
-                    e.preventDefault();
-                    readNote(n).then(function () {
-                        if (href) {
-                            window.location.href = base + href;
-                        } else {
-                            drawBell();
-                        }
-                    });
-                });
-                li.appendChild(a);
-                nl.appendChild(li);
-            });
-            body.appendChild(nl);
-        }
-
-        if (!canGrade) {
             return;
         }
-        body.appendChild(bellHead('งานรอตรวจ'));
-        var items = bellGrading;
-        if (!items || !items.length) {
-            body.appendChild(bellEmpty(items ? 'ไม่มีงานรอตรวจ' : 'โหลดงานรอตรวจไม่สำเร็จ', items ? '' : 'ลองรีเฟรชหน้าอีกครั้ง'));
-        } else {
-            var ul = document.createElement('ul');
-            ul.className = 'top-bell__list';
-            items.slice(0, 6).forEach(function (x) {
-                var li = document.createElement('li');
-                var a = document.createElement('a');
-                a.className = 'top-bell__item';
-                a.href = base + '/exams?view=grading&exam=' + encodeURIComponent(x.id);
-                a.classList.add('top-bell__grade');
-                a.appendChild(bellIcon('grading'));
-                var gt = document.createElement('div');
-                gt.className = 'top-bell__txt';
-                var t = document.createElement('b');
-                t.textContent = x.title;
-                gt.appendChild(t);
-                var m = document.createElement('span');
-                m.textContent = 'รอตรวจ ' + x.n + ' คำตอบ';
-                gt.appendChild(m);
-                a.appendChild(gt);
-                li.appendChild(a);
-                ul.appendChild(li);
-            });
-            body.appendChild(ul);
+        if (!notes.length && !tasks.length) {
+            var empty = bellEmpty('ยังไม่มีการแจ้งเตือน', 'เรื่องที่เกี่ยวกับการสอบของคุณจะขึ้นที่นี่');
+            empty.insertBefore(bellIcon('default'), empty.firstChild);
+            body.appendChild(empty);
+            return;
         }
-        var all = document.createElement('a');
-        all.className = 'top-bell__all';
-        all.href = base + '/exams?view=grading';
-        all.textContent = 'ไปที่งานตรวจของฉัน';
-        body.appendChild(all);
+        var nl = document.createElement('ul');
+        nl.className = 'top-bell__list';
+        tasks.forEach(function (x) {
+            var li = document.createElement('li');
+            var a = document.createElement('a');
+            a.className = 'top-bell__item top-bell__note top-bell__task';
+            a.href = base + '/exams?view=grading&exam=' + encodeURIComponent(x.id);
+            a.appendChild(bellIcon('grading'));
+            var gt = document.createElement('div');
+            gt.className = 'top-bell__txt';
+            var t = document.createElement('b');
+            t.textContent = 'รอตรวจ ' + x.n + ' คำตอบ';
+            gt.appendChild(t);
+            var m = document.createElement('small');
+            m.textContent = (x.course ? x.course + ' · ' : '') + x.title + (x.mine && x.mine < x.n ? ' (มอบหมายให้คุณ ' + x.mine + ')' : '');
+            gt.appendChild(m);
+            var tag = document.createElement('span');
+            tag.className = 'top-bell__tag';
+            tag.textContent = 'งานค้าง · หายเมื่อตรวจครบ';
+            gt.appendChild(tag);
+            a.appendChild(gt);
+            var go = document.createElement('span');
+            go.className = 'top-bell__go';
+            go.setAttribute('aria-hidden', 'true');
+            go.textContent = '›';
+            a.appendChild(go);
+            li.appendChild(a);
+            nl.appendChild(li);
+        });
+        notes.forEach(function (n) {
+            var li = document.createElement('li');
+            var href = noteHref(n);
+            var a = document.createElement(href ? 'a' : 'button');
+            a.className = 'top-bell__item top-bell__note' + (n.is_read ? '' : ' is-unread');
+            if (href) {
+                a.href = base + href;
+            } else {
+                a.type = 'button';
+                a.setAttribute('aria-haspopup', 'dialog');
+            }
+            a.appendChild(bellIcon(n.type));
+            var txt = document.createElement('div');
+            txt.className = 'top-bell__txt';
+            var t = document.createElement('b');
+            t.textContent = n.title;
+            txt.appendChild(t);
+            if (n.message) {
+                var msg = document.createElement('small');
+                msg.textContent = n.message;
+                txt.appendChild(msg);
+            }
+            var when = document.createElement('time');
+            when.textContent = noteTime(n.created_at);
+            txt.appendChild(when);
+            a.appendChild(txt);
+            var sr = document.createElement('span');
+            sr.className = 'sr-only';
+            sr.textContent = n.is_read ? '' : 'ยังไม่อ่าน';
+            a.appendChild(sr);
+            a.addEventListener('click', function (e) {
+                var wasUnread = !n.is_read;
+                var done = readNote(n);
+                if (wasUnread) {
+                    a.classList.remove('is-unread');
+                    sr.textContent = '';
+                    drawBadge();
+                }
+                if (!href) {
+                    openNote(n, a);
+                    return;
+                }
+                if (!wasUnread || e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) {
+                    return;
+                }
+                e.preventDefault();
+                var go = function () { window.location.href = base + href; };
+                var timer = setTimeout(go, 600);
+                done.then(function () {
+                    clearTimeout(timer);
+                    go();
+                }, function () {
+                    clearTimeout(timer);
+                    go();
+                });
+            });
+            li.appendChild(a);
+            nl.appendChild(li);
+        });
+        body.appendChild(nl);
+        if (canGrade) {
+            var all = document.createElement('a');
+            all.className = 'top-bell__all';
+            all.href = base + '/exams?view=grading';
+            all.textContent = 'ไปที่งานตรวจของฉัน';
+            body.appendChild(all);
+        }
+    }
+
+    // ---------- รูปโปรไฟล์ ----------
+    var avatarKey = 'avatar:' + ((document.querySelector('meta[name="user-id"]') || {}).content || '');
+
+    function paintAvatar(url) {
+        document.querySelectorAll('.user__avatar, [data-my-avatar]').forEach(function (box) {
+            var img = box.querySelector('img.avatar-img');
+            if (!url) {
+                if (img) {
+                    img.remove();
+                }
+                box.classList.remove('has-img');
+                return;
+            }
+            if (!img) {
+                img = document.createElement('img');
+                img.className = 'avatar-img';
+                img.alt = '';
+                img.decoding = 'async';
+                img.addEventListener('error', function () {
+                    img.remove();
+                    box.classList.remove('has-img');
+                });
+                box.appendChild(img);
+            }
+            img.src = Api.url(url);
+            box.classList.add('has-img');
+        });
+    }
+
+    function loadAvatar() {
+        var cached = null;
+        try {
+            cached = JSON.parse(window.sessionStorage.getItem(avatarKey) || 'null');
+        } catch (e) { cached = null; }
+        if (cached && Date.now() - cached.at < 600000) {
+            paintAvatar(cached.url);
+            return;
+        }
+        Api.get('/me/profile').then(function (res) {
+            if (!res.ok) {
+                return;
+            }
+            var url = res.data.user && res.data.user.avatar_url || '';
+            try {
+                window.sessionStorage.setItem(avatarKey, JSON.stringify({ at: Date.now(), url: url }));
+            } catch (e) { /* ไม่มีที่เก็บ */ }
+            paintAvatar(url);
+        });
+    }
+
+    if (window.Api && document.querySelector('.user__avatar')) {
+        loadAvatar();
+        document.addEventListener('avatar:changed', function (e) {
+            var url = e.detail && e.detail.url || '';
+            try {
+                window.sessionStorage.setItem(avatarKey, JSON.stringify({ at: Date.now(), url: url }));
+            } catch (err) { /* ไม่มีที่เก็บ */ }
+            paintAvatar(url);
+        });
+    }
+
+    // ---------- อ่านทั้งหมด ----------
+    var readAllBtn = document.getElementById('topBellReadAll');
+    if (readAllBtn && window.Api) {
+        readAllBtn.addEventListener('click', function () {
+            if (!bellNotes || readAllBtn.disabled) {
+                return;
+            }
+            readAllBtn.disabled = true;
+            Api.post('/me/notifications/read-all', {}, { quiet: true }).then(function (res) {
+                readAllBtn.disabled = false;
+                if (!res.ok) {
+                    UI.toast('ทำเครื่องหมายว่าอ่านแล้วไม่สำเร็จ', 'danger');
+                    return;
+                }
+                (bellNotes.notifications || []).forEach(function (n) { n.is_read = true; });
+                bellNotes.unread_count = 0;
+                drawBell();
+                document.getElementById('topBellBtn').focus();
+            });
+        });
     }
 
     // ---------- ปิดกล่องแจ้งเตือนเมื่อคลิกข้างนอก ----------

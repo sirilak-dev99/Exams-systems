@@ -35,6 +35,18 @@
         return document.getElementById(id);
     }
 
+    function paintQImage(fig, url) {
+        var src = Api.mediaUrl(url);
+        var img = fig.querySelector('img');
+        fig.hidden = !src;
+        if (src) {
+            img.src = src;
+            img.alt = 'ภาพประกอบโจทย์';
+        } else {
+            img.removeAttribute('src');
+        }
+    }
+
     function el(tag, className, text) {
         var n = document.createElement(tag);
         if (className) {
@@ -1057,6 +1069,7 @@
         $('xpQNo').textContent = 'ข้อ ' + (current + 1) + ' จาก ' + questions.length;
         $('xpQMeta').textContent = (typeLabels[q.type] || q.type) + ' · ' + num(q.score) + ' คะแนน';
         $('xpQText').textContent = q.text || '';
+        paintQImage($('xpQImg'), q.image);
         var flag = $('xpFlag');
         flag.setAttribute('aria-pressed', flags[q.id_exam_questions] ? 'true' : 'false');
         flag.textContent = flags[q.id_exam_questions] ? '★ ทำเครื่องหมายทบทวนแล้ว' : '☆ ทบทวนข้อนี้ภายหลัง';
@@ -1117,6 +1130,12 @@
             head.appendChild(flag);
             card.appendChild(head);
             card.appendChild(el('div', 'xp-q__text', q.text || ''));
+            if (q.image) {
+                var fig = el('figure', 'xp-q__img');
+                fig.appendChild(el('img'));
+                paintQImage(fig, q.image);
+                card.appendChild(fig);
+            }
             var ans = el('div', 'xp-q__answer');
             renderAnswer(q, ans);
             card.appendChild(ans);
@@ -1209,6 +1228,13 @@
                 label.appendChild(input);
                 label.appendChild(el('span', 'xp-opt__mark', q.type === 'true_false' ? '' : 'กขคดจฉชซ'.charAt(i)));
                 label.appendChild(el('span', 'xp-opt__text', o.text));
+                if (o.image) {
+                    var oi = el('img', 'xp-opt__img');
+                    oi.src = Api.mediaUrl(o.image);
+                    oi.alt = 'ภาพประกอบตัวเลือก ' + (q.type === 'true_false' ? '' : 'กขคดจฉชซ'.charAt(i));
+                    oi.loading = 'lazy';
+                    label.appendChild(oi);
+                }
                 fs.appendChild(label);
             });
             fs.addEventListener('change', function () {

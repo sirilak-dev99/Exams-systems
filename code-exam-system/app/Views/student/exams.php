@@ -97,6 +97,7 @@ require dirname(__DIR__) . '/includes/header.php';
                     <button class="xp-flag" type="button" id="xpFlag" aria-pressed="false">ทบทวนข้อนี้ภายหลัง</button>
                 </div>
                 <div class="xp-q__text" id="xpQText"></div>
+                <figure class="xp-q__img" id="xpQImg" hidden><img alt="ภาพประกอบโจทย์"></figure>
                 <div class="xp-q__answer" id="xpQAnswer"></div>
                 <div class="xp-q__nav">
                     <button class="btn btn--secondary" type="button" id="xpPrev">← ข้อก่อนหน้า</button>
