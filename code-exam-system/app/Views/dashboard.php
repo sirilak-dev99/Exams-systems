@@ -108,48 +108,50 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
 
 <?php /* ---------- การสอบตอนนี้ ---------- */ ?>
 <?php if (Security::hasPermission('course.manage')): ?>
-<section class="card dash-live" aria-labelledby="dashLiveTitle" id="dashLive" hidden>
-    <div class="dash-card__head">
-        <h2 id="dashLiveTitle">การสอบตอนนี้</h2>
+<section class="card card--flush dash-live" aria-labelledby="dashLiveTitle" id="dashLive" hidden>
+    <div class="card__head ex-head">
+        <h2 id="dashLiveTitle"><?= ui_icon('clip', 22) ?> การสอบตอนนี้</h2>
         <a class="dash-card__more" href="<?= Security::escape($appUrl) ?>/?view=results">ติดตามผลการสอบ ›</a>
     </div>
-    <dl class="dash-live__stats">
-        <div><dt>กำลังทำข้อสอบ</dt><dd id="dlActive">—</dd></div>
-        <div><dt>ชุดสอบที่เปิดอยู่</dt><dd id="dlOpen">—</dd></div>
-        <div><dt>ชุดสอบทั้งหมด</dt><dd id="dlExams">—</dd><small id="dlExamsSub"></small></div>
-        <div><dt>เข้าระบบไม่สำเร็จ 24 ชม.</dt><dd id="dlFailed">—</dd></div>
-    </dl>
-    <div class="dash-live__cols">
-        <div>
-            <h3>ชุดสอบที่เปิดอยู่</h3>
-            <ul class="dash-live__list" id="dlList" aria-live="polite"></ul>
-        </div>
-        <div>
-            <h3>การควบคุมการสอบล่าสุด</h3>
-            <ul class="dash-list dash-list--log" id="dlEvents" aria-live="polite"></ul>
+    <div class="dash-live__body">
+        <dl class="dash-live__stats">
+            <div><span class="dash-live__ico dash-live__ico--blue" aria-hidden="true"><?= ui_icon('users', 20) ?></span><span><dt>กำลังทำข้อสอบ</dt><dd id="dlActive">—</dd></span></div>
+            <div><span class="dash-live__ico dash-live__ico--green" aria-hidden="true"><?= ui_icon('play', 20) ?></span><span><dt>ชุดสอบที่เปิดอยู่</dt><dd id="dlOpen">—</dd></span></div>
+            <div><span class="dash-live__ico dash-live__ico--sun" aria-hidden="true"><?= ui_icon('file', 20) ?></span><span><dt>ชุดสอบทั้งหมด</dt><dd id="dlExams">—</dd><small id="dlExamsSub"></small></span></div>
+            <div><span class="dash-live__ico dash-live__ico--rose" aria-hidden="true"><?= ui_icon('lock', 20) ?></span><span><dt>เข้าระบบไม่สำเร็จ</dt><dd id="dlFailed">—</dd><small>ใน 24 ชั่วโมงล่าสุด</small></span></div>
+        </dl>
+        <div class="dash-live__cols">
+            <div class="dash-live__pane">
+                <h3><?= ui_icon('play', 18) ?> ชุดสอบที่เปิดอยู่</h3>
+                <ul class="dash-live__list" id="dlList" aria-live="polite"></ul>
+            </div>
+            <div class="dash-live__pane">
+                <h3><?= ui_icon('log', 18) ?> การควบคุมการสอบล่าสุด</h3>
+                <ul class="dash-live__events" id="dlEvents" aria-live="polite"></ul>
+            </div>
         </div>
     </div>
 </section>
 <?php endif; ?>
 
-<div class="layout-main layout-main--even">
+<div class="layout-main layout-main--even dash-lower">
     <?php /* ---------- ประกาศล่าสุด ---------- */ ?>
-    <section class="card" aria-labelledby="dashNewsTitle" id="dashNews">
-        <div class="dash-card__head">
-            <h2 id="dashNewsTitle">ประกาศล่าสุด</h2>
+    <section class="card card--flush dash-panel" aria-labelledby="dashNewsTitle" id="dashNews">
+        <div class="card__head ex-head">
+            <h2 id="dashNewsTitle"><?= ui_icon('news', 22) ?> ประกาศล่าสุด</h2>
             <?php if ($canSettings): ?><a class="dash-card__more" href="<?= Security::escape($appUrl) ?>/admin/news">จัดการประกาศ ›</a><?php endif; ?>
         </div>
-        <ul class="dash-list" id="dashNewsList" aria-live="polite"></ul>
+        <ul class="dash-list dash-panel__list" id="dashNewsList" aria-live="polite"></ul>
     </section>
 
     <?php /* ---------- กิจกรรมล่าสุด ---------- */ ?>
     <?php if ($canSettings): ?>
-    <section class="card" aria-labelledby="dashLogTitle" id="activityCard">
-        <div class="dash-card__head">
-            <h2 id="dashLogTitle">กิจกรรมล่าสุดในระบบ</h2>
+    <section class="card card--flush dash-panel" aria-labelledby="dashLogTitle" id="activityCard">
+        <div class="card__head ex-head">
+            <h2 id="dashLogTitle"><?= ui_icon('log', 22) ?> กิจกรรมล่าสุดในระบบ</h2>
             <a class="dash-card__more" href="<?= Security::escape($appUrl) ?>/admin/settings?view=audit">ดูบันทึกทั้งหมด ›</a>
         </div>
-        <ul class="dash-list dash-list--log" id="dashLogList" aria-live="polite"></ul>
+        <ul class="dash-list dash-list--log dash-panel__list" id="dashLogList" aria-live="polite"></ul>
     </section>
     <?php endif; ?>
 </div>
@@ -158,7 +160,7 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
 <?php if ($canSettings): ?>
 <section class="card card--flush" aria-labelledby="dashLoginTitle">
     <div class="card__head">
-        <div class="sec-title"><h2 id="dashLoginTitle">การเข้าสู่ระบบล่าสุด</h2></div>
+        <div class="sec-title"><?= ui_icon('lock', 22) ?><h2 id="dashLoginTitle">การเข้าสู่ระบบล่าสุด</h2></div>
         <span class="muted" id="dashLoginSum"></span>
         <a class="dash-card__more" href="<?= Security::escape($appUrl) ?>/admin/settings?view=logins">ดูประวัติทั้งหมด ›</a>
     </div>

@@ -123,14 +123,14 @@
                 q('#dlActive').textContent = num(sec.active_attempts_now) + ' คน';
                 q('#dlOpen').textContent = num(live.length) + ' ชุด';
                 q('#dlExams').textContent = num((+ex.draft || 0) + (+ex.published || 0) + (+ex.closed || 0) + (+ex.archived || 0));
-                q('#dlExamsSub').textContent = 'เผยแพร่ ' + num(ex.published) + ' · ปิดแล้ว ' + num(ex.closed) + ' · ร่าง ' + num(ex.draft);
+                q('#dlExamsSub').textContent = 'เผยแพร่ ' + num(ex.published) + ' · ปิด ' + num(ex.closed) + ' · ร่าง ' + num(ex.draft);
                 q('#dlFailed').textContent = num(sec.failed_logins_24h) + ' ครั้ง';
                 q('#dlFailed').classList.toggle('is-warn', Number(sec.failed_logins_24h) > 0);
 
                 var list = q('#dlList');
                 list.textContent = '';
                 if (!live.length) {
-                    list.appendChild(el('li', 'muted', 'ไม่มีชุดสอบที่เปิดอยู่ตอนนี้'));
+                    list.appendChild(el('li', 'dash-live__empty', 'ไม่มีชุดสอบที่เปิดอยู่ตอนนี้'));
                 }
                 live.forEach(function (x) {
                     var li = el('li');
@@ -152,8 +152,10 @@
                     var fill = el('span');
                     fill.style.width = (all ? Math.min(100, Math.round(done / all * 100)) : 0) + '%';
                     bar.appendChild(fill);
-                    li.appendChild(bar);
-                    li.appendChild(el('small', 'dash-live__count', 'ส่งแล้ว ' + num(done) + ' / ' + num(all) + ' คน'));
+                    var prog = el('div', 'dash-live__progress');
+                    prog.appendChild(bar);
+                    prog.appendChild(el('small', 'dash-live__count', 'ส่งแล้ว ' + num(done) + '/' + num(all) + ' คน'));
+                    li.appendChild(prog);
                     list.appendChild(li);
                 });
 
@@ -162,12 +164,15 @@
                 evs.textContent = '';
                 var events = (o.recent_control_events || []).slice(0, 5);
                 if (!events.length) {
-                    evs.appendChild(el('li', 'muted', 'ยังไม่มีการขยายเวลาหรือควบคุมการสอบ'));
+                    evs.appendChild(el('li', 'dash-live__empty', 'ยังไม่มีการขยายเวลาหรือควบคุมการสอบ'));
                 }
                 events.forEach(function (e) {
-                    var li = el('li');
+                    var li = el('li', 'dash-live__event dash-live__event--' + (e.event_type || 'other'));
                     var what = (evLabels[e.event_type] || e.event_type) + (e.minutes ? ' ' + e.minutes + ' นาที' : '');
-                    li.appendChild(el('b', '', what + ' · ' + e.exam_title));
+                    var head = el('b');
+                    head.appendChild(el('span', 'dash-live__what', what));
+                    head.appendChild(document.createTextNode(' ' + (e.exam_title || '')));
+                    li.appendChild(head);
                     li.appendChild(el('small', 'muted', [e.reason ? 'เหตุผล: ' + e.reason : '', e.affected_attempts_count ? 'มีผล ' + e.affected_attempts_count + ' คน' : '', e.triggered_by_name, thDate(e.triggered_at) + ' ' + String(e.triggered_at || '').slice(11, 16) + ' น.'].filter(Boolean).join(' · ')));
                     evs.appendChild(li);
                 });
