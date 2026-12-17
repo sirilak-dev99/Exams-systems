@@ -15,13 +15,13 @@ require dirname(__DIR__) . '/includes/header.php';
             <p>ทุกครั้งที่มีการเข้าสู่ระบบ ทั้งสำเร็จและไม่สำเร็จ · ใช้ตรวจการเดารหัสผ่าน</p>
         </div>
         <div class="hub-hero__actions">
-            <button class="btn btn--secondary" type="button" id="lgExport"><?= ui_icon('upload', 18) ?> ส่งออก CSV</button>
+            <button class="btn btn--secondary" type="button" id="lgExport"><?= ui_icon('upload', 18) ?> <span id="lgExportText">ส่งออก CSV</span></button>
         </div>
     </section>
 
     <?php /* ---------- สรุป 24 ชั่วโมง ---------- */ ?>
     <section class="ed-panel" aria-labelledby="lgSumTitle">
-        <div class="ed-panel__head"><div><h2 id="lgSumTitle">24 ชั่วโมงล่าสุด</h2><p>ล็อกอินผิดเกิน 5 ครั้งจะถูกแจ้งเตือนด้านล่าง</p></div></div>
+        <div class="ed-panel__head"><div><h2 id="lgSumTitle">24 ชั่วโมงล่าสุด</h2><p id="lgSumHint">บัญชีหรือ IP ที่ล็อกอินผิดซ้ำหลายครั้งจะถูกแจ้งเตือนด้านล่าง</p></div></div>
         <div class="ed-stats">
             <div><b id="lgStatTotal">—</b><span>เข้าสู่ระบบทั้งหมด</span></div>
             <div><b id="lgStatOk">—</b><span>สำเร็จ</span></div>

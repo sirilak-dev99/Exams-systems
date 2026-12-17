@@ -8,7 +8,8 @@
 
     // ---------- ข้อความ ----------
     var PAGE_SIZE = 20;
-    var EXPORT_MAX = 200;
+    var EXPORT_PAGE = 200;
+    var EXPORT_MAX = 20000;
     var reasons = {
         invalid_password: 'รหัสผ่านไม่ถูกต้อง',
         user_not_found: 'ไม่พบบัญชีนี้',
@@ -81,6 +82,9 @@
             return;
         }
         var o = res.data.overview || {};
+        if (Number(res.data.failed_threshold)) {
+            $('lgSumHint').textContent = 'ล็อกอินผิดตั้งแต่ ' + res.data.failed_threshold + ' ครั้งขึ้นไป จะถูกแจ้งเตือนด้านล่าง';
+        }
         $('lgStatTotal').textContent = o.total_attempts || 0;
         $('lgStatOk').textContent = o.success_count || 0;
         $('lgStatFail').textContent = o.failed_count || 0;
@@ -192,14 +196,37 @@
     });
 
     // ---------- ส่งออก ----------
+    function fetchAll(offset, acc, total) {
+        return Api.get(query(EXPORT_PAGE, offset)).then(function (res) {
+            if (!res.ok) {
+                return res;
+            }
+            var list = res.data.logs || [];
+            total = Number(res.data.total) || 0;
+            acc = acc.concat(list);
+            if (list.length === EXPORT_PAGE && acc.length < total && acc.length < EXPORT_MAX) {
+                $('lgExportText').textContent = 'กำลังเตรียม ' + acc.length + '/' + total;
+                return fetchAll(offset + EXPORT_PAGE, acc, total);
+            }
+            return { ok: true, data: { logs: acc, total: total } };
+        });
+    }
+
     $('lgExport').addEventListener('click', function () {
         var btn = this;
         btn.disabled = true;
-        Api.get(query(EXPORT_MAX, 0)).then(function (res) {
+        btn.setAttribute('aria-busy', 'true');
+        fetchAll(0, [], 0).then(function (res) {
             btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+            $('lgExportText').textContent = 'ส่งออก CSV';
             if (!res.ok) {
                 setAlert($('lgError'), res.error.message);
                 return;
+            }
+            var got = (res.data.logs || []).length;
+            if (window.UI && UI.toast) {
+                UI.toast(got < res.data.total ? 'ส่งออก ' + got + ' จาก ' + res.data.total + ' รายการ (สูงสุดต่อครั้ง) · กรองช่วงวันที่เพื่อแบ่งไฟล์' : 'ส่งออก ' + got + ' รายการแล้ว');
             }
             var esc = function (v) { return '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"'; };
             var rows = [['เวลา', 'ชื่อ', 'บัญชีที่กรอก', 'ผลลัพธ์', 'สาเหตุ', 'IP', 'อุปกรณ์']].concat((res.data.logs || []).map(function (l) {

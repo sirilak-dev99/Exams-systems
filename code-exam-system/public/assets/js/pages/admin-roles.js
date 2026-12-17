@@ -9,7 +9,7 @@
     // ---------- ข้อความ ----------
     var roleInfo = JSON.parse(root.dataset.roles || '{}');
     var groups = JSON.parse(root.dataset.groups || '{}');
-    var LOCKED = { admin: ['user.manage'] };
+    var LOCKED = { admin: ['user.manage', 'system.settings'] };
 
     // ---------- ตัวช่วย ----------
     function $(id) {
@@ -131,7 +131,7 @@
                 tr.appendChild(th);
                 roles.forEach(function (role) {
                     var td = el('td', 'center');
-                    var locked = (LOCKED[role.name] || []).indexOf(p.code) !== -1;
+                    var locked = (LOCKED[role.name] || []).indexOf(p.code) !== -1 && saved[role.id_roles].indexOf(Number(p.id_permissions)) !== -1;
                     var box = el('input', 'ar-check');
                     box.type = 'checkbox';
                     box.dataset.role = role.id_roles;

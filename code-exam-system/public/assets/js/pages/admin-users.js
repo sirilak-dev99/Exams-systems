@@ -71,6 +71,7 @@
     var offset = 0;
     var editing = null;
     var searchTimer = null;
+    var loadSeq = 0;
 
     // ---------- โหลดข้อมูล ----------
     function loadRoles() {
@@ -105,9 +106,18 @@
         });
     }
 
+    function countInactive(offset, n) {
+        return Api.get('/api/admin/users?active=0&limit=' + PAGE + '&offset=' + offset).then(function (res) {
+            if (!res.ok) {
+                return null;
+            }
+            var got = (res.data.users || []).length;
+            return got === PAGE && offset < 5000 ? countInactive(offset + PAGE, n + got) : n + got;
+        });
+    }
+
     function loadStats() {
-        Api.get('/api/admin/users?active=0&limit=200').then(function (res) {
-            var off = res.ok ? (res.data.users || []).length : null;
+        countInactive(0, 0).then(function (off) {
             var box = $('auStats');
             box.textContent = '';
             roles.forEach(function (r) {
@@ -124,7 +134,7 @@
                 s2.appendChild(svg('lock', 24));
                 var t2 = el('div');
                 t2.appendChild(el('small', '', 'ปิดใช้งาน'));
-                t2.appendChild(el('b', '', off >= 200 ? '200+' : String(off)));
+                t2.appendChild(el('b', '', String(off)));
                 s2.appendChild(t2);
                 box.appendChild(s2);
             }
@@ -139,6 +149,9 @@
         if ($('auActive').value) {
             p.set('active', $('auActive').value);
         }
+        if ($('auSearch').value.trim()) {
+            p.set('q', $('auSearch').value.trim());
+        }
         p.set('limit', String(PAGE));
         p.set('offset', String(more ? offset : 0));
         return '/api/admin/users?' + p.toString();
@@ -151,7 +164,11 @@
             body.setAttribute('aria-busy', 'true');
         }
         $('auMore').disabled = true;
+        var my = ++loadSeq;
         Api.get(query(more)).then(function (res) {
+            if (my !== loadSeq) {
+                return;
+            }
             body.removeAttribute('aria-busy');
             $('auMore').disabled = false;
             if (!res.ok) {
@@ -168,15 +185,10 @@
     }
 
     // ---------- ตาราง ----------
-    function matches(u) {
-        var q = $('auSearch').value.trim().toLowerCase();
-        return !q || [u.display_name, u.email, u.student_code].join(' ').toLowerCase().indexOf(q) !== -1;
-    }
-
     function renderRows() {
         var body = $('auRows');
         body.textContent = '';
-        var shown = users.filter(matches);
+        var shown = users;
         if (!shown.length) {
             var tr0 = el('tr');
             var td0 = el('td');
@@ -237,7 +249,7 @@
 
     $('auSearch').addEventListener('input', function () {
         clearTimeout(searchTimer);
-        searchTimer = setTimeout(renderRows, 150);
+        searchTimer = setTimeout(function () { loadUsers(false); }, 300);
     });
     $('auRole').addEventListener('change', function () { loadUsers(false); });
     $('auActive').addEventListener('change', function () { loadUsers(false); });

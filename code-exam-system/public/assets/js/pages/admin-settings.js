@@ -293,6 +293,10 @@
             settings = res.data.settings || settings;
             $('asReason').value = '';
             render();
+            var idle = settings.filter(function (x) { return x.key === 'idle_timeout_min'; })[0];
+            if (idle && $('asIdle')) {
+                $('asIdle').textContent = 'เมื่อไม่มีการใช้งาน ' + fmtNum(idle.value) + ' นาที';
+            }
             UI.toast('บันทึกการตั้งค่า ' + changed.length + ' รายการแล้ว');
         });
     });

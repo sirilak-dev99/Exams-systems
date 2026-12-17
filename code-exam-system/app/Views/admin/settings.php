@@ -64,7 +64,7 @@ $bloomLevels = ['REM' => 'จำ', 'UND' => 'เข้าใจ', 'APP' => 'น�
         <dt>เขตเวลา</dt>
         <dd><?= Security::escape(date_default_timezone_get()) ?></dd>
         <dt>ออกจากระบบอัตโนมัติ</dt>
-        <dd>เมื่อไม่มีการใช้งาน <?= $idleMinutes ?> นาที</dd>
+        <dd id="asIdle">เมื่อไม่มีการใช้งาน <?= $idleMinutes ?> นาที</dd>
     </dl>
 </section>
 

@@ -14,7 +14,8 @@
         users: 'ผู้ใช้', user_roles: 'สิทธิ์ผู้ใช้', courses: 'รายวิชา', course_offerings: 'การเปิดสอน', sections: 'กลุ่มเรียน',
         exam_access_codes: 'การคุมสอบ', exam_eligibilities: 'สิทธิ์สอบ', grading_assignments: 'การตรวจ', programs: 'หลักสูตร',
         exam_statistics: 'สถิติชุดสอบ', student_program_enrollments: 'ทะเบียนนิสิต', student_graduation_batches: 'จบการศึกษา',
-        roles: 'บทบาท', learning_contents: 'เนื้อหาบทเรียน'
+        roles: 'บทบาท', learning_contents: 'เนื้อหาบทเรียน', system_settings: 'ตั้งค่าระบบ', announcements: 'ประกาศ',
+        course_groups: 'กลุ่มวิชา', academic_terms: 'ภาคการศึกษา', chapters: 'บทเรียน', main_concepts: 'แนวคิดหลัก', sub_concepts: 'แนวคิดย่อย'
     };
     var actionLabels = {
         EXPORT_EXAM_SCORES: 'ส่งออกผลสอบรายบุคคล',
@@ -23,6 +24,8 @@
         CALCULATE_EXAM_STATISTICS: 'คำนวณสถิติชุดสอบ',
         SET_CURRENT_STATISTICS_RUN: 'เลือกรอบสถิติที่ใช้แสดง',
         VIEW_STUDENT_DETAIL: 'เปิดดูทะเบียนนิสิต',
+        VIEW_STUDENT_EXAM_RESULTS: 'เปิดดูผลสอบรายบุคคลของนิสิต',
+        UPDATE_SYSTEM_SETTINGS: 'แก้ไขการตั้งค่าระบบ',
         CREATE_STUDENT_ENROLLMENT: 'ลงทะเบียนนิสิตเข้าหลักสูตร',
         GRADUATE_STUDENTS_BATCH: 'บันทึกจบการศึกษา',
         CREATE_USER: 'เพิ่มผู้ใช้',
@@ -40,11 +43,14 @@
         current_year_level: 'ชั้นปี', academic_terms_id: 'ภาคการศึกษา', graduated_date: 'วันที่จบ', affected_count: 'จำนวนนิสิต',
         email: 'อีเมล', student_code: 'รหัสนิสิต', display_name: 'ชื่อ', active: 'บัญชี', roles_id: 'บทบาท', permission_ids: 'สิทธิ์',
         file_name: 'ไฟล์', file_type: 'ชนิดไฟล์', size_bytes: 'ขนาด', total_rows: 'ทั้งหมด', inserted_count: 'เพิ่มใหม่',
-        skipped_count: 'ข้าม', courses_id: 'รายวิชา'
+        skipped_count: 'ข้าม', courses_id: 'รายวิชา', scope: 'ขอบเขต', users_id: 'ผู้ใช้', student_id: 'นิสิต', role_ids: 'บทบาท'
     };
+    var userKeys = { target_user_id: true, users_id: true, student_id: true };
+    var userNames = {};
     var valueLabels = {
         format: { csv: 'CSV', excel: 'Excel', xlsx: 'Excel', word: 'Word', docx: 'Word', pdf: 'PDF' },
         selection_mode: { latest: 'ครั้งล่าสุด', best: 'คะแนนสูงสุด', first: 'ครั้งแรก' },
+        scope: { student_detail: 'รายบุคคล', summary_only: 'สรุปเท่านั้น' },
         active: { 1: 'ใช้งาน', 0: 'ปิดใช้งาน' },
         is_current: { 1: 'ใช่', 0: 'ไม่ใช่' },
         status: { draft: 'ร่าง', published: 'เผยแพร่', closed: 'ปิด', archived: 'จัดเก็บ', submitted: 'ส่งแล้ว', in_progress: 'กำลังทำ', active: 'ใช้งาน', inactive: 'ปิดใช้งาน' }
@@ -106,6 +112,9 @@
         if (k === 'graduated_date') {
             return when(v + ' 00:00').slice(0, -6);
         }
+        if (userKeys[k] && userNames[v]) {
+            return userNames[v];
+        }
         if (/(_id|^id_.*)$/.test(k)) {
             return '#' + v;
         }
@@ -136,7 +145,13 @@
 
     function actionText(l) {
         var base = actionLabels[l.action] || String(l.action || '–');
-        return base + (l.entity_id ? ' · ' + typeLabel(typeOf(l)) + ' #' + l.entity_id : '');
+        if (!l.entity_id) {
+            return base;
+        }
+        if (typeOf(l) === 'users' && userNames[l.entity_id]) {
+            return base + ' · ' + userNames[l.entity_id];
+        }
+        return base + ' · ' + typeLabel(typeOf(l)) + ' #' + l.entity_id;
     }
 
     // ---------- สถานะ ----------
@@ -154,24 +169,61 @@
     }
 
     // ---------- โหลดข้อมูล ----------
-    Api.get('/audit-logs?limit=' + LIMIT).then(function (res) {
-        if (!res.ok) {
-            $('auError').querySelector('b').textContent = res.error.message;
-            $('auError').hidden = false;
-            render();
-            return;
-        }
-        logs = res.data.logs || [];
-        var types = {};
-        logs.forEach(function (l) { types[typeOf(l)] = true; });
-        Object.keys(types).sort().forEach(function (t) {
-            var o = el('option', '', typeLabel(t));
-            o.value = t;
-            $('auType').appendChild(o);
+    function fetchUsers(offset) {
+        return Api.get('/api/admin/users?limit=200&offset=' + offset).then(function (res) {
+            var list = res.ok ? res.data.users || [] : [];
+            list.forEach(function (u) { userNames[u.id_users] = u.display_name; });
+            return list.length === 200 && offset < 5000 ? fetchUsers(offset + 200) : null;
         });
-        $('auNote').textContent = logs.length >= LIMIT ? 'แสดง ' + LIMIT + ' รายการล่าสุด (จำนวนสูงสุดที่ระบบส่งได้ต่อครั้ง)' : '';
-        render();
-    });
+    }
+
+    var lookups = Promise.all([
+        fetchUsers(0),
+        Api.get('/api/admin/settings').then(function (res) {
+            (res.ok ? res.data.settings || [] : []).forEach(function (s) {
+                if (s.key && s.label && !fieldLabels[s.key]) {
+                    fieldLabels[s.key] = s.label;
+                }
+            });
+        })
+    ]);
+
+    var loadSeq = 0;
+
+    function load(first) {
+        var type = first ? '' : $('auType').value;
+        var my = ++loadSeq;
+        $('auRows').setAttribute('aria-busy', 'true');
+        Promise.all([Api.get('/audit-logs?limit=' + LIMIT + (type ? '&entity_table=' + encodeURIComponent(type) : '')), lookups]).then(function (r) {
+            if (my !== loadSeq) {
+                return;
+            }
+            var res = r[0];
+            $('auRows').removeAttribute('aria-busy');
+            if (!res.ok) {
+                $('auError').querySelector('b').textContent = res.error.message;
+                $('auError').hidden = false;
+                logs = [];
+                render();
+                return;
+            }
+            $('auError').hidden = true;
+            logs = res.data.logs || [];
+            if (first) {
+                var types = {};
+                logs.forEach(function (l) { types[typeOf(l)] = true; });
+                Object.keys(types).sort(function (a, b) { return typeLabel(a).localeCompare(typeLabel(b), 'th'); }).forEach(function (t) {
+                    var o = el('option', '', typeLabel(t));
+                    o.value = t;
+                    $('auType').appendChild(o);
+                });
+            }
+            $('auNote').textContent = logs.length >= LIMIT ? 'แสดง ' + LIMIT + ' รายการล่าสุด' + (type ? 'ของประเภท "' + typeLabel(type) + '"' : '') + ' (จำนวนสูงสุดที่ระบบส่งได้ต่อครั้ง)' : '';
+            render();
+        });
+    }
+
+    load(true);
 
     // ---------- วาดหน้า ----------
     function render() {
@@ -232,9 +284,10 @@
         }
     });
 
-    ['auFrom', 'auTo', 'auType'].forEach(function (id) {
+    ['auFrom', 'auTo'].forEach(function (id) {
         $(id).addEventListener('change', function () { page = 1; render(); });
     });
+    $('auType').addEventListener('change', function () { page = 1; load(false); });
     $('auSearch').addEventListener('input', function () { page = 1; render(); });
 
     // ---------- ส่งออก ----------

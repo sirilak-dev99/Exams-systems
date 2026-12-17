@@ -34,9 +34,9 @@ if ($canQuestion) {
                 <span class="tile__text"><b><?= Security::escape($title) ?></b><span><?= Security::escape($desc) ?></span></span>
             </a>
         <?php else: ?>
-            <span class="tile tile--off" aria-disabled="true" title="เฉพาะผู้ดูแลระบบและเจ้าหน้าที่ฝ่ายวิชาการ">
+            <span class="tile tile--off" aria-disabled="true" title="เฉพาะผู้ดูแลระบบและเจ้าหน้าที่วิชาการ">
                 <span class="tile__icon" aria-hidden="true"><?= ui_icon($icon, 26) ?></span>
-                <span class="tile__text"><b><?= Security::escape($title) ?></b><span>เฉพาะผู้ดูแลระบบและเจ้าหน้าที่ฝ่ายวิชาการ</span></span>
+                <span class="tile__text"><b><?= Security::escape($title) ?></b><span>เฉพาะผู้ดูแลระบบและเจ้าหน้าที่วิชาการ</span></span>
             </span>
         <?php endif; ?>
     <?php endforeach; ?>

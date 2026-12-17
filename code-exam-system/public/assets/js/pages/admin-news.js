@@ -68,7 +68,7 @@
         $('anTools').hidden = true;
         var note = el('div', 'empty');
         note.appendChild(el('b', '', 'บัญชีนี้ยังจัดการข่าวไม่ได้'));
-        note.appendChild(el('span', '', 'การสร้างและแก้ไขข่าวทำได้เฉพาะผู้ดูแลระบบและเจ้าหน้าที่ฝ่ายวิชาการ'));
+        note.appendChild(el('span', '', 'การสร้างและแก้ไขข่าวทำได้เฉพาะผู้ดูแลระบบและเจ้าหน้าที่วิชาการ'));
         $('anList').appendChild(note);
         return;
     }
