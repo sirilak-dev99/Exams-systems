@@ -21606,3 +21606,70 @@ button.top-bell__item {
   .srp__foot { margin-top: 10px; font-size: 9pt; color: #444; }
   @page { size: A4; margin: 14mm 12mm; }
 }
+
+/* ---------- 169. ติดตามผลการสอบ: หน้าต่างส่งออก ---------- */
+.sr-export__dyn { display: flex; flex-direction: column; gap: 18px; }
+.sr-export__dyn:empty { display: none; }
+.sr-export__dyn .sr-export__pick { margin-left: 0; }
+.srp--wide { page: srwide; }
+@page srwide { size: A4 landscape; margin: 12mm 10mm; }
+@media print {
+  .srp--wide .srp__table { font-size: 8.5pt; }
+  .srp--wide .srp__table th, .srp--wide .srp__table td { padding: 4px 5px; }
+}
+
+/* ---------- 170. รายงาน: ตัวกรองวันที่และสถานะ ---------- */
+.sr-filters {
+  display: flex;
+  margin: 0;
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-bg);
+}
+
+.sr-filters .qb-filter {
+  flex: 1 1 180px;
+  min-height: 56px;
+}
+
+.sr-filters .qb-filter__text input,
+.sr-filters .qb-filter__text select {
+  font: inherit;
+  font-size: 15px;
+  color: var(--c-text-2);
+  border: 0;
+  background: transparent;
+  padding: 0;
+  width: 100%;
+  min-width: 0;
+}
+
+.sr-filters .qb-filter__text input:focus,
+.sr-filters .qb-filter__text input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.sr-filters .qb-filter:has([aria-invalid="true"]) {
+  border-color: var(--c-danger);
+}
+
+.sr-filters__clear {
+  flex: none;
+}
+
+.sr-filters__msg {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--c-danger);
+  font-size: 14px;
+}
+
+.sr-export__filter {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--c-info-bg);
+  border: 1px solid var(--c-info-line);
+  color: var(--c-ink);
+  font-size: 14px;
+}

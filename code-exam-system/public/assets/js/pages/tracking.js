@@ -588,45 +588,387 @@
         return sel.value ? sel.options[sel.selectedIndex].textContent.replace(/\s*\(ปัจจุบัน\)$/, '') : 'ทุกภาคการศึกษา';
     }
 
-    function download(name, rows) {
-        var csv = '﻿' + rows.map(function (r) { return r.map(cell).join(','); }).join('\r\n');
-        var a = el('a');
-        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-        a.download = name + '-' + new Date().toISOString().slice(0, 10) + '.csv';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-    }
-
     function plain(v) {
         var n = Number(v);
         return v !== null && v !== undefined && v !== '' && isFinite(n) ? Math.round(n * 100) / 100 : '';
     }
 
-    $('tkScoreExport').addEventListener('click', function () {
-        var rows = [['ภาคการศึกษา', 'ชุดสอบ', 'รหัสวิชา', 'ชื่อวิชา', 'หลักสูตร', 'สถานะ', 'เกณฑ์ผ่าน (%)', 'ผู้มีสิทธิ์สอบ', 'ส่งคำตอบแล้ว', 'ไม่ได้สอบ', 'คะแนนเฉลี่ย', 'คะแนนต่ำสุด', 'คะแนนสูงสุด', 'ผ่าน', 'ไม่ผ่าน', 'ร้อยละที่ผ่าน', 'ไม่ผ่านแยกตามชั้นปี']];
-        var term = termText();
-        var statusText = { draft: 'ร่าง', published: 'เผยแพร่', closed: 'ปิดสอบแล้ว', archived: 'เก็บถาวร' };
-        scoreList.forEach(function (x) {
-            var sent = Number(x.submitted_count) || 0;
-            var m = yearMap(x.failed_by_year_level);
-            var years = Object.keys(m).filter(function (k) { return Number(m[k]) > 0; }).sort(function (a, b) { return a - b; }).map(function (k) {
-                return (Number(k) ? 'ปี ' + k : 'ไม่ระบุชั้นปี') + ': ' + m[k];
-            }).join(' / ');
-            rows.push([term, x.title, x.course_code, x.course_name, x.program_name, statusText[x.status] || x.status, plain(x.pass_percent), plain(x.eligible_count), sent, plain(x.absent_count), plain(x.mean_score), plain(x.min_score), plain(x.max_score), plain(x.passed_count), plain(x.failed_count), sent ? Math.round((Number(x.passed_count) || 0) / sent * 100) : '', years]);
+    function stamp() {
+        var d = new Date();
+        return d.getDate() + ' ' + months[d.getMonth()] + ' ' + (d.getFullYear() + 543) + ' เวลา '
+            + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' น.';
+    }
+
+    function yearText(k) {
+        return Number(k) ? 'ปี ' + k : 'ไม่ระบุชั้นปี';
+    }
+
+    var statusText = { draft: 'ร่าง', published: 'เผยแพร่', closed: 'ปิดสอบแล้ว', archived: 'เก็บถาวร' };
+    var xDialog = window.UI && UI.modal ? UI.modal($('tkExport')) : null;
+    var xSource = null;
+
+    function radioSet(legend, name, options) {
+        var fs = el('fieldset', 'sr-export__set');
+        fs.appendChild(el('legend', '', legend));
+        options.forEach(function (o, i) {
+            var lab = el('label', 'sr-export__opt');
+            var r = el('input');
+            r.type = 'radio';
+            r.name = name;
+            r.value = o[0];
+            r.checked = i === 0;
+            lab.appendChild(r);
+            lab.appendChild(document.createTextNode(' ' + o[1]));
+            if (o[2]) {
+                lab.appendChild(el('span', 'muted', '(' + o[2] + ')'));
+            }
+            fs.appendChild(lab);
         });
-        download('exam-summary', rows);
+        return fs;
+    }
+
+    function checkSet(legend, name, options, list) {
+        var fs = el('fieldset', 'sr-export__set');
+        fs.appendChild(el('legend', '', legend));
+        var box = el('div', list ? 'sr-export__pick' : '');
+        if (list) {
+            box.style.marginLeft = '0';
+            var bar = el('div', 'sr-export__pickbar');
+            [['เลือกทั้งหมด', true], ['ล้าง', false]].forEach(function (b) {
+                var btn = el('button', 'btn btn--ghost btn--sm', b[0]);
+                btn.type = 'button';
+                btn.addEventListener('click', function () {
+                    box.querySelectorAll('input').forEach(function (c) { c.checked = b[1]; });
+                    updateCount();
+                });
+                bar.appendChild(btn);
+            });
+            box.appendChild(bar);
+        }
+        var wrap = el('div', list ? 'sr-export__picklist' : 'sr-export__checks');
+        options.forEach(function (o) {
+            var lab = el('label', 'sr-export__check');
+            var c = el('input');
+            c.type = 'checkbox';
+            c.name = name;
+            c.value = o[0];
+            c.checked = true;
+            lab.appendChild(c);
+            lab.appendChild(el('span', '', o[1]));
+            wrap.appendChild(lab);
+        });
+        box.appendChild(wrap);
+        fs.appendChild(box);
+        return fs;
+    }
+
+    function picked(name) {
+        var m = {};
+        $('tkXForm').querySelectorAll('input[name="' + name + '"]:checked').forEach(function (c) { m[c.value] = true; });
+        return m;
+    }
+
+    function radio(name) {
+        var c = $('tkXForm').querySelector('input[name="' + name + '"]:checked');
+        return c ? c.value : '';
+    }
+
+    function allChecked(name) {
+        var f = $('tkXForm');
+        return f.querySelectorAll('input[name="' + name + '"]').length === f.querySelectorAll('input[name="' + name + '"]:checked').length;
+    }
+
+    function uniq(list, key, label) {
+        var seen = {};
+        var out = [];
+        list.forEach(function (x) {
+            var k = String(key(x));
+            if (!seen[k]) {
+                seen[k] = true;
+                out.push([k, label(x)]);
+            }
+        });
+        return out;
+    }
+
+    // ---------- แหล่งข้อมูลสรุปผลคะแนน ----------
+    var scoreSource = {
+        title: 'สรุปผลคะแนน',
+        file: 'exam-summary',
+        build: function (box) {
+            box.appendChild(radioSet('ระดับรายละเอียด', 'level', [['summary', 'คอลัมน์หลัก', 'ชุดสอบ วิชา จำนวนผู้สอบ คะแนนเฉลี่ย ผ่าน/ไม่ผ่าน'], ['full', 'ครบทุกคอลัมน์', 'เพิ่มคะแนนต่ำสุด/สูงสุด หลักสูตร สถานะ และไม่ผ่านแยกตามชั้นปี']]));
+            box.appendChild(radioSet('ชุดสอบ', 'result', [['all', 'ทุกชุดสอบ (' + num(scoreList.length) + ' ชุด)'], ['sent', 'เฉพาะชุดสอบที่มีผู้ส่งคำตอบแล้ว']]));
+            var st = uniq(scoreList, function (x) { return x.status; }, function (x) { return statusText[x.status] || x.status; });
+            if (st.length > 1) {
+                box.appendChild(checkSet('สถานะชุดสอบ', 'status', st));
+            }
+            var cs = uniq(scoreList, function (x) { return x.course_code; }, function (x) { return [x.course_code, x.course_name].filter(Boolean).join(' '); });
+            if (cs.length > 1) {
+                box.appendChild(checkSet('รายวิชา', 'course', cs, true));
+            }
+        },
+        items: function () {
+            var res = radio('result');
+            var st = picked('status');
+            var cs = picked('course');
+            var hasSt = $('tkXForm').querySelector('input[name="status"]');
+            var hasCs = $('tkXForm').querySelector('input[name="course"]');
+            return scoreList.filter(function (x) {
+                return (res !== 'sent' || Number(x.submitted_count) > 0)
+                    && (!hasSt || st[x.status])
+                    && (!hasCs || cs[x.course_code]);
+            });
+        },
+        wide: function () { return radio('level') === 'full'; },
+        head: function () {
+            return radio('level') === 'full'
+                ? ['ชุดสอบ', 'รหัสวิชา', 'ชื่อวิชา', 'หลักสูตร', 'สถานะ', 'เกณฑ์ผ่าน (%)', 'ผู้มีสิทธิ์สอบ', 'ส่งคำตอบแล้ว', 'ไม่ได้สอบ', 'คะแนนเฉลี่ย', 'คะแนนต่ำสุด', 'คะแนนสูงสุด', 'ผ่าน', 'ไม่ผ่าน', 'ร้อยละที่ผ่าน', 'ไม่ผ่านแยกตามชั้นปี']
+                : ['ชุดสอบ', 'รหัสวิชา', 'ชื่อวิชา', 'ผู้มีสิทธิ์สอบ', 'ส่งคำตอบแล้ว', 'คะแนนเฉลี่ย', 'ผ่าน', 'ไม่ผ่าน', 'ร้อยละที่ผ่าน'];
+        },
+        rows: function (list) {
+            var full = radio('level') === 'full';
+            return list.map(function (x) {
+                var sent = Number(x.submitted_count) || 0;
+                var pct = sent ? Math.round((Number(x.passed_count) || 0) / sent * 100) : '';
+                if (!full) {
+                    return [x.title, x.course_code, x.course_name, plain(x.eligible_count), sent, plain(x.mean_score), plain(x.passed_count), plain(x.failed_count), pct];
+                }
+                var m = yearMap(x.failed_by_year_level);
+                var years = Object.keys(m).filter(function (k) { return Number(m[k]) > 0; }).sort(function (a, b) { return a - b; }).map(function (k) {
+                    return yearText(k) + ': ' + m[k];
+                }).join(' / ');
+                return [x.title, x.course_code, x.course_name, x.program_name, statusText[x.status] || x.status, plain(x.pass_percent), plain(x.eligible_count), sent, plain(x.absent_count), plain(x.mean_score), plain(x.min_score), plain(x.max_score), plain(x.passed_count), plain(x.failed_count), pct, years];
+            });
+        },
+        summary: function (list) {
+            var sent = 0, pass = 0, fail = 0;
+            list.forEach(function (x) {
+                sent += Number(x.submitted_count) || 0;
+                pass += Number(x.passed_count) || 0;
+                fail += Number(x.failed_count) || 0;
+            });
+            return [['ชุดสอบ', num(list.length) + ' ชุด'], ['ส่งคำตอบแล้ว', num(sent) + ' คน'], ['ผ่านเกณฑ์', num(pass) + ' คน'], ['ไม่ผ่านเกณฑ์', num(fail) + ' คน']];
+        },
+        conditions: function () {
+            var parts = [];
+            if (radio('result') === 'sent') {
+                parts.push('เฉพาะชุดสอบที่มีผู้ส่งคำตอบแล้ว');
+            }
+            if ($('tkXForm').querySelector('input[name="status"]') && !allChecked('status')) {
+                parts.push('สถานะ: ' + Object.keys(picked('status')).map(function (k) { return statusText[k] || k; }).join(', '));
+            }
+            if ($('tkXForm').querySelector('input[name="course"]') && !allChecked('course')) {
+                parts.push('รายวิชา: ' + Object.keys(picked('course')).join(', '));
+            }
+            return parts;
+        },
+        unit: 'ชุดสอบ'
+    };
+
+    // ---------- แหล่งข้อมูลนิสิตต่ำกว่าเกณฑ์ ----------
+    var riskSource = {
+        title: 'นิสิตที่ผลสอบต่ำกว่าเกณฑ์',
+        file: 'at-risk-students',
+        build: function (box) {
+            box.appendChild(radioSet('ระดับรายละเอียด', 'level', [['person', 'นิสิต 1 คนต่อ 1 แถว'], ['course', 'แยกรายวิชา', 'นิสิต 1 คนอาจมีหลายแถว เหมาะกับกรองใน Excel']]));
+            var filtered = riskShown.length !== riskList.length;
+            box.appendChild(radioSet('ขอบเขต', 'scope', filtered
+                ? [['shown', 'ตามตัวกรองบนหน้า (' + num(riskShown.length) + ' คน)'], ['all', 'ทั้งหมด (' + num(riskList.length) + ' คน)']]
+                : [['all', 'ทั้งหมด (' + num(riskList.length) + ' คน)']]));
+            var ys = uniq(riskList.slice().sort(function (a, b) { return (Number(a.current_year_level) || 99) - (Number(b.current_year_level) || 99); }),
+                function (s) { return s.current_year_level || ''; }, function (s) { return yearText(s.current_year_level); });
+            if (ys.length > 1) {
+                box.appendChild(checkSet('ชั้นปี', 'year', ys));
+            }
+            var max = riskList.reduce(function (m, s) { return Math.max(m, courseCount(s)); }, 0);
+            if (max > 1) {
+                var opts = [['1', 'ทุกคน']];
+                for (var i = 2; i <= Math.min(max, 4); i++) {
+                    opts.push([String(i), 'ต่ำกว่าเกณฑ์ตั้งแต่ ' + i + ' วิชาขึ้นไป']);
+                }
+                box.appendChild(radioSet('จำนวนวิชาที่ต่ำกว่าเกณฑ์', 'min', opts));
+            }
+        },
+        items: function () {
+            var base = radio('scope') === 'shown' ? riskShown : riskList;
+            var ys = picked('year');
+            var hasY = $('tkXForm').querySelector('input[name="year"]');
+            var min = Number(radio('min')) || 1;
+            return base.filter(function (s) {
+                return (!hasY || ys[String(s.current_year_level || '')]) && courseCount(s) >= min;
+            });
+        },
+        wide: function () { return false; },
+        head: function () {
+            return radio('level') === 'course'
+                ? ['รหัสนิสิต', 'ชื่อ-นามสกุล', 'หลักสูตร', 'ชั้นปี', 'รหัสวิชา', 'ชื่อวิชา']
+                : ['รหัสนิสิต', 'ชื่อ-นามสกุล', 'หลักสูตร', 'ชั้นปี', 'จำนวนวิชาที่ต่ำกว่าเกณฑ์', 'วิชาที่ต่ำกว่าเกณฑ์'];
+        },
+        rows: function (list) {
+            var out = [];
+            var byCourse = radio('level') === 'course';
+            list.forEach(function (s) {
+                var cs = s.at_risk_courses || [];
+                if (byCourse) {
+                    cs.forEach(function (c) { out.push([s.student_code, s.display_name, s.program_name, s.current_year_level || '', c.course_code, c.course_name || '']); });
+                } else {
+                    out.push([s.student_code, s.display_name, s.program_name, s.current_year_level || '', courseCount(s), cs.map(function (c) { return c.course_code + ' ' + (c.course_name || ''); }).join(' / ')]);
+                }
+            });
+            return out;
+        },
+        summary: function (list) {
+            var years = {};
+            list.forEach(function (s) { var k = s.current_year_level || ''; years[k] = (years[k] || 0) + 1; });
+            return [['นิสิตที่ต้องติดตาม', num(list.length) + ' คน']].concat(Object.keys(years).sort(function (a, b) { return (Number(a) || 99) - (Number(b) || 99); }).map(function (k) {
+                return [yearText(k), num(years[k]) + ' คน'];
+            }));
+        },
+        conditions: function () {
+            var parts = [];
+            if (radio('scope') === 'shown') {
+                var q = $('tkRiskSearch').value.trim();
+                var y = $('tkRiskYear');
+                var pg = $('tkRiskProgram');
+                if (q) {
+                    parts.push('คำค้น "' + q + '"');
+                }
+                if (y.value) {
+                    parts.push(y.options[y.selectedIndex].textContent);
+                }
+                if (pg.value) {
+                    parts.push('หลักสูตร ' + pg.value);
+                }
+            }
+            if ($('tkXForm').querySelector('input[name="year"]') && !allChecked('year')) {
+                parts.push('ชั้นปี: ' + Object.keys(picked('year')).map(yearText).join(', '));
+            }
+            if (Number(radio('min')) > 1) {
+                parts.push('ต่ำกว่าเกณฑ์ตั้งแต่ ' + radio('min') + ' วิชาขึ้นไป');
+            }
+            parts.push(radio('level') === 'course' ? 'แยกรายวิชา' : 'นิสิต 1 คนต่อ 1 แถว');
+            return parts;
+        },
+        unit: 'คน'
+    };
+
+    // ---------- หน้าต่างส่งออก ----------
+    function openExport(source, trigger) {
+        if (!xDialog) {
+            return;
+        }
+        xSource = source;
+        $('tkXSub').textContent = source.title + ' · ' + termText();
+        var box = $('tkXBody');
+        box.textContent = '';
+        source.build(box);
+        updateCount();
+        xDialog.open(trigger);
+    }
+
+    function updateCount() {
+        if (!xSource) {
+            return;
+        }
+        var n = xSource.rows(xSource.items()).length;
+        $('tkXCount').textContent = n ? 'จะส่งออก ' + num(n) + ' แถว' : 'ไม่มีข้อมูลตามเงื่อนไขที่เลือก';
+        $('tkXCount').classList.toggle('is-empty', !n);
+        $('tkXGo').disabled = !n;
+        $('tkXGo').textContent = radio('format') === 'pdf' ? 'เปิดหน้าพิมพ์ / PDF' : 'ดาวน์โหลด Excel';
+    }
+
+    $('tkXForm').addEventListener('change', updateCount);
+    $('tkXForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var list = xSource.items();
+        var rows = xSource.rows(list);
+        if (!rows.length) {
+            return;
+        }
+        var meta = $('tkXForm').elements.meta.checked;
+        var cond = ['ภาคการศึกษา: ' + termText()].concat(xSource.conditions());
+        var head = xSource.head();
+        xDialog.close();
+        if (radio('format') === 'pdf') {
+            printReport(head, rows, list, cond, meta);
+        } else {
+            downloadCsv(head, rows, cond, meta);
+        }
+    });
+
+    function downloadCsv(head, rows, cond, meta) {
+        var top = meta ? [[xSource.title], ['เงื่อนไข', cond.join(' · ')], ['ออกรายงานเมื่อ', stamp()],
+            root.dataset.userName ? ['ผู้ออกรายงาน', root.dataset.userName] : null, []].filter(Boolean) : [];
+        var csv = '\uFEFF' + top.concat([head], rows).map(function (r) { return r.map(cell).join(','); }).join('\r\n');
+        var a = el('a');
+        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        a.download = xSource.file + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+        if (window.UI && UI.toast) {
+            UI.toast('ดาวน์โหลดไฟล์ Excel แล้ว · ' + num(rows.length) + ' แถว');
+        }
+    }
+
+    function printReport(head, rows, list, cond, meta) {
+        var paper = el('div', 'srp' + (xSource.wide() ? ' srp--wide' : ''));
+        paper.id = 'srPrint';
+        if (meta) {
+            var h = el('header', 'srp__head');
+            h.appendChild(el('p', 'srp__org', 'ระบบคลังข้อสอบ คณะพยาบาลศาสตร์ มหาวิทยาลัยบูรพา'));
+            h.appendChild(el('h1', '', xSource.title));
+            h.appendChild(el('p', 'srp__sub', 'เงื่อนไข: ' + cond.join(' · ')));
+            h.appendChild(el('p', 'srp__meta', 'ออกรายงานเมื่อ ' + stamp() + (root.dataset.userName ? ' · โดย ' + root.dataset.userName : '')));
+            paper.appendChild(h);
+        } else {
+            paper.appendChild(el('h1', 'srp__plain', xSource.title));
+        }
+        var dl = el('dl', 'sr-sum');
+        xSource.summary(list).forEach(function (it) {
+            var d = el('div');
+            d.appendChild(el('dt', '', it[0]));
+            d.appendChild(el('dd', '', it[1]));
+            dl.appendChild(d);
+        });
+        paper.appendChild(dl);
+        var t = el('table', 'srp__table');
+        var thead = el('thead');
+        var hr = el('tr');
+        head.forEach(function (x) { hr.appendChild(el('th', '', x)); });
+        thead.appendChild(hr);
+        t.appendChild(thead);
+        var tb = el('tbody');
+        rows.forEach(function (r) {
+            var tr = el('tr');
+            r.forEach(function (c) { tr.appendChild(el('td', typeof c === 'number' ? 'num' : '', c === null || c === undefined || c === '' ? '—' : String(c))); });
+            tb.appendChild(tr);
+        });
+        t.appendChild(tb);
+        paper.appendChild(t);
+        paper.appendChild(el('p', 'srp__foot', (xSource === riskSource ? 'ไม่แสดงคะแนนรายบุคคล · ' : '') + 'ทั้งหมด ' + num(rows.length) + ' แถว'));
+        document.body.appendChild(paper);
+        document.body.classList.add('is-printing-report');
+        var keepTitle = document.title;
+        document.title = xSource.title + ' ' + new Date().toISOString().slice(0, 10);
+        var cleanup = function () {
+            window.removeEventListener('afterprint', cleanup);
+            document.body.classList.remove('is-printing-report');
+            document.title = keepTitle;
+            paper.remove();
+        };
+        window.addEventListener('afterprint', cleanup);
+        window.print();
+    }
+
+    $('tkScoreExport').addEventListener('click', function () {
+        openExport(scoreSource, this);
     });
 
     if ($('tkRiskExport')) {
         $('tkRiskExport').addEventListener('click', function () {
-            var rows = [['ภาคการศึกษา', 'รหัสนิสิต', 'ชื่อ-นามสกุล', 'หลักสูตร', 'ชั้นปี', 'จำนวนวิชาที่ต่ำกว่าเกณฑ์', 'วิชาที่ต่ำกว่าเกณฑ์']];
-            var term = termText();
-            riskShown.forEach(function (s) {
-                rows.push([term, s.student_code, s.display_name, s.program_name, s.current_year_level || '', courseCount(s), (s.at_risk_courses || []).map(function (c) { return c.course_code + ' ' + (c.course_name || ''); }).join(' / ')]);
-            });
-            download('at-risk-students', rows);
+            openExport(riskSource, this);
         });
     }
 

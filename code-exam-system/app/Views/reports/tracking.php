@@ -5,7 +5,7 @@ $pageTitle   = 'ติดตามผลการสอบ';
 $pageScripts = ['/js/pages/tracking.js'];
 require dirname(__DIR__) . '/includes/header.php';
 ?>
-<div class="rh tk" id="tracking">
+<div class="rh tk" id="tracking" data-user-name="<?= Security::escape((string)($authUser['display_name'] ?? '')) ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
     <section class="greet hub-hero" aria-labelledby="tkTitle">
         <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
@@ -51,7 +51,7 @@ require dirname(__DIR__) . '/includes/header.php';
             <h2 class="tk-title" id="tkScoreTitle"><?= ui_icon('chart', 22) ?> สรุปผลคะแนน</h2>
             <div class="tk-tools">
                 <label class="tk-term"><span class="sr-only">ภาคการศึกษา</span><select class="select" id="tkTerm" disabled><option value="">ทุกภาคการศึกษา</option></select></label>
-                <button class="btn btn--secondary" type="button" id="tkScoreExport" disabled><?= ui_icon('upload', 18) ?> ส่งออก CSV</button>
+                <button class="btn btn--secondary" type="button" id="tkScoreExport" aria-haspopup="dialog" disabled><?= ui_icon('upload', 18) ?> ส่งออก</button>
             </div>
         </div>
         <div class="tk-score-sum" id="tkScoreSum" hidden>
@@ -75,7 +75,7 @@ require dirname(__DIR__) . '/includes/header.php';
     <section class="card card--flush tk-card" aria-labelledby="tkRiskTitle" id="tkRisk">
         <div class="card__head ex-head tk-score-head">
             <h2 class="tk-title" id="tkRiskTitle"><?= ui_icon('users', 22) ?> นิสิตที่ผลสอบต่ำกว่าเกณฑ์ <span class="badge" id="tkRiskCount" hidden></span></h2>
-            <button class="btn btn--secondary" type="button" id="tkRiskExport" disabled><?= ui_icon('upload', 18) ?> ส่งออก CSV</button>
+            <button class="btn btn--secondary" type="button" id="tkRiskExport" aria-haspopup="dialog" disabled><?= ui_icon('upload', 18) ?> ส่งออก</button>
         </div>
         <div class="tk-filters" role="group" aria-label="กรองรายชื่อนิสิต">
             <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="tkRiskSearch" placeholder="ค้นหารหัส ชื่อ หรือรหัสวิชา" autocomplete="off"></label>
@@ -126,5 +126,32 @@ require dirname(__DIR__) . '/includes/header.php';
             <?php endif; ?>
         </div>
     </div>
+</div>
+<?php /* ---------- หน้าต่างส่งออก ---------- */ ?>
+<div class="modal" id="tkExport" role="dialog" aria-modal="true" aria-labelledby="tkXTitle">
+    <form class="modal__box sr-export" id="tkXForm" novalidate>
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="tkXTitle">ส่งออกรายงาน</h2>
+                <p class="muted" id="tkXSub"></p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <fieldset class="sr-export__set">
+            <legend>รูปแบบไฟล์</legend>
+            <div class="sr-export__formats">
+                <label class="sr-export__format"><input type="radio" name="format" value="excel" checked><span><b>Excel</b><small>ไฟล์ .csv เปิดด้วย Excel ได้ทันที</small></span></label>
+                <label class="sr-export__format"><input type="radio" name="format" value="pdf"><span><b>PDF</b><small>เปิดหน้าต่างพิมพ์ แล้วเลือก "บันทึกเป็น PDF"</small></span></label>
+            </div>
+        </fieldset>
+        <div class="sr-export__dyn" id="tkXBody"></div>
+        <label class="sr-export__opt sr-export__meta"><input type="checkbox" name="meta" checked> ใส่ชื่อรายงาน เงื่อนไข วันที่ออก และชื่อผู้ออกรายงาน</label>
+        <p class="sr-export__count" id="tkXCount" aria-live="polite"></p>
+        <div class="modal__foot">
+            <span class="grow"></span>
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit" id="tkXGo">ส่งออก</button>
+        </div>
+    </form>
 </div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

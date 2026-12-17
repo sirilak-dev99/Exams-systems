@@ -365,7 +365,7 @@
     }
 
     function conditions(o) {
-        var parts = [];
+        var parts = filterText(bankKind[current]);
         if (exporter.headDetail) {
             parts.push(o.detail ? 'รวมรายละเอียด' : 'สรุปรายการละ 1 แถว');
         }
@@ -397,6 +397,9 @@
     function fillExport() {
         var f = $('srExForm');
         $('srExReport').textContent = $('srTitle').textContent;
+        var ft = filterText(bankKind[current]);
+        $('srExFilter').hidden = !ft.length;
+        $('srExFilter').textContent = ft.length ? 'ข้อมูลผ่านตัวกรองแล้ว: ' + ft.join(' · ') + ' (เปลี่ยนได้ที่ตัวกรองบนหน้ารายงาน)' : '';
         f.elements.level.value = 'summary';
         f.elements.scope.value = 'all';
         f.elements.status.value = 'all';
@@ -868,19 +871,140 @@
         box.appendChild(links);
     }
 
+    // ---------- ตัวกรองข้อมูล ----------
+    var bankKind = { duplicates: 'q', 'q-course': 'q', 'q-concept': 'q', 'q-author': 'q', 'e-author': 'e' };
+    var filters = { q: { from: '', to: '', status: '' }, e: { from: '', to: '', status: '' } };
+    var statusOptions = {
+        q: [['', 'ทุกสถานะ'], ['published', 'เผยแพร่แล้ว'], ['draft', 'ฉบับร่าง']],
+        e: [['', 'ทุกสถานะ'], ['draft', 'ฉบับร่าง'], ['published', 'เผยแพร่แล้ว'], ['closed', 'ปิดแล้ว']]
+    };
+
+    function thaiDate(ymd) {
+        var p = ymd.split('-');
+        var mon = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        return Number(p[2]) + ' ' + mon[Number(p[1]) - 1] + ' ' + (Number(p[0]) + 543);
+    }
+
+    function filterActive(k) {
+        var f = k && filters[k];
+        return !!(f && (f.from || f.to || f.status));
+    }
+
+    function filterText(k) {
+        if (!filterActive(k)) {
+            return [];
+        }
+        var f = filters[k];
+        var what = k === 'q' ? 'ข้อสอบ' : 'ชุดสอบ';
+        var parts = [];
+        if (f.from && f.to) {
+            parts.push(what + 'ที่สร้างระหว่าง ' + thaiDate(f.from) + ' – ' + thaiDate(f.to));
+        } else if (f.from) {
+            parts.push(what + 'ที่สร้างตั้งแต่ ' + thaiDate(f.from));
+        } else if (f.to) {
+            parts.push(what + 'ที่สร้างถึง ' + thaiDate(f.to));
+        }
+        if (f.status) {
+            var label = statusOptions[k].filter(function (s) { return s[0] === f.status; })[0];
+            parts.push('สถานะ' + what + ': ' + (label ? label[1] : f.status));
+        }
+        return parts;
+    }
+
+    function bankQuery(k) {
+        var f = filters[k];
+        var keys = k === 'q' ? ['date_from', 'date_to', 'question_status'] : ['exam_date_from', 'exam_date_to', 'exam_status'];
+        var vals = [f.from, f.to, f.status];
+        var qs = [];
+        keys.forEach(function (name, i) {
+            if (vals[i]) {
+                qs.push(name + '=' + encodeURIComponent(vals[i]));
+            }
+        });
+        return qs.join('&');
+    }
+
+    function filterMsg(text) {
+        $('srFiMsg').textContent = text || '';
+        $('srFiMsg').hidden = !text;
+        ['srFiFrom', 'srFiTo'].forEach(function (id) {
+            if (text) {
+                $(id).setAttribute('aria-invalid', 'true');
+            } else {
+                $(id).removeAttribute('aria-invalid');
+            }
+        });
+    }
+
+    function setupFilter() {
+        var k = bankKind[current];
+        $('srFilter').hidden = !k;
+        if (!k) {
+            return;
+        }
+        var f = filters[k];
+        $('srFiStatusLabel').textContent = k === 'q' ? 'สถานะข้อสอบ' : 'สถานะชุดสอบ';
+        var sel = $('srFiStatus');
+        sel.textContent = '';
+        statusOptions[k].forEach(function (s) {
+            var o = el('option', '', s[1]);
+            o.value = s[0];
+            sel.appendChild(o);
+        });
+        sel.value = f.status;
+        var today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        $('srFiFrom').value = f.from;
+        $('srFiTo').value = f.to;
+        $('srFiFrom').max = f.to || today;
+        $('srFiTo').min = f.from;
+        $('srFiTo').max = today;
+        $('srFiClear').hidden = !filterActive(k);
+        filterMsg('');
+    }
+
+    $('srFilter').addEventListener('change', function () {
+        var k = bankKind[current];
+        if (!k) {
+            return;
+        }
+        var from = $('srFiFrom').value;
+        var to = $('srFiTo').value;
+        if (from && to && from > to) {
+            filterMsg('วันที่เริ่มต้นต้องไม่หลังวันที่สิ้นสุด');
+            return;
+        }
+        filters[k] = { from: from, to: to, status: $('srFiStatus').value };
+        show(current);
+    });
+    $('srFilter').addEventListener('submit', function (e) { e.preventDefault(); });
+    $('srFiClear').addEventListener('click', function () {
+        var k = bankKind[current];
+        filters[k] = { from: '', to: '', status: '' };
+        show(current);
+        $('srFiFrom').focus();
+    });
+
     // ---------- สรุปคลังข้อสอบ ----------
+    var renderSeq = 0;
+
     function loadBank() {
-        return once('bank', function () {
-            return Api.get('/api/admin/dashboard/question-bank-summary').then(function (res) {
+        var qs = bankQuery(bankKind[current]);
+        return once('bank?' + qs, function () {
+            return Api.get('/api/admin/dashboard/question-bank-summary' + (qs ? '?' + qs : '')).then(function (res) {
                 return res.ok ? res.data || {} : { error: res.error };
             });
+        }).then(function (d) {
+            if (d.error) {
+                delete cache['bank?' + qs];
+            }
+            return d;
         });
     }
 
     function withBank(box, fn) {
-        var key = current;
+        var seq = renderSeq;
         loadBank().then(function (d) {
-            if (current !== key) {
+            if (seq !== renderSeq) {
                 return;
             }
             if (d.error) {
@@ -918,7 +1042,7 @@
             var total = courses.reduce(function (s, c) { return s + (Number(c.question_count) || 0); }, 0);
             var none = courses.filter(function (c) { return !Number(c.question_count); }).length;
             $('srSub').textContent = 'ข้อสอบในคลัง ' + num(total) + ' ข้อ · จาก ' + num(courses.length) + ' วิชา';
-            box.appendChild(summary([['ข้อสอบทั้งหมด', num(total) + ' ข้อ'], ['วิชาที่มีข้อสอบ', num(courses.length - none) + ' วิชา'], ['วิชาที่ยังไม่มีข้อสอบ', num(none) + ' วิชา']]));
+            box.appendChild(summary([[filterActive('q') ? 'ข้อสอบตามตัวกรอง' : 'ข้อสอบทั้งหมด', num(total) + ' ข้อ'],['วิชาที่มีข้อสอบ', num(courses.length - none) + ' วิชา'], ['วิชาที่ยังไม่มีข้อสอบ', num(none) + ' วิชา']]));
             if (!courses.length) {
                 box.appendChild(note('ยังไม่มีรายวิชา'));
                 return;
@@ -1072,7 +1196,7 @@
             var total = rows.reduce(function (s, u) { return s + (Number(u[key]) || 0); }, 0);
             $('srSub').textContent = 'รวม ' + num(total) + ' ' + unit + ' · ผู้ออก ' + num(rows.length) + ' คน';
             if (!rows.length) {
-                box.appendChild(note('ยังไม่มีข้อมูล'));
+                box.appendChild(filterActive(bankKind[current]) ? note('ไม่พบข้อมูลตามตัวกรอง', 'ลองขยายช่วงวันที่หรือเลือกทุกสถานะ') : note('ยังไม่มีข้อมูล'));
                 return;
             }
             var holder = el('div', 'sr-stack');
@@ -1121,6 +1245,7 @@
             key = root.querySelector('[data-report]').dataset.report;
         }
         current = key;
+        renderSeq++;
         exporter = null;
         lastQuery = '';
         closedGroups = {};
@@ -1142,6 +1267,7 @@
                 a.removeAttribute('aria-current');
             }
         });
+        setupFilter();
         var box = $('srContent');
         box.textContent = '';
         var inner = el('div', 'sr-content');

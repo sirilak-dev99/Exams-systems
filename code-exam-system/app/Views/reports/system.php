@@ -35,7 +35,7 @@ $reportGroups = [
         <span class="dash-hero__icon" aria-hidden="true"><?= ui_icon('list', 64) ?></span>
         <div class="greet__text">
             <h1 id="srPageTitle">รายงาน</h1>
-            <p>รายงานภาพรวมของระบบ · ผู้ใช้ รายวิชา คลังข้อสอบ และชุดสอบ · กดแถวเพื่อดูรายละเอียด · ส่งออกเป็น Excel หรือ PDF พร้อมเลือกเงื่อนไขได้</p>
+            <p>รายงานภาพรวมของระบบ · ผู้ใช้ รายวิชา คลังข้อสอบ และชุดสอบ · กดแถวเพื่อดูรายละเอียด · รายงานคลังข้อสอบและชุดสอบกรองตามวันที่และสถานะได้ · ส่งออกเป็น Excel หรือ PDF พร้อมเลือกเงื่อนไขได้</p>
         </div>
     </section>
 
@@ -66,6 +66,23 @@ $reportGroups = [
                     <button class="btn btn--secondary" type="button" id="srExportBtn" aria-haspopup="dialog" hidden><?= ui_icon('upload', 18) ?> ส่งออก</button>
                 </div>
             </div>
+            <?php /* ---------- ตัวกรองข้อมูล ---------- */ ?>
+            <form class="qb-filters sr-filters" id="srFilter" aria-label="ตัวกรองข้อมูลรายงาน" novalidate hidden>
+                <label class="qb-filter" for="srFiFrom">
+                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('calendar', 22) ?></span>
+                    <span class="qb-filter__text"><b>สร้างตั้งแต่วันที่</b><input type="date" id="srFiFrom" aria-describedby="srFiMsg"></span>
+                </label>
+                <label class="qb-filter" for="srFiTo">
+                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('calendar', 22) ?></span>
+                    <span class="qb-filter__text"><b>ถึงวันที่</b><input type="date" id="srFiTo" aria-describedby="srFiMsg"></span>
+                </label>
+                <label class="qb-filter" for="srFiStatus">
+                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('file', 22) ?></span>
+                    <span class="qb-filter__text"><b id="srFiStatusLabel">สถานะ</b><select id="srFiStatus"></select></span>
+                </label>
+                <button class="btn btn--ghost btn--sm sr-filters__clear" type="button" id="srFiClear" hidden>ล้างตัวกรอง</button>
+                <p class="sr-filters__msg" id="srFiMsg" role="alert" hidden></p>
+            </form>
             <div id="srContent" aria-live="polite"><p class="muted">กำลังโหลด…</p></div>
         </section>
     </div>
@@ -101,6 +118,7 @@ $reportGroups = [
             </div>
             <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
         </div>
+        <p class="sr-export__filter" id="srExFilter" hidden></p>
         <fieldset class="sr-export__set">
             <legend>รูปแบบไฟล์</legend>
             <div class="sr-export__formats">
