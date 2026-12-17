@@ -52,7 +52,7 @@ $roles     = array_map(static fn ($r) => $roleNames[$r] ?? $r, (array)($user['ro
 </section>
 
 <?php /* ---------- ความปลอดภัย ---------- */ ?>
-<section class="card" aria-labelledby="spSecTitle">
+<section class="card" id="security" aria-labelledby="spSecTitle">
     <div class="card__head"><h2 id="spSecTitle">เปลี่ยนรหัสผ่าน</h2></div>
     <?php require dirname(__DIR__) . '/includes/change-password.php'; ?>
     <p class="qf-hint">ลืมรหัสผ่านปัจจุบัน ให้ออกจากระบบแล้วกด "ลืมรหัสผ่าน?" ที่หน้าเข้าสู่ระบบ</p>

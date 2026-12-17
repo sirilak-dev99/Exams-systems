@@ -585,24 +585,6 @@ a.dash-tile:hover {
   color: var(--c-primary);
 }
 
-.profile__item--soon {
-  color: var(--c-muted);
-  cursor: default;
-}
-
-.profile__item--soon:hover {
-  background: none;
-  color: var(--c-muted);
-}
-
-.profile__item--soon small {
-  margin-left: auto;
-  font-size: 12px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--c-neutral-bg);
-}
-
 .profile__sep {
   height: 1px;
   margin: 4px 6px;
@@ -21713,3 +21695,6 @@ button.top-bell__item {
 .tk-wait { color: var(--c-warning); font-size: 14px; font-weight: 600; }
 small.tk-wait { margin-top: 4px; font-weight: 400; }
 .tk-score-sum .tk-sum-note { margin-top: 2px; font-size: 13px; color: var(--c-warning); }
+
+/* ---------- 172. เมนูโปรไฟล์: ตั้งค่าบัญชี ---------- */
+#security { scroll-margin-top: 96px; }

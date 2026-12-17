@@ -96,12 +96,13 @@ $scripts   = array_merge(['/js/api.js'], $authUser !== null ? ['/js/topbar.js'] 
                     <div class="profile__sep" role="separator"></div>
                     <?php if (in_array('student', (array)($authUser['roles'] ?? []), true)): ?>
                         <?php $onProfile = str_ends_with(rtrim((string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH), '/'), '/student/profile'); ?>
-                        <a class="profile__item<?= $onProfile ? ' is-current' : '' ?>" href="<?= Security::escape($appUrl) ?>/student/profile"<?= $onProfile ? ' aria-current="page"' : '' ?>><?= ui_icon('user', 20) ?>โปรไฟล์ของฉัน</a>
+                        <?php $profileUrl = $appUrl . '/student/profile'; ?>
                     <?php else: ?>
                         <?php $onProfile = ($_GET['view'] ?? '') === 'profile'; ?>
-                        <a class="profile__item<?= $onProfile ? ' is-current' : '' ?>" href="<?= Security::escape($appUrl) ?>/?view=profile"<?= $onProfile ? ' aria-current="page"' : '' ?>><?= ui_icon('user', 20) ?>โปรไฟล์ของฉัน</a>
+                        <?php $profileUrl = $appUrl . '/?view=profile'; ?>
                     <?php endif; ?>
-                    <span class="profile__item profile__item--soon" aria-disabled="true"><?= ui_icon('gear', 20) ?>ตั้งค่า<small>เร็วๆ นี้</small></span>
+                    <a class="profile__item<?= $onProfile ? ' is-current' : '' ?>" href="<?= Security::escape($profileUrl) ?>"<?= $onProfile ? ' aria-current="page"' : '' ?>><?= ui_icon('user', 20) ?>โปรไฟล์ของฉัน</a>
+                    <a class="profile__item" href="<?= Security::escape($profileUrl) ?>#security"><?= ui_icon('lock', 20) ?>ตั้งค่าบัญชี</a>
                     <div class="profile__sep" role="separator"></div>
                     <form method="post" action="<?= Security::escape($appUrl) ?>/logout" data-logout>
                         <input type="hidden" name="_csrf" value="<?= Security::escape(Security::csrfToken()) ?>">
