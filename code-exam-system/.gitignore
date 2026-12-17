@@ -17,5 +17,5 @@ storage/backups/
 storage/rate_limits/
 /.phpunit.cache/
 /phpunit.xml
-/tests/bootstrap.php
-/tests/Unit/Scoring/MultiSelectScoringTest.php
+/tests/
+*.postman_collection.json

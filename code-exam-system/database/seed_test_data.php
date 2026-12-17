@@ -67,7 +67,7 @@ try {
         INSERT IGNORE INTO role_permissions (roles_id, permissions_id)
         SELECT r.id_roles, p.id_permissions
         FROM roles r
-        JOIN permissions p ON p.code IN ('user.manage', 'program.manage', 'course.manage', 'course.view', 'report.view')
+        JOIN permissions p ON p.code IN ('program.manage', 'course.manage', 'course.view', 'report.view', 'student.track')
         WHERE r.name = 'academic_staff'
     ");
 
@@ -103,7 +103,7 @@ try {
     $pdo->exec("
         INSERT IGNORE INTO system_settings (setting_key, setting_value, description) VALUES
         ('login_rate_window_min', '15', 'ช่วงเวลา (นาที) ที่ใช้นับการล็อกอินผิดพลาด'),
-        ('login_rate_threshold', '5', 'จำนวนครั้งที่ล็อกอินผิดพลาดก่อนถูกแจ้งเตือน')
+        ('login_rate_threshold', '5', 'จำนวนครั้งที่ล็อกอินผิดพลาดสูงสุดก่อนระงับการเข้าสู่ระบบชั่วคราว')
     ");
 
     // =====================================================

@@ -607,12 +607,59 @@ final class ReportStatisticsController extends Controller
         $action = isset($_GET['action']) && trim((string)$_GET['action']) !== ''
             ? trim((string)$_GET['action'])
             : null;
+        $dateFrom = isset($_GET['date_from']) && trim((string)$_GET['date_from']) !== ''
+            ? trim((string)$_GET['date_from'])
+            : null;
+        $dateTo = isset($_GET['date_to']) && trim((string)$_GET['date_to']) !== ''
+            ? trim((string)$_GET['date_to'])
+            : null;
+        $search = isset($_GET['q']) && trim((string)$_GET['q']) !== ''
+            ? trim((string)$_GET['q'])
+            : null;
+
+        $datePattern = '/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}:\d{2})?$/';
+        if ($dateFrom !== null && !preg_match($datePattern, $dateFrom)) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รูปแบบ date_from ไม่ถูกต้อง (ต้องเป็น YYYY-MM-DD)']);
+            return;
+        }
+        if ($dateTo !== null && !preg_match($datePattern, $dateTo)) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รูปแบบ date_to ไม่ถูกต้อง (ต้องเป็น YYYY-MM-DD)']);
+            return;
+        }
+
         $limit = isset($_GET['limit']) && is_numeric($_GET['limit'])
             ? max(1, min(200, (int)$_GET['limit']))
             : 50;
+        $offset = isset($_GET['offset']) && is_numeric($_GET['offset'])
+            ? max(0, (int)$_GET['offset'])
+            : 0;
+
+        $logs = $this->auditModel->listLogs(
+            $entityTable,
+            $userId,
+            $action,
+            $limit,
+            null,
+            $offset,
+            $dateFrom,
+            $dateTo,
+            $search
+        );
+        $total = $this->auditModel->countLogs(
+            $entityTable,
+            $userId,
+            $action,
+            null,
+            $dateFrom,
+            $dateTo,
+            $search
+        );
 
         $this->json(200, [
-            'logs' => $this->auditModel->listLogs($entityTable, $userId, $action, $limit),
+            'logs'   => $logs,
+            'total'  => $total,
+            'limit'  => $limit,
+            'offset' => $offset,
         ], null);
     }
 
