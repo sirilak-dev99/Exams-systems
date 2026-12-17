@@ -29,6 +29,10 @@ final class SectionMemberController extends Controller
             return;
         }
 
+        if (!$this->assertCanViewSection($sectionId)) {
+            return;
+        }
+
         $members = $this->model->getMembersBySection($sectionId, $_GET['enrollment_status'] ?? null);
         $this->json(200, ['section_id' => $sectionId, 'members' => $members], null);
     }
@@ -211,6 +215,10 @@ final class SectionMemberController extends Controller
             return;
         }
 
+        if (!$this->assertCanViewSection($sectionId)) {
+            return;
+        }
+
         $staff = $this->model->getStaffBySection($sectionId);
         $this->json(200, ['section_id' => $sectionId, 'staff' => $staff], null);
     }
@@ -321,6 +329,64 @@ final class SectionMemberController extends Controller
 
         $this->model->deleteStaff($staffId);
         $this->json(200, ['deleted_id' => $staffId], null);
+    }
+
+    private function assertCanViewSection(int $sectionId): bool
+    {
+        // Admin หรือฝ่ายวิชาการที่มีสิทธิ์ course.manage ดูได้ทั้งหมด
+        if (Security::hasPermission('course.manage')) {
+            return true;
+        }
+
+        Security::startSession();
+        $userId = $_SESSION['user']['id_users']
+            ?? $_SESSION['user_id']
+            ?? $_SESSION['id_users']
+            ?? null;
+
+        if ($userId === null || (int)$userId <= 0) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return false;
+        }
+        $userId = (int)$userId;
+
+        $pdo = Database::getConnection();
+
+        // 1. ตรวจว่ามีชื่อใน section_staff ของกลุ่มเรียนนี้หรือไม่
+        $stmtStaff = $pdo->prepare("
+            SELECT 1
+            FROM section_staff
+            WHERE section_id = :section_id AND user_id = :user_id
+            LIMIT 1
+        ");
+        $stmtStaff->execute([
+            ':section_id' => $sectionId,
+            ':user_id'    => $userId,
+        ]);
+        if ($stmtStaff->fetchColumn() !== false) {
+            return true;
+        }
+
+        // 2. ตรวจว่าเป็นผู้สอนรายวิชาเดียวกันผ่าน userTeachesCourseId()
+        $stmtCourse = $pdo->prepare("
+            SELECT co.courses_id
+            FROM sections s
+            JOIN course_offerings co ON co.id_course_offerings = s.course_offerings_id
+            WHERE s.id_sections = :section_id
+            LIMIT 1
+        ");
+        $stmtCourse->execute([':section_id' => $sectionId]);
+        $courseId = $stmtCourse->fetchColumn();
+
+        if ($courseId !== false && $this->userTeachesCourseId($userId, (int)$courseId)) {
+            return true;
+        }
+
+        $this->json(403, null, [
+            'code'    => 'FORBIDDEN',
+            'message' => 'คุณไม่มีสิทธิ์ดูข้อมูลสมาชิกหรือผู้สอนของกลุ่มเรียนนี้',
+        ]);
+        return false;
     }
 
 }

@@ -131,6 +131,7 @@ $router->get('/exams/{id}/blueprint', [ExamBlueprintController::class, 'show']);
 $router->post('/exams/{id}/blueprint', [ExamBlueprintController::class, 'store']);
 $router->post('/exams/{id}/blueprint/preview', [ExamBlueprintController::class, 'preview']);
 $router->post('/exams/{id}/blueprint/generate', [ExamBlueprintController::class, 'generate']);
+$router->post('/courses/{id}/blueprint/preview', [ExamBlueprintController::class, 'previewByCourse']);
 
 // ระบบเปลี่ยนเวอร์ชันข้อสอบระหว่างสอบ (ลำดับ 31)
 $router->get('/exams/{id}/version-releases', [ExamVersionReleaseController::class, 'index']);
