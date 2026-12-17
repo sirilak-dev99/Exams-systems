@@ -13,8 +13,8 @@
     var roleOrder = ['admin', 'academic_staff', 'teacher', 'student'];
     var cache = {};
     var current = null;
-    var csvRows = null;
-    var csvName = '';
+    var exporter = null;
+    var lastQuery = '';
     var searchFn = null;
     var PAGE_SIZE = 10;
     var groupSeq = 0;
@@ -51,17 +51,26 @@
         return [1, page - 1, page, page + 1, pages].filter(function (n, i, a) { return n >= 1 && n <= pages && a.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
     }
 
+    var chevron = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+
     function table(head, rows) {
         var box = el('div', 'sr-paged');
         var wrap = el('div', 'table-wrap');
         var t = el('table', 'table qb-table sr-table');
         var thead = el('thead');
         var tr = el('tr');
+        var more = rows.filter(function (r) { return !Array.isArray(r) && r.detail; });
         head.forEach(function (h) {
             var th = el('th', h[1] || '', h[0]);
             th.scope = 'col';
             tr.appendChild(th);
         });
+        if (more.length) {
+            var thm = el('th', 'sr-col-more');
+            thm.scope = 'col';
+            thm.appendChild(el('span', 'sr-only', 'รายละเอียด'));
+            tr.appendChild(thm);
+        }
         thead.appendChild(tr);
         t.appendChild(thead);
         var body = el('tbody');
@@ -96,8 +105,14 @@
             var slice = rows.slice(start, start + PAGE_SIZE);
             body.textContent = '';
             slice.forEach(function (r) {
+                var cells = Array.isArray(r) ? r : r.cells;
                 var row = el('tr');
-                r.forEach(function (c, i) { row.appendChild(cell(c, i)); });
+                cells.forEach(function (c, i) { row.appendChild(cell(c, i)); });
+                if (!Array.isArray(r) && r.detail) {
+                    detailRow(row, r, more);
+                } else if (more.length) {
+                    row.appendChild(el('td'));
+                }
                 body.appendChild(row);
             });
             if (!foot) {
@@ -145,6 +160,96 @@
             });
         }
         go(1);
+        return box;
+    }
+
+    // ---------- แผงรายละเอียด ----------
+    var drawer = window.UI && UI.modal ? UI.modal($('srDrawer')) : null;
+    var drawerList = [];
+    var drawerAt = 0;
+
+    function detailRow(row, r, list) {
+        row.classList.add('sr-row--more');
+        var td = el('td', 'sr-col-more');
+        var btn = el('button', 'sr-more');
+        btn.type = 'button';
+        btn.setAttribute('aria-haspopup', 'dialog');
+        btn.setAttribute('aria-label', 'ดูรายละเอียด ' + r.label);
+        btn.appendChild(el('span', '', 'รายละเอียด'));
+        btn.insertAdjacentHTML('beforeend', chevron);
+        td.appendChild(btn);
+        row.appendChild(td);
+        row.addEventListener('click', function (e) {
+            if (e.target.closest('a') || (e.target.closest('button') && e.target.closest('button') !== btn)) {
+                return;
+            }
+            openDrawer(list, list.indexOf(r), btn);
+        });
+    }
+
+    function openDrawer(list, at, trigger) {
+        if (!drawer) {
+            return;
+        }
+        drawerList = list;
+        drawerAt = Math.max(0, at);
+        renderDrawer();
+        drawer.open(trigger, $('srDrClose'));
+    }
+
+    function renderDrawer() {
+        var r = drawerList[drawerAt];
+        $('srDrEyebrow').textContent = $('srTitle').textContent;
+        $('srDrTitle').textContent = r.label;
+        $('srDrSub').textContent = r.sub || '';
+        var body = $('srDrBody');
+        body.textContent = '';
+        body.appendChild(r.detail());
+        body.scrollTop = 0;
+        var many = drawerList.length > 1;
+        $('srDrPos').parentNode.hidden = !many;
+        $('srDrPos').textContent = many ? num(drawerAt + 1) + ' / ' + num(drawerList.length) : '';
+        $('srDrPrev').disabled = drawerAt === 0;
+        $('srDrNext').disabled = drawerAt === drawerList.length - 1;
+    }
+
+    $('srDrPrev').addEventListener('click', function () {
+        if (drawerAt > 0) {
+            drawerAt--;
+            renderDrawer();
+        }
+    });
+    $('srDrNext').addEventListener('click', function () {
+        if (drawerAt < drawerList.length - 1) {
+            drawerAt++;
+            renderDrawer();
+        }
+    });
+
+    function bars(title, items, unit, emptyText) {
+        var box = el('section', 'sr-bars');
+        box.appendChild(el('h3', 'sr-bars__title', title));
+        if (!items.length) {
+            box.appendChild(el('p', 'muted sr-bars__empty', emptyText));
+            return box;
+        }
+        var max = items.reduce(function (m, it) { return Math.max(m, Number(it[1]) || 0); }, 0) || 1;
+        var list = el('ul', 'sr-bars__list');
+        items.forEach(function (it) {
+            var li = el('li', Number(it[1]) ? '' : 'is-zero');
+            var top = el('div', 'sr-bars__top');
+            top.appendChild(el('span', 'sr-bars__label', it[0]));
+            top.appendChild(el('b', '', num(it[1]) + ' ' + unit));
+            li.appendChild(top);
+            var bar = el('span', 'sr-bars__bar');
+            bar.setAttribute('aria-hidden', 'true');
+            var fill = el('span');
+            fill.style.width = Math.round((Number(it[1]) || 0) / max * 100) + '%';
+            bar.appendChild(fill);
+            li.appendChild(bar);
+            list.appendChild(li);
+        });
+        box.appendChild(list);
         return box;
     }
 
@@ -203,27 +308,262 @@
         return box;
     }
 
-    // ---------- ส่งออก CSV ----------
-    $('srCsv').addEventListener('click', function () {
-        if (!csvRows) {
+    // ---------- ข้อมูลสำหรับส่งออก ----------
+    function exportReady(def) {
+        exporter = def;
+        $('srExportBtn').hidden = false;
+    }
+
+    function stamp() {
+        var d = new Date();
+        var mon = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        return d.getDate() + ' ' + mon[d.getMonth()] + ' ' + (d.getFullYear() + 543) + ' เวลา '
+            + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' น.';
+    }
+
+    function readOptions() {
+        var f = $('srExForm');
+        var picked = {};
+        $('srExPickList').querySelectorAll('input:checked').forEach(function (c) { picked[c.value] = true; });
+        var roles = {};
+        $('srExRoles').querySelectorAll('input:checked').forEach(function (c) { roles[c.value] = true; });
+        return {
+            format: f.elements.format.value,
+            detail: !!exporter.headDetail && f.elements.level.value === 'detail',
+            scope: f.elements.scope.value,
+            picked: picked,
+            roles: roles,
+            status: f.elements.status.value,
+            meta: f.elements.meta.checked
+        };
+    }
+
+    function itemPass(it, o) {
+        if (o.scope === 'search' && lastQuery && it.text.toLowerCase().indexOf(lastQuery) === -1) {
+            return false;
+        }
+        if (o.scope === 'pick' && !o.picked[it.pick]) {
+            return false;
+        }
+        if (exporter.roles && !o.roles[it.role]) {
+            return false;
+        }
+        if (exporter.status && o.status !== 'all' && (o.status === 'active') !== it.active) {
+            return false;
+        }
+        return true;
+    }
+
+    function exportRows(o) {
+        var rows = [];
+        exporter.items.forEach(function (it) {
+            if (itemPass(it, o)) {
+                rows = rows.concat(it.rows(o.detail));
+            }
+        });
+        return rows;
+    }
+
+    function conditions(o) {
+        var parts = [];
+        if (exporter.headDetail) {
+            parts.push(o.detail ? 'รวมรายละเอียด' : 'สรุปรายการละ 1 แถว');
+        }
+        if (o.scope === 'search' && lastQuery) {
+            parts.push('คำค้น "' + lastQuery + '"');
+        } else if (o.scope === 'pick' && exporter.pick) {
+            var names = exporter.pick.options.filter(function (p) { return o.picked[p[0]]; }).map(function (p) { return p[1]; });
+            parts.push(exporter.pick.label + ': ' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' และอีก ' + (names.length - 3) : ''));
+        }
+        if (exporter.roles) {
+            var all = exporter.roles.every(function (r) { return o.roles[r[0]]; });
+            if (!all) {
+                parts.push('กลุ่มผู้ใช้: ' + exporter.roles.filter(function (r) { return o.roles[r[0]]; }).map(function (r) { return r[1]; }).join(', '));
+            }
+        }
+        if (exporter.status && o.status !== 'all') {
+            parts.push(o.status === 'active' ? 'เฉพาะบัญชีที่ใช้งานอยู่' : 'เฉพาะบัญชีที่ระงับ');
+        }
+        return parts;
+    }
+
+    function isWhole(o) {
+        return o.scope === 'all' && (!exporter.roles || exporter.roles.every(function (r) { return o.roles[r[0]]; })) && (!exporter.status || o.status === 'all');
+    }
+
+    // ---------- หน้าต่างส่งออก ----------
+    var exDialog = window.UI && UI.modal ? UI.modal($('srExport')) : null;
+
+    function fillExport() {
+        var f = $('srExForm');
+        $('srExReport').textContent = $('srTitle').textContent;
+        f.elements.level.value = 'summary';
+        f.elements.scope.value = 'all';
+        f.elements.status.value = 'all';
+        $('srExLevelSet').hidden = !exporter.headDetail;
+        $('srExLevelHint').textContent = exporter.detailHint ? '(' + exporter.detailHint + ')' : '';
+        var many = exporter.items.length > 1;
+        $('srExScopeSet').hidden = !many;
+        $('srExAllLabel').textContent = 'ทั้งหมด (' + num(exporter.items.length) + ' ' + (exporter.unit || 'รายการ') + ')';
+        $('srExSearchOpt').hidden = !lastQuery;
+        $('srExSearchLabel').textContent = 'ตามคำค้น "' + lastQuery + '"';
+        $('srExPickOpt').hidden = !exporter.pick;
+        $('srExPickBox').hidden = true;
+        var list = $('srExPickList');
+        list.textContent = '';
+        if (exporter.pick) {
+            $('srExPickLabel').textContent = 'เลือก' + exporter.pick.label + 'เอง';
+            exporter.pick.options.forEach(function (p) {
+                var lab = el('label', 'sr-export__check');
+                var cb = el('input');
+                cb.type = 'checkbox';
+                cb.value = p[0];
+                cb.checked = true;
+                lab.appendChild(cb);
+                lab.appendChild(el('span', '', p[1]));
+                list.appendChild(lab);
+            });
+        }
+        $('srExRoleSet').hidden = !exporter.roles;
+        var roles = $('srExRoles');
+        roles.textContent = '';
+        (exporter.roles || []).forEach(function (r) {
+            var lab = el('label', 'sr-export__check');
+            var cb = el('input');
+            cb.type = 'checkbox';
+            cb.value = r[0];
+            cb.checked = true;
+            lab.appendChild(cb);
+            lab.appendChild(el('span', '', r[1]));
+            roles.appendChild(lab);
+        });
+        $('srExStatusSet').hidden = !exporter.status;
+        updateCount();
+    }
+
+    function updateCount() {
+        var o = readOptions();
+        $('srExPickBox').hidden = o.scope !== 'pick';
+        var n = exportRows(o).length;
+        $('srExCount').textContent = n ? 'จะส่งออก ' + num(n) + ' แถว' : 'ไม่มีข้อมูลตามเงื่อนไขที่เลือก';
+        $('srExCount').classList.toggle('is-empty', !n);
+        $('srExGo').disabled = !n;
+        $('srExGo').textContent = o.format === 'pdf' ? 'เปิดหน้าพิมพ์ / PDF' : 'ดาวน์โหลด Excel';
+    }
+
+    $('srExportBtn').addEventListener('click', function () {
+        if (!exporter || !exDialog) {
             return;
         }
+        fillExport();
+        exDialog.open(this);
+    });
+    $('srExForm').addEventListener('change', updateCount);
+    $('srExPickAll').addEventListener('click', function () {
+        $('srExPickList').querySelectorAll('input').forEach(function (c) { c.checked = true; });
+        updateCount();
+    });
+    $('srExPickNone').addEventListener('click', function () {
+        $('srExPickList').querySelectorAll('input').forEach(function (c) { c.checked = false; });
+        updateCount();
+    });
+    $('srExForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var o = readOptions();
+        var rows = exportRows(o);
+        if (!rows.length) {
+            return;
+        }
+        var headRow = o.detail ? exporter.headDetail : exporter.head;
+        exDialog.close();
+        if (o.format === 'pdf') {
+            printReport(headRow, rows, o);
+        } else {
+            downloadCsv(headRow, rows, o);
+        }
+    });
+
+    function downloadCsv(headRow, rows, o) {
         var esc = function (v) {
             var t = v === null || v === undefined ? '' : String(v);
             return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
         };
-        var csv = '﻿' + csvRows.map(function (r) { return r.map(esc).join(','); }).join('\r\n');
+        var top = [];
+        if (o.meta) {
+            var cond = conditions(o);
+            top = [[$('srTitle').textContent], [$('srSub').textContent], cond.length ? ['เงื่อนไข', cond.join(' · ')] : null,
+                ['ออกรายงานเมื่อ', stamp()], root.dataset.userName ? ['ผู้ออกรายงาน', root.dataset.userName] : null, []].filter(Boolean);
+        }
+        var csv = '﻿' + top.concat([headRow], rows).map(function (r) { return r.map(esc).join(','); }).join('\r\n');
         var a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-        a.download = csvName + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+        a.download = exporter.file + '-' + new Date().toISOString().slice(0, 10) + '.csv';
         document.body.appendChild(a);
         a.click();
         a.remove();
-    });
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+        if (window.UI && UI.toast) {
+            UI.toast('ดาวน์โหลดไฟล์ Excel แล้ว · ' + num(rows.length) + ' แถว');
+        }
+    }
+
+    function printReport(headRow, rows, o) {
+        var paper = el('div', 'srp');
+        paper.id = 'srPrint';
+        var title = $('srTitle').textContent;
+        if (o.meta) {
+            var head = el('header', 'srp__head');
+            head.appendChild(el('p', 'srp__org', 'ระบบคลังข้อสอบ คณะพยาบาลศาสตร์ มหาวิทยาลัยบูรพา'));
+            head.appendChild(el('h1', '', title));
+            if ($('srSub').textContent) {
+                head.appendChild(el('p', 'srp__sub', $('srSub').textContent));
+            }
+            var cond = conditions(o);
+            if (cond.length) {
+                head.appendChild(el('p', 'srp__sub', 'เงื่อนไข: ' + cond.join(' · ')));
+            }
+            head.appendChild(el('p', 'srp__meta', 'ออกรายงานเมื่อ ' + stamp() + (root.dataset.userName ? ' · โดย ' + root.dataset.userName : '')));
+            paper.appendChild(head);
+        } else {
+            paper.appendChild(el('h1', 'srp__plain', title));
+        }
+        var sum = $('srContent').querySelector('.sr-sum');
+        if (sum && isWhole(o)) {
+            paper.appendChild(sum.cloneNode(true));
+        }
+        var t = el('table', 'srp__table');
+        var thead = el('thead');
+        var hr = el('tr');
+        headRow.forEach(function (h) { hr.appendChild(el('th', '', h)); });
+        thead.appendChild(hr);
+        t.appendChild(thead);
+        var tb = el('tbody');
+        rows.forEach(function (r) {
+            var tr = el('tr');
+            r.forEach(function (c) { tr.appendChild(el('td', typeof c === 'number' ? 'num' : '', c === null || c === undefined || c === '' ? '—' : String(c))); });
+            tb.appendChild(tr);
+        });
+        t.appendChild(tb);
+        paper.appendChild(t);
+        paper.appendChild(el('p', 'srp__foot', 'รายงานนี้แสดงเฉพาะตัวเลขสรุป ไม่มีเนื้อหาข้อสอบ · ทั้งหมด ' + num(rows.length) + ' แถว'));
+        document.body.appendChild(paper);
+        document.body.classList.add('is-printing-report');
+        var keepTitle = document.title;
+        document.title = title + ' ' + new Date().toISOString().slice(0, 10);
+        var cleanup = function () {
+            window.removeEventListener('afterprint', cleanup);
+            document.body.classList.remove('is-printing-report');
+            document.title = keepTitle;
+            paper.remove();
+        };
+        window.addEventListener('afterprint', cleanup);
+        window.print();
+    }
 
     $('srSearch').addEventListener('input', function () {
+        lastQuery = this.value.trim().toLowerCase();
         if (searchFn) {
-            searchFn(this.value.trim().toLowerCase());
+            searchFn(lastQuery);
         }
     });
 
@@ -257,9 +597,10 @@
                 });
             });
             var keys = roleOrder.filter(function (k) { return byRole[k]; }).concat(Object.keys(byRole).filter(function (k) { return roleOrder.indexOf(k) === -1; }));
+            var label = function (k) { return roleLabels[k] || (k === 'none' ? 'ไม่มีบทบาท' : k); };
             var active = r.users.filter(function (u) { return u.active; }).length;
             $('srSub').textContent = 'ผู้ใช้ทั้งหมด ' + num(r.users.length) + ' คน · ใช้งานอยู่ ' + num(active) + ' · ระงับ ' + num(r.users.length - active);
-            box.appendChild(summary(keys.map(function (k) { return [roleLabels[k] || (k === 'none' ? 'ไม่มีบทบาท' : k), num(byRole[k].length) + ' คน']; })));
+            box.appendChild(summary(keys.map(function (k) { return [label(k), num(byRole[k].length) + ' คน']; })));
             var holder = el('div', 'sr-stack');
             box.appendChild(holder);
             function draw(q) {
@@ -273,7 +614,7 @@
                         return;
                     }
                     shown += list.length;
-                    holder.appendChild(group(roleLabels[k] || k, list.length, table(
+                    holder.appendChild(group(label(k), list.length, table(
                         [['ชื่อ'], ['อีเมล'], ['รหัสนิสิต'], ['สถานะ']],
                         list.map(function (u) {
                             return [u.display_name, u.email, u.student_code, el('span', 'badge ex-status--' + (u.active ? 'published' : 'archived'), u.active ? 'ใช้งาน' : 'ระงับ')];
@@ -287,12 +628,25 @@
             draw('');
             searchFn = draw;
             $('srSearchWrap').hidden = false;
-            csvName = 'users-by-role';
-            csvRows = [['กลุ่มผู้ใช้', 'ชื่อ', 'อีเมล', 'รหัสนิสิต', 'สถานะ']];
+            var items = [];
             keys.forEach(function (k) {
-                byRole[k].forEach(function (u) { csvRows.push([roleLabels[k] || k, u.display_name, u.email, u.student_code || '', u.active ? 'ใช้งาน' : 'ระงับ']); });
+                byRole[k].forEach(function (u) {
+                    items.push({
+                        text: [u.display_name, u.email, u.student_code].join(' '),
+                        role: k,
+                        active: !!u.active,
+                        rows: function () { return [[label(k), u.display_name, u.email, u.student_code || '', u.active ? 'ใช้งาน' : 'ระงับ']]; }
+                    });
+                });
             });
-            $('srCsv').hidden = false;
+            exportReady({
+                file: 'users-by-role',
+                unit: 'แถว',
+                head: ['กลุ่มผู้ใช้', 'ชื่อ', 'อีเมล', 'รหัสนิสิต', 'สถานะ'],
+                roles: keys.map(function (k) { return [k, label(k)]; }),
+                status: true,
+                items: items
+            });
         });
     }
 
@@ -351,12 +705,19 @@
             draw('');
             searchFn = draw;
             $('srSearchWrap').hidden = false;
-            csvName = 'courses-by-group';
-            csvRows = [['กลุ่มวิชา', 'รหัสวิชา', 'ชื่อวิชา', 'ผู้สร้าง']];
+            var items = [];
             names.forEach(function (n) {
-                byGroup[n].forEach(function (c) { csvRows.push([n, c.code, c.name, c.created_by_name || '']); });
+                byGroup[n].forEach(function (c) {
+                    items.push({ text: c.code + ' ' + c.name, pick: n, rows: function () { return [[n, c.code, c.name, c.created_by_name || '']]; } });
+                });
             });
-            $('srCsv').hidden = false;
+            exportReady({
+                file: 'courses-by-group',
+                unit: 'วิชา',
+                head: ['กลุ่มวิชา', 'รหัสวิชา', 'ชื่อวิชา', 'ผู้สร้าง'],
+                pick: { label: 'กลุ่มวิชา', options: names.map(function (n) { return [n, n]; }) },
+                items: items
+            });
         });
     }
 
@@ -388,24 +749,94 @@
             $('srSub').textContent = 'แนวคิดหลัก ' + num(mains) + ' · แนวคิดย่อย ' + num(subs) + ' · จาก ' + num(rows.length) + ' วิชา';
             box.appendChild(summary([['แนวคิดหลัก', num(mains)], ['แนวคิดย่อย', num(subs)], ['วิชาที่ยังไม่มีแนวคิด', num(none) + ' วิชา']]));
             var sorted = rows.slice().sort(function (a, b) { return b.list.length - a.list.length || String(a.course.code).localeCompare(String(b.course.code)); });
-            box.appendChild(table(
-                [['รหัสวิชา'], ['ชื่อวิชา'], ['แนวคิดหลัก', 'center'], ['แนวคิดย่อย', 'center'], ['รายชื่อแนวคิดหลัก']],
-                sorted.map(function (x) {
-                    var sub = x.list.reduce(function (s, m) { return s + (Number(m.sub_concepts_count) || 0); }, 0);
-                    return [el('span', 'cat-code', x.course.code), x.course.name, x.ok ? num(x.list.length) : 'โหลดไม่ได้', num(sub),
-                        x.list.map(function (m) { return (m.code ? m.code + ' ' : '') + m.name; }).join(', ')];
-                })
-            ));
-            csvName = 'main-concepts-by-course';
-            csvRows = [['รหัสวิชา', 'ชื่อวิชา', 'รหัสแนวคิดหลัก', 'แนวคิดหลัก', 'จำนวนแนวคิดย่อย']];
-            sorted.forEach(function (x) {
-                if (!x.list.length) {
-                    csvRows.push([x.course.code, x.course.name, '', '', '']);
+            var subOf = function (x) { return x.list.reduce(function (s, m) { return s + (Number(m.sub_concepts_count) || 0); }, 0); };
+            var holder = el('div', 'sr-stack');
+            box.appendChild(holder);
+            function draw(q) {
+                holder.textContent = '';
+                var list = sorted.filter(function (x) { return !q || (x.course.code + ' ' + x.course.name).toLowerCase().indexOf(q) !== -1; });
+                if (!list.length) {
+                    holder.appendChild(note('ไม่พบรายวิชาตามคำค้น'));
+                    return;
                 }
-                x.list.forEach(function (m) { csvRows.push([x.course.code, x.course.name, m.code || '', m.name, m.sub_concepts_count || 0]); });
+                holder.appendChild(table(
+                    [['รหัสวิชา'], ['ชื่อวิชา'], ['แนวคิดหลัก', 'center'], ['แนวคิดย่อย', 'center']],
+                    list.map(function (x) {
+                        return {
+                            label: x.course.code + ' ' + x.course.name,
+                            sub: 'แนวคิดหลัก ' + num(x.list.length) + ' หัวข้อ · แนวคิดย่อย ' + num(subOf(x)) + ' หัวข้อ',
+                            cells: [el('span', 'cat-code', x.course.code), x.course.name, x.ok ? num(x.list.length) : 'โหลดไม่ได้', num(subOf(x))],
+                            detail: function () { return conceptDetail(x); }
+                        };
+                    })
+                ));
+            }
+            draw('');
+            searchFn = draw;
+            $('srSearchWrap').hidden = false;
+            exportReady({
+                file: 'main-concepts-by-course',
+                unit: 'วิชา',
+                head: ['รหัสวิชา', 'ชื่อวิชา', 'จำนวนแนวคิดหลัก', 'จำนวนแนวคิดย่อย'],
+                headDetail: ['รหัสวิชา', 'ชื่อวิชา', 'รหัสแนวคิดหลัก', 'แนวคิดหลัก', 'จำนวนแนวคิดย่อย'],
+                detailHint: 'แนวคิดหลักแต่ละหัวข้อเป็น 1 แถว',
+                pick: { label: 'รายวิชา', options: sorted.map(function (x) { return [String(x.course.id_courses), x.course.code + ' ' + x.course.name]; }) },
+                items: sorted.map(function (x) {
+                    return {
+                        text: x.course.code + ' ' + x.course.name,
+                        pick: String(x.course.id_courses),
+                        rows: function (detail) {
+                            if (!detail) {
+                                return [[x.course.code, x.course.name, x.list.length, subOf(x)]];
+                            }
+                            if (!x.list.length) {
+                                return [[x.course.code, x.course.name, '', '', '']];
+                            }
+                            return x.list.map(function (m) { return [x.course.code, x.course.name, m.code || '', m.name, Number(m.sub_concepts_count) || 0]; });
+                        }
+                    };
+                })
             });
-            $('srCsv').hidden = false;
         });
+    }
+
+    function conceptDetail(x) {
+        var wrap = el('div', 'sr-drill');
+        if (!x.list.length) {
+            wrap.appendChild(note('วิชานี้ยังไม่มีแนวคิดหลัก'));
+            return wrap;
+        }
+        var ol = el('ol', 'sr-concepts');
+        x.list.forEach(function (m) {
+            var li = el('li');
+            var top = el('div', 'sr-concepts__top');
+            top.appendChild(el('b', '', (m.code ? m.code + ' ' : '') + m.name));
+            top.appendChild(el('span', 'muted', 'แนวคิดย่อย ' + num(m.sub_concepts_count) + ' หัวข้อ'));
+            li.appendChild(top);
+            if (m.description) {
+                li.appendChild(el('p', 'sr-concepts__desc', m.description));
+            }
+            var subs = el('ul', 'sr-concepts__subs');
+            if (Number(m.sub_concepts_count)) {
+                subs.appendChild(el('li', 'muted', 'กำลังโหลด…'));
+                once('sub-' + m.id_main_concepts, function () {
+                    return Api.get('/main-concepts/' + encodeURIComponent(m.id_main_concepts) + '/sub-concepts');
+                }).then(function (res) {
+                    subs.textContent = '';
+                    var list = res.ok ? res.data.sub_concepts || [] : [];
+                    if (!res.ok) {
+                        subs.appendChild(el('li', 'muted', 'โหลดแนวคิดย่อยไม่สำเร็จ'));
+                    }
+                    list.forEach(function (sc) { subs.appendChild(el('li', '', (sc.code ? sc.code + ' ' : '') + sc.name)); });
+                });
+            } else {
+                subs.appendChild(el('li', 'muted', 'ยังไม่มีแนวคิดย่อย'));
+            }
+            li.appendChild(subs);
+            ol.appendChild(li);
+        });
+        wrap.appendChild(ol);
+        return wrap;
     }
 
     // ---------- 9. ประวัติการใช้งาน ----------
@@ -471,9 +902,11 @@
             box.appendChild(groups
                 ? note('พบข้อสอบที่โจทย์ซ้ำกัน', 'อาจารย์ผู้รับผิดชอบรายวิชาตรวจและลบข้อที่ซ้ำได้ที่คลังข้อสอบ')
                 : note('ไม่พบข้อสอบที่ซ้ำกัน'));
-            csvName = 'duplicate-questions';
-            csvRows = [['กลุ่มข้อสอบที่ซ้ำ', 'ข้อที่เกินมา'], [groups, extra]];
-            $('srCsv').hidden = false;
+            exportReady({
+                file: 'duplicate-questions',
+                head: ['กลุ่มข้อสอบที่ซ้ำ', 'ข้อที่เกินมา'],
+                items: [{ text: '', rows: function () { return [[groups, extra]]; } }]
+            });
         });
     }
 
@@ -492,6 +925,31 @@
             }
             var byCourse = {};
             chapters.forEach(function (ch) { (byCourse[ch.courses_id] = byCourse[ch.courses_id] || []).push(ch); });
+            var conceptsBy = {};
+            (d.by_main_concept || []).forEach(function (mc) { (conceptsBy[mc.courses_id] = conceptsBy[mc.courses_id] || []).push(mc); });
+            var unplaced = function (c) {
+                var inChapters = (byCourse[c.courses_id] || []).reduce(function (s2, ch) { return s2 + (Number(ch.question_count) || 0); }, 0);
+                return Math.max(0, (Number(c.question_count) || 0) - inChapters);
+            };
+            function courseDetail(c) {
+                return function () {
+                    var wrap = el('div', 'sr-drill');
+                    var chList = byCourse[c.courses_id] || [];
+                    var mcList = conceptsBy[c.courses_id] || [];
+                    wrap.appendChild(summary([['ข้อสอบในคลัง', num(c.question_count) + ' ข้อ'], ['บทเรียน', num(chList.length) + ' บท'],
+                        ['แนวคิดหลัก', num(mcList.length) + ' หัวข้อ'], ['ยังไม่ระบุบท', num(unplaced(c)) + ' ข้อ']]));
+                    var chs = chList.map(function (ch) { return [ch.chapter_title, ch.question_count]; });
+                    if (unplaced(c)) {
+                        chs.push(['ยังไม่ระบุบท', unplaced(c)]);
+                    }
+                    wrap.appendChild(bars('แยกตามบท', chs, 'ข้อ', 'วิชานี้ยังไม่มีบทเรียน'));
+                    var mcs = mcList.slice().sort(function (a, b) { return b.question_count - a.question_count; })
+                        .map(function (mc) { return [mc.main_concept_name, mc.question_count]; });
+                    wrap.appendChild(bars('แยกตามแนวคิดหลัก', mcs, 'ข้อ', 'วิชานี้ยังไม่มีแนวคิดหลัก'));
+                    wrap.appendChild(el('p', 'muted sr-drill__note', 'แสดงเฉพาะจำนวนข้อ ไม่แสดงเนื้อหาข้อสอบ'));
+                    return wrap;
+                };
+            }
             var holder = el('div', 'sr-stack');
             box.appendChild(holder);
             function draw(q) {
@@ -502,24 +960,48 @@
                     return;
                 }
                 holder.appendChild(table(
-                    [['รหัสวิชา'], ['ชื่อวิชา'], ['จำนวนข้อสอบ', 'center'], ['แยกตามบท']],
+                    [['รหัสวิชา'], ['ชื่อวิชา'], ['จำนวนข้อสอบ', 'center'], ['บท', 'center'], ['แนวคิดหลัก', 'center']],
                     list.map(function (c) {
-                        var chs = (byCourse[c.courses_id] || []).filter(function (ch) { return Number(ch.question_count); });
-                        return [el('span', 'cat-code', c.course_code), c.course_name, num(c.question_count),
-                            chs.map(function (ch) { return ch.chapter_title + ' (' + num(ch.question_count) + ')'; }).join(', ')];
+                        return {
+                            label: c.course_code + ' ' + c.course_name,
+                            sub: 'จำนวนข้อสอบในคลังของวิชานี้ แยกตามบทและแนวคิดหลัก',
+                            cells: [el('span', 'cat-code', c.course_code), c.course_name, num(c.question_count),
+                                num((byCourse[c.courses_id] || []).length), num((conceptsBy[c.courses_id] || []).length)],
+                            detail: courseDetail(c)
+                        };
                     })
                 ));
             }
             draw('');
             searchFn = draw;
             $('srSearchWrap').hidden = false;
-            csvName = 'questions-by-course';
-            csvRows = [['รหัสวิชา', 'ชื่อวิชา', 'บท', 'จำนวนข้อสอบ']];
-            courses.forEach(function (c) {
-                csvRows.push([c.course_code, c.course_name, 'รวมทั้งวิชา', c.question_count]);
-                (byCourse[c.courses_id] || []).forEach(function (ch) { csvRows.push([c.course_code, c.course_name, ch.chapter_title, ch.question_count]); });
+            exportReady({
+                file: 'questions-by-course',
+                unit: 'วิชา',
+                head: ['รหัสวิชา', 'ชื่อวิชา', 'จำนวนข้อสอบ', 'จำนวนบท', 'จำนวนแนวคิดหลัก', 'ยังไม่ระบุบท'],
+                headDetail: ['รหัสวิชา', 'ชื่อวิชา', 'แยกตาม', 'รายการ', 'จำนวนข้อสอบ'],
+                detailHint: 'แยกตามบทและแนวคิดหลัก',
+                pick: { label: 'รายวิชา', options: courses.map(function (c) { return [String(c.courses_id), c.course_code + ' ' + c.course_name]; }) },
+                items: courses.map(function (c) {
+                    return {
+                        text: c.course_code + ' ' + c.course_name,
+                        pick: String(c.courses_id),
+                        rows: function (detail) {
+                            var qc = Number(c.question_count) || 0;
+                            if (!detail) {
+                                return [[c.course_code, c.course_name, qc, (byCourse[c.courses_id] || []).length, (conceptsBy[c.courses_id] || []).length, unplaced(c)]];
+                            }
+                            var out = [[c.course_code, c.course_name, 'รวมทั้งวิชา', '', qc]];
+                            (byCourse[c.courses_id] || []).forEach(function (ch) { out.push([c.course_code, c.course_name, 'บท', ch.chapter_title, Number(ch.question_count) || 0]); });
+                            if (unplaced(c)) {
+                                out.push([c.course_code, c.course_name, 'บท', 'ยังไม่ระบุบท', unplaced(c)]);
+                            }
+                            (conceptsBy[c.courses_id] || []).forEach(function (mc) { out.push([c.course_code, c.course_name, 'แนวคิดหลัก', mc.main_concept_name, Number(mc.question_count) || 0]); });
+                            return out;
+                        }
+                    };
+                })
             });
-            $('srCsv').hidden = false;
         });
     }
 
@@ -564,12 +1046,21 @@
             draw('');
             searchFn = draw;
             $('srSearchWrap').hidden = false;
-            csvName = 'questions-by-main-concept';
-            csvRows = [['รหัสวิชา', 'แนวคิดหลัก', 'จำนวนข้อสอบ']];
+            var codes = [];
             rows.forEach(function (c) {
-                csvRows.push([c.course_code, c.main_concept_name, c.question_count]);
+                if (codes.indexOf(c.course_code) === -1) {
+                    codes.push(c.course_code);
+                }
             });
-            $('srCsv').hidden = false;
+            exportReady({
+                file: 'questions-by-main-concept',
+                unit: 'แนวคิด',
+                head: ['รหัสวิชา', 'แนวคิดหลัก', 'จำนวนข้อสอบ'],
+                pick: { label: 'รายวิชา', options: codes.sort().map(function (k) { return [k, k]; }) },
+                items: rows.map(function (c) {
+                    return { text: c.course_code + ' ' + c.main_concept_name, pick: c.course_code, rows: function () { return [[c.course_code, c.main_concept_name, Number(c.question_count) || 0]]; } };
+                })
+            });
         });
     }
 
@@ -601,10 +1092,14 @@
             draw('');
             searchFn = draw;
             $('srSearchWrap').hidden = false;
-            csvName = file;
-            csvRows = [['ชื่อ', 'อีเมล', 'จำนวน (' + unit + ')']];
-            rows.forEach(function (u) { csvRows.push([u.display_name, u.email, u[key]]); });
-            $('srCsv').hidden = false;
+            exportReady({
+                file: file,
+                unit: 'คน',
+                head: ['ชื่อ', 'อีเมล', 'จำนวน (' + unit + ')'],
+                items: rows.map(function (u) {
+                    return { text: u.display_name + ' ' + u.email, rows: function () { return [[u.display_name, u.email, Number(u[key]) || 0]]; } };
+                })
+            });
         });
     }
 
@@ -626,10 +1121,11 @@
             key = root.querySelector('[data-report]').dataset.report;
         }
         current = key;
-        csvRows = null;
+        exporter = null;
+        lastQuery = '';
         closedGroups = {};
         searchFn = null;
-        $('srCsv').hidden = true;
+        $('srExportBtn').hidden = true;
         $('srSearchWrap').hidden = true;
         $('srSearch').value = '';
         $('srSub').textContent = '';

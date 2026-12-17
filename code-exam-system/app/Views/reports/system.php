@@ -28,14 +28,14 @@ $reportGroups = [
     ],
 ];
 ?>
-<div class="rh sr" id="systemReports" data-users="<?= $canUsers ? '1' : '0' ?>" data-settings="<?= $canSettings ? '1' : '0' ?>">
+<div class="rh sr" id="systemReports" data-user-name="<?= Security::escape((string)($authUser['display_name'] ?? '')) ?>" data-users="<?= $canUsers ? '1' : '0' ?>" data-settings="<?= $canSettings ? '1' : '0' ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
     <section class="greet hub-hero" aria-labelledby="srPageTitle">
         <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
         <span class="dash-hero__icon" aria-hidden="true"><?= ui_icon('list', 64) ?></span>
         <div class="greet__text">
             <h1 id="srPageTitle">รายงาน</h1>
-            <p>รายงานภาพรวมของระบบ · ผู้ใช้ รายวิชา คลังข้อสอบ และชุดสอบ · ส่งออกเป็น CSV ได้ทุกรายงาน</p>
+            <p>รายงานภาพรวมของระบบ · ผู้ใช้ รายวิชา คลังข้อสอบ และชุดสอบ · กดแถวเพื่อดูรายละเอียด · ส่งออกเป็น Excel หรือ PDF พร้อมเลือกเงื่อนไขได้</p>
         </div>
     </section>
 
@@ -63,11 +63,83 @@ $reportGroups = [
                 </div>
                 <div class="sr-body__tools">
                     <label class="qb-search" id="srSearchWrap" hidden><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาในรายงาน</span><input type="search" id="srSearch" placeholder="ค้นหาในรายงาน" autocomplete="off"></label>
-                    <button class="btn btn--secondary" type="button" id="srCsv" hidden><?= ui_icon('upload', 18) ?> ส่งออก CSV</button>
+                    <button class="btn btn--secondary" type="button" id="srExportBtn" aria-haspopup="dialog" hidden><?= ui_icon('upload', 18) ?> ส่งออก</button>
                 </div>
             </div>
             <div id="srContent" aria-live="polite"><p class="muted">กำลังโหลด…</p></div>
         </section>
     </div>
+</div>
+
+<?php /* ---------- แผงรายละเอียด ---------- */ ?>
+<div class="modal sr-drawer" id="srDrawer" role="dialog" aria-modal="true" aria-labelledby="srDrTitle">
+    <div class="modal__box sr-drawer__box">
+        <div class="modal__head sr-drawer__head">
+            <div class="grow">
+                <span class="sr-drawer__eyebrow" id="srDrEyebrow"></span>
+                <h2 id="srDrTitle">รายละเอียด</h2>
+                <p class="muted" id="srDrSub"></p>
+            </div>
+            <button class="modal__close" type="button" id="srDrClose" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="sr-drawer__body" id="srDrBody" aria-live="polite"></div>
+        <div class="modal__foot sr-drawer__foot">
+            <button class="btn btn--ghost btn--sm" type="button" id="srDrPrev">‹ ก่อนหน้า</button>
+            <span class="muted sr-drawer__pos" id="srDrPos"></span>
+            <button class="btn btn--ghost btn--sm" type="button" id="srDrNext">ถัดไป ›</button>
+        </div>
+    </div>
+</div>
+
+<?php /* ---------- หน้าต่างส่งออก ---------- */ ?>
+<div class="modal" id="srExport" role="dialog" aria-modal="true" aria-labelledby="srExTitle">
+    <form class="modal__box sr-export" id="srExForm" novalidate>
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="srExTitle">ส่งออกรายงาน</h2>
+                <p class="muted" id="srExReport"></p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <fieldset class="sr-export__set">
+            <legend>รูปแบบไฟล์</legend>
+            <div class="sr-export__formats">
+                <label class="sr-export__format"><input type="radio" name="format" value="excel" checked><span><b>Excel</b><small>ไฟล์ .csv เปิดด้วย Excel ได้ทันที</small></span></label>
+                <label class="sr-export__format"><input type="radio" name="format" value="pdf"><span><b>PDF</b><small>เปิดหน้าต่างพิมพ์ แล้วเลือก "บันทึกเป็น PDF"</small></span></label>
+            </div>
+        </fieldset>
+        <fieldset class="sr-export__set" id="srExLevelSet">
+            <legend>ระดับรายละเอียด</legend>
+            <label class="sr-export__opt"><input type="radio" name="level" value="summary" checked> สรุปรายการละ 1 แถว</label>
+            <label class="sr-export__opt"><input type="radio" name="level" value="detail"> รวมรายละเอียด <span class="muted" id="srExLevelHint"></span></label>
+        </fieldset>
+        <fieldset class="sr-export__set" id="srExScopeSet">
+            <legend>ขอบเขต</legend>
+            <label class="sr-export__opt"><input type="radio" name="scope" value="all" checked> <span id="srExAllLabel">ทั้งหมด</span></label>
+            <label class="sr-export__opt" id="srExSearchOpt"><input type="radio" name="scope" value="search"> <span id="srExSearchLabel">ตามคำค้น</span></label>
+            <label class="sr-export__opt" id="srExPickOpt"><input type="radio" name="scope" value="pick"> <span id="srExPickLabel">เลือกเอง</span></label>
+            <div class="sr-export__pick" id="srExPickBox" hidden>
+                <div class="sr-export__pickbar"><button class="btn btn--ghost btn--sm" type="button" id="srExPickAll">เลือกทั้งหมด</button><button class="btn btn--ghost btn--sm" type="button" id="srExPickNone">ล้าง</button></div>
+                <div class="sr-export__picklist" id="srExPickList" role="group" aria-labelledby="srExPickLabel"></div>
+            </div>
+        </fieldset>
+        <fieldset class="sr-export__set" id="srExRoleSet">
+            <legend>กลุ่มผู้ใช้</legend>
+            <div class="sr-export__checks" id="srExRoles"></div>
+        </fieldset>
+        <fieldset class="sr-export__set" id="srExStatusSet">
+            <legend>สถานะบัญชี</legend>
+            <label class="sr-export__opt"><input type="radio" name="status" value="all" checked> ทุกสถานะ</label>
+            <label class="sr-export__opt"><input type="radio" name="status" value="active"> ใช้งานอยู่</label>
+            <label class="sr-export__opt"><input type="radio" name="status" value="inactive"> ระงับ</label>
+        </fieldset>
+        <label class="sr-export__opt sr-export__meta"><input type="checkbox" name="meta" checked> ใส่ชื่อรายงาน เงื่อนไข วันที่ออก และชื่อผู้ออกรายงาน</label>
+        <p class="sr-export__count" id="srExCount" aria-live="polite"></p>
+        <div class="modal__foot">
+            <span class="grow"></span>
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit" id="srExGo">ส่งออก</button>
+        </div>
+    </form>
 </div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>
