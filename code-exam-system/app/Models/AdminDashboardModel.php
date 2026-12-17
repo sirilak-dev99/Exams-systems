@@ -158,19 +158,96 @@ final class AdminDashboardModel
         return $stmt->fetchAll();
     }
 
-    public function getQuestionBankSummary(): array
+    public function getQuestionBankSummary(array $filters = []): array
     {
         return [
-            'by_course'           => $this->getQuestionsByCourse(),
-            'by_chapter'          => $this->getQuestionsByChapter(),
-            'by_main_concept'     => $this->getQuestionsByMainConcept(),
-            'by_creator'          => $this->getCountsByCreator(),
-            'duplicate_questions' => $this->getDuplicateQuestionsSummary(),
+            'by_course'           => $this->getQuestionsByCourse($filters),
+            'by_chapter'          => $this->getQuestionsByChapter($filters),
+            'by_main_concept'     => $this->getQuestionsByMainConcept($filters),
+            'by_creator'          => $this->getCountsByCreator($filters),
+            'duplicate_questions' => $this->getDuplicateQuestionsSummary($filters),
         ];
     }
 
-    private function getQuestionsByMainConcept(): array
+    /**
+     * สร้างเงื่อนไข SQL สำหรับตาราง questions (alias $qAlias)
+     *
+     * @param array<string, mixed> $params
+     */
+    private function buildQuestionFilterSql(array $filters, string $qAlias, array &$params, string $prefix = 'q'): string
     {
+        $sql = " AND {$qAlias}.deleted_at IS NULL";
+
+        $dateFrom = $filters['question_date_from'] ?? null;
+        if ($dateFrom !== null && $dateFrom !== '') {
+            $ph = ":{$prefix}_from";
+            $sql .= " AND {$qAlias}.created_at >= {$ph}";
+            $params[$ph] = (string)$dateFrom;
+        }
+
+        $dateTo = $filters['question_date_to'] ?? null;
+        if ($dateTo !== null && $dateTo !== '') {
+            $ph = ":{$prefix}_to";
+            $sql .= " AND {$qAlias}.created_at <= {$ph}";
+            $params[$ph] = (string)$dateTo;
+        }
+
+        $statuses = $filters['question_statuses'] ?? null;
+        if (is_array($statuses) && $statuses !== []) {
+            $placeholders = [];
+            foreach (array_values($statuses) as $idx => $st) {
+                $ph = ":{$prefix}_st_{$idx}";
+                $placeholders[] = $ph;
+                $params[$ph] = (string)$st;
+            }
+            $sql .= " AND {$qAlias}.status IN (" . implode(', ', $placeholders) . ")";
+        }
+
+        return $sql;
+    }
+
+    /**
+     * สร้างเงื่อนไข SQL สำหรับตาราง exams (alias $eAlias)
+     *
+     * @param array<string, mixed> $params
+     */
+    private function buildExamFilterSql(array $filters, string $eAlias, array &$params, string $prefix = 'ex'): string
+    {
+        $sql = " AND {$eAlias}.deleted_at IS NULL";
+
+        $statuses = $filters['exam_statuses'] ?? null;
+        if (is_array($statuses) && $statuses !== []) {
+            $placeholders = [];
+            foreach (array_values($statuses) as $idx => $st) {
+                $ph = ":{$prefix}_st_{$idx}";
+                $placeholders[] = $ph;
+                $params[$ph] = (string)$st;
+            }
+            $sql .= " AND {$eAlias}.status IN (" . implode(', ', $placeholders) . ")";
+        }
+
+        $examFrom = $filters['exam_date_from'] ?? null;
+        if ($examFrom !== null && $examFrom !== '') {
+            $ph = ":{$prefix}_from";
+            $sql .= " AND {$eAlias}.created_at >= {$ph}";
+            $params[$ph] = (string)$examFrom;
+        }
+
+        $examTo = $filters['exam_date_to'] ?? null;
+        if ($examTo !== null && $examTo !== '') {
+            $ph = ":{$prefix}_to";
+            $sql .= " AND {$eAlias}.created_at <= {$ph}";
+            $params[$ph] = (string)$examTo;
+        }
+
+        return $sql;
+    }
+
+    private function getQuestionsByMainConcept(array $filters = []): array
+    {
+        $params = [];
+        $qFilter = $this->buildQuestionFilterSql($filters, 'q', $params, 'qmc');
+
         $sql = "
             SELECT
                 mc.id_main_concepts AS main_concepts_id,
@@ -188,11 +265,13 @@ final class AdminDashboardModel
                 ON qv.id_question_versions = qvmc.question_version_id
             LEFT JOIN questions q
                 ON q.id_questions = qv.questions_id
-                AND q.deleted_at IS NULL
+                {$qFilter}
             GROUP BY mc.id_main_concepts, mc.courses_id, c.code, mc.name
             ORDER BY question_count DESC, mc.id_main_concepts ASC
         ";
-        $rows = $this->db->query($sql)->fetchAll();
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
 
         return array_map(static fn(array $r): array => [
             'main_concepts_id' => (int)$r['main_concepts_id'],
@@ -203,8 +282,11 @@ final class AdminDashboardModel
         ], $rows);
     }
 
-    private function getQuestionsByCourse(): array
+    private function getQuestionsByCourse(array $filters = []): array
     {
+        $params = [];
+        $qFilter = $this->buildQuestionFilterSql($filters, 'q', $params, 'qc');
+
         $sql = "
             SELECT
                 c.id_courses AS courses_id,
@@ -214,12 +296,14 @@ final class AdminDashboardModel
             FROM courses c
             LEFT JOIN questions q
                 ON q.courses_id = c.id_courses
-               AND q.deleted_at IS NULL
+                {$qFilter}
             WHERE c.deleted_at IS NULL
             GROUP BY c.id_courses, c.code, c.name
             ORDER BY question_count DESC, c.code ASC
         ";
-        $rows = $this->db->query($sql)->fetchAll();
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
 
         return array_map(static fn(array $r): array => [
             'courses_id'     => (int)$r['courses_id'],
@@ -229,8 +313,11 @@ final class AdminDashboardModel
         ], $rows);
     }
 
-    private function getQuestionsByChapter(): array
+    private function getQuestionsByChapter(array $filters = []): array
     {
+        $params = [];
+        $qFilter = $this->buildQuestionFilterSql($filters, 'q', $params, 'qch');
+
         $sql = "
             SELECT
                 ch.id_chapters AS chapters_id,
@@ -244,11 +331,13 @@ final class AdminDashboardModel
                 AND c.deleted_at IS NULL
             LEFT JOIN questions q
                 ON q.chapters_id = ch.id_chapters
-                AND q.deleted_at IS NULL
+                {$qFilter}
             GROUP BY ch.id_chapters, ch.courses_id, c.code, ch.name
             ORDER BY question_count DESC, ch.id_chapters ASC
         ";
-        $rows = $this->db->query($sql)->fetchAll();
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
 
         return array_map(static fn(array $r): array => [
             'chapters_id'    => (int)$r['chapters_id'],
@@ -259,8 +348,12 @@ final class AdminDashboardModel
         ], $rows);
     }
 
-    private function getCountsByCreator(): array
+    private function getCountsByCreator(array $filters = []): array
     {
+        $params = [];
+        $qFilter  = $this->buildQuestionFilterSql($filters, 'q', $params, 'qcr');
+        $exFilter = $this->buildExamFilterSql($filters, 'e', $params, 'ecr');
+
         $sql = "
             SELECT
                 u.id_users AS user_id,
@@ -276,7 +369,7 @@ final class AdminDashboardModel
                 FROM question_versions qv
                 JOIN questions q
                     ON q.id_questions = qv.questions_id
-                   AND q.deleted_at IS NULL
+                    {$qFilter}
                 WHERE qv.created_by IS NOT NULL
                 GROUP BY qv.created_by
             ) q_cnt ON q_cnt.user_id = u.id_users
@@ -285,15 +378,17 @@ final class AdminDashboardModel
                     e.created_by AS user_id,
                     COUNT(*) AS exam_count
                 FROM exams e
-                WHERE e.deleted_at IS NULL
-                  AND e.created_by IS NOT NULL
+                WHERE e.created_by IS NOT NULL
+                    {$exFilter}
                 GROUP BY e.created_by
             ) e_cnt ON e_cnt.user_id = u.id_users
             WHERE u.deleted_at IS NULL
               AND (COALESCE(q_cnt.question_count, 0) > 0 OR COALESCE(e_cnt.exam_count, 0) > 0)
             ORDER BY question_count DESC, exam_count DESC, u.id_users ASC
         ";
-        $rows = $this->db->query($sql)->fetchAll();
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
 
         return array_map(static fn(array $r): array => [
             'user_id'        => (int)$r['user_id'],
@@ -304,25 +399,30 @@ final class AdminDashboardModel
         ], $rows);
     }
 
-    private function getDuplicateQuestionsSummary(): array
+    private function getDuplicateQuestionsSummary(array $filters = []): array
     {
+        $params = [];
+        $qFilter = $this->buildQuestionFilterSql($filters, 'q', $params, 'qdp');
+
         $sql = "
             SELECT
                 COUNT(*) AS duplicate_groups_count,
                 COALESCE(SUM(dup_cnt - 1), 0) AS duplicate_extra_count
             FROM (
                 SELECT
-                    COALESCE(courses_id, 0) AS course_key,
-                    LOWER(TRIM(text)) AS norm_text,
+                    COALESCE(q.courses_id, 0) AS course_key,
+                    LOWER(TRIM(q.text)) AS norm_text,
                     COUNT(*) AS dup_cnt
-                FROM questions
-                WHERE deleted_at IS NULL
-                    AND TRIM(COALESCE(text, '')) <> ''
-                GROUP BY COALESCE(courses_id, 0), LOWER(TRIM(text))
+                FROM questions q
+                WHERE TRIM(COALESCE(q.text, '')) <> ''
+                    {$qFilter}
+                GROUP BY COALESCE(q.courses_id, 0), LOWER(TRIM(q.text))
                 HAVING COUNT(*) > 1
             ) dup
         ";
-        $row = $this->db->query($sql)->fetch() ?: [];
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch() ?: [];
 
         return [
             'duplicate_groups_count' => (int)($row['duplicate_groups_count'] ?? 0),

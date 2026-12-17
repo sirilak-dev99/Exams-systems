@@ -1289,6 +1289,7 @@ final class ReportStatisticsModel
             $uid = (int)$r['id_users'];
             if (!isset($grouped[$uid])) {
                 $grouped[$uid] = [
+                    'id_users'           => $uid,
                     'student_code'       => $r['student_code'],
                     'display_name'       => (string)$r['display_name'],
                     'program_name'       => $r['program_name'] !== null ? (string)$r['program_name'] : null,
@@ -1317,5 +1318,210 @@ final class ReportStatisticsModel
         }
 
         return $result;
+    }
+
+    /**
+     * ผลสอบรายชุดของนิสิต (สำหรับหน้าต่างดูรายละเอียดจากรายงานนิสิตที่ต่ำกว่าเกณฑ์)
+     */
+    public function getStudentExamResultsReport(int $studentId, ?int $academicTermId = null): ?array
+    {
+        $stmtStudent = $this->db->prepare("
+            SELECT
+                u.id_users,
+                u.student_code,
+                u.display_name,
+                spe.current_year_level,
+                p.name AS program_name
+            FROM users u
+            LEFT JOIN student_program_enrollments spe ON spe.users_id = u.id_users
+            LEFT JOIN program_versions pv ON pv.id_program_versions = spe.program_versions_id
+            LEFT JOIN programs p ON p.id_programs = pv.programs_id
+            WHERE u.id_users = :uid
+                AND u.deleted_at IS NULL
+            ORDER BY spe.id_enrollments DESC
+            LIMIT 1
+        ");
+        $stmtStudent->execute([':uid' => $studentId]);
+        $studentRow = $stmtStudent->fetch();
+
+        if (!$studentRow) {
+            return null;
+        }
+
+        $sql = "
+            SELECT
+                e.id_exams,
+                e.title AS exam_title,
+                e.kind,
+                e.close_at,
+                c.code AS course_code,
+                c.name AS course_name,
+                co.academic_terms_id,
+                COALESCE(co.pass_percent, 50.00) AS pass_percent,
+                (
+                    SELECT COALESCE(SUM(eq.score), 0)
+                    FROM exam_questions eq
+                    WHERE eq.exams_id = e.id_exams
+                ) AS fallback_max_score,
+                (
+                    SELECT COUNT(*)
+                    FROM attempts a_cnt
+                    WHERE a_cnt.exams_id = e.id_exams
+                        AND a_cnt.users_id = ee.users_id
+                        AND a_cnt.status IN ('submitted', 'auto_submitted')
+                ) AS attempt_count,
+                best_att.id_attempts AS best_attempt_id,
+                best_att.score AS best_score,
+                best_att.max_score AS best_max_score,
+                (
+                    SELECT COUNT(*)
+                    FROM attempt_answers aa
+                    JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
+                    JOIN questions q ON q.id_questions = eq.questions_id
+                    WHERE aa.attempts_id = best_att.id_attempts
+                        AND q.type IN ('short_answer', 'essay', 'matching')
+                        AND aa.score IS NULL
+                        AND TRIM(COALESCE(aa.answer_text, '')) <> ''
+                ) AS pending_manual_count
+            FROM exam_eligibilities ee
+            JOIN exams e ON e.id_exams = ee.exams_id
+            JOIN courses c ON c.id_courses = e.courses_id
+            JOIN course_offerings co ON co.id_course_offerings = ee.course_offerings_id
+            LEFT JOIN attempts best_att ON best_att.id_attempts = (
+                SELECT a2.id_attempts
+                FROM attempts a2
+                WHERE a2.exams_id = ee.exams_id
+                    AND a2.users_id = ee.users_id
+                    AND a2.status IN ('submitted', 'auto_submitted')
+                ORDER BY COALESCE(a2.score, -1) DESC, a2.attempt_no DESC
+                LIMIT 1
+            )
+            WHERE ee.users_id = :uid
+                AND ee.status = 'eligible'
+                AND e.deleted_at IS NULL
+                AND c.deleted_at IS NULL
+        ";
+
+        $params = [':uid' => $studentId];
+        if ($academicTermId !== null) {
+            $sql .= " AND co.academic_terms_id = :term_id";
+            $params[':term_id'] = $academicTermId;
+        }
+        $sql .= " ORDER BY e.close_at DESC, e.id_exams DESC";
+
+        $stmtExams = $this->db->prepare($sql);
+        $stmtExams->execute($params);
+        $rows = $stmtExams->fetchAll();
+
+        // Map ชื่อภาคการศึกษาจาก AcademicTermModel ถ้ามี
+        $termLabels = $this->loadAcademicTermLabels();
+
+        $results = [];
+        foreach ($rows as $r) {
+            $attemptCount = (int)($r['attempt_count'] ?? 0);
+            $pendingManual = ((int)($r['pending_manual_count'] ?? 0)) > 0;
+            $passPercent = round((float)($r['pass_percent'] ?? 50.0), 2);
+            $maxScore = ($r['best_max_score'] !== null && (float)$r['best_max_score'] > 0)
+                ? round((float)$r['best_max_score'], 2)
+                : round((float)($r['fallback_max_score'] ?? 0), 2);
+
+            $termIdVal = isset($r['academic_terms_id']) ? (int)$r['academic_terms_id'] : null;
+            $termLabel = ($termIdVal !== null && isset($termLabels[$termIdVal]))
+                ? $termLabels[$termIdVal]
+                : null;
+
+            if ($attemptCount === 0) {
+                $status = 'absent';
+                $percent = null;
+                $score = null;
+            } elseif ($pendingManual) {
+                $earned = round((float)($r['best_score'] ?? 0), 2);
+                $status = 'pending';
+                $score = $earned;
+                $percent = $maxScore > 0 ? round(($earned / $maxScore) * 100, 1) : 0.0;
+            } else {
+                $earned = round((float)($r['best_score'] ?? 0), 2);
+                $pct = $maxScore > 0 ? round(($earned / $maxScore) * 100, 1) : 0.0;
+                $status = ($pct >= $passPercent) ? 'passed' : 'failed';
+                $score = $earned;
+                $percent = $pct;
+            }
+
+            $results[] = [
+                'id_exams'       => (int)$r['id_exams'],
+                'exam_title'     => (string)$r['exam_title'],
+                'kind'           => (string)($r['kind'] ?? ''),
+                'course_code'    => (string)$r['course_code'],
+                'course_name'    => (string)$r['course_name'],
+                'term_label'     => $termLabel,
+                'close_at'       => $r['close_at'],
+                'status'         => $status,
+                'percent'        => $percent,
+                'pass_percent'   => $passPercent,
+                'score'          => $score,
+                'max_score'      => $maxScore,
+                'attempt_count'  => $attemptCount,
+                'pending_manual' => $pendingManual,
+                'make_up_status' => $this->findMakeUpStatus((int)$r['id_exams'], $studentId),
+            ];
+        }
+
+        return [
+            'student' => [
+                'id_users'           => (int)$studentRow['id_users'],
+                'student_code'       => (string)$studentRow['student_code'],
+                'display_name'       => (string)$studentRow['display_name'],
+                'program_name'       => $studentRow['program_name'] !== null ? (string)$studentRow['program_name'] : null,
+                'current_year_level' => $studentRow['current_year_level'] !== null ? (int)$studentRow['current_year_level'] : null,
+            ],
+            'results' => $results,
+        ];
+    }
+
+    private function loadAcademicTermLabels(): array
+    {
+        try {
+            $stmt = $this->db->query("SELECT * FROM academic_terms");
+            if (!$stmt) {
+                return [];
+            }
+            $map = [];
+            foreach ($stmt->fetchAll() as $t) {
+                $id = (int)($t['id_academic_terms'] ?? 0);
+                if ($id <= 0) {
+                    continue;
+                }
+                $label = $t['term_label'] ?? $t['label'] ?? $t['name'] ?? null;
+                if ($label !== null && (string)$label !== '') {
+                    $map[$id] = (string)$label;
+                }
+            }
+            return $map;
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    private function findMakeUpStatus(int $examId, int $studentId): ?string
+    {
+        try {
+            $stmt = $this->db->prepare("
+                SELECT status
+                FROM make_up_requests
+                WHERE exams_id = :eid
+                    AND users_id = :uid
+                ORDER BY id_make_up_requests DESC
+                LIMIT 1
+            ");
+            $stmt->execute([':eid' => $examId, ':uid' => $studentId]);
+            $val = $stmt->fetchColumn();
+            if ($val === false || $val === null) {
+                return null;
+            }
+            $status = (string)$val;
+            return in_array($status, ['pending', 'approved', 'rejected'], true) ? $status : null;
+        } catch (Throwable) {
+            return null;
+        }
     }
 }

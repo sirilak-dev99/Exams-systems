@@ -198,6 +198,7 @@ $router->get('/reports/exams/{id}/subjective-export', [ReportStatisticsControlle
 // รายงานสรุปผลสอบและรายชื่อนิสิตต่ำกว่าเกณฑ์ (Admin & Academic Staff Reports)
 $router->get('/api/admin/reports/exam-summary', [ReportStatisticsController::class, 'examSummary']);
 $router->get('/api/admin/reports/at-risk-students', [ReportStatisticsController::class, 'atRiskStudents']);
+$router->get('/api/admin/students/{id}/exam-results', [ReportStatisticsController::class, 'studentExamResults']);
 
 // ประวัติการทำงาน audit_logs (ลำดับ 50)
 $router->get('/audit-logs', [ReportStatisticsController::class, 'indexAuditLogs']);
