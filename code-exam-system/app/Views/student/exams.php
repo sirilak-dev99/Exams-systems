@@ -215,46 +215,47 @@ require dirname(__DIR__) . '/includes/header.php';
 </div>
 <?php else: ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
-<section class="greet hub-hero stu-hero" aria-labelledby="seTitle">
-    <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
-    <span class="stu-hero__icon" aria-hidden="true"><?= ui_icon('clip', 34) ?></span>
-    <div class="greet__text">
-        <h1 id="seTitle">การสอบของฉัน</h1>
-        <p>ชุดสอบในรายวิชาที่ลงทะเบียน ทั้งที่เปิดให้เข้าสอบ กำหนดการที่จะมาถึง และการสอบที่ทำไปแล้ว</p>
-    </div>
-</section>
+<?php $banner = [
+    'id' => 'seTitle',
+    'icon' => 'clip',
+    'title' => 'การสอบของฉัน',
+    'text' => 'ชุดสอบในรายวิชาที่ลงทะเบียน ทั้งที่เปิดให้เข้าสอบ กำหนดการที่จะมาถึง และการสอบที่ทำไปแล้ว',
+]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
 
 <div class="stu-layout">
     <?php /* ---------- รายการ ---------- */ ?>
     <section class="stu-layout__main" aria-labelledby="seListTitle">
         <h2 class="sr-only" id="seListTitle">รายการชุดสอบ</h2>
-        <div class="card stu-filter" id="seFilter" role="search" aria-label="ค้นหาการสอบ" hidden>
-            <div class="field">
-                <label class="field__label" for="seCourse">รายวิชาที่ลงทะเบียน</label>
-                <select class="select" id="seCourse"><option value="">ทุกรายวิชา</option></select>
-            </div>
-            <div class="field stu-filter__q">
-                <label class="field__label" for="seSearch">ค้นหาการสอบ</label>
-                <input class="input" type="search" id="seSearch" placeholder="ชื่อชุดสอบ รหัสวิชา หรือชื่อวิชา" autocomplete="off">
+        <div class="card card--flush se-filter" id="seFilter" role="search" aria-label="ค้นหาการสอบ" hidden>
+            <div class="stu-tabs se-tabs" id="seTabs" role="group" aria-label="กรองตามสถานะ" hidden></div>
+            <div class="qb-filters se-filter__row">
+                <label class="qb-filter" for="seCourse">
+                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('book', 22) ?></span>
+                    <span class="qb-filter__text"><b>รายวิชาที่ลงทะเบียน</b><select id="seCourse"><option value="">ทุกรายวิชา</option></select></span>
+                </label>
+                <label class="qb-search se-filter__q">
+                    <?= ui_icon('search', 20) ?>
+                    <span class="sr-only">ค้นหาการสอบ</span>
+                    <input type="search" id="seSearch" placeholder="ชื่อชุดสอบ รหัสวิชา หรือชื่อวิชา" autocomplete="off">
+                </label>
             </div>
         </div>
-        <div class="stu-tabs" id="seTabs" role="group" aria-label="กรองตามสถานะ" hidden></div>
         <div class="stu-list" id="seList" aria-live="polite"></div>
 
         <?php /* ---------- คำร้องขอสอบซ่อม ---------- */ ?>
-        <section class="card mu-card" id="seReqCard" aria-labelledby="seReqTitle" hidden>
-            <h2 id="seReqTitle">คำร้องขอสอบซ่อมของฉัน</h2>
+        <section class="card card--flush mu-card" id="seReqCard" aria-labelledby="seReqTitle" hidden>
+            <div class="card__head ex-head se-head"><h2 id="seReqTitle"><?= ui_icon('file', 22) ?> คำร้องขอสอบซ่อมของฉัน</h2></div>
             <ul class="mu-list" id="seReqList" aria-live="polite"></ul>
         </section>
     </section>
 
     <?php /* ---------- ขั้นตอนเข้าสอบ ---------- */ ?>
-    <aside class="card stu-steps" aria-labelledby="seStepsTitle">
-        <h2 id="seStepsTitle">ก่อนเข้าสอบ</h2>
-        <ol class="steps">
-            <li><b>ตรวจช่วงเวลาสอบ</b><span>เข้าสอบได้เฉพาะช่วงเวลาที่อาจารย์เปิดไว้</span></li>
-            <li><b>รับรหัสเข้าสอบ 5 ตัวอักษร</b><span>ชุดสอบที่มีป้าย "ใช้รหัสเข้าสอบ" ต้องใช้รหัสจากผู้คุมสอบ</span></li>
-            <li><b>ทำข้อสอบและส่ง</b><span>ระบบบันทึกคำตอบอัตโนมัติ หากหลุดการเชื่อมต่อกลับมาทำต่อได้</span></li>
+    <aside class="card card--flush stu-steps" aria-labelledby="seStepsTitle">
+        <div class="card__head ex-head se-head"><h2 id="seStepsTitle"><?= ui_icon('shield', 22) ?> ก่อนเข้าสอบ</h2></div>
+        <ol class="se-steps">
+            <li>เข้าสอบได้เฉพาะช่วงเวลาที่เปิด</li>
+            <li>ชุดที่ใช้รหัส ขอรหัสจากผู้คุมสอบ</li>
+            <li>บันทึกคำตอบอัตโนมัติ ส่งแล้วแก้ไม่ได้</li>
         </ol>
     </aside>
 </div>

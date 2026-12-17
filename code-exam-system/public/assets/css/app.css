@@ -21765,3 +21765,84 @@ small.tk-wait { margin-top: 4px; font-weight: 400; }
 @media (max-width: 720px) {
   .content #adminTiles.dash-tiles--n3 { grid-template-columns: 1fr; }
 }
+
+/* ---------- 187. หน้าหลักนิสิต ---------- */
+.sh-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .sh-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .sh-tiles > :first-child { grid-column: auto; } }
+.content .sh-notice { display: flex; align-items: center; gap: 18px; padding: 18px 22px; background: #fff; border: 1px solid #F3E3A6; border-left: 6px solid var(--c-accent-hover); box-shadow: var(--shadow); }
+.content .sh-notice[hidden] { display: none; }
+.sh-notice__icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--c-accent); color: var(--c-accent-ink); flex: none; }
+.sh-notice__text { flex: 1; min-width: 0; }
+.sh-notice__label { margin: 0; color: var(--c-accent-ink); font-size: 14px; font-weight: 700; }
+.sh-notice__title { display: block; margin-top: 2px; color: var(--c-ink); font-size: 18px; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.sh-notice__title:hover { color: var(--c-primary); text-decoration: underline; }
+.sh-notice__date { margin: 4px 0 0; color: var(--c-muted); font-size: 14px; }
+.sh-notice__all { flex: none; }
+.student-home .sh-panel { display: block; gap: 0; }
+.sh-panel .card__head { margin: 0; }
+.sh-panel__body { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 12px; }
+.sh-panel__body > .empty { padding: 28px 12px; }
+.sh-panel .stu-mini { padding: 4px 0 8px; }
+.sh-panel .stu-mini__row { padding: 14px 22px; }
+@media (max-width: 600px) {
+  .content .sh-notice { flex-wrap: wrap; gap: 12px 14px; padding: 16px; }
+  .sh-notice__icon { width: 44px; height: 44px; }
+  .sh-notice__all { width: 100%; }
+}
+.content .sh-notice { flex-direction: row; justify-content: flex-start; text-align: left; }
+.sh-panel__body > .empty { border: 0; background: transparent; box-shadow: none; }
+.student-home > .sh-panel { align-self: start; height: auto; }
+
+/* ---------- 188. เนื้อหาบทเรียนของนิสิต ---------- */
+.slc-hero { margin: 0; }
+.slc-hero__code { display: inline-block; margin-bottom: 4px; padding: 2px 10px; border-radius: 8px; background: var(--c-primary); color: #fff; font-size: 14px; font-weight: 700; letter-spacing: .02em; }
+.slc-hero__code:empty { display: none; }
+.slc-hero .btn svg { flex: none; }
+.slc-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.slc-tiles[hidden] { display: none; }
+@media (max-width: 1100px) { .slc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .slc-tiles > :first-child { grid-column: auto; } }
+.slc-panel .card__head { margin: 0; }
+.slc-panel .slc__bar { padding: 16px 22px; border-bottom: 1px solid var(--c-line-2); background: #FBFCFE; }
+.slc-panel .slc__bar[hidden] { display: none; }
+.slc-panel .slc__search { flex: 0 1 300px; min-height: 46px; }
+.slc-panel .slc__list { gap: 0; }
+.slc-panel .slc__list > .empty { padding: 36px 16px; }
+.slc-panel .slc__item { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.slc-panel .slc__item + .slc__item { border-top: 1px solid var(--c-line-2); }
+.slc-panel .slc__item[open] { background: #FBFCFE; }
+.slc-panel .slc__item[open]::before { content: ""; display: block; height: 0; }
+.slc-panel .slc__sum { padding: 18px 22px; }
+.slc-panel .slc__sum:hover { background: var(--c-primary-soft); }
+.slc-panel .slc__body { padding: 0 22px 22px 86px; }
+.slc__type { padding: 1px 10px; border-radius: 999px; font-size: 13px; background: var(--c-primary-soft); color: var(--c-primary); }
+.slc__type--video { background: #FDECEC; color: #B42318; }
+.slc__type--file { background: #FFF4D6; color: var(--c-accent-ink); }
+.slc__type--link { background: #E7F6EE; color: #1E7A4C; }
+.slc__missing { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--c-line); color: var(--c-muted); font-size: 14px; }
+.slc__article { background: #fff; }
+@media (max-width: 720px) {
+  .slc-panel .slc__bar { padding: 14px 16px; }
+  .slc-panel .slc__search { flex: 1 1 100%; }
+  .slc-panel .slc__sum { padding: 16px; }
+  .slc-panel .slc__body { padding: 0 16px 18px; }
+}
+.slc-hero .slc-hero__code { align-self: flex-start; width: fit-content; }
+
+/* ---------- 189. การสอบของฉัน ---------- */
+.content .se-filter { display: block; padding: 0; }
+.content .se-filter[hidden] { display: none; }
+.se-tabs { margin: 0; padding: 16px 20px; border-bottom: 1px solid var(--c-line-2); }
+.se-tabs[hidden] { display: none; }
+.se-filter__row.qb-filters { display: flex; padding: 16px 20px; margin: 0; border: 0; box-shadow: none; background: none; }
+.se-filter__row .qb-filter { flex: 1 1 260px; }
+.se-filter__q { flex: 2 1 280px; min-height: 60px; border-radius: 12px; }
+.content .stu-steps, .content .mu-card { padding: 0; gap: 0; overflow: hidden; }
+.se-head { margin: 0; }
+.stu-steps .steps { padding: 16px 20px 20px; margin: 0; }
+.mu-card .mu-list { padding: 8px 20px 16px; margin: 0; }
+.se-steps { list-style: none; counter-reset: se; margin: 0; padding: 12px 20px 16px; display: grid; gap: 10px; }
+.se-steps li { counter-increment: se; display: flex; align-items: center; gap: 10px; color: var(--c-text-2); font-size: 15px; line-height: 1.4; }
+.se-steps li::before { content: counter(se); display: grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--c-primary); color: #fff; font-size: 13px; font-weight: 700; }
+.stu-layout > .stu-steps { align-self: start; height: auto; }

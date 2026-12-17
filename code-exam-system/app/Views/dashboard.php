@@ -195,29 +195,49 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
 </section>
 
 <?php if ($isStudent): ?>
+<?php /* ---------- สรุป ---------- */ ?>
+<ul class="cs-tiles sh-tiles" aria-label="สรุปการสอบของฉัน">
+    <li class="cs-tile cs-tile--blue"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('clip', 18) ?></span><span class="cs-tile__label">สอบได้ตอนนี้</span></span><b id="shStOpen">—</b><span class="cs-tile__sub" id="shStOpenSub">กำลังโหลด</span></li>
+    <li class="cs-tile cs-tile--sky"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('calendar', 18) ?></span><span class="cs-tile__label">กำลังจะเปิด</span></span><b id="shStSoon">—</b><span class="cs-tile__sub" id="shStSoonSub"></span></li>
+    <li class="cs-tile cs-tile--sun"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('chart', 18) ?></span><span class="cs-tile__label">สอบแล้ว</span></span><b id="shStDone">—</b><span class="cs-tile__sub" id="shStDoneSub"></span></li>
+    <li class="cs-tile cs-tile--sky"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('book', 18) ?></span><span class="cs-tile__label">รายวิชาของฉัน</span></span><b id="shStCourse">—</b><span class="cs-tile__sub" id="shStCourseSub"></span></li>
+</ul>
+
 <?php /* ---------- ประกาศจากคณะ ---------- */ ?>
-<section class="notice-box" id="shNotice" aria-label="ประกาศจากคณะ" hidden>
-    <p class="notice-box__label"><?= ui_icon('news', 20) ?>ประกาศจากคณะ</p>
-    <a class="notice-box__title" id="shNoticeTitle" href="<?= Security::escape($appUrl) ?>/student/news"></a>
-    <p class="notice-box__date" id="shNoticeDate"></p>
+<section class="card sh-notice" id="shNotice" aria-labelledby="shNoticeLabel" hidden>
+    <span class="sh-notice__icon" aria-hidden="true"><?= ui_icon('news', 24) ?></span>
+    <div class="sh-notice__text">
+        <p class="sh-notice__label" id="shNoticeLabel">ประกาศจากคณะ</p>
+        <a class="sh-notice__title" id="shNoticeTitle" href="<?= Security::escape($appUrl) ?>/student/news"></a>
+        <p class="sh-notice__date" id="shNoticeDate"></p>
+    </div>
+    <a class="dash-card__more sh-notice__all" href="<?= Security::escape($appUrl) ?>/student/news">ประกาศทั้งหมด ›</a>
 </section>
 
 <div class="student-home">
     <?php /* ---------- สอบได้ตอนนี้ ---------- */ ?>
-    <section aria-labelledby="hOpen">
-        <div class="student-home__bar"><h2 class="student-home__title" id="hOpen">สอบได้ตอนนี้</h2><?= $more('/student/exams', 'การสอบทั้งหมด') ?></div>
-        <div class="stu-list" id="shOpen" aria-live="polite"></div>
+    <section class="card card--flush sh-panel" aria-labelledby="hOpen">
+        <div class="card__head ex-head">
+            <h2 id="hOpen"><?= ui_icon('clip', 22) ?> สอบได้ตอนนี้</h2>
+            <a class="dash-card__more" href="<?= Security::escape($appUrl) ?>/student/exams">การสอบทั้งหมด ›</a>
+        </div>
+        <div class="stu-list sh-panel__body" id="shOpen" aria-live="polite"></div>
     </section>
     <div class="student-home__side">
         <?php /* ---------- กำลังจะเปิด ---------- */ ?>
-        <section aria-labelledby="hSoon">
-            <h2 class="student-home__title" id="hSoon">กำลังจะเปิด</h2>
-            <div class="card card--flush"><ul class="stu-mini" id="shSoon" aria-live="polite"></ul></div>
+        <section class="card card--flush sh-panel" aria-labelledby="hSoon">
+            <div class="card__head ex-head">
+                <h2 id="hSoon"><?= ui_icon('calendar', 22) ?> กำลังจะเปิด</h2>
+            </div>
+            <ul class="stu-mini" id="shSoon" aria-live="polite"></ul>
         </section>
         <?php /* ---------- ผลสอบล่าสุด ---------- */ ?>
-        <section aria-labelledby="hResult">
-            <div class="student-home__bar"><h2 class="student-home__title" id="hResult">ผลสอบล่าสุด</h2><?= $more('/student/results', 'ผลทั้งหมด') ?></div>
-            <div class="card card--flush"><ul class="stu-mini" id="shResults" aria-live="polite"></ul></div>
+        <section class="card card--flush sh-panel" aria-labelledby="hResult">
+            <div class="card__head ex-head">
+                <h2 id="hResult"><?= ui_icon('chart', 22) ?> ผลสอบล่าสุด</h2>
+                <a class="dash-card__more" href="<?= Security::escape($appUrl) ?>/student/results">ผลทั้งหมด ›</a>
+            </div>
+            <ul class="stu-mini" id="shResults" aria-live="polite"></ul>
         </section>
     </div>
 </div>
