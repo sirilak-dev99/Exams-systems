@@ -138,6 +138,60 @@ final class ExamBlueprintController extends Controller
         ], null);
     }
 
+    // POST /courses/{id}/blueprint/preview (สุ่มตัวอย่างตามรายวิชาก่อนสร้างชุดสอบ)
+    public function previewByCourse(int|string $id): void
+    {
+        Security::requirePermission('exam.manage');
+        $this->verifyCsrfIfWeb();
+
+        $courseId = $this->parsePositiveId($id);
+        if ($courseId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสรายวิชาต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return;
+        }
+
+        if (!$this->userTeachesCourseId($userId, $courseId)) {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'คุณไม่มีสิทธิ์เข้าถึงคลังข้อสอบของรายวิชานี้',
+            ]);
+            return;
+        }
+
+        $input = $this->readInput();
+        $rules = $this->parseRules($input['rules'] ?? null);
+        if ($rules === null || $rules === []) {
+            $this->json(422, null, [
+                'code'    => 'VALIDATION_ERROR',
+                'message' => 'กรุณาระบุรายการ rules อย่างน้อย 1 กติกา (question_count >= 1, score_per_question >= 0)',
+            ]);
+            return;
+        }
+
+        $result = $this->model->sampleQuestionsByRules($courseId, $rules);
+        if (!$result['ok']) {
+            $this->json(422, null, [
+                'code'      => 'INSUFFICIENT_QUESTION_BANK',
+                'message'   => 'คลังข้อสอบมีจำนวนข้อไม่เพียงพอตามกติกา Blueprint',
+                'shortages' => $result['shortages'],
+            ]);
+            return;
+        }
+
+        $this->json(200, [
+            'preview'         => true,
+            'total_questions' => $result['total_questions'],
+            'total_score'     => $result['total_score'],
+            'questions'       => $result['selected'],
+        ], null);
+    }
+
     // POST /exams/{id}/blueprint/generate (สุ่มจริงและบันทึกลง exam_questions)
     public function generate(int|string $id): void
     {
