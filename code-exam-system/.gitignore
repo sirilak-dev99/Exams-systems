@@ -1,7 +1,10 @@
 /.env
+/.env.testing
 /logs/*.log
 !/logs/.gitkeep
 /vendor/
+/composer.json
+/composer.lock
 /.idea/
 /.vscode/*
 !.vscode/extensions.json
@@ -12,3 +15,7 @@ Thumbs.db
 storage/locks/
 storage/backups/
 storage/rate_limits/
+/.phpunit.cache/
+/phpunit.xml
+/tests/bootstrap.php
+/tests/Unit/Scoring/MultiSelectScoringTest.php

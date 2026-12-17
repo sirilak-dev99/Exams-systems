@@ -774,4 +774,55 @@ final class ReportStatisticsController extends Controller
             'students'          => $students,
         ], null);
     }
+
+    // GET /api/admin/students/{id}/exam-results?academic_terms_id=
+    public function studentExamResults(int|string $id): void
+    {
+        Security::requirePermission('student.track');
+
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
+
+        $studentId = $this->parsePositiveId($id);
+        if ($studentId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสนิสิตต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $hasTermParam = isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== '';
+        $termId = $hasTermParam
+            ? $this->parsePositiveId($_GET['academic_terms_id'])
+            : null;
+
+        if ($hasTermParam && $termId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'academic_terms_id ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $data = $this->model->getStudentExamResultsReport($studentId, $termId);
+        if ($data === null) {
+            $this->json(404, null, ['code' => 'STUDENT_NOT_FOUND', 'message' => 'ไม่พบข้อมูลนิสิต']);
+            return;
+        }
+
+        // บันทึก Audit Log ทุกครั้งที่เปิดดู (สอดคล้องกับ VIEW_STUDENT_DETAIL)
+        $this->auditModel->record(
+            $actorId,
+            'VIEW_STUDENT_EXAM_RESULTS',
+            'users',
+            $studentId,
+            null,
+            [
+                'academic_terms_id' => $termId,
+                'result_count'      => count($data['results'] ?? []),
+            ],
+            'เปิดดูผลสอบรายชุดของนิสิตที่ต่ำกว่าเกณฑ์',
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
+
+        $this->json(200, $data, null);
+    }
 }
