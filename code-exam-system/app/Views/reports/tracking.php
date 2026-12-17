@@ -57,7 +57,7 @@ require dirname(__DIR__) . '/includes/header.php';
         <div class="tk-score-sum" id="tkScoreSum" hidden>
             <div><small>ชุดสอบที่มีผลสอบ</small><b id="tkSumExams">—</b></div>
             <div><small>ส่งคำตอบแล้ว</small><b id="tkSumSent">—</b></div>
-            <div><small>ผ่านเกณฑ์</small><b id="tkSumPass">—</b></div>
+            <div><small>ผ่านเกณฑ์ (จากที่ตรวจแล้ว)</small><b id="tkSumPass">—</b><small class="tk-sum-note" id="tkSumPassNote" hidden></small></div>
             <div><small>ไม่ผ่านเกณฑ์ แยกตามชั้นปี</small><b id="tkSumYear" class="tk-years">—</b></div>
         </div>
         <div class="table-wrap">

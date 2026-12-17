@@ -959,6 +959,9 @@
         $('srFiTo').min = f.from;
         $('srFiTo').max = today;
         $('srFiClear').hidden = !filterActive(k);
+        $('srFiFrom').classList.toggle('is-set', !!f.from);
+        $('srFiTo').classList.toggle('is-set', !!f.to);
+        sel.classList.toggle('is-set', !!f.status);
         filterMsg('');
     }
 

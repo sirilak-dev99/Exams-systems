@@ -67,20 +67,18 @@ $reportGroups = [
                 </div>
             </div>
             <?php /* ---------- ตัวกรองข้อมูล ---------- */ ?>
-            <form class="qb-filters sr-filters" id="srFilter" aria-label="ตัวกรองข้อมูลรายงาน" novalidate hidden>
-                <label class="qb-filter" for="srFiFrom">
-                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('calendar', 22) ?></span>
-                    <span class="qb-filter__text"><b>สร้างตั้งแต่วันที่</b><input type="date" id="srFiFrom" aria-describedby="srFiMsg"></span>
+            <form class="sr-filters" id="srFilter" aria-label="ตัวกรองข้อมูลรายงาน" novalidate hidden>
+                <div class="sr-filters__field" role="group" aria-labelledby="srFiDateLabel">
+                    <span class="sr-filters__label" id="srFiDateLabel"><?= ui_icon('calendar', 18) ?> <span id="srFiDateText">วันที่สร้าง</span></span>
+                    <label class="sr-filters__date"><span class="sr-only">ตั้งแต่วันที่</span><input class="input" type="date" id="srFiFrom" aria-describedby="srFiMsg"></label>
+                    <span class="sr-filters__to" aria-hidden="true">ถึง</span>
+                    <label class="sr-filters__date"><span class="sr-only">ถึงวันที่</span><input class="input" type="date" id="srFiTo" aria-describedby="srFiMsg"></label>
+                </div>
+                <label class="sr-filters__field" for="srFiStatus">
+                    <span class="sr-filters__label"><?= ui_icon('tag', 18) ?> <span id="srFiStatusLabel">สถานะ</span></span>
+                    <select class="select" id="srFiStatus"></select>
                 </label>
-                <label class="qb-filter" for="srFiTo">
-                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('calendar', 22) ?></span>
-                    <span class="qb-filter__text"><b>ถึงวันที่</b><input type="date" id="srFiTo" aria-describedby="srFiMsg"></span>
-                </label>
-                <label class="qb-filter" for="srFiStatus">
-                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('file', 22) ?></span>
-                    <span class="qb-filter__text"><b id="srFiStatusLabel">สถานะ</b><select id="srFiStatus"></select></span>
-                </label>
-                <button class="btn btn--ghost btn--sm sr-filters__clear" type="button" id="srFiClear" hidden>ล้างตัวกรอง</button>
+                <button class="btn btn--ghost btn--sm sr-filters__clear" type="button" id="srFiClear" hidden><?= ui_icon('refresh', 16) ?> ล้างตัวกรอง</button>
                 <p class="sr-filters__msg" id="srFiMsg" role="alert" hidden></p>
             </form>
             <div id="srContent" aria-live="polite"><p class="muted">กำลังโหลด…</p></div>

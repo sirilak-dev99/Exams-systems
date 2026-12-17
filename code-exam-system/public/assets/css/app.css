@@ -21621,45 +21621,70 @@ button.top-bell__item {
 /* ---------- 170. รายงาน: ตัวกรองวันที่และสถานะ ---------- */
 .sr-filters {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
   margin: 0;
-  border-bottom: 1px solid var(--c-line);
-  background: var(--c-bg);
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--c-line-2);
+  background: #FFF;
 }
 
-.sr-filters .qb-filter {
-  flex: 1 1 180px;
-  min-height: 56px;
-}
-
-.sr-filters .qb-filter__text input,
-.sr-filters .qb-filter__text select {
-  font: inherit;
-  font-size: 15px;
-  color: var(--c-text-2);
-  border: 0;
-  background: transparent;
-  padding: 0;
-  width: 100%;
+.sr-filters__field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 
-.sr-filters .qb-filter__text input:focus,
-.sr-filters .qb-filter__text input:focus-visible {
-  outline: none;
-  box-shadow: none;
+.sr-filters__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-ink);
+  white-space: nowrap;
 }
 
-.sr-filters .qb-filter:has([aria-invalid="true"]) {
-  border-color: var(--c-danger);
+.sr-filters__label svg {
+  color: var(--c-muted);
+}
+
+.sr-filters__to {
+  font-size: 15px;
+  color: var(--c-muted);
+}
+
+.sr-filters .input,
+.sr-filters .select {
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.sr-filters .input {
+  width: 160px;
+  padding: 0 10px;
+}
+
+.sr-filters .select {
+  width: auto;
+  min-width: 170px;
+}
+
+.sr-filters .is-set {
+  border-color: var(--c-primary);
+  background-color: var(--c-primary-soft);
 }
 
 .sr-filters__clear {
-  flex: none;
+  margin-left: auto;
+  color: var(--c-primary-dark);
 }
 
 .sr-filters__msg {
   flex: 1 0 100%;
-  margin: 0;
+  margin: -2px 0 0;
   color: var(--c-danger);
   font-size: 14px;
 }
@@ -21673,3 +21698,18 @@ button.top-bell__item {
   color: var(--c-ink);
   font-size: 14px;
 }
+
+@media (max-width: 700px) {
+  .sr-filters { padding: 14px 16px; gap: 12px; }
+  .sr-filters__field { flex: 1 1 100%; flex-wrap: wrap; }
+  .sr-filters__label { flex: 1 0 100%; }
+  .sr-filters__date { flex: 1 1 0; min-width: 0; }
+  .sr-filters .input { width: 100%; }
+  .sr-filters .select { flex: 1 1 100%; }
+  .sr-filters__clear { margin-left: 0; }
+}
+
+/* ---------- 171. ติดตามผลการสอบ: รอตรวจ ---------- */
+.tk-wait { color: var(--c-warning); font-size: 14px; font-weight: 600; }
+small.tk-wait { margin-top: 4px; font-weight: 400; }
+.tk-score-sum .tk-sum-note { margin-top: 2px; font-size: 13px; color: var(--c-warning); }

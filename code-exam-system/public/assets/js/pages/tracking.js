@@ -117,19 +117,39 @@
         return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
     }
 
+    function passStat(x) {
+        var sent = Number(x.submitted_count) || 0;
+        var pass = Number(x.passed_count) || 0;
+        var fail = Number(x.failed_count) || 0;
+        var graded = pass + fail;
+        return { sent: sent, pass: pass, fail: fail, graded: graded, pending: Math.max(0, sent - graded), pct: graded ? Math.round(pass / graded * 100) : null };
+    }
+
+    function sumStat(list) {
+        var t = { submitted_count: 0, passed_count: 0, failed_count: 0 };
+        list.forEach(function (x) {
+            t.submitted_count += Number(x.submitted_count) || 0;
+            t.passed_count += Number(x.passed_count) || 0;
+            t.failed_count += Number(x.failed_count) || 0;
+        });
+        return passStat(t);
+    }
+
     function renderScoreSummary(list) {
         var withResult = list.filter(function (x) { return Number(x.submitted_count) > 0; });
-        var sent = 0, eligible = 0, passed = 0, years = {};
+        var eligible = 0, years = {};
         list.forEach(function (x) {
             eligible += Number(x.eligible_count) || 0;
-            sent += Number(x.submitted_count) || 0;
-            passed += Number(x.passed_count) || 0;
             var m = yearMap(x.failed_by_year_level);
             Object.keys(m).forEach(function (k) { years[k] = (years[k] || 0) + (Number(m[k]) || 0); });
         });
+        var s = sumStat(list);
+        var sent = s.sent;
         $('tkSumExams').textContent = num(withResult.length) + ' จาก ' + num(list.length);
         $('tkSumSent').textContent = num(sent) + ' จาก ' + num(eligible) + ' คน';
-        $('tkSumPass').textContent = sent ? num(passed) + ' คน (' + Math.round(passed / sent * 100) + '%)' : '—';
+        $('tkSumPass').textContent = s.graded ? num(s.pass) + ' คน (' + s.pct + '%)' : (sent ? 'รอตรวจ' : '—');
+        $('tkSumPassNote').hidden = !s.pending;
+        $('tkSumPassNote').textContent = s.pending ? 'ตรวจแล้ว ' + num(s.graded) + ' คน · รอตรวจ ' + num(s.pending) + ' คน' : '';
         var box = $('tkSumYear');
         box.textContent = '';
         var keys = Object.keys(years).filter(function (k) { return years[k] > 0; }).sort(function (a, b) { return a - b; });
@@ -198,9 +218,8 @@
         body.textContent = '';
         list.slice(start, start + PAGE_SIZE).forEach(function (x, n) {
             var i = start + n;
-            var sent = Number(x.submitted_count) || 0;
-            var pass = Number(x.passed_count) || 0;
-            var fail = Number(x.failed_count) || 0;
+            var ps = passStat(x);
+            var sent = ps.sent;
             var tr = el('tr', 'tk-row');
             tr.dataset.i = i;
             var name = el('td');
@@ -226,15 +245,19 @@
             var res = el('td', 'tk-sent');
             if (!sent) {
                 res.appendChild(el('span', 'muted', 'ยังไม่มีผู้ส่งคำตอบ'));
+            } else if (!ps.graded) {
+                res.appendChild(el('span', 'tk-wait', 'รอตรวจ ' + num(ps.pending) + ' คน'));
             } else {
-                var pct = Math.round(pass / sent * 100);
-                res.appendChild(el('span', 'nowrap', 'ผ่าน ' + num(pass) + ' · ไม่ผ่าน ' + num(fail) + ' · ' + pct + '%'));
+                res.appendChild(el('span', 'nowrap', 'ผ่าน ' + num(ps.pass) + ' · ไม่ผ่าน ' + num(ps.fail) + ' · ' + ps.pct + '%'));
                 var bar = el('div', 'tk-pass');
                 bar.setAttribute('aria-hidden', 'true');
                 var fill = el('span');
-                fill.style.width = pct + '%';
+                fill.style.width = ps.pct + '%';
                 bar.appendChild(fill);
                 res.appendChild(bar);
+                if (ps.pending) {
+                    res.appendChild(el('small', 'block tk-wait', 'รอตรวจ ' + num(ps.pending) + ' คน'));
+                }
             }
             tr.appendChild(res);
             body.appendChild(tr);
@@ -328,9 +351,8 @@
             return;
         }
         var seq = ++exSeq;
-        var sent = Number(x.submitted_count) || 0;
-        var pass = Number(x.passed_count) || 0;
-        var fail = Number(x.failed_count) || 0;
+        var ps = passStat(x);
+        var sent = ps.sent;
         $('tkExTitle').textContent = x.title || 'ภาพรวมชุดสอบ';
         $('tkExSub').textContent = [x.course_code, x.course_name].filter(Boolean).join(' ') + ' · เกณฑ์ผ่าน ' + fixed(x.pass_percent) + '%';
 
@@ -340,7 +362,9 @@
         statBox(res, 'ส่งคำตอบแล้ว', num(sent) + ' คน', Number(x.absent_count) ? 'ไม่ได้สอบ ' + num(x.absent_count) + ' คน' : 'สอบครบทุกคน');
         var hasAvg = x.mean_score !== null && x.mean_score !== undefined;
         statBox(res, 'คะแนนเฉลี่ย', hasAvg ? fixed(x.mean_score) : '—', hasAvg ? 'ต่ำสุด ' + fixed(x.min_score) + ' · สูงสุด ' + fixed(x.max_score) : 'ยังไม่มีผลสอบ');
-        statBox(res, 'ผ่านเกณฑ์', sent ? Math.round(pass / sent * 100) + '%' : '—', sent ? 'ผ่าน ' + num(pass) + ' · ไม่ผ่าน ' + num(fail) + ' คน' : '');
+        statBox(res, 'ผ่านเกณฑ์', ps.graded ? ps.pct + '%' : (sent ? 'รอตรวจ' : '—'), sent
+            ? 'ผ่าน ' + num(ps.pass) + ' · ไม่ผ่าน ' + num(ps.fail) + ' คน' + (ps.pending ? ' · รอตรวจ ' + num(ps.pending) + ' คน' : '')
+            : '');
 
         var pb = $('tkExPass');
         pb.textContent = '';
@@ -722,32 +746,33 @@
         wide: function () { return radio('level') === 'full'; },
         head: function () {
             return radio('level') === 'full'
-                ? ['ชุดสอบ', 'รหัสวิชา', 'ชื่อวิชา', 'หลักสูตร', 'สถานะ', 'เกณฑ์ผ่าน (%)', 'ผู้มีสิทธิ์สอบ', 'ส่งคำตอบแล้ว', 'ไม่ได้สอบ', 'คะแนนเฉลี่ย', 'คะแนนต่ำสุด', 'คะแนนสูงสุด', 'ผ่าน', 'ไม่ผ่าน', 'ร้อยละที่ผ่าน', 'ไม่ผ่านแยกตามชั้นปี']
-                : ['ชุดสอบ', 'รหัสวิชา', 'ชื่อวิชา', 'ผู้มีสิทธิ์สอบ', 'ส่งคำตอบแล้ว', 'คะแนนเฉลี่ย', 'ผ่าน', 'ไม่ผ่าน', 'ร้อยละที่ผ่าน'];
+                ? ['ชุดสอบ', 'รหัสวิชา', 'ชื่อวิชา', 'หลักสูตร', 'สถานะ', 'เกณฑ์ผ่าน (%)', 'ผู้มีสิทธิ์สอบ', 'ส่งคำตอบแล้ว', 'ไม่ได้สอบ', 'คะแนนเฉลี่ย', 'คะแนนต่ำสุด', 'คะแนนสูงสุด', 'ผ่าน', 'ไม่ผ่าน', 'รอตรวจ', 'ร้อยละที่ผ่าน (จากที่ตรวจแล้ว)', 'ไม่ผ่านแยกตามชั้นปี']
+                : ['ชุดสอบ', 'รหัสวิชา', 'ชื่อวิชา', 'ผู้มีสิทธิ์สอบ', 'ส่งคำตอบแล้ว', 'คะแนนเฉลี่ย', 'ผ่าน', 'ไม่ผ่าน', 'รอตรวจ', 'ร้อยละที่ผ่าน (จากที่ตรวจแล้ว)'];
         },
         rows: function (list) {
             var full = radio('level') === 'full';
             return list.map(function (x) {
-                var sent = Number(x.submitted_count) || 0;
-                var pct = sent ? Math.round((Number(x.passed_count) || 0) / sent * 100) : '';
+                var ps = passStat(x);
+                var sent = ps.sent;
+                var pct = ps.pct === null ? '' : ps.pct;
+                var wait = sent ? ps.pending : '';
                 if (!full) {
-                    return [x.title, x.course_code, x.course_name, plain(x.eligible_count), sent, plain(x.mean_score), plain(x.passed_count), plain(x.failed_count), pct];
+                    return [x.title, x.course_code, x.course_name, plain(x.eligible_count), sent, plain(x.mean_score), plain(x.passed_count), plain(x.failed_count), wait, pct];
                 }
                 var m = yearMap(x.failed_by_year_level);
                 var years = Object.keys(m).filter(function (k) { return Number(m[k]) > 0; }).sort(function (a, b) { return a - b; }).map(function (k) {
                     return yearText(k) + ': ' + m[k];
                 }).join(' / ');
-                return [x.title, x.course_code, x.course_name, x.program_name, statusText[x.status] || x.status, plain(x.pass_percent), plain(x.eligible_count), sent, plain(x.absent_count), plain(x.mean_score), plain(x.min_score), plain(x.max_score), plain(x.passed_count), plain(x.failed_count), pct, years];
+                return [x.title, x.course_code, x.course_name, x.program_name, statusText[x.status] || x.status, plain(x.pass_percent), plain(x.eligible_count), sent, plain(x.absent_count), plain(x.mean_score), plain(x.min_score), plain(x.max_score), plain(x.passed_count), plain(x.failed_count), wait, pct, years];
             });
         },
         summary: function (list) {
-            var sent = 0, pass = 0, fail = 0;
-            list.forEach(function (x) {
-                sent += Number(x.submitted_count) || 0;
-                pass += Number(x.passed_count) || 0;
-                fail += Number(x.failed_count) || 0;
-            });
-            return [['ชุดสอบ', num(list.length) + ' ชุด'], ['ส่งคำตอบแล้ว', num(sent) + ' คน'], ['ผ่านเกณฑ์', num(pass) + ' คน'], ['ไม่ผ่านเกณฑ์', num(fail) + ' คน']];
+            var t = sumStat(list);
+            var out = [['ชุดสอบ', num(list.length) + ' ชุด'], ['ส่งคำตอบแล้ว', num(t.sent) + ' คน'], ['ผ่านเกณฑ์', num(t.pass) + ' คน' + (t.graded ? ' (' + t.pct + '%)' : '')], ['ไม่ผ่านเกณฑ์', num(t.fail) + ' คน']];
+            if (t.pending) {
+                out.push(['รอตรวจ', num(t.pending) + ' คน']);
+            }
+            return out;
         },
         conditions: function () {
             var parts = [];
