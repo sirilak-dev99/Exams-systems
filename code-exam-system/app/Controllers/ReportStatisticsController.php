@@ -161,7 +161,8 @@ final class ReportStatisticsController extends Controller
             return;
         }
 
-        if (!$this->model->findExamById($examId)) {
+        $examMeta = $this->model->findExamAccessMeta($examId);
+        if (!$examMeta) {
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
@@ -170,7 +171,49 @@ final class ReportStatisticsController extends Controller
             ? $this->parsePositiveId($_GET['statistics_id'])
             : null;
 
-        $this->json(200, $this->model->getStatisticsBundle($examId, $statId), null);
+        $bundle = $this->model->getStatisticsBundle($examId, $statId);
+
+        $actorId   = $this->requireAuthenticatedUserId();
+        $courseId  = isset($examMeta['courses_id']) ? (int)$examMeta['courses_id'] : 0;
+        $createdBy = isset($examMeta['created_by']) ? (int)$examMeta['created_by'] : 0;
+
+        $isCourseOwnerOrStaff = $actorId !== null && (
+            ($courseId > 0 && $this->model->userTeachesCourse($actorId, $courseId))
+            || ($createdBy > 0 && $createdBy === $actorId)
+        );
+
+        if (!$isCourseOwnerOrStaff && is_array($bundle)) {
+            $bundle = $this->stripQuestionContentFromStats($bundle);
+        }
+
+        $this->json(200, $bundle, null);
+    }
+
+    private function stripQuestionContentFromStats(array $bundle): array
+    {
+        $stripItems = static function (array $items): array {
+            foreach ($items as &$item) {
+                if (is_array($item)) {
+                    unset(
+                        $item['question_text'],
+                        $item['text'],
+                        $item['explanation'],
+                        $item['options']
+                    );
+                }
+            }
+            unset($item);
+            return $items;
+        };
+
+        if (isset($bundle['item_statistics']) && is_array($bundle['item_statistics'])) {
+            $bundle['item_statistics'] = $stripItems($bundle['item_statistics']);
+        }
+        if (isset($bundle['current']['item_statistics']) && is_array($bundle['current']['item_statistics'])) {
+            $bundle['current']['item_statistics'] = $stripItems($bundle['current']['item_statistics']);
+        }
+
+        return $bundle;
     }
 
     // POST /exam-statistics/{id}/set-current (Task 47 + Audit Log Task 50)
