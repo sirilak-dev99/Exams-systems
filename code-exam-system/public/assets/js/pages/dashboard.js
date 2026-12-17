@@ -188,7 +188,7 @@
                 }
                 var all = (r[0].data.users || []).length;
                 var off = r[1].ok ? (r[1].data.users || []).length : 0;
-                tileText('users', count(all, 200), 'ใช้งานอยู่ ' + Math.max(0, all - off).toLocaleString('th-TH') + ' · ระงับ ' + off.toLocaleString('th-TH'));
+                tileText('users', count(all, 200) + ' คน', 'ใช้งานอยู่ ' + Math.max(0, all - off).toLocaleString('th-TH') + ' · ระงับ ' + off.toLocaleString('th-TH'));
             });
         }
 
@@ -204,10 +204,10 @@
                     failTile('students');
                     return;
                 }
-                tileText('instructors', n('teacher').toLocaleString('th-TH'), 'เจ้าหน้าที่วิชาการ ' + n('academic_staff') + ' คน');
-                tileText('students', n('student').toLocaleString('th-TH'), 'กำลังโหลด…');
+                tileText('instructors', n('teacher').toLocaleString('th-TH') + ' คน', 'เจ้าหน้าที่วิชาการ ' + n('academic_staff') + ' คน');
+                tileText('students', n('student').toLocaleString('th-TH') + ' คน', 'กำลังโหลด…');
                 Api.get('/api/admin/students?status=studying&limit=200').then(function (s) {
-                    tileText('students', n('student').toLocaleString('th-TH'), s.ok ? 'กำลังศึกษา ' + count((s.data.students || []).length, 200) + ' คน' : '');
+                    tileText('students', n('student').toLocaleString('th-TH') + ' คน', s.ok ? 'กำลังศึกษา ' + count((s.data.students || []).length, 200) + ' คน' : '');
                 });
             });
         }
@@ -220,7 +220,7 @@
                 }
                 var list = res.data.programs || [];
                 var active = list.filter(function (p) { return p.status === 'active'; }).length;
-                tileText('programs', list.length.toLocaleString('th-TH'), 'ใช้งานอยู่ ' + active + ' หลักสูตร');
+                tileText('programs', list.length.toLocaleString('th-TH') + ' หลักสูตร', !list.length ? 'ยังไม่มีหลักสูตรในระบบ' : active === list.length ? 'ใช้งานอยู่ทุกหลักสูตร' : 'ใช้งานอยู่ ' + active + ' · ปิดใช้งาน ' + (list.length - active));
             });
         }
 
@@ -231,7 +231,7 @@
                     failTile('courses');
                 }
                 if (!activeTerm) {
-                    tileText('courses', total === null ? '—' : total.toLocaleString('th-TH'), 'ยังไม่ได้ตั้งภาคการศึกษาปัจจุบัน');
+                    tileText('courses', total === null ? '—' : total.toLocaleString('th-TH') + ' วิชา', 'ยังไม่ได้ตั้งภาคการศึกษาปัจจุบัน');
                     tileText('offerings', '—', 'ยังไม่ได้ตั้งภาคการศึกษาปัจจุบัน');
                     return;
                 }
@@ -239,10 +239,17 @@
                     var offers = res.ok ? res.data.course_offerings || [] : [];
                     var ids = {};
                     offers.forEach(function (o) { ids[o.courses_id] = true; });
+                    var opened = Object.keys(ids).length;
+                    var sections = offers.reduce(function (n, o) { return n + (Number(o.sections_count) || 0); }, 0);
                     if (total !== null) {
-                        tileText('courses', total.toLocaleString('th-TH'), 'เปิดสอนภาคนี้ ' + Object.keys(ids).length + ' วิชา');
+                        var rest = Math.max(0, total - opened);
+                        tileText('courses', total.toLocaleString('th-TH') + ' วิชา', !total ? 'ยังไม่มีรายวิชาในระบบ' : rest ? 'ยังไม่เปิดสอนภาคนี้ ' + rest + ' วิชา' : 'เปิดสอนภาคนี้ครบทุกวิชา');
                     }
-                    tileText('offerings', offers.length.toLocaleString('th-TH'), 'ภาคการศึกษา ' + activeTerm.term_no + '/' + activeTerm.academic_year);
+                    if (!res.ok) {
+                        failTile('offerings');
+                        return;
+                    }
+                    tileText('offerings', opened.toLocaleString('th-TH') + ' วิชา', 'ภาค ' + activeTerm.term_no + '/' + activeTerm.academic_year + ' · ' + (sections ? sections + ' กลุ่มเรียน' : 'ยังไม่มีกลุ่มเรียน'));
                 });
             });
         }
@@ -255,7 +262,7 @@
                     return;
                 }
                 var fail = r[1].ok ? Number(r[1].data.total) || 0 : 0;
-                tileText('logins', (Number(r[0].data.total) || 0).toLocaleString('th-TH'), fail ? 'ไม่สำเร็จ ' + fail + ' ครั้ง' : 'ไม่มีครั้งที่ไม่สำเร็จ');
+                tileText('logins', (Number(r[0].data.total) || 0).toLocaleString('th-TH') + ' ครั้ง', fail ? 'ไม่สำเร็จ ' + fail + ' ครั้ง' : 'ไม่มีครั้งที่ไม่สำเร็จ');
             });
         }
 

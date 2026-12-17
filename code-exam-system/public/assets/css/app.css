@@ -21759,3 +21759,9 @@ small.tk-wait { margin-top: 4px; font-weight: 400; }
   .as-row__reset { align-self: flex-start; }
 }
 @media (max-width: 600px) { .st-tiles > :first-child { grid-column: auto; } }
+
+/* ---------- 186. หน้าหลักนักวิชาการ: การ์ดสรุป 3 ใบ ---------- */
+.content #adminTiles.dash-tiles--n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 720px) {
+  .content #adminTiles.dash-tiles--n3 { grid-template-columns: 1fr; }
+}

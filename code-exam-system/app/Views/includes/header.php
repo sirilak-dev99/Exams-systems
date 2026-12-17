@@ -102,7 +102,6 @@ $scripts   = array_merge(['/js/api.js'], $authUser !== null ? ['/js/topbar.js'] 
                         <?php $profileUrl = $appUrl . '/?view=profile'; ?>
                     <?php endif; ?>
                     <a class="profile__item<?= $onProfile ? ' is-current' : '' ?>" href="<?= Security::escape($profileUrl) ?>"<?= $onProfile ? ' aria-current="page"' : '' ?>><?= ui_icon('user', 20) ?>โปรไฟล์ของฉัน</a>
-                    <a class="profile__item" href="<?= Security::escape($profileUrl) ?>#security"><?= ui_icon('lock', 20) ?>ตั้งค่าบัญชี</a>
                     <div class="profile__sep" role="separator"></div>
                     <form method="post" action="<?= Security::escape($appUrl) ?>/logout" data-logout>
                         <input type="hidden" name="_csrf" value="<?= Security::escape(Security::csrfToken()) ?>">
