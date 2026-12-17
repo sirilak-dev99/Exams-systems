@@ -14,9 +14,6 @@ require dirname(__DIR__) . '/includes/header.php';
             <h1 id="tkTitle">ติดตามผลการสอบ</h1>
             <p><?= Security::hasPermission('student.track') ? 'ภาพรวมการสอบของทุกรายวิชา และรายชื่อนิสิตที่ต้องติดตาม · ไม่แสดงคะแนนรายบุคคล' : 'ภาพรวมการสอบของทุกรายวิชา ไม่แสดงรายชื่อหรือคะแนนของนิสิต' ?></p>
         </div>
-        <div class="hub-hero__actions">
-            <button class="btn btn--secondary" type="button" id="tkReload" disabled>โหลดข้อมูลใหม่</button>
-        </div>
     </section>
 
     <div class="alert alert--danger" id="tkError" role="alert" hidden><b></b></div>
@@ -35,7 +32,10 @@ require dirname(__DIR__) . '/includes/header.php';
     <section class="card card--flush tk-card" aria-labelledby="tkListTitle">
         <div class="card__head ex-head">
             <h2 id="tkListTitle"><?= ui_icon('clip', 24) ?> ชุดสอบที่อยู่ในช่วงเปิดสอบ</h2>
-            <span class="muted" id="tkAsOf" aria-live="polite"></span>
+            <div class="tk-asof">
+                <span class="muted" id="tkAsOf" aria-live="polite"></span>
+                <button class="icon-btn tk-asof__btn" type="button" id="tkReload" aria-label="อัปเดตข้อมูล" title="อัปเดตข้อมูล" disabled><?= ui_icon('refresh', 18) ?></button>
+            </div>
         </div>
         <div class="table-wrap">
             <table class="table qb-table">
@@ -66,6 +66,7 @@ require dirname(__DIR__) . '/includes/header.php';
                 <tbody id="tkScoreRows"><tr><td colspan="5"><div class="empty"><b>กำลังโหลด…</b></div></td></tr></tbody>
             </table>
         </div>
+        <div class="ex-foot tk-pagefoot" id="tkScoreFoot" hidden><span id="tkScoreRange" aria-live="polite"></span><nav class="pager" id="tkScorePager" aria-label="เลือกหน้าสรุปผลคะแนน"></nav></div>
         <p class="tk-foot muted">ผู้ที่ยังรอตรวจข้อเขียนจะถูกนับจากคะแนนที่ตรวจแล้วเท่านั้น ตัวเลขอาจเปลี่ยนเมื่ออาจารย์ตรวจเสร็จ</p>
     </section>
 
@@ -89,6 +90,7 @@ require dirname(__DIR__) . '/includes/header.php';
                 <tbody id="tkRiskRows"><tr><td colspan="4"><div class="empty"><b>กำลังโหลด…</b></div></td></tr></tbody>
             </table>
         </div>
+        <div class="ex-foot tk-pagefoot" id="tkRiskFoot" hidden><span id="tkRiskRange" aria-live="polite"></span><nav class="pager" id="tkRiskPager" aria-label="เลือกหน้ารายชื่อนิสิต"></nav></div>
         <p class="tk-foot muted">นับจากครั้งที่ได้คะแนนสูงสุดของแต่ละชุดสอบ เทียบกับเกณฑ์ผ่านของรายวิชา · ไม่แสดงคะแนนรายบุคคล</p>
     </section>
     <?php endif; ?>

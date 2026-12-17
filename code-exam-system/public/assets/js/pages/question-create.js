@@ -85,7 +85,7 @@
     var list       = $('qOptions');
     var labels     = 'กขคงจฉ';
     var MAX_OPTIONS = labels.length;
-    var COURSE_KEY = 'qfCourse';
+    var COURSE_KEY = 'qfCourse:' + ((document.querySelector('meta[name="user-id"]') || {}).content || '0');
     var withMarks  = { multiple_choice: true, true_false: true };
     var withRows   = { multiple_choice: true, true_false: true, short_answer: true, matching: true };
     var subParent  = {};
@@ -117,15 +117,19 @@
     }
 
     // ---------- รายวิชา ----------
-    var coursesReady = Api.get('/courses').then(function (res) {
+    var coursesReady = Promise.all([Api.get('/courses'), Api.get('/me/teaching-sections')]).then(function (r) {
+        var res = r[0];
         courseSel.textContent = '';
-        if (!res.ok) {
+        if (!res.ok || !r[1].ok) {
             courseSel.appendChild(option('', 'โหลดรายวิชาไม่สำเร็จ'));
-            setFieldError(courseSel, res.error.message);
+            setFieldError(courseSel, (res.ok ? r[1] : res).error.message);
             return;
         }
-        var courses = (res.data.courses || []).slice().sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
-        courseSel.appendChild(option('', courses.length ? 'เลือกรายวิชา' : 'ยังไม่มีรายวิชา'));
+        var taught = {};
+        (r[1].data.sections || []).forEach(function (s) { taught[s.id_courses] = true; });
+        var courses = (res.data.courses || []).filter(function (c) { return taught[c.id_courses]; })
+            .sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
+        courseSel.appendChild(option('', courses.length ? 'เลือกรายวิชา' : 'ท่านยังไม่ได้เป็นผู้สอนรายวิชาใด'));
         courses.forEach(function (c) { courseSel.appendChild(option(c.id_courses, c.code + ' ' + c.name)); });
         var last = (new URLSearchParams(window.location.search).get('course') || '').replace(/\D/g, '') || recall(COURSE_KEY);
         if (!editId && last && courseSel.querySelector('option[value="' + last.replace(/\D/g, '') + '"]')) {

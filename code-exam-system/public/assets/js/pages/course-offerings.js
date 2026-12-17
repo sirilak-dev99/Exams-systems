@@ -219,6 +219,18 @@
     $('coordSelect').addEventListener('change', function () {
         var select = $('coordSelect');
         var chosen = select.value;
+        var name = chosen ? select.options[select.selectedIndex].textContent : '';
+        UI.ask(chosen ? 'ตั้ง ' + name + ' เป็นผู้ประสานงานรายวิชา?' : 'ยกเลิกผู้ประสานงานรายวิชา?\nผู้ประสานงานเดิมจะกลับเป็นผู้สอน').then(function (yes) {
+            if (!yes) {
+                select.value = select.dataset.current || '';
+                return;
+            }
+            saveCoordinator(chosen);
+        });
+    });
+
+    function saveCoordinator(chosen) {
+        var select = $('coordSelect');
         var calls = [];
         var staff = allStaff();
         var chosenRows = staff.filter(function (p) { return String(p.user_id) === chosen; });
@@ -244,7 +256,7 @@
             }
             load();
         });
-    });
+    }
 
     // ---------- ตารางกลุ่มเรียน ----------
     function avatar(name, className) {
@@ -274,12 +286,18 @@
             ['teacher', 'assistant'].forEach(function (k) { role.appendChild(option(k, roleLabels[k])); });
             role.value = p.staff_role;
             role.addEventListener('change', function () {
-                role.disabled = true;
-                Api.post('/section-staff/' + encodeURIComponent(p.id_section_staff), { staff_role: role.value }).then(function (res) {
-                    if (!res.ok) {
-                        setAlert($('groupsError'), res.error.message);
+                UI.ask('เปลี่ยนบทบาทของ ' + p.display_name + ' เป็น' + roleLabels[role.value] + '?').then(function (yes) {
+                    if (!yes) {
+                        role.value = p.staff_role;
+                        return;
                     }
-                    load();
+                    role.disabled = true;
+                    Api.post('/section-staff/' + encodeURIComponent(p.id_section_staff), { staff_role: role.value }).then(function (res) {
+                        if (!res.ok) {
+                            setAlert($('groupsError'), res.error.message);
+                        }
+                        load();
+                    });
                 });
             });
             chip.appendChild(role);

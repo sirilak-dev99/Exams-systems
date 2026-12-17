@@ -142,14 +142,62 @@
         $('tkScoreSum').hidden = false;
     }
 
+    // ---------- แบ่งหน้า ----------
+    var PAGE_SIZE = 10;
+    var scorePage = 1;
+    var riskPage = 1;
+
+    function renderPager(prefix, page, total, unit) {
+        var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+        page = Math.min(Math.max(page, 1), pages);
+        var nav = $(prefix + 'Pager');
+        nav.textContent = '';
+        for (var p = 1; p <= pages && pages > 1; p++) {
+            var b = el('button', 'pager__btn' + (p === page ? ' is-current' : ''), String(p));
+            b.type = 'button';
+            b.dataset.page = p;
+            b.setAttribute('aria-label', 'หน้า ' + p);
+            if (p === page) {
+                b.setAttribute('aria-current', 'page');
+            }
+            nav.appendChild(b);
+        }
+        var start = (page - 1) * PAGE_SIZE;
+        $(prefix + 'Range').textContent = 'แสดง ' + num(start + 1) + ' – ' + num(Math.min(start + PAGE_SIZE, total)) + ' จาก ' + num(total) + ' ' + unit;
+        $(prefix + 'Foot').hidden = !total;
+        return page;
+    }
+
+    function onPager(prefix, go) {
+        $(prefix + 'Pager').addEventListener('click', function (e) {
+            var b = e.target.closest('[data-page]');
+            if (!b) {
+                return;
+            }
+            go(Number(b.dataset.page));
+            var card = $(prefix + 'Pager').closest('.tk-card');
+            if (card.getBoundingClientRect().top < 0) {
+                card.scrollIntoView({ block: 'start' });
+            }
+            var cur = $(prefix + 'Pager').querySelector('.is-current');
+            if (cur) {
+                cur.focus({ preventScroll: true });
+            }
+        });
+    }
+
     function renderScoreRows(list) {
         var body = $('tkScoreRows');
         if (!list.length) {
+            $('tkScoreFoot').hidden = true;
             tableEmpty(body, 5, 'ยังไม่มีชุดสอบในภาคการศึกษานี้');
             return;
         }
+        scorePage = renderPager('tkScore', scorePage, list.length, 'ชุดสอบ');
+        var start = (scorePage - 1) * PAGE_SIZE;
         body.textContent = '';
-        list.forEach(function (x, i) {
+        list.slice(start, start + PAGE_SIZE).forEach(function (x, n) {
+            var i = start + n;
             var sent = Number(x.submitted_count) || 0;
             var pass = Number(x.passed_count) || 0;
             var fail = Number(x.failed_count) || 0;
@@ -338,6 +386,11 @@
         });
     }
 
+    onPager('tkScore', function (p) {
+        scorePage = p;
+        renderScoreRows(scoreList);
+    });
+
     $('tkScoreRows').addEventListener('click', function (e) {
         var row = e.target.closest('.tk-row');
         if (!row) {
@@ -353,7 +406,7 @@
             $('tkRiskSearch').value = code;
             $('tkRiskYear').value = '';
             $('tkRiskProgram').value = '';
-            renderRisk();
+            filterRisk();
             $('tkRisk').scrollIntoView({ behavior: 'smooth', block: 'start' });
             $('tkRiskSearch').focus({ preventScroll: true });
         });
@@ -433,14 +486,17 @@
         var list = riskShown = filteredRisk();
         $('tkRiskCount').textContent = num(riskList.length) + ' คน';
         $('tkRiskCount').hidden = !riskList.length;
-        $('tkRiskShown').textContent = riskList.length && list.length !== riskList.length ? 'แสดง ' + num(list.length) + ' จาก ' + num(riskList.length) + ' คน' : '';
+        $('tkRiskShown').textContent = riskList.length && list.length !== riskList.length ? 'พบ ' + num(list.length) + ' จาก ' + num(riskList.length) + ' คน' : '';
         $('tkRiskExport').disabled = !list.length;
         if (!list.length) {
+            $('tkRiskFoot').hidden = true;
             tableEmpty(body, 4, riskList.length ? 'ไม่พบนิสิตที่ตรงกับเงื่อนไข' : 'ไม่มีนิสิตที่ผลสอบต่ำกว่าเกณฑ์');
             return;
         }
+        riskPage = renderPager('tkRisk', riskPage, list.length, 'คน');
+        var start = (riskPage - 1) * PAGE_SIZE;
         body.textContent = '';
-        list.forEach(function (s) {
+        list.slice(start, start + PAGE_SIZE).forEach(function (s) {
             var tr = el('tr');
             var who = el('td');
             who.appendChild(el('b', 'block', s.display_name));
@@ -458,6 +514,18 @@
             cs.appendChild(wrap);
             tr.appendChild(cs);
             body.appendChild(tr);
+        });
+    }
+
+    function filterRisk() {
+        riskPage = 1;
+        renderRisk();
+    }
+
+    if ($('tkRiskPager')) {
+        onPager('tkRisk', function (p) {
+            riskPage = p;
+            renderRisk();
         });
     }
 
@@ -495,6 +563,7 @@
                 buildRiskFilters();
                 $('tkRiskCount').hidden = true;
                 $('tkRiskShown').textContent = '';
+                $('tkRiskFoot').hidden = true;
                 $('tkRiskExport').disabled = true;
                 tableEmpty($('tkRiskRows'), 4, 'โหลดรายชื่อไม่สำเร็จ: ' + res.error.message);
                 return;
@@ -582,8 +651,10 @@
     // ---------- โหลดข้อมูล ----------
     function load() {
         $('tkReload').disabled = true;
+        $('tkReload').classList.add('is-busy');
         Api.get('/api/admin/dashboard/overview').then(function (res) {
             $('tkReload').disabled = false;
+            $('tkReload').classList.remove('is-busy');
             if (!res.ok) {
                 setError('โหลดข้อมูลไม่สำเร็จ: ' + res.error.message);
                 if (!$('tkAsOf').textContent) {
@@ -595,7 +666,7 @@
             renderStats(res.data || {});
             renderRows((res.data || {}).live_exams || []);
             var d = new Date();
-            $('tkAsOf').textContent = 'ข้อมูลเมื่อ ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' น.';
+            $('tkAsOf').textContent = 'อัปเดตล่าสุด ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' น.';
         });
     }
 
@@ -603,11 +674,15 @@
         load();
         loadScores();
     });
-    $('tkTerm').addEventListener('change', loadScores);
+    $('tkTerm').addEventListener('change', function () {
+        scorePage = 1;
+        riskPage = 1;
+        loadScores();
+    });
     if ($('tkRiskSearch')) {
-        $('tkRiskSearch').addEventListener('input', renderRisk);
+        $('tkRiskSearch').addEventListener('input', filterRisk);
         ['tkRiskYear', 'tkRiskProgram', 'tkRiskSort'].forEach(function (id) {
-            $(id).addEventListener('change', renderRisk);
+            $(id).addEventListener('change', filterRisk);
         });
     }
     load();
