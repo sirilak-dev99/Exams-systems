@@ -1527,12 +1527,16 @@ CREATE TABLE IF NOT EXISTS `attempt_proctor_events` (
     `user_agent` VARCHAR(255) NULL,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id_attempt_proctor_events`),
-    INDEX `idx_proctor_attempt` (`attempts_id` ASC, `occurred_at` ASC),
-    INDEX `idx_proctor_exam` (`exams_id` ASC, `event_type` ASC),
+    INDEX `idx_proctor_attempt` (
+        `attempts_id` ASC,
+        `occurred_at` ASC
+    ),
+    INDEX `idx_proctor_exam` (
+        `exams_id` ASC,
+        `event_type` ASC
+    ),
     INDEX `idx_proctor_user` (`users_id` ASC),
-    CONSTRAINT `fk_proctor_attempt`
-        FOREIGN KEY (`attempts_id`) REFERENCES `attempts` (`id_attempts`)
-        ON DELETE CASCADE ON UPDATE CASCADE
+    CONSTRAINT `fk_proctor_attempt` FOREIGN KEY (`attempts_id`) REFERENCES `attempts` (`id_attempts`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 -- -----------------------------------------------------
@@ -3293,7 +3297,7 @@ INSERT IGNORE INTO
 SELECT r.`id_roles`, p.`id_permissions`
 FROM `roles` r
     JOIN `permissions` p ON p.`code` IN (
-        'user.manage', 'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track'
+        'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track'
     )
 WHERE
     r.`name` = 'academic_staff';
@@ -3376,7 +3380,7 @@ VALUES (
     (
         'login_rate_threshold',
         '5',
-        'จำนวนครั้งที่ล็อกอินผิดพลาดก่อนถูกแจ้งเตือน'
+        'จำนวนครั้งที่ล็อกอินผิดพลาดสูงสุดก่อนระงับการเข้าสู่ระบบชั่วคราว'
     ),
     (
         'idle_timeout_min',

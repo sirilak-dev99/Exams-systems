@@ -51,8 +51,25 @@ final class AuditLogModel
         ?int $userId = null,
         ?string $action = null,
         int $limit = 50,
-        ?int $scopeUserId = null
+        ?int $scopeUserId = null,
+        int $offset = 0,
+        ?string $dateFrom = null,
+        ?string $dateTo = null,
+        ?string $search = null
     ): array {
+        [$whereSql, $params] = $this->buildFilterSql(
+            $entityTable,
+            $userId,
+            $action,
+            $scopeUserId,
+            $dateFrom,
+            $dateTo,
+            $search
+        );
+
+        $safeLimit  = max(1, min(200, $limit));
+        $safeOffset = max(0, $offset);
+
         $sql = "
             SELECT
                 al.*,
@@ -61,7 +78,80 @@ final class AuditLogModel
             FROM audit_logs al
             LEFT JOIN users u ON u.id_users = al.users_id
             WHERE 1 = 1
+            {$whereSql}
+            ORDER BY al.id_audit_logs DESC
+            LIMIT {$safeLimit} OFFSET {$safeOffset}
         ";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+
+        foreach ($rows as &$r) {
+            if (is_string($r['old_values'])) {
+                $decoded = json_decode($r['old_values'], true);
+                if (json_last_error() === JSON_ERROR_NONE) {
+                    $r['old_values'] = $decoded;
+                }
+            }
+            if (is_string($r['new_values'])) {
+                $decoded = json_decode($r['new_values'], true);
+                if (json_last_error() === JSON_ERROR_NONE) {
+                    $r['new_values'] = $decoded;
+                }
+            }
+        }
+        unset($r);
+
+        return $rows;
+    }
+
+    public function countLogs(
+        ?string $entityTable = null,
+        ?int $userId = null,
+        ?string $action = null,
+        ?int $scopeUserId = null,
+        ?string $dateFrom = null,
+        ?string $dateTo = null,
+        ?string $search = null
+    ): int {
+        [$whereSql, $params] = $this->buildFilterSql(
+            $entityTable,
+            $userId,
+            $action,
+            $scopeUserId,
+            $dateFrom,
+            $dateTo,
+            $search
+        );
+
+        $sql = "
+            SELECT COUNT(*)
+            FROM audit_logs al
+            LEFT JOIN users u ON u.id_users = al.users_id
+            WHERE 1 = 1
+            {$whereSql}
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return (int)$stmt->fetchColumn();
+    }
+
+    /**
+     * @return array{0: string, 1: array<string, mixed>}
+     */
+    private function buildFilterSql(
+        ?string $entityTable,
+        ?int $userId,
+        ?string $action,
+        ?int $scopeUserId,
+        ?string $dateFrom,
+        ?string $dateTo,
+        ?string $search
+    ): array {
+        $sql    = '';
         $params = [];
 
         // จำกัดให้เห็นเฉพาะงานของตัวเองและชุดสอบในรายวิชาที่สอน
@@ -101,30 +191,21 @@ final class AuditLogModel
             $sql .= " AND al.action LIKE :action";
             $params[':action'] = '%' . $action . '%';
         }
-
-        $safeLimit = max(1, min(200, $limit));
-        $sql .= " ORDER BY al.id_audit_logs DESC LIMIT {$safeLimit}";
-
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute($params);
-        $rows = $stmt->fetchAll();
-
-        foreach ($rows as &$r) {
-            if (is_string($r['old_values'])) {
-                $decoded = json_decode($r['old_values'], true);
-                if (json_last_error() === JSON_ERROR_NONE) {
-                    $r['old_values'] = $decoded;
-                }
-            }
-            if (is_string($r['new_values'])) {
-                $decoded = json_decode($r['new_values'], true);
-                if (json_last_error() === JSON_ERROR_NONE) {
-                    $r['new_values'] = $decoded;
-                }
-            }
+        if ($dateFrom !== null && $dateFrom !== '') {
+            $sql .= " AND al.created_at >= :date_from";
+            $params[':date_from'] = strlen($dateFrom) === 10 ? $dateFrom . ' 00:00:00' : $dateFrom;
         }
-        unset($r);
+        if ($dateTo !== null && $dateTo !== '') {
+            $sql .= " AND al.created_at <= :date_to";
+            $params[':date_to'] = strlen($dateTo) === 10 ? $dateTo . ' 23:59:59' : $dateTo;
+        }
+        if ($search !== null && $search !== '') {
+            $sql .= " AND (u.display_name LIKE :q_name OR u.email LIKE :q_email)";
+            $like = '%' . $search . '%';
+            $params[':q_name']  = $like;
+            $params[':q_email'] = $like;
+        }
 
-        return $rows;
+        return [$sql, $params];
     }
 }

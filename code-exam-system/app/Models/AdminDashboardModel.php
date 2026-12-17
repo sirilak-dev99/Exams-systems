@@ -259,12 +259,22 @@ final class AdminDashboardModel
             JOIN courses c
                 ON c.id_courses = mc.courses_id
                 AND c.deleted_at IS NULL
-            LEFT JOIN question_version_main_concepts qvmc
-                ON qvmc.main_concepts_id = mc.id_main_concepts
-            LEFT JOIN question_versions qv
-                ON qv.id_question_versions = qvmc.question_version_id
+            LEFT JOIN (
+                SELECT qvmc.main_concepts_id, qv.questions_id
+                FROM question_version_main_concepts qvmc
+                JOIN question_versions qv
+                    ON qv.id_question_versions = qvmc.question_version_id
+                JOIN (
+                    SELECT questions_id, MAX(version_no) AS max_version_no
+                    FROM question_versions
+                    GROUP BY questions_id
+                ) latest_qv
+                    ON latest_qv.questions_id = qv.questions_id
+                    AND latest_qv.max_version_no = qv.version_no
+            ) latest_qmc
+                ON latest_qmc.main_concepts_id = mc.id_main_concepts
             LEFT JOIN questions q
-                ON q.id_questions = qv.questions_id
+                ON q.id_questions = latest_qmc.questions_id
                 {$qFilter}
             GROUP BY mc.id_main_concepts, mc.courses_id, c.code, mc.name
             ORDER BY question_count DESC, mc.id_main_concepts ASC
@@ -274,11 +284,11 @@ final class AdminDashboardModel
         $rows = $stmt->fetchAll();
 
         return array_map(static fn(array $r): array => [
-            'main_concepts_id' => (int)$r['main_concepts_id'],
-            'courses_id'       => (int)$r['courses_id'],
-            'course_code'      => (string)$r['course_code'],
-            'main_concept_name'=> (string)$r['main_concept_name'],
-            'question_count'   => (int)$r['question_count'],
+            'main_concepts_id'  => (int)$r['main_concepts_id'],
+            'courses_id'        => (int)$r['courses_id'],
+            'course_code'       => (string)$r['course_code'],
+            'main_concept_name' => (string)$r['main_concept_name'],
+            'question_count'    => (int)$r['question_count'],
         ], $rows);
     }
 

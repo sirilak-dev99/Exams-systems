@@ -114,6 +114,8 @@ final class AdminDashboardController extends Controller
             'filters' => [
                 'date_from'       => $dateFrom,
                 'date_to'         => $dateTo,
+                'exam_date_from'  => $examDateFrom,
+                'exam_date_to'    => $examDateTo,
                 'question_status' => $questionStatuses,
                 'exam_status'     => $examStatusForResponse,
             ],
