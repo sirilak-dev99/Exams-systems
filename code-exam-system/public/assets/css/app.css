@@ -21846,3 +21846,64 @@ small.tk-wait { margin-top: 4px; font-weight: 400; }
 .se-steps li { counter-increment: se; display: flex; align-items: center; gap: 10px; color: var(--c-text-2); font-size: 15px; line-height: 1.4; }
 .se-steps li::before { content: counter(se); display: grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--c-primary); color: #fff; font-size: 13px; font-weight: 700; }
 .stu-layout > .stu-steps { align-self: start; height: auto; }
+
+/* ---------- 190. ผลการสอบของนิสิต ---------- */
+.sr-page { display: flex; flex-direction: column; gap: 18px; }
+.sr-page[hidden] { display: none; }
+.sr-page > .hub-hero { margin: 0; }
+.sr-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sr-tiles[hidden] { display: none; }
+@media (max-width: 1100px) { .sr-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .sr-tiles > :first-child { grid-column: auto; } }
+
+/* ---------- 191. ข่าวประชาสัมพันธ์ของนิสิต ---------- */
+.sn-panel .card__head { margin: 0; }
+.sn-bar { padding: 14px 22px; border-bottom: 1px solid var(--c-line-2); background: #FBFCFE; }
+.sn-bar[hidden] { display: none; }
+.sn-search { max-width: 420px; min-height: 46px; }
+.sn-list > .empty { padding: 36px 16px; }
+.sn-list .sn-row { margin: 0; padding: 20px 22px; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.sn-list .sn-row + .sn-row { border-top: 1px solid var(--c-line-2); }
+.sn-list .sn-row.is-target { background: var(--c-accent-soft); box-shadow: inset 4px 0 0 var(--c-accent-hover); }
+.sn-row .stu-news__date { background: var(--c-accent); color: var(--c-accent-ink); }
+@media (max-width: 600px) {
+  .sn-bar { padding: 12px 16px; }
+  .sn-list .sn-row { padding: 16px; }
+}
+.sn-list .sn-row { display: flex; }
+.sn-row .stu-news__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+
+/* ---------- 192. โปรไฟล์ของนิสิต ---------- */
+.content .sp-id { display: flex; flex-direction: row; align-items: center; gap: 24px; padding: 24px 28px; }
+.sp-id__avatar { position: relative; overflow: hidden; display: grid; place-items: center; width: 104px; height: 104px; flex: none; border-radius: 50%; background: var(--c-accent); color: var(--c-accent-ink); box-shadow: 0 0 0 5px #fff, 0 0 0 7px var(--c-primary-line); }
+.sp-id__avatar .avatar-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.sp-id__avatar.has-img > svg { visibility: hidden; }
+.sp-id__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.sp-id__text h2 { margin: 0; font-size: 24px; color: var(--c-ink); }
+.sp-id__roles { display: flex; flex-wrap: wrap; gap: 6px; }
+.sp-role { padding: 2px 12px; border-radius: 999px; background: var(--c-primary-soft); color: var(--c-primary); font-size: 14px; font-weight: 700; }
+.sp-id__facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 4px 0 0; }
+.sp-id__facts > div { display: flex; align-items: center; gap: 8px; }
+.sp-id__facts dt { display: inline-flex; align-items: center; gap: 6px; color: var(--c-muted); font-size: 14px; font-weight: 600; }
+.sp-id__facts dd { margin: 0; color: var(--c-ink); font-weight: 700; overflow-wrap: anywhere; }
+.sp-id__photo { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; margin: 0; flex: none; }
+.sp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.sp-card .card__head { margin: 0; }
+.sp-card__body { padding: 18px 22px; }
+.sp-card__note { margin: 0; padding: 12px 22px 16px; border-top: 1px solid var(--c-line-2); color: var(--c-muted); font-size: 14px; }
+.sp-card .cp-form .input { width: 100%; max-width: none; }
+.sp-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.sp-facts > div { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--c-primary-soft); }
+.sp-facts .sp-facts__wide { grid-column: 1 / -1; }
+.sp-facts dt { color: var(--c-muted); font-size: 13px; font-weight: 600; }
+.sp-facts dd { margin: 0; color: var(--c-ink); font-weight: 700; overflow-wrap: anywhere; }
+.sp-facts small { color: var(--c-text-2); font-size: 13px; }
+@media (max-width: 1000px) { .sp-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .content .sp-id { flex-direction: column; align-items: flex-start; padding: 20px; gap: 16px; }
+  .sp-id__avatar { width: 84px; height: 84px; }
+  .sp-id__photo { align-items: flex-start; }
+  .sp-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sp-card__body { padding: 16px; }
+}
+.sp-grid > .sp-card { align-self: start; height: auto; }
