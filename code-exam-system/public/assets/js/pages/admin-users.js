@@ -15,15 +15,13 @@
         academic_staff: 'จัดการหลักสูตร รายวิชา และการเปิดสอน',
         admin: 'จัดการผู้ใช้ สิทธิ์ และตั้งค่าระบบ'
     };
-    var roleIcons = { student: 'school', teacher: 'book', academic_staff: 'folder', admin: 'shield' };
+    var shortLabels = { admin: 'ผู้ดูแลระบบ', teacher: 'อาจารย์', academic_staff: 'เจ้าหน้าที่', student: 'นิสิต' };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     var PAGE = 200;
     var icons = {
-        school: '<path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>',
-        book: '<path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z"/>',
-        folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-        shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
-        lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'
+        lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+        unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
+        pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'
     };
 
     // ---------- ตัวช่วย ----------
@@ -42,11 +40,13 @@
         return n;
     }
 
-    function svg(name, size) {
-        var s = el('span', 'qb-stat__icon');
-        s.setAttribute('aria-hidden', 'true');
-        s.innerHTML = '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (icons[name] || '') + '</svg>';
-        return s;
+    function iconButton(cls, name, label) {
+        var b = el('button', 'qb-act' + (cls ? ' ' + cls : ''));
+        b.type = 'button';
+        b.title = label;
+        b.setAttribute('aria-label', label);
+        b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
+        return b;
     }
 
     function setAlert(id, text) {
@@ -106,38 +106,41 @@
         });
     }
 
-    function countInactive(offset, n) {
-        return Api.get('/api/admin/users?active=0&limit=' + PAGE + '&offset=' + offset).then(function (res) {
+    function countUsers(active, offset, n) {
+        return Api.get('/api/admin/users?active=' + active + '&limit=' + PAGE + '&offset=' + offset).then(function (res) {
             if (!res.ok) {
                 return null;
             }
             var got = (res.data.users || []).length;
-            return got === PAGE && offset < 5000 ? countInactive(offset + PAGE, n + got) : n + got;
+            return got === PAGE && offset < 5000 ? countUsers(active, offset + PAGE, n + got) : n + got;
         });
     }
 
     function loadStats() {
-        countInactive(0, 0).then(function (off) {
+        Promise.all([countUsers(1, 0, 0), countUsers(0, 0, 0)]).then(function (c) {
+            var on = c[0];
+            var off = c[1];
             var box = $('auStats');
             box.textContent = '';
-            roles.forEach(function (r) {
-                var s = el('div', 'qb-stat');
-                s.appendChild(svg(roleIcons[r.name] || 'shield', 24));
-                var t = el('div');
-                t.appendChild(el('small', '', roleLabels[r.name] || r.name));
-                t.appendChild(el('b', '', String(r.user_count || 0)));
-                s.appendChild(t);
-                box.appendChild(s);
+            ['admin', 'teacher', 'academic_staff', 'student'].forEach(function (name) {
+                var r = roles.filter(function (x) { return x.name === name; })[0];
+                if (!r) {
+                    return;
+                }
+                var d = el('div');
+                d.appendChild(el('dt', '', shortLabels[name]));
+                d.appendChild(el('dd', '', String(r.user_count || 0)));
+                box.appendChild(d);
             });
-            if (off !== null) {
-                var s2 = el('div', 'qb-stat au-stat--off');
-                s2.appendChild(svg('lock', 24));
-                var t2 = el('div');
-                t2.appendChild(el('small', '', 'ปิดใช้งาน'));
-                t2.appendChild(el('b', '', String(off)));
-                s2.appendChild(t2);
-                box.appendChild(s2);
+            if (on === null || off === null) {
+                $('auHeroTitle').textContent = 'ผู้ใช้ในระบบ';
+                $('auHeroSub').textContent = 'นับจำนวนผู้ใช้ไม่สำเร็จ';
+                return;
             }
+            $('auHeroTitle').textContent = (on + off) + ' คน';
+            var sub = $('auHeroSub');
+            sub.textContent = 'ใช้งานอยู่ ' + on + ' คน · ';
+            sub.appendChild(el('span', off ? 'au-hero__off' : '', 'ปิดใช้งาน ' + off + ' คน'));
         });
     }
 
@@ -226,17 +229,13 @@
             st.appendChild(el('span', 'badge ' + (u.active ? 'badge--active' : 'badge--archived'), u.active ? 'ใช้งานอยู่' : 'ปิดใช้งาน'));
             tr.appendChild(st);
             tr.appendChild(el('td', 'nowrap', dateText(u.created_at)));
-            var act = el('td', 'center nowrap');
-            var edit = el('button', 'btn btn--secondary btn--sm', 'แก้ไข');
-            edit.type = 'button';
+            var act = el('td', 'qb-actions');
+            var edit = iconButton('', 'pencil', 'แก้ไข ' + u.display_name);
             edit.dataset.edit = u.id_users;
-            edit.setAttribute('aria-label', 'แก้ไข ' + u.display_name);
             act.appendChild(edit);
             if (String(u.id_users) !== String(me)) {
-                var tog = el('button', 'au-toggle' + (u.active ? '' : ' is-off'), u.active ? 'ปิดใช้งาน' : 'เปิดใช้งาน');
-                tog.type = 'button';
+                var tog = iconButton(u.active ? 'qb-act--danger' : 'au-act--on', u.active ? 'lock' : 'unlock', (u.active ? 'ปิดใช้งานบัญชี ' : 'เปิดใช้งานบัญชี ') + u.display_name);
                 tog.dataset.toggle = u.id_users;
-                tog.setAttribute('aria-label', (u.active ? 'ปิดใช้งานบัญชี ' : 'เปิดใช้งานบัญชี ') + u.display_name);
                 act.appendChild(tog);
             } else {
                 act.appendChild(el('span', 'au-me', 'บัญชีของคุณ'));
