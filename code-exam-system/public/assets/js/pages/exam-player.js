@@ -219,6 +219,29 @@
         var close = sqlTime(x.close_at);
         var btn = $('xpStartBtn');
         clearTimeout(windowTimer);
+        var left = x.remaining_attempts;
+        if (left !== null && left !== undefined && Number(left) <= 0) {
+            $('xpIntroEyebrow').textContent = 'ใช้สิทธิ์สอบครบแล้ว';
+            $('xpCodeField').hidden = true;
+            btn.disabled = true;
+            btn.hidden = true;
+            var rules = document.querySelector('.xp-rules');
+            if (rules) {
+                rules.hidden = true;
+            }
+            setAlert('');
+            if (!$('xpResultsLink')) {
+                var link = document.createElement('a');
+                link.id = 'xpResultsLink';
+                link.className = 'btn btn--primary btn--lg';
+                link.href = Api.url('/student/results');
+                link.textContent = 'ดูผลการสอบ';
+                btn.parentNode.insertBefore(link, btn.nextSibling);
+            }
+            $('xpQuotaNote').hidden = false;
+            $('xpQuotaNote').querySelector('span').textContent = 'สอบไปแล้ว ' + num(x.attempts_used) + ' จาก ' + num(x.max_attempts) + ' ครั้ง · ถ้าต้องการสอบเพิ่มด้วยเหตุจำเป็น ติดต่ออาจารย์ผู้สอน';
+            return;
+        }
         if (open && now < open) {
             $('xpIntroEyebrow').textContent = 'ยังไม่ถึงเวลาสอบ';
             btn.disabled = true;

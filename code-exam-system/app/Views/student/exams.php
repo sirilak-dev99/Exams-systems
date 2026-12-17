@@ -33,6 +33,10 @@ require dirname(__DIR__) . '/includes/header.php';
             <?= ui_icon('bolt', 22) ?>
             <div><b>คุณมีรอบสอบที่ยังทำไม่เสร็จ</b><span id="xpResumeText">คำตอบที่บันทึกไว้ยังอยู่ครบ กดทำต่อเพื่อกลับเข้าสอบ</span></div>
         </div>
+        <div class="alert" id="xpQuotaNote" role="status" hidden>
+            <?= ui_icon('check', 22) ?>
+            <div><b>คุณใช้สิทธิ์สอบชุดนี้ครบแล้ว</b><span></span></div>
+        </div>
         <ul class="xp-rules">
             <li>ระบบบันทึกคำตอบให้อัตโนมัติทุกครั้งที่ตอบ ถ้าเน็ตหลุดหรือปิดหน้าไป กลับมาที่ลิงก์นี้เพื่อทำต่อได้</li>
             <li>เวลานับถอยหลังตั้งแต่กดเริ่ม เมื่อหมดเวลา ระบบจะส่งข้อสอบให้ทันที</li>
