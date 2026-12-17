@@ -260,13 +260,24 @@
             count[st] = (count[st] || 0) + 1;
         });
         var filtered = ['regSearch', 'regProgram', 'regYear', 'regStatus'].some(function (id) { return $(id).value.trim() !== ''; });
-        $('asHeroEyebrow').textContent = filtered ? 'นิสิตตามตัวกรอง' : 'นิสิตทั้งหมด';
-        $('asHeroTitle').textContent = count.total + ($('regMore').hidden ? '' : '+') + ' คน';
-        [['studying', 'กำลังศึกษา'], ['suspended', 'พักการศึกษา'], ['graduated', 'จบแล้ว'], ['none', 'ไม่มีหลักสูตร']].forEach(function (c) {
-            var s = el('div', c[0] === 'none' && count.none ? 'is-warn' : '');
-            s.appendChild(el('dt', '', c[1]));
-            s.appendChild(el('dd', '', String(count[c[0]] || 0)));
-            box.appendChild(s);
+        var more = $('regMore').hidden ? '' : '+';
+        var pct = count.total ? Math.round((count.studying || 0) * 100 / count.total) : 0;
+        [[filtered ? 'นิสิตตามตัวกรอง' : 'นิสิตทั้งหมด', count.total + more + ' คน', count.none ? 'ยังไม่มีหลักสูตร ' + count.none + ' คน' : 'ลงทะเบียนหลักสูตรครบทุกคน', 'users', 'blue', count.none > 0],
+            ['กำลังศึกษา', String(count.studying || 0), 'คิดเป็น ' + pct + '% ของนิสิต', 'school', 'sky'],
+            ['พักการศึกษา', String(count.suspended || 0), count.suspended ? 'ควรติดตามสถานะ' : 'ไม่มีนิสิตพักการศึกษา', 'calendar', 'sun'],
+            ['จบการศึกษาแล้ว', String(count.graduated || 0), 'ดูประวัติที่แท็บเลื่อนชั้นและจบ', 'check', 'sky']].forEach(function (c) {
+            var card = el('li', 'cs-tile cs-tile--' + c[4]);
+            var top = el('span', 'cs-tile__top');
+            var ico = el('span', 'cs-tile__icon');
+            ico.setAttribute('aria-hidden', 'true');
+            var src = $('asStatIcons').content.querySelector('[data-icon="' + c[3] + '"]');
+            ico.innerHTML = src ? src.innerHTML : '';
+            top.appendChild(ico);
+            top.appendChild(el('span', 'cs-tile__label', c[0]));
+            card.appendChild(top);
+            card.appendChild(el('b', '', c[1]));
+            card.appendChild(el('span', 'cs-tile__sub' + (c[5] ? ' is-warn' : ''), c[2]));
+            box.appendChild(card);
         });
     }
 

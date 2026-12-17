@@ -16,9 +16,9 @@ if ($canQuestion) {
 }
 ?>
 <?php /* ---------- หัวข้อ ---------- */ ?>
-<section class="greet hub-hero stu-hero" aria-labelledby="imTitle">
+<section class="greet hub-hero" aria-labelledby="imTitle">
     <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
-    <span class="stu-hero__icon" aria-hidden="true"><?= ui_icon('upload', 34) ?></span>
+    <span class="dash-hero__icon" aria-hidden="true"><?= ui_icon('upload', 64) ?></span>
     <div class="greet__text">
         <h1 id="imTitle">นำเข้าข้อมูล</h1>
         <p><?= $canQuestion ? 'เลือกประเภทข้อมูลที่จะนำเข้า ข้อสอบรับไฟล์ Word หรือ Excel ส่วนรายวิชาและรายชื่อนิสิตใช้ไฟล์ Excel' : 'เลือกประเภทข้อมูลที่จะนำเข้าจากไฟล์ Excel' ?></p>

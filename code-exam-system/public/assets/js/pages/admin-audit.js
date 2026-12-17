@@ -78,6 +78,37 @@
         return m ? +m[3] + ' ' + months[+m[2] - 1] + ' ' + (+m[1] + 543) + ' ' + m[4] + ':' + m[5] : '—';
     }
 
+    function dayText(v) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || '');
+        return m ? +m[3] + ' ' + months[+m[2] - 1] + ' ' + (+m[1] + 543) : '—';
+    }
+
+    function timeText(v) {
+        var m = /[ T](\d{2}):(\d{2})/.exec(v || '');
+        return m ? m[1] + ':' + m[2] + ' น.' : '';
+    }
+
+    function rangeText(a, b) {
+        if (a === b) {
+            return 'วันที่ ' + dayText(a);
+        }
+        var x = dayText(a).split(' ');
+        var y = dayText(b).split(' ');
+        if (x[2] === y[2]) {
+            return x[1] === y[1] ? x[0] + ' – ' + y.join(' ') : x[0] + ' ' + x[1] + ' – ' + y.join(' ');
+        }
+        return x.join(' ') + ' – ' + y.join(' ');
+    }
+
+    function isoDay(d) {
+        return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    }
+
+    function initials(name) {
+        var parts = String(name || '').replace(/^(นาย|นางสาว|นาง|อ\.|ดร\.|ผศ\.|รศ\.|ศ\.)+/, '').trim().split(/\s+/);
+        return (parts[0] || '?').charAt(0) + (parts[1] ? parts[1].charAt(0) : '');
+    }
+
     function parse(v) {
         if (v && typeof v === 'object') {
             return v;
@@ -121,18 +152,24 @@
         return String(v);
     }
 
-    function changes(l) {
+    function diffItems(l) {
         var a = parse(l.old_values) || {};
         var b = parse(l.new_values) || {};
         var keys = Object.keys(b).concat(Object.keys(a).filter(function (k) { return !(k in b); }));
         keys = keys.filter(function (k) { return (k in a && a[k] !== null) || (b[k] !== null && b[k] !== undefined && b[k] !== ''); });
-        if (!keys.length) {
+        return keys.map(function (k) {
+            return { label: fieldLabels[k] || k, from: k in a ? show(a[k], k) : null, to: show(b[k], k) };
+        });
+    }
+
+    function changes(l) {
+        var items = diffItems(l);
+        if (!items.length) {
             return '–';
         }
-        return keys.slice(0, 4).map(function (k) {
-            var label = fieldLabels[k] || k;
-            return k in a ? label + ': ' + show(a[k], k) + ' → ' + show(b[k], k) : label + ': ' + show(b[k], k);
-        }).join(' · ') + (keys.length > 4 ? ' · …' : '');
+        return items.slice(0, 4).map(function (d) {
+            return d.from !== null ? d.label + ': ' + d.from + ' → ' + d.to : d.label + ': ' + d.to;
+        }).join(' · ') + (items.length > 4 ? ' · …' : '');
     }
 
     function typeOf(l) {
@@ -143,15 +180,20 @@
         return tableLabels[t] || (t === 'other' ? 'อื่น ๆ' : t);
     }
 
-    function actionText(l) {
-        var base = actionLabels[l.action] || String(l.action || '–');
+    function actionTarget(l) {
         if (!l.entity_id) {
-            return base;
+            return '';
         }
         if (typeOf(l) === 'users' && userNames[l.entity_id]) {
-            return base + ' · ' + userNames[l.entity_id];
+            return userNames[l.entity_id];
         }
-        return base + ' · ' + typeLabel(typeOf(l)) + ' #' + l.entity_id;
+        return typeLabel(typeOf(l)) + ' #' + l.entity_id;
+    }
+
+    function actionText(l) {
+        var base = actionLabels[l.action] || String(l.action || '–');
+        var target = actionTarget(l);
+        return target ? base + ' · ' + target : base;
     }
 
     // ---------- สถานะ ----------
@@ -219,6 +261,7 @@
                 });
             }
             $('auNote').textContent = logs.length >= LIMIT ? 'แสดง ' + LIMIT + ' รายการล่าสุด' + (type ? 'ของประเภท "' + typeLabel(type) + '"' : '') + ' (จำนวนสูงสุดที่ระบบส่งได้ต่อครั้ง)' : '';
+            $('auNote').hidden = logs.length < LIMIT;
             render();
         });
     }
@@ -226,8 +269,40 @@
     load(true);
 
     // ---------- วาดหน้า ----------
+    function filtered() {
+        return ['auFrom', 'auTo', 'auType', 'auSearch'].some(function (id) { return $(id).value.trim() !== ''; });
+    }
+
+    function renderSummary(list) {
+        var on = filtered();
+        $('auClear').hidden = !on;
+        $('adHeroEyebrow').textContent = on ? 'รายการตามตัวกรอง' : 'รายการล่าสุด';
+        $('adHeroTitle').textContent = list.length + ' รายการ';
+        var days = list.map(function (l) { return String(l.created_at || '').slice(0, 10); }).filter(Boolean).sort();
+        var range = days.length ? rangeText(days[0], days[days.length - 1]) : 'ยังไม่มีรายการ';
+        $('adHeroSub').textContent = range + (logs.length >= LIMIT ? ' · จาก ' + LIMIT + ' รายการล่าสุด' : '');
+        var today = isoDay(new Date());
+        var week = isoDay(new Date(Date.now() - 6 * 864e5));
+        var actors = {};
+        var types = {};
+        list.forEach(function (l) {
+            actors[l.actor_email || l.actor_name || 'ระบบ'] = true;
+            types[typeOf(l)] = true;
+        });
+        var nToday = days.filter(function (d) { return d === today; }).length;
+        var nWeek = days.filter(function (d) { return d >= week; }).length;
+        $('adToday').textContent = nToday + ' รายการ';
+        $('adTodaySub').textContent = nToday ? 'ล่าสุด ' + timeText(list[0].created_at) : 'ยังไม่มีรายการวันนี้';
+        $('adWeek').textContent = nWeek + ' รายการ';
+        $('adWeekSub').textContent = 'เฉลี่ยวันละ ' + Math.round(nWeek / 7) + ' รายการ';
+        $('adActors').textContent = Object.keys(actors).length + ' คน';
+        $('adTypes').textContent = 'ทำรายการ ' + Object.keys(types).length + ' ประเภท';
+        $('auTotal').textContent = list.length ? list.length + ' รายการ' : '';
+    }
+
     function render() {
         var list = logs.filter(matches);
+        renderSummary(list);
         var pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
         page = Math.min(page, pages);
         var nav = $('auPager');
@@ -247,8 +322,8 @@
         if (!list.length) {
             var tr0 = el('tr');
             var td0 = el('td');
-            td0.colSpan = 6;
-            var e = el('div', 'empty');
+            td0.colSpan = 5;
+            var e = el('div', 'empty empty--sm');
             e.appendChild(el('b', '', logs.length ? 'ไม่พบรายการตามตัวกรอง' : 'ยังไม่มีบันทึกการใช้งาน'));
             td0.appendChild(e);
             tr0.appendChild(td0);
@@ -260,17 +335,52 @@
         var shown = list.slice(start, start + PAGE_SIZE);
         shown.forEach(function (l) {
             var tr = el('tr');
-            tr.appendChild(el('td', 'nowrap', when(l.created_at)));
+            var time = el('td', 'ad-time');
+            time.appendChild(el('b', 'block', dayText(l.created_at)));
+            time.appendChild(el('small', '', timeText(l.created_at)));
+            tr.appendChild(time);
             var who = el('td');
-            who.appendChild(el('b', 'block', l.actor_name || 'ระบบ'));
-            who.appendChild(el('small', 'muted', l.actor_email || (l.ip_address ? 'IP ' + l.ip_address : '')));
+            var wrap = el('div', 'au-user');
+            wrap.appendChild(el('span', 'au-avatar' + (l.actor_name ? '' : ' ad-avatar--sys'), l.actor_name ? initials(l.actor_name) : 'ระบบ'.charAt(0)));
+            var t = el('div');
+            t.appendChild(el('b', 'block', l.actor_name || 'ระบบ'));
+            t.appendChild(el('small', 'muted', l.actor_email || (l.ip_address ? 'IP ' + l.ip_address : '')));
+            wrap.appendChild(t);
+            who.appendChild(wrap);
             tr.appendChild(who);
-            var t = el('td');
-            t.appendChild(el('span', 'au-type', typeLabel(typeOf(l))));
-            tr.appendChild(t);
-            tr.appendChild(el('td', '', actionText(l)));
-            tr.appendChild(el('td', 'au-diff', changes(l)));
-            tr.appendChild(el('td', l.reason ? '' : 'muted', l.reason || '–'));
+            var act = el('td', 'ad-act');
+            act.appendChild(el('span', 'au-type', typeLabel(typeOf(l))));
+            act.appendChild(el('b', 'block', actionLabels[l.action] || String(l.action || '–')));
+            var target = actionTarget(l);
+            if (target) {
+                act.appendChild(el('small', 'muted', target));
+            }
+            tr.appendChild(act);
+            var diff = el('td', 'ad-diff');
+            var items = diffItems(l);
+            if (!items.length) {
+                diff.appendChild(el('span', 'muted', '–'));
+            } else {
+                var ul = el('ul', 'ad-diff__list');
+                items.slice(0, 4).forEach(function (d) {
+                    var li = el('li');
+                    li.appendChild(el('span', 'ad-diff__key', d.label));
+                    var vals = el('span', 'ad-diff__vals');
+                    if (d.from !== null) {
+                        vals.appendChild(el('span', 'ad-diff__old', d.from));
+                        vals.appendChild(el('span', 'ad-diff__arrow', '→'));
+                    }
+                    vals.appendChild(el('span', 'ad-diff__new', d.to));
+                    li.appendChild(vals);
+                    ul.appendChild(li);
+                });
+                if (items.length > 4) {
+                    ul.appendChild(el('li', 'muted', 'และอีก ' + (items.length - 4) + ' ค่า'));
+                }
+                diff.appendChild(ul);
+            }
+            tr.appendChild(diff);
+            tr.appendChild(el('td', 'ad-reason' + (l.reason ? '' : ' muted'), l.reason || '–'));
             body.appendChild(tr);
         });
         $('auCount').textContent = 'แสดง ' + (start + 1) + ' – ' + (start + shown.length) + ' จาก ' + list.length + ' รายการ';
@@ -289,6 +399,17 @@
     });
     $('auType').addEventListener('change', function () { page = 1; load(false); });
     $('auSearch').addEventListener('input', function () { page = 1; render(); });
+    $('auClear').addEventListener('click', function () {
+        var reload = $('auType').value !== '';
+        ['auFrom', 'auTo', 'auType', 'auSearch'].forEach(function (id) { $(id).value = ''; });
+        page = 1;
+        if (reload) {
+            load(false);
+        } else {
+            render();
+        }
+        $('auFrom').focus();
+    });
 
     // ---------- ส่งออก ----------
     $('auExport').addEventListener('click', function () {

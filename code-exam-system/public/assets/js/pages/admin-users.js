@@ -15,7 +15,6 @@
         academic_staff: 'จัดการหลักสูตร รายวิชา และการเปิดสอน',
         admin: 'จัดการผู้ใช้ สิทธิ์ และตั้งค่าระบบ'
     };
-    var shortLabels = { admin: 'ผู้ดูแลระบบ', teacher: 'อาจารย์', academic_staff: 'เจ้าหน้าที่', student: 'นิสิต' };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     var PAGE = 200;
     var icons = {
@@ -106,42 +105,10 @@
         });
     }
 
-    function countUsers(active, offset, n) {
-        return Api.get('/api/admin/users?active=' + active + '&limit=' + PAGE + '&offset=' + offset).then(function (res) {
-            if (!res.ok) {
-                return null;
-            }
-            var got = (res.data.users || []).length;
-            return got === PAGE && offset < 5000 ? countUsers(active, offset + PAGE, n + got) : n + got;
-        });
-    }
-
     function loadStats() {
-        Promise.all([countUsers(1, 0, 0), countUsers(0, 0, 0)]).then(function (c) {
-            var on = c[0];
-            var off = c[1];
-            var box = $('auStats');
-            box.textContent = '';
-            ['admin', 'teacher', 'academic_staff', 'student'].forEach(function (name) {
-                var r = roles.filter(function (x) { return x.name === name; })[0];
-                if (!r) {
-                    return;
-                }
-                var d = el('div');
-                d.appendChild(el('dt', '', shortLabels[name]));
-                d.appendChild(el('dd', '', String(r.user_count || 0)));
-                box.appendChild(d);
-            });
-            if (on === null || off === null) {
-                $('auHeroTitle').textContent = 'ผู้ใช้ในระบบ';
-                $('auHeroSub').textContent = 'นับจำนวนผู้ใช้ไม่สำเร็จ';
-                return;
-            }
-            $('auHeroTitle').textContent = (on + off) + ' คน';
-            var sub = $('auHeroSub');
-            sub.textContent = 'ใช้งานอยู่ ' + on + ' คน · ';
-            sub.appendChild(el('span', off ? 'au-hero__off' : '', 'ปิดใช้งาน ' + off + ' คน'));
-        });
+        if (window.UserSummary) {
+            window.UserSummary.refresh();
+        }
     }
 
     function query(more) {
@@ -494,7 +461,6 @@
         if (want && roles.some(function (r) { return r.name === want; })) {
             $('auRole').value = want;
         }
-        loadStats();
         loadUsers(false);
     });
 })();

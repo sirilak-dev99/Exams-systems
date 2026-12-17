@@ -147,7 +147,7 @@ $percent = function ($value): string {
 
 <?php else: ?>
 <?php
-$catalogTab = '/course-offerings'; $catalogPart = 'head'; require dirname(__DIR__) . '/includes/catalog-tabs.php';
+$catalogTab = '/course-offerings';
 $heroTerm = $termId !== '' && isset($termOptions[(int)$termId]) ? $termOptions[(int)$termId] : null;
 if ($heroTerm === null && $courseOfferings) {
     $latestTerm = $courseOfferings;
@@ -166,7 +166,7 @@ $heroNoSec = count(array_filter($heroRows, static fn ($o) => (int)$o['sections_c
         'eyebrow' => $heroTerm ? 'เปิดสอนในภาค' : 'เปิดสอนรายวิชา',
         'title'   => $heroTerm ? 'ภาค ' . $heroTerm : ($filtered ? 'ไม่พบตามตัวกรอง' : 'ยังไม่มีการเปิดสอน'),
         'sub'     => $heroTerm ? 'เปิดสอน ' . $heroOpen . ' จาก ' . count($heroRows) . ' รายวิชา · ' . $heroSecs . ' กลุ่มเรียน' : ($filtered ? 'ลองเปลี่ยนหรือล้างตัวกรอง' : 'เลือกภาคการศึกษาและรายวิชาจากหลักสูตรเพื่อเปิดสอน'),
-        'stats'   => $heroTerm ? [[$heroSecs, 'กลุ่มเรียนทั้งหมด'], [$heroNoSec, 'วิชาที่ยังไม่มีกลุ่มเรียน']] : [],
+        'stats'   => $heroTerm ? [[$heroSecs, 'กลุ่มเรียนทั้งหมด', null, 'users', 'ในภาคนี้'], [$heroNoSec, 'วิชาที่ยังไม่มีกลุ่มเรียน', null, 'tag', $heroNoSec ? 'ควรเพิ่มกลุ่มเรียน' : 'ทุกวิชามีกลุ่มเรียนแล้ว']] : [],
         'add'     => $canManage ? ['offeringNewBtn', '+ เปิดสอนรายวิชา'] : null,
     ]; require dirname(__DIR__) . '/includes/catalog-hero.php'; ?>
 

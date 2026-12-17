@@ -6,30 +6,23 @@ $pageScripts = ['/js/pages/admin-logins.js'];
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <div class="rh" id="adminLogins">
-    <?php /* ---------- หัวข้อ ---------- */ ?>
-    <section class="greet hub-hero stu-hero" aria-labelledby="lgTitle">
-        <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
-        <span class="stu-hero__icon" aria-hidden="true"><?= ui_icon('lock', 34) ?></span>
-        <div class="greet__text">
-            <h1 id="lgTitle">ประวัติการเข้าสู่ระบบ</h1>
-            <p>ทุกครั้งที่มีการเข้าสู่ระบบ ทั้งสำเร็จและไม่สำเร็จ · ใช้ตรวจการเดารหัสผ่าน</p>
-        </div>
-        <div class="hub-hero__actions">
-            <button class="btn btn--secondary" type="button" id="lgExport"><?= ui_icon('upload', 18) ?> <span id="lgExportText">ส่งออก CSV</span></button>
-        </div>
-    </section>
+    <?php /* ---------- แบนเนอร์ ---------- */ ?>
+    <?php $banner = [
+        'id'      => 'lgTitle',
+        'icon'    => 'lock',
+        'title'   => 'ประวัติการเข้าสู่ระบบ',
+        'text'    => 'ทุกครั้งที่มีการเข้าสู่ระบบ ทั้งสำเร็จและไม่สำเร็จ · ใช้ตรวจการเดารหัสผ่าน',
+        'actions' => '<button class="btn btn--primary" type="button" id="lgExport">' . ui_icon('upload', 18) . ' <span id="lgExportText">ส่งออก CSV</span></button>',
+    ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
 
     <?php /* ---------- สรุป 24 ชั่วโมง ---------- */ ?>
-    <section class="ed-panel" aria-labelledby="lgSumTitle">
-        <div class="ed-panel__head"><div><h2 id="lgSumTitle">24 ชั่วโมงล่าสุด</h2><p id="lgSumHint">บัญชีหรือ IP ที่ล็อกอินผิดซ้ำหลายครั้งจะถูกแจ้งเตือนด้านล่าง</p></div></div>
-        <div class="ed-stats">
-            <div><b id="lgStatTotal">—</b><span>เข้าสู่ระบบทั้งหมด</span></div>
-            <div><b id="lgStatOk">—</b><span>สำเร็จ</span></div>
-            <div><b id="lgStatFail">—</b><span>ไม่สำเร็จ</span></div>
-            <div><b id="lgStatIps">—</b><span>IP ที่ล็อกอินไม่สำเร็จ</span></div>
-        </div>
-        <div class="alert alert--warning lg-flag" id="lgFlags" role="status" hidden><b>พบการล็อกอินผิดซ้ำหลายครั้ง</b><ul id="lgFlagList"></ul></div>
-    </section>
+    <ul class="cs-tiles lg-tiles" aria-label="สรุปการเข้าสู่ระบบ 24 ชั่วโมงล่าสุด">
+        <li class="cs-tile cs-tile--blue"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('users', 18) ?></span><span class="cs-tile__label">เข้าสู่ระบบทั้งหมด</span></span><b id="lgStatTotal">—</b><span class="cs-tile__sub" id="lgStatTotalSub">ใน 24 ชั่วโมงล่าสุด</span></li>
+        <li class="cs-tile cs-tile--sky"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('check', 18) ?></span><span class="cs-tile__label">สำเร็จ</span></span><b id="lgStatOk">—</b><span class="cs-tile__sub" id="lgStatOkSub"></span></li>
+        <li class="cs-tile cs-tile--sun"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('lock', 18) ?></span><span class="cs-tile__label">ไม่สำเร็จ</span></span><b id="lgStatFail">—</b><span class="cs-tile__sub" id="lgSumHint"></span></li>
+        <li class="cs-tile cs-tile--sky"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('link', 18) ?></span><span class="cs-tile__label">IP ที่ล็อกอินผิด</span></span><b id="lgStatIps">—</b><span class="cs-tile__sub" id="lgStatIpsSub"></span></li>
+    </ul>
+    <div class="alert alert--warning lg-flag" id="lgFlags" role="status" hidden><b>พบการล็อกอินผิดซ้ำหลายครั้ง</b><ul id="lgFlagList"></ul></div>
 
     <?php /* ---------- ตัวกรอง ---------- */ ?>
     <section class="card qb-filters au-filters" aria-label="ตัวกรองประวัติการเข้าสู่ระบบ">

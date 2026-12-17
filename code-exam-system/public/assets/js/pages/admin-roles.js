@@ -11,7 +11,6 @@
     var groups = JSON.parse(root.dataset.groups || '{}');
     var LOCKED = { admin: ['user.manage', 'system.settings'] };
     var ORDER = ['admin', 'teacher', 'academic_staff', 'student'];
-    var TONE = { admin: 'blue', teacher: 'sky', academic_staff: 'blue', student: 'sun' };
 
     // ---------- ตัวช่วย ----------
     function $(id) {
@@ -62,36 +61,8 @@
                 saved[role.id_roles] = (role.permissions || []).map(function (p) { return Number(p.id_permissions); });
             });
             draft = JSON.parse(JSON.stringify(saved));
-            $('arHeroTitle').textContent = roles.length + ' บทบาท';
-            $('arHeroSub').textContent = 'สิทธิ์ทั้งหมด ' + permissions.length + ' รายการ · ติ๊กในตารางด้านล่างเพื่อให้สิทธิ์';
-            renderRoles();
             renderMatrix();
             renderBar();
-        });
-    }
-
-    // ---------- การ์ดบทบาท ----------
-    function renderRoles() {
-        var box = $('arRoles');
-        box.textContent = '';
-        roles.forEach(function (role) {
-            var li = el('li');
-            var a = el('a', 'ar-tile ar-tile--' + (TONE[role.name] || 'blue'));
-            a.href = Api.url('/admin/users?role=' + encodeURIComponent(role.name));
-            a.setAttribute('aria-label', label(role.name) + ' ' + (role.user_count || 0) + ' คน · ดูรายชื่อผู้ใช้');
-            var top = el('span', 'ar-tile__top');
-            var ic = icon('role-' + role.name);
-            ic.className = 'ar-tile__icon';
-            top.appendChild(ic);
-            top.appendChild(el('span', 'ar-tile__label', label(role.name)));
-            a.appendChild(top);
-            var num = el('span', 'ar-tile__num');
-            num.appendChild(el('b', '', String(role.user_count || 0)));
-            num.appendChild(document.createTextNode(' คน'));
-            a.appendChild(num);
-            a.appendChild(el('span', 'ar-tile__sub', (saved[role.id_roles] || []).length + ' สิทธิ์' + (roleInfo[role.name] ? ' · ' + roleInfo[role.name][1] : '')));
-            li.appendChild(a);
-            box.appendChild(li);
         });
     }
 
@@ -123,7 +94,10 @@
             var th = el('th', 'center ar-colhead');
             th.scope = 'col';
             th.appendChild(el('b', 'block', label(role.name)));
-            th.appendChild(el('small', '', (role.user_count || 0) + ' คน'));
+            th.appendChild(el('small', '', (role.user_count || 0) + ' คน · ' + (saved[role.id_roles] || []).length + ' สิทธิ์'));
+            if (roleInfo[role.name]) {
+                th.title = roleInfo[role.name][1];
+            }
             hr.appendChild(th);
         });
         thead.appendChild(hr);
@@ -260,6 +234,9 @@
                     UI.toast('บันทึกสิทธิ์แล้ว');
                 }
                 load();
+                if (window.UserSummary) {
+                    window.UserSummary.refresh();
+                }
             });
         });
     });

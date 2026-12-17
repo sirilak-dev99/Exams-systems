@@ -82,13 +82,18 @@
             return;
         }
         var o = res.data.overview || {};
-        if (Number(res.data.failed_threshold)) {
-            $('lgSumHint').textContent = 'ล็อกอินผิดตั้งแต่ ' + res.data.failed_threshold + ' ครั้งขึ้นไป จะถูกแจ้งเตือนด้านล่าง';
-        }
-        $('lgStatTotal').textContent = o.total_attempts || 0;
-        $('lgStatOk').textContent = o.success_count || 0;
-        $('lgStatFail').textContent = o.failed_count || 0;
-        $('lgStatIps').textContent = o.unique_failed_ips || 0;
+        var total = Number(o.total_attempts) || 0;
+        var ok = Number(o.success_count) || 0;
+        var fail = Number(o.failed_count) || 0;
+        var ips = Number(o.unique_failed_ips) || 0;
+        var limit = Number(res.data.failed_threshold) || 0;
+        $('lgStatTotal').textContent = total + ' ครั้ง';
+        $('lgStatOk').textContent = ok + ' ครั้ง';
+        $('lgStatOkSub').textContent = total ? 'คิดเป็น ' + Math.round(ok * 100 / total) + '% ของทั้งหมด' : 'ยังไม่มีการเข้าสู่ระบบ';
+        $('lgStatFail').textContent = fail + ' ครั้ง';
+        $('lgSumHint').textContent = limit ? 'เตือนเมื่อผิดซ้ำ ' + limit + ' ครั้ง' : 'รหัสผ่านหรือบัญชีไม่ถูกต้อง';
+        $('lgStatIps').textContent = ips + ' IP';
+        $('lgStatIpsSub').textContent = ips ? 'ดูได้ในตารางด้านล่าง' : 'ไม่พบ IP ที่น่าสงสัย';
         var list = $('lgFlagList');
         (res.data.flagged_identifiers || []).forEach(function (f) {
             list.appendChild(el('li', '', f.identifier + ' · ผิด ' + f.failed_attempts + ' ครั้ง จาก ' + f.distinct_ips + ' IP · ล่าสุด ' + when(f.last_attempt_at)));

@@ -43,6 +43,31 @@
         return +m[3] + ' ' + months[+m[2] - 1] + ' ' + (+m[1] + 543) + ' ' + m[4] + ':' + m[5] + ' น.';
     }
 
+    function unitOf(s) {
+        var m = /\(([^)]+)\)\s*$/.exec(s.label || '');
+        if (m) {
+            return m[1];
+        }
+        if (/attempts|threshold/.test(s.key)) {
+            return 'ครั้ง';
+        }
+        if (/percent/.test(s.key)) {
+            return '%';
+        }
+        if (/_min$/.test(s.key)) {
+            return 'นาที';
+        }
+        return /_mb$/.test(s.key) ? 'MB' : '';
+    }
+
+    function nameOf(s) {
+        return (s.label || s.key).replace(/\s*\([^)]+\)\s*$/, '');
+    }
+
+    function withUnit(v, unit) {
+        return fmtNum(v) + (unit ? (unit === '%' ? '' : ' ') + unit : '');
+    }
+
     function groupIcon(g) {
         var tpl = $('asIcons');
         var src = tpl.content.querySelector('[data-g="' + g + '"]') || tpl.content.querySelector('[data-g="default"]');
@@ -95,6 +120,30 @@
         return '';
     }
 
+    // ---------- สรุป ----------
+    function renderSummary() {
+        var groups = {};
+        var custom = settings.filter(function (x) {
+            groups[x.group || 'other'] = 1;
+            return Number(x.value) !== Number(x.default_value);
+        });
+        $('stAll').textContent = settings.length + ' รายการ';
+        $('stAllSub').textContent = 'แบ่งเป็น ' + Object.keys(groups).length + ' หมวด';
+        $('stCustom').textContent = custom.length + ' รายการ';
+        $('stCustomSub').textContent = custom.length ? custom.map(nameOf).slice(0, 2).join(', ') + (custom.length > 2 ? ' และอื่น ๆ' : '') : 'ทุกค่าเป็นค่าเริ่มต้นของระบบ';
+        $('stCustomSub').title = custom.map(nameOf).join(', ');
+        var idle = settings.filter(function (x) { return x.key === 'idle_timeout_min'; })[0];
+        if (idle) {
+            $('stIdle').textContent = fmtNum(idle.value) + ' นาที';
+        }
+        var last = settings.filter(function (x) { return x.updated_by_name && x.updated_at; }).sort(function (a, b) {
+            return a.updated_at < b.updated_at ? 1 : -1;
+        })[0];
+        $('stLast').textContent = last ? dayTime(last.updated_at).replace(/ \d{2}:\d{2} น\.$/, '') : 'ยังไม่มี';
+        $('stLastSub').textContent = last ? 'โดย ' + last.updated_by_name : 'ยังไม่มีการแก้ไขจากผู้ดูแล';
+        $('stLastSub').title = last ? nameOf(last) : '';
+    }
+
     // ---------- แถบบันทึก ----------
     function syncBar() {
         var n = dirtyList().length;
@@ -107,6 +156,8 @@
             if (box) {
                 box.row.classList.toggle('is-changed', isDirty(s));
                 box.reset.hidden = Number(current(s)) === Number(s.default_value);
+                box.state.textContent = isDirty(s) ? 'ยังไม่บันทึก' : Number(s.value) === Number(s.default_value) ? 'ใช้ค่าเริ่มต้น' : 'ปรับแล้ว';
+                box.state.className = 'st-state st-state--' + (isDirty(s) ? 'dirty' : Number(s.value) === Number(s.default_value) ? 'default' : 'custom');
             }
         });
     }
@@ -153,33 +204,39 @@
             holder.appendChild(sec);
         });
         $('asSave').hidden = false;
+        renderSummary();
         syncBar();
     }
 
     function row(s) {
         var id = 'as-' + s.key;
+        var unit = unitOf(s);
         var r = el('div', 'as-row');
         var info = el('div', 'as-row__info');
-        var lab = el('label', 'field__label', s.label || s.key);
+        var top = el('div', 'st-row__top');
+        var lab = el('label', 'field__label', nameOf(s));
         lab.htmlFor = id;
-        info.appendChild(lab);
+        top.appendChild(lab);
+        var state = el('span', 'st-state');
+        top.appendChild(state);
+        info.appendChild(top);
         if (s.description) {
             info.appendChild(el('p', 'as-row__desc', s.description));
         }
-        var meta = el('p', 'as-row__meta');
+        var meta = el('p', 'st-meta');
         meta.id = id + '-meta';
-        var parts = ['ค่าเริ่มต้น ' + fmtNum(s.default_value)];
+        meta.appendChild(el('span', 'st-chip', 'ค่าเริ่มต้น ' + withUnit(s.default_value, unit)));
         if (s.min !== null && s.min !== undefined && s.max !== null && s.max !== undefined) {
-            parts.push('ช่วง ' + fmtNum(s.min) + '–' + fmtNum(s.max));
+            meta.appendChild(el('span', 'st-chip', 'กรอกได้ ' + fmtNum(s.min) + '–' + withUnit(s.max, unit)));
         }
         if (s.updated_by_name) {
-            parts.push('แก้ล่าสุดโดย ' + s.updated_by_name + (s.updated_at ? ' ' + dayTime(s.updated_at) : ''));
+            meta.appendChild(el('span', 'st-meta__who', 'แก้ล่าสุด ' + (s.updated_at ? dayTime(s.updated_at) + ' ' : '') + 'โดย ' + s.updated_by_name));
         }
-        meta.textContent = parts.join(' · ');
         info.appendChild(meta);
         r.appendChild(info);
 
         var ctl = el('div', 'as-row__ctl');
+        var wrap = el('div', 'st-input');
         var input = el('input', 'input as-row__input');
         input.type = 'number';
         input.id = id;
@@ -203,10 +260,16 @@
                 setFieldError(s.key, localCheck(s));
             }
         });
-        ctl.appendChild(input);
-        var reset = el('button', 'link-btn as-row__reset', 'ใช้ค่าเริ่มต้น');
+        wrap.appendChild(input);
+        if (unit) {
+            var u = el('span', 'st-input__unit', unit);
+            u.setAttribute('aria-hidden', 'true');
+            wrap.appendChild(u);
+        }
+        ctl.appendChild(wrap);
+        var reset = el('button', 'link-btn as-row__reset', 'ใช้ค่าเริ่มต้น (' + withUnit(s.default_value, unit) + ')');
         reset.type = 'button';
-        reset.setAttribute('aria-label', 'ใช้ค่าเริ่มต้นของ ' + (s.label || s.key));
+        reset.setAttribute('aria-label', 'ใช้ค่าเริ่มต้นของ ' + nameOf(s));
         reset.addEventListener('click', function () {
             input.value = fmtNum(s.default_value);
             setFieldError(s.key, '');
@@ -219,7 +282,7 @@
         err.hidden = true;
         ctl.appendChild(err);
         r.appendChild(ctl);
-        inputs[s.key] = { row: r, input: input, error: err, reset: reset };
+        inputs[s.key] = { row: r, input: input, error: err, reset: reset, state: state };
         return r;
     }
 
@@ -293,10 +356,6 @@
             settings = res.data.settings || settings;
             $('asReason').value = '';
             render();
-            var idle = settings.filter(function (x) { return x.key === 'idle_timeout_min'; })[0];
-            if (idle && $('asIdle')) {
-                $('asIdle').textContent = 'เมื่อไม่มีการใช้งาน ' + fmtNum(idle.value) + ' นาที';
-            }
             UI.toast('บันทึกการตั้งค่า ' + changed.length + ' รายการแล้ว');
         });
     });

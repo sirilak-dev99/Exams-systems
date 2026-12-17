@@ -5,36 +5,28 @@ $pageScripts = ['/js/enroll-dialog.js', '/js/pages/admin-students.js', '/js/page
 require dirname(__DIR__) . '/includes/header.php';
 $canManage = Security::hasPermission('user.manage');
 ?>
-<?php /* ---------- หัวข้อ ---------- */ ?>
-<div class="page-head">
-    <div class="page-head__text">
-        <h1>จัดการนิสิต</h1>
-        <p>ทะเบียนนิสิต ชั้นปี การจบการศึกษา และรายชื่อในแต่ละรายวิชา</p>
-    </div>
-</div>
-
 <div class="at-page" id="adminStudents" data-manage="<?= $canManage ? '1' : '0' ?>">
-    <?php /* ---------- สรุป ---------- */ ?>
-    <section class="at-now cat-hero as-hero" aria-labelledby="asHeroTitle">
-        <span class="at-now__icon" aria-hidden="true"><?= ui_icon('users', 30) ?></span>
-        <div class="at-now__main">
-            <?php if ($canManage): ?>
-                <span class="at-now__eyebrow" id="asHeroEyebrow">นิสิตทั้งหมด</span>
-                <h2 id="asHeroTitle">— คน</h2>
-                <p class="at-now__dates">ทะเบียนนิสิตทุกหลักสูตร</p>
-            <?php else: ?>
-                <span class="at-now__eyebrow">จัดการนิสิต</span>
-                <h2 id="asHeroTitle">รายชื่อตามรายวิชา</h2>
-                <p class="at-now__dates">เลือกภาคการศึกษาและรายวิชาเพื่อดูรายชื่อนิสิต</p>
-            <?php endif; ?>
-        </div>
-        <?php if ($canManage): ?>
-            <dl class="at-now__progress cat-hero__stats" id="regStats" aria-label="สรุปสถานะนิสิต"></dl>
-            <button class="btn btn--primary at-now__add" type="button" id="asPromote">เลื่อนชั้นปี / จบการศึกษา</button>
-        <?php else: ?>
-            <a class="btn btn--primary at-now__add" href="<?= Security::escape($appUrl) ?>/import/students">นำเข้าจาก Excel</a>
-        <?php endif; ?>
-    </section>
+    <?php /* ---------- แบนเนอร์ ---------- */ ?>
+    <?php $banner = [
+        'id'      => 'asTitle',
+        'icon'    => 'users',
+        'title'   => 'จัดการนิสิต',
+        'text'    => $canManage ? 'ทะเบียนนิสิต ชั้นปี การจบการศึกษา และรายชื่อในแต่ละรายวิชา' : 'เลือกภาคการศึกษาและรายวิชาเพื่อดูรายชื่อนิสิต',
+        'actions' => $canManage
+            ? '<button class="btn btn--primary" type="button" id="asPromote">เลื่อนชั้นปี / จบการศึกษา</button>'
+            : '<a class="btn btn--primary" href="' . Security::escape($appUrl) . '/import/students">นำเข้าจาก Excel</a>',
+    ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
+
+    <?php if ($canManage): ?>
+        <?php /* ---------- สรุป ---------- */ ?>
+        <ul class="cs-tiles" id="regStats" aria-label="สรุปสถานะนิสิต"></ul>
+        <template id="asStatIcons">
+            <span data-icon="users"><?= ui_icon('users', 18) ?></span>
+            <span data-icon="school"><?= ui_icon('school', 18) ?></span>
+            <span data-icon="calendar"><?= ui_icon('calendar', 18) ?></span>
+            <span data-icon="check"><?= ui_icon('check', 18) ?></span>
+        </template>
+    <?php endif; ?>
 
     <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
     <div class="cat-card as-card">

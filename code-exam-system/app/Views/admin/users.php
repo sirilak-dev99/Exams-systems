@@ -1,29 +1,20 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'ผู้ใช้และสิทธิ์';
-$pageScripts = ['/js/pages/admin-users.js'];
+$pageScripts = ['/js/user-summary.js', '/js/pages/admin-users.js'];
 require dirname(__DIR__) . '/includes/header.php';
 ?>
-<?php /* ---------- หัวข้อ ---------- */ ?>
-<div class="page-head">
-    <div class="page-head__text">
-        <h1>ผู้ใช้และสิทธิ์</h1>
-        <p>บัญชีผู้ใช้ บทบาท และการเปิดหรือปิดการใช้งาน</p>
-    </div>
-</div>
-
 <div class="at-page" id="adminUsers" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
-    <?php /* ---------- สรุป ---------- */ ?>
-    <section class="at-now cat-hero as-hero au-hero" aria-labelledby="auHeroTitle">
-        <span class="at-now__icon" aria-hidden="true"><?= ui_icon('shield', 30) ?></span>
-        <div class="at-now__main">
-            <span class="at-now__eyebrow">ผู้ใช้ทั้งหมด</span>
-            <h2 id="auHeroTitle">— คน</h2>
-            <p class="at-now__dates" id="auHeroSub">กำลังนับจำนวนผู้ใช้</p>
-        </div>
-        <dl class="at-now__progress cat-hero__stats" id="auStats" aria-label="จำนวนผู้ใช้ตามบทบาท"></dl>
-        <button class="btn btn--primary at-now__add" type="button" id="auNew">+ เพิ่มผู้ใช้</button>
-    </section>
+    <?php /* ---------- แบนเนอร์ ---------- */ ?>
+    <?php $banner = [
+        'id'      => 'auTitle',
+        'icon'    => 'shield',
+        'title'   => 'ผู้ใช้และสิทธิ์',
+        'text'    => 'บัญชีผู้ใช้ บทบาท และการเปิดหรือปิดการใช้งาน',
+        'actions' => '<button class="btn btn--primary" type="button" id="auNew">+ เพิ่มผู้ใช้</button>',
+    ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
+
+    <?php require dirname(__DIR__) . '/includes/user-summary.php'; ?>
 
     <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
     <div class="cat-card as-card">

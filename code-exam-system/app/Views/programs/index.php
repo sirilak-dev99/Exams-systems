@@ -24,7 +24,7 @@ $detailUrl = static fn (int $id, string $tab = ''): string => $appUrl . '/progra
 <?php if (!$selected): ?>
 <?php /* ---------- รายการหลักสูตร ---------- */ ?>
 <?php
-$catalogTab = '/programs'; $catalogPart = 'head'; require dirname(__DIR__) . '/includes/catalog-tabs.php';
+$catalogTab = '/programs';
 $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] === 'active'));
 ?>
 <div class="at-page" id="programList">
@@ -32,8 +32,8 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
         'icon'    => 'school',
         'eyebrow' => 'หลักสูตร',
         'title'   => count($programs) . ' หลักสูตร',
-        'sub'     => 'กดชื่อหลักสูตรเพื่อดูรายวิชา การเปิดสอนแต่ละภาค และนิสิตแต่ละรุ่น',
-        'stats'   => [[$activePrograms, 'ใช้งานอยู่'], [array_sum(array_map(static fn ($p) => (int)$p['versions_count'], $programs)), 'ฉบับหลักสูตร']],
+        'sub'     => 'กดชื่อหลักสูตรเพื่อดูรายละเอียด',
+        'stats'   => [[$activePrograms, 'ใช้งานอยู่', null, 'check', 'จาก ' . count($programs) . ' หลักสูตร'], [array_sum(array_map(static fn ($p) => (int)$p['versions_count'], $programs)), 'ฉบับหลักสูตร', null, 'layers', 'รวมทุกหลักสูตร']],
         'add'     => ['programNewBtn', '+ เพิ่มหลักสูตร', 'data-program-new'],
     ]; require dirname(__DIR__) . '/includes/catalog-hero.php'; ?>
 

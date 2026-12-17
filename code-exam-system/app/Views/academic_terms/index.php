@@ -25,7 +25,7 @@ $termData = array_map(static function (array $t): array {
     ];
 }, $academicTerms);
 ?>
-<?php $catalogTab = '/academic-terms'; $catalogPart = 'head'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
+<?php $catalogTab = '/academic-terms'; $catalogActions = $canManage ? '<button class="btn btn--primary" type="button" id="termNewBtn">+ เพิ่มภาคการศึกษา</button>' : ''; $catalogPart = 'head'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
 
 <div class="at-page" id="termPage" data-can-manage="<?= $canManage ? '1' : '0' ?>">
     <?php /* ---------- ภาคปัจจุบัน ---------- */ ?>
@@ -40,9 +40,6 @@ $termData = array_map(static function (array $t): array {
             <div class="at-now__row"><b id="termNowWeek"></b><span id="termNowLeft"></span></div>
             <div class="at-bar" role="progressbar" aria-labelledby="termNowWeek" aria-valuemin="0" aria-valuemax="100" id="termNowBar"><span></span></div>
         </div>
-        <?php if ($canManage): ?>
-            <button class="btn btn--primary at-now__add" type="button" id="termNewBtn">+ เพิ่มภาคการศึกษา</button>
-        <?php endif; ?>
     </section>
 
     <div class="alert alert--warning" id="termWarn" role="status" hidden></div>

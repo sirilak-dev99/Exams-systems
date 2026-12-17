@@ -191,7 +191,7 @@
                         node = node.nextElementSibling;
                     }
                 });
-                var hero = document.querySelector('.cat-hero, .at-now');
+                var hero = document.querySelector('.cs-tiles, .at-now');
                 if (hero) {
                     hero.classList.add('cat-fade');
                 }

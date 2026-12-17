@@ -20,12 +20,12 @@ require dirname(__DIR__) . '/includes/header.php';
 
     <?php /* ---------- สรุป ---------- */ ?>
     <section aria-label="สรุปชุดสอบ">
-        <dl class="tk-stats">
-            <div><span class="dash-live__ico dash-live__ico--sun" aria-hidden="true"><?= ui_icon('file', 22) ?></span><span><dt>ชุดสอบทั้งหมด</dt><dd id="tkAll">—</dd><small id="tkAllSub"></small></span></div>
-            <div><span class="dash-live__ico dash-live__ico--green" aria-hidden="true"><?= ui_icon('play', 22) ?></span><span><dt>อยู่ในช่วงเปิดสอบ</dt><dd id="tkOpen">—</dd><small>ชุดสอบ</small></span></div>
-            <div><span class="dash-live__ico dash-live__ico--blue" aria-hidden="true"><?= ui_icon('users', 22) ?></span><span><dt>กำลังทำข้อสอบ</dt><dd id="tkActive">—</dd><small>คน</small></span></div>
-            <div><span class="dash-live__ico dash-live__ico--blue" aria-hidden="true"><?= ui_icon('check', 22) ?></span><span><dt>ปิดสอบแล้ว</dt><dd id="tkClosed">—</dd><small>ชุดสอบ</small></span></div>
-        </dl>
+        <ul class="cs-tiles tk-tiles">
+            <li class="cs-tile cs-tile--blue"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('file', 18) ?></span><span class="cs-tile__label">ชุดสอบทั้งหมด</span></span><b id="tkAll">—</b><span class="cs-tile__sub" id="tkAllSub">กำลังโหลด</span></li>
+            <li class="cs-tile cs-tile--sky"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('play', 18) ?></span><span class="cs-tile__label">อยู่ในช่วงเปิดสอบ</span></span><b id="tkOpen">—</b><span class="cs-tile__sub">ชุดสอบที่เข้าสอบได้ตอนนี้</span></li>
+            <li class="cs-tile cs-tile--sun"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('users', 18) ?></span><span class="cs-tile__label">กำลังทำข้อสอบ</span></span><b id="tkActive">—</b><span class="cs-tile__sub">คนที่กำลังสอบอยู่ตอนนี้</span></li>
+            <li class="cs-tile cs-tile--sky"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('check', 18) ?></span><span class="cs-tile__label">ปิดสอบแล้ว</span></span><b id="tkClosed">—</b><span class="cs-tile__sub">ชุดสอบที่สอบเสร็จแล้ว</span></li>
+        </ul>
     </section>
 
     <?php /* ---------- ชุดสอบที่เปิดอยู่ ---------- */ ?>

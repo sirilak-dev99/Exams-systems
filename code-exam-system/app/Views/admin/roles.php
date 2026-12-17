@@ -1,7 +1,7 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'ผู้ใช้และสิทธิ์';
-$pageScripts = ['/js/pages/admin-roles.js'];
+$pageScripts = ['/js/user-summary.js', '/js/pages/admin-roles.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- บทบาทและสิทธิ์ ----------
@@ -45,24 +45,16 @@ $groupIcons = [
     'อื่น ๆ'               => 'more',
 ];
 ?>
-<?php /* ---------- หัวข้อ ---------- */ ?>
-<div class="page-head">
-    <div class="page-head__text">
-        <h1>ผู้ใช้และสิทธิ์</h1>
-        <p>กำหนดว่าแต่ละบทบาททำอะไรในระบบได้บ้าง การเปลี่ยนสิทธิ์มีผลกับผู้ใช้ทุกคนในบทบาทนั้น</p>
-    </div>
-</div>
-
 <div class="at-page" id="adminRoles" data-roles='<?= Security::escape(json_encode($roles, JSON_UNESCAPED_UNICODE)) ?>' data-groups='<?= Security::escape(json_encode($permissionGroups, JSON_UNESCAPED_UNICODE)) ?>'>
-    <?php /* ---------- สรุป ---------- */ ?>
-    <section class="at-now cat-hero as-hero au-hero" aria-labelledby="arHeroTitle">
-        <span class="at-now__icon" aria-hidden="true"><?= ui_icon('shield', 30) ?></span>
-        <div class="at-now__main">
-            <span class="at-now__eyebrow">บทบาทในระบบ</span>
-            <h2 id="arHeroTitle">— บทบาท</h2>
-            <p class="at-now__dates" id="arHeroSub">กำลังโหลดสิทธิ์</p>
-        </div>
-    </section>
+    <?php /* ---------- แบนเนอร์ ---------- */ ?>
+    <?php $banner = [
+        'id'    => 'arTitle',
+        'icon'  => 'shield',
+        'title' => 'ผู้ใช้และสิทธิ์',
+        'text'  => 'กำหนดว่าแต่ละบทบาททำอะไรในระบบได้บ้าง การเปลี่ยนสิทธิ์มีผลกับผู้ใช้ทุกคนในบทบาทนั้น',
+    ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
+
+    <?php require dirname(__DIR__) . '/includes/user-summary.php'; ?>
 
     <?php /* ---------- แท็บ ---------- */ ?>
     <div class="cat-card as-card">
@@ -75,9 +67,6 @@ $groupIcons = [
     </div>
 
     <div class="alert alert--danger" id="arError" role="alert" hidden><b></b></div>
-
-    <?php /* ---------- บทบาท ---------- */ ?>
-    <ul class="ar-tiles" id="arRoles" aria-label="บทบาทในระบบ"></ul>
 
     <?php /* ---------- สิทธิ์ ---------- */ ?>
     <section class="card card--flush" aria-labelledby="arMatrixTitle">
@@ -97,9 +86,6 @@ $groupIcons = [
                 <span data-group="<?= Security::escape($group) ?>"><?= ui_icon($icon, 20) ?></span>
             <?php endforeach; ?>
             <span data-group="lock"><?= ui_icon('lock', 16) ?></span>
-            <?php foreach ((['admin' => 'shield', 'teacher' => 'user', 'academic_staff' => 'folder', 'student' => 'school']) as $roleName => $icon): ?>
-                <span data-group="role-<?= $roleName ?>"><?= ui_icon($icon, 18) ?></span>
-            <?php endforeach; ?>
         </template>
         <div class="table-wrap">
             <table class="table ar-matrix" id="arMatrix" aria-describedby="arMatrixTitle"></table>
