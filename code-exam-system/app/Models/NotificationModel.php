@@ -38,10 +38,10 @@ final class NotificationModel
                 SELECT id_notifications, message
                 FROM notifications
                 WHERE users_id = :uid
-                  AND type = 'new_submission'
-                  AND ref_table = 'exams'
-                  AND ref_id = :eid
-                  AND is_read = 0
+                    AND type = 'new_submission'
+                    AND ref_table = 'exams'
+                    AND ref_id = :eid
+                    AND is_read = 0
                 ORDER BY id_notifications DESC
                 LIMIT 1
             ");
@@ -63,7 +63,7 @@ final class NotificationModel
                 )
             ");
 
-            $targetUrl = '/exams/' . $examId . '/grading';
+            $targetUrl = '/exams?view=grading&exam=' . $examId;
             $title     = 'มีการส่งคำตอบ: ' . $examLabel;
             $modeNote  = $isAutoSubmit ? ' (ส่งอัตโนมัติ)' : '';
 
@@ -117,8 +117,8 @@ final class NotificationModel
                 SELECT COUNT(*)
                 FROM grading_assignments
                 WHERE grader_id = :gid
-                  AND exams_id = :eid
-                  AND status IN ('assigned', 'in_progress')
+                    AND exams_id = :eid
+                    AND status IN ('assigned', 'in_progress')
             ");
             $stmtPending->execute([':gid' => $graderUserId, ':eid' => $examId]);
             $pendingCount = (int)$stmtPending->fetchColumn();
@@ -131,7 +131,7 @@ final class NotificationModel
             $examLabel = $this->formatExamLabel($examId);
             $title     = 'มีงานตรวจข้อสอบอัตนัย: ' . $examLabel;
             $message   = "คุณได้รับมอบหมายให้ตรวจคำตอบอัตนัยจำนวน {$pendingCount} ข้อในชุดข้อสอบนี้";
-            $targetUrl = '/exams/' . $examId . '/grading';
+            $targetUrl = '/exams?view=grading&exam=' . $examId;
 
             $this->upsertUnreadNotification(
                 $graderUserId,
@@ -172,7 +172,7 @@ final class NotificationModel
 
             $title     = 'แจ้งเตือนคุมสอบ (สลับหน้าจอ): ' . $examLabel;
             $message   = "นิสิต {$studentLabel} สลับหน้าจอหรือออกจากหน้าต่างสอบแล้ว {$switchCount} ครั้ง";
-            $targetUrl = '/exams/' . $examId . '/proctor';
+            $targetUrl = '/exams?exam=' . $examId;
 
             foreach ($staffIds as $staffUid) {
                 // หากไม่มีแจ้งเตือนค้างอยู่ จะแจ้งเตือนซ้ำทุกๆ 3 ครั้ง (3, 6, 9, ...) เพื่อไม่ให้รบกวนถี่เกินไป
@@ -550,13 +550,13 @@ final class NotificationModel
                 JOIN exam_sections es ON es.exams_id = e.id_exams
                 JOIN section_staff ss ON ss.section_id = es.sections_id
                 WHERE ss.user_id = :uid
-                  AND e.status = 'published'
-                  AND e.deleted_at IS NULL
-                  AND (
-                      (e.open_at > NOW() AND e.open_at <= DATE_ADD(NOW(), INTERVAL 60 MINUTE))
-                      OR (e.close_at > NOW() AND e.close_at <= DATE_ADD(NOW(), INTERVAL 60 MINUTE))
-                  )
-            ");
+                    AND e.status = 'published'
+                    AND e.deleted_at IS NULL
+                    AND (
+                        (e.open_at > NOW() AND e.open_at <= DATE_ADD(NOW(), INTERVAL 60 MINUTE))
+                        OR (e.close_at > NOW() AND e.close_at <= DATE_ADD(NOW(), INTERVAL 60 MINUTE))
+                    )
+                ");
             $stmtTeacherExams->execute([':uid' => $userId]);
             $nowTs = time();
 
@@ -574,7 +574,7 @@ final class NotificationModel
                             'exam_upcoming',
                             'ชุดข้อสอบใกล้เปิดสอบ: ' . $examLabel,
                             "ชุดข้อสอบจะเปิดให้เข้าสอบในอีกประมาณ {$mins} นาที (" . date('H:i', $openTs) . ' น.)',
-                            '/exams/' . $eid . '/proctor',
+                            '/exams?exam=' . $eid,
                             'exams',
                             $eid
                         );
@@ -589,7 +589,7 @@ final class NotificationModel
                             'exam_closing_soon',
                             'ชุดข้อสอบใกล้หมดเวลา: ' . $examLabel,
                             "ชุดข้อสอบจะปิดรับคำตอบในอีกประมาณ {$mins} นาที (" . date('H:i', $closeTs) . ' น.)',
-                            '/exams/' . $eid . '/proctor',
+                            '/exams?exam=' . $eid,
                             'exams',
                             $eid
                         );

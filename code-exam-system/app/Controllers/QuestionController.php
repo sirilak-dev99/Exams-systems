@@ -263,6 +263,11 @@ final class QuestionController extends Controller
             $this->json(422, null, ['code' => 'COURSE_REQUIRED', 'message' => 'กรุณาเลือกรายวิชาที่มีอยู่ในระบบ']);
             return;
         }
+
+        if (!$this->canAccessCourse($courseId)) {
+            return;
+        }
+
         $chapterId = isset($input['chapters_id']) && $input['chapters_id'] !== '' && $input['chapters_id'] !== null
             ? $this->parsePositiveId($input['chapters_id'])
             : null;
@@ -280,8 +285,15 @@ final class QuestionController extends Controller
                 $this->json(422, null, ['code' => 'UPLOAD_FAILED', 'message' => 'อัปโหลดไฟล์ไม่สำเร็จ กรุณาลองใหม่']);
                 return;
             }
-            if ((int)$file['size'] > 10 * 1024 * 1024) {
-                $this->json(422, null, ['code' => 'FILE_TOO_LARGE', 'message' => 'ไฟล์ต้องมีขนาดไม่เกิน 10 MB']);
+            $maxMb = class_exists('SystemSettingModel')
+                ? max(1, SystemSettingModel::getInt('max_import_file_mb', 10))
+                : 10;
+
+            if ((int)$file['size'] > $maxMb * 1024 * 1024) {
+                $this->json(422, null, [
+                    'code'    => 'FILE_TOO_LARGE',
+                    'message' => "ไฟล์ต้องมีขนาดไม่เกิน {$maxMb} MB",
+                ]);
                 return;
             }
             $parsed = $parser->parseFile((string)$file['tmp_name'], (string)$file['name']);
@@ -289,12 +301,12 @@ final class QuestionController extends Controller
                 $this->json(422, null, ['code' => 'INVALID_FILE', 'message' => $parsed['error']]);
                 return;
             }
-            $rows = array_map(static fn (array $r) => $parser->normalize($r, $concepts), $parsed['rows']);
+            $rows = array_map(static fn(array $r) => $parser->normalize($r, $concepts), $parsed['rows']);
             $this->json(200, [
                 'file_name' => (string)$file['name'],
                 'rows'      => $rows,
-                'valid'     => count(array_filter($rows, static fn ($r) => $r['errors'] === [])),
-                'invalid'   => count(array_filter($rows, static fn ($r) => $r['errors'] !== [])),
+                'valid'     => count(array_filter($rows, static fn($r) => $r['errors'] === [])),
+                'invalid'   => count(array_filter($rows, static fn($r) => $r['errors'] !== [])),
             ], null);
             return;
         }

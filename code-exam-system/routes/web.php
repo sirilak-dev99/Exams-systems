@@ -241,7 +241,7 @@ $router->get('/me/teaching-sections', [MeController::class, 'teachingSections'])
 $router->post('/me/password', [MeController::class, 'changePassword']);
 $router->get('/uploads/avatars/{filename}', [MeController::class, 'serveAvatar']);
 $router->post('/me/avatar', [MeController::class, 'uploadAvatar']);
-
+$router->post('/me/avatar/delete', [MeController::class, 'deleteAvatar']);
 
 // กลุ่ม API จัดการผู้ใช้ บทบาท และสิทธิ์ฝั่งแอดมิน (Admin Users & Roles API)
 $router->get('/api/admin/users', [AdminUserRoleController::class, 'userIndex']);

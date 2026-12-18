@@ -542,4 +542,54 @@ final class MeController extends Controller
         ], null);
     }
 
+    // POST /me/avatar/delete
+    public function deleteAvatar(): void
+    {
+        Security::requireLogin();
+        $this->verifyCsrfIfWeb();
+
+        Security::startSession();
+        $user = Security::currentUser();
+        $userId = $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? ($user['id_users'] ?? null);
+        if ($userId === null || (int)$userId <= 0) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return;
+        }
+        $userId = (int)$userId;
+
+        $profile = $this->model->getMyProfile($userId);
+        if (!is_array($profile)) {
+            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลผู้ใช้']);
+            return;
+        }
+
+        $currentAvatarUrl = (string)($profile['user']['avatar_url'] ?? '');
+        if ($currentAvatarUrl !== '') {
+            $fileName = basename(parse_url($currentAvatarUrl, PHP_URL_PATH) ?: '');
+            $uploadDir = dirname(__DIR__, 2) . '/storage/uploads/avatars';
+            $realUploadDir = realpath($uploadDir);
+            $targetPath = ($fileName !== '' && $fileName !== '.' && $fileName !== '..' && $realUploadDir !== false)
+                ? realpath($realUploadDir . '/' . $fileName)
+                : false;
+
+            if (
+                $realUploadDir !== false
+                && $targetPath !== false
+                && str_starts_with($targetPath, $realUploadDir . DIRECTORY_SEPARATOR)
+                && is_file($targetPath)
+            ) {
+                @unlink($targetPath);
+            }
+        }
+
+        if (!$this->model->updateAvatarUrl($userId, null)) {
+            $this->json(500, null, ['code' => 'DELETE_AVATAR_FAILED', 'message' => 'ลบรูปโปรไฟล์ไม่สำเร็จ']);
+            return;
+        }
+
+        $this->json(200, [
+            'deleted'    => true,
+            'avatar_url' => null,
+        ], null);
+    }
 }

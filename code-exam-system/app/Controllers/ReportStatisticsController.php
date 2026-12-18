@@ -825,10 +825,19 @@ final class ReportStatisticsController extends Controller
     // GET /api/admin/students/{id}/exam-results?academic_terms_id=
     public function studentExamResults(int|string $id): void
     {
-        Security::requirePermission('student.track');
+        Security::requireLogin();
 
         $actorId = $this->requireAuthenticatedUserId();
         if ($actorId === null) {
+            return;
+        }
+
+        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
+        if (!$isAdmin && !Security::hasPermission('student.track')) {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'ไม่มีสิทธิ์เข้าถึงผลสอบรายบุคคล',
+            ]);
             return;
         }
 
@@ -854,7 +863,9 @@ final class ReportStatisticsController extends Controller
             return;
         }
 
-        // บันทึก Audit Log ทุกครั้งที่เปิดดู (สอดคล้องกับ VIEW_STUDENT_DETAIL)
+        $accessMode = $isAdmin ? 'emergency_read_only' : 'read_only';
+
+        // บันทึก Audit Log ทุกครั้งที่เปิดดู (รวมกรณี Admin เปิดดูฉุกเฉิน)
         $this->auditModel->record(
             $actorId,
             'VIEW_STUDENT_EXAM_RESULTS',
@@ -864,12 +875,17 @@ final class ReportStatisticsController extends Controller
             [
                 'academic_terms_id' => $termId,
                 'result_count'      => count($data['results'] ?? []),
+                'access_mode'       => $accessMode,
             ],
-            'เปิดดูผลสอบรายชุดของนิสิตที่ต่ำกว่าเกณฑ์',
+            $isAdmin
+                ? 'เปิดดูผลสอบรายชุดของนิสิต (Admin Read-Only ฉุกเฉิน)'
+                : 'เปิดดูผลสอบรายชุดของนิสิตที่ต่ำกว่าเกณฑ์',
             $this->clientIp(),
             $this->clientUserAgent()
         );
 
+        $data['read_only']   = true;
+        $data['access_mode'] = $accessMode;
         $this->json(200, $data, null);
     }
 }
