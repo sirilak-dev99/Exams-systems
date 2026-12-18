@@ -11,6 +11,7 @@ $ref  = date('YmdHis');
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <title>เกิดข้อผิดพลาดในระบบ</title>
+    <link rel="icon" type="image/svg+xml" href="<?= $esc($base) ?>/assets/img/favicon.svg">
     <link rel="stylesheet" href="<?= $esc($base) ?>/assets/css/app.css">
 </head>
 <body class="error-page">

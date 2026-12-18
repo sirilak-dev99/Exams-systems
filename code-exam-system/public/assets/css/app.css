@@ -4451,21 +4451,6 @@ body.layout-auth {
   gap: 4px;
 }
 
-.auth__or {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--c-muted);
-  font-size: 14px;
-}
-
-.auth__or::before,
-.auth__or::after {
-  content: "";
-  flex: 1;
-  border-top: 1px dashed #7FA8D6;
-}
-
 .auth__help {
   font-size: 15px;
   color: var(--c-text-2);
