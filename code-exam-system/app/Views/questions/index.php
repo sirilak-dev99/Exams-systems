@@ -41,15 +41,15 @@ $filters = [
     ['qbStatus',  'tag',    'สถานะ',     $statusLabels],
 ];
 $stats = [
-    ['all',       'bank',    'ข้อสอบทั้งหมด', ''],
-    ['draft',     'pencil',  'ฉบับร่าง',      ''],
-    ['published', 'check',   'เผยแพร่',       'qb-stat--ok'],
-    ['archived',  'archive', 'เก็บถาวร',      ''],
+    ['all',       'bank',    'ข้อสอบทั้งหมด', 'blue'],
+    ['draft',     'pencil',  'ฉบับร่าง',      'sun'],
+    ['published', 'check',   'เผยแพร่',       'sky'],
+    ['archived',  'archive', 'เก็บถาวร',      'sky'],
 ];
 ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
 <section class="greet hub-hero" aria-label="คลังข้อสอบ">
-    <svg class="hub-hero__deco qb-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><ellipse cx="260" cy="70" rx="56" ry="18" fill="#FFFFFF" fill-opacity=".9"/><path d="M204 70v70c0 10 25 18 56 18s56-8 56-18V70c0 10-25 18-56 18s-56-8-56-18z" fill="#FFF2B2"/><path d="M204 104c0 10 25 18 56 18s56-8 56-18" stroke="#FFFFFF" stroke-width="4" fill="none"/><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
+    <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
     <span class="dash-hero__icon"><?= ui_icon('bank', 64) ?></span>
     <div class="greet__text">
         <h1>คลังข้อสอบ</h1>
@@ -61,6 +61,16 @@ $stats = [
         <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/questions?scenarios=1"><?= ui_icon('file', 20) ?> จัดการสถานการณ์</a>
     </div>
 </section>
+
+<?php /* ---------- สรุป ---------- */ ?>
+<div class="cs-tiles cs-tiles--btn" role="group" aria-label="สรุปจำนวนข้อสอบ">
+    <?php foreach ($stats as [$key, $icon, $label, $tone]): ?>
+        <button class="cs-tile cs-tile--<?= $tone ?>" type="button" data-stat-filter="<?= $key === 'all' ? '' : $key ?>" aria-label="แสดง<?= Security::escape($label) ?>">
+            <span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon($icon, 18) ?></span><span class="cs-tile__label"><?= Security::escape($label) ?></span></span>
+            <b><span data-stat="<?= $key ?>">—</span> ข้อ</b>
+        </button>
+    <?php endforeach; ?>
+</div>
 
 <?php /* ---------- ตัวกรอง ---------- */ ?>
 <section class="card qb-filters" aria-label="ตัวกรองข้อสอบ">
@@ -84,16 +94,6 @@ $stats = [
         <input type="search" id="qbSearch" placeholder="ค้นหาด้วยข้อความหรือรหัส" autocomplete="off">
     </label>
     <button class="btn btn--secondary qb-reset" type="button" id="qbReset" hidden><?= ui_icon('refresh', 18) ?> ล้างตัวกรอง</button>
-</section>
-
-<?php /* ---------- สรุป ---------- */ ?>
-<section class="card qb-stats" aria-label="สรุปจำนวนข้อสอบ">
-    <?php foreach ($stats as [$key, $icon, $label, $mod]): ?>
-        <button class="qb-stat <?= $mod ?>" type="button" data-stat-filter="<?= $key === 'all' ? '' : $key ?>" aria-label="แสดง<?= Security::escape($label) ?>">
-            <span class="qb-stat__icon" aria-hidden="true"><?= ui_icon($icon, 24) ?></span>
-            <span><small><?= Security::escape($label) ?></small><b><span data-stat="<?= $key ?>">—</span> ข้อ</b></span>
-        </button>
-    <?php endforeach; ?>
 </section>
 
 <?php /* ---------- เลือกหลายข้อ ---------- */ ?>

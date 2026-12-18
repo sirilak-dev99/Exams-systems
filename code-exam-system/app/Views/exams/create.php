@@ -62,10 +62,10 @@ $filters = [
     ['exStatus', 'tag',      'สถานะ',        $statusFilters],
 ];
 $stats = [
-    ['all',       'file',   'ชุดสอบทั้งหมด', ''],
-    ['draft',     'pencil', 'ฉบับร่าง',      ''],
-    ['published', 'check',  'เผยแพร่',       'qb-stat--ok'],
-    ['closed',    'lock',   'ปิดการสอบ',     ''],
+    ['all',       'file',   'ชุดสอบทั้งหมด', 'blue'],
+    ['draft',     'pencil', 'ฉบับร่าง',      'sun'],
+    ['published', 'check',  'เผยแพร่',       'sky'],
+    ['closed',    'lock',   'ปิดการสอบ',     'sky'],
 ];
 ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
@@ -81,6 +81,16 @@ $stats = [
         <button class="btn btn--secondary" type="button" id="examCopyBtn"><?= ui_icon('copy', 20) ?> คัดลอกจากชุดสอบเดิม</button>
     </div>
 </section>
+
+<?php /* ---------- สรุป ---------- */ ?>
+<ul class="cs-tiles" aria-label="สรุปจำนวนชุดสอบ">
+    <?php foreach ($stats as [$key, $icon, $label, $tone]): ?>
+        <li class="cs-tile cs-tile--<?= $tone ?>">
+            <span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon($icon, 18) ?></span><span class="cs-tile__label"><?= Security::escape($label) ?></span></span>
+            <b><span data-stat="<?= $key ?>">—</span> ชุด</b>
+        </li>
+    <?php endforeach; ?>
+</ul>
 
 <?php /* ---------- ตัวกรอง ---------- */ ?>
 <section class="card qb-filters" aria-label="ตัวกรองชุดสอบ">
@@ -103,16 +113,6 @@ $stats = [
         <span class="sr-only">ค้นหาชุดสอบ</span>
         <input type="search" id="exSearch" placeholder="ค้นหาชื่อชุดสอบ" autocomplete="off">
     </label>
-</section>
-
-<?php /* ---------- สรุป ---------- */ ?>
-<section class="card qb-stats" aria-label="สรุปจำนวนชุดสอบ">
-    <?php foreach ($stats as [$key, $icon, $label, $mod]): ?>
-        <div class="qb-stat <?= $mod ?>">
-            <span class="qb-stat__icon" aria-hidden="true"><?= ui_icon($icon, 24) ?></span>
-            <span><small><?= Security::escape($label) ?></small><b><span data-stat="<?= $key ?>">—</span> ชุด</b></span>
-        </div>
-    <?php endforeach; ?>
 </section>
 
 <?php /* ---------- รายการ ---------- */ ?>

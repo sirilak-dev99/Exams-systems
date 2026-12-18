@@ -22,11 +22,15 @@ $thisYear = (int)date('Y') + 543;
 ?>
 <div class="iq" id="importStudents" data-max-mb="<?= (int)$maxImportMb ?>">
     <?php /* ---------- หัวข้อ ---------- */ ?>
-    <div class="qf-head">
-        <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/admin/students">จัดการนิสิต</a> › นำเข้ารายชื่อนิสิต</nav>
-        <h1>นำเข้ารายชื่อนิสิตจาก Excel</h1>
-        <p class="iq-sub">สร้างบัญชีนิสิตและลงทะเบียนเข้าหลักสูตรครั้งละหลายคน · ระบบตรวจไฟล์ก่อนบันทึก · อีเมลหรือรหัสนิสิตที่มีอยู่แล้วหรือซ้ำในไฟล์จะถูกข้าม ไม่ทับข้อมูลเดิม</p>
-    </div>
+    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/admin/students">← จัดการนิสิต</a> › นำเข้ารายชื่อนิสิต</nav>
+    <section class="ed-panel task-head">
+        <div class="ed-hero__top">
+            <div class="ed-hero__text">
+                <h1>นำเข้ารายชื่อนิสิตจาก Excel</h1>
+                <p class="iq-sub">สร้างบัญชีนิสิตและลงทะเบียนเข้าหลักสูตรครั้งละหลายคน · ระบบตรวจไฟล์ก่อนบันทึก · อีเมลหรือรหัสนิสิตที่มีอยู่แล้วหรือซ้ำในไฟล์จะถูกข้าม ไม่ทับข้อมูลเดิม</p>
+            </div>
+        </div>
+    </section>
 
     <?php if (!$canManage): ?>
         <div class="alert" role="note"><?= ui_icon('lock', 22) ?><div><b>บัญชีนี้ไม่มีสิทธิ์จัดการผู้ใช้</b><span>การนำเข้านิสิตต้องใช้สิทธิ์ "จัดการผู้ใช้" กรุณาติดต่อผู้ดูแลระบบ</span></div></div>

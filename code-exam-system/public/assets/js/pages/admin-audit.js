@@ -48,7 +48,12 @@
         current_year_level: 'ชั้นปี', academic_terms_id: 'ภาคการศึกษา', graduated_date: 'วันที่จบ', affected_count: 'จำนวนนิสิต',
         email: 'อีเมล', student_code: 'รหัสนิสิต', display_name: 'ชื่อ', active: 'บัญชี', roles_id: 'บทบาท', permission_ids: 'สิทธิ์',
         file_name: 'ไฟล์', file_type: 'ชนิดไฟล์', size_bytes: 'ขนาด', total_rows: 'ทั้งหมด', inserted_count: 'เพิ่มใหม่',
-        skipped_count: 'ข้าม', courses_id: 'รายวิชา', scope: 'ขอบเขต', users_id: 'ผู้ใช้', student_id: 'นิสิต', role_ids: 'บทบาท'
+        skipped_count: 'ข้าม', courses_id: 'รายวิชา', scope: 'ขอบเขต', users_id: 'ผู้ใช้', student_id: 'นิสิต', role_ids: 'บทบาท',
+        access_mode: 'การเข้าถึง', result_count: 'จำนวนผลสอบ', code: 'รหัส', name: 'ชื่อ', title: 'ชื่อเรื่อง', description: 'คำอธิบาย',
+        content_type: 'ชนิดเนื้อหา', content_body: 'เนื้อหา', file_url: 'ไฟล์', source_url: 'ลิงก์', extension: 'นามสกุลไฟล์', size: 'ขนาด',
+        deleted: 'ลบแล้ว', deleted_at: 'ลบเมื่อ', deleted_id: 'รายการที่ลบ', enrollment_ids: 'การลงทะเบียน', error_count: 'ผิดพลาด',
+        graduated_at: 'จบเมื่อ', started_at: 'เริ่มเมื่อ', password_changed: 'เปลี่ยนรหัสผ่าน', reason: 'เหตุผล', total: 'ทั้งหมด', metric: 'ตัวชี้วัด',
+        default_max_attempts: 'จำนวนครั้งที่สอบได้', login_rate_threshold: 'เข้าระบบผิดได้ก่อนล็อก'
     };
     var userKeys = { target_user_id: true, users_id: true, student_id: true };
     var userNames = {};
@@ -58,7 +63,11 @@
         scope: { student_detail: 'รายบุคคล', summary_only: 'สรุปเท่านั้น' },
         active: { 1: 'ใช้งาน', 0: 'ปิดใช้งาน' },
         is_current: { 1: 'ใช่', 0: 'ไม่ใช่' },
-        status: { draft: 'ร่าง', published: 'เผยแพร่', closed: 'ปิด', archived: 'จัดเก็บ', submitted: 'ส่งแล้ว', in_progress: 'กำลังทำ', active: 'ใช้งาน', inactive: 'ปิดใช้งาน' }
+        access_mode: { read_only: 'อ่านอย่างเดียว', edit: 'แก้ไขได้' },
+        password_changed: { 1: 'ใช่', 0: 'ไม่ใช่', true: 'ใช่', false: 'ไม่ใช่' },
+        deleted: { 1: 'ใช่', 0: 'ไม่ใช่', true: 'ใช่', false: 'ไม่ใช่' },
+        content_type: { text: 'ข้อความ', file: 'ไฟล์', video: 'วิดีโอ', link: 'ลิงก์', mixed: 'หลายรูปแบบ' },
+        status: { draft: 'ร่าง', published: 'เผยแพร่', closed: 'ปิด', archived: 'จัดเก็บ', submitted: 'ส่งแล้ว', in_progress: 'กำลังทำ', active: 'ใช้งาน', inactive: 'ปิดใช้งาน', studying: 'กำลังศึกษา', suspended: 'พักการศึกษา', resigned: 'ลาออก', graduated: 'สำเร็จการศึกษา', dismissed: 'พ้นสภาพ' }
     };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
@@ -155,6 +164,10 @@
             return '#' + v;
         }
         return String(v);
+    }
+
+    function reasonText(v) {
+        return String(v || '').replace(/\(Admin\)/g, '(ผู้ดูแลระบบ)');
     }
 
     function diffItems(l) {
@@ -416,7 +429,7 @@
                 diff.appendChild(ul);
             }
             tr.appendChild(diff);
-            tr.appendChild(el('td', 'ad-reason' + (l.reason ? '' : ' muted'), l.reason || '–'));
+            tr.appendChild(el('td', 'ad-reason' + (l.reason ? '' : ' muted'), reasonText(l.reason) || '–'));
             body.appendChild(tr);
         });
         $('auCount').textContent = 'แสดง ' + (start + 1) + ' – ' + (start + shown.length) + ' จาก ' + total + ' รายการ';
@@ -451,7 +464,7 @@
         var list = logs;
         var esc = function (v) { return '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"'; };
         var rows = [['เวลา', 'ผู้ทำ', 'อีเมล', 'ประเภท', 'รายการ', 'ค่าเดิม → ค่าใหม่', 'เหตุผล', 'IP']].concat(list.map(function (l) {
-            return [l.created_at, l.actor_name || 'ระบบ', l.actor_email || '', typeLabel(typeOf(l)), actionText(l), changes(l), l.reason || '', l.ip_address || ''];
+            return [l.created_at, l.actor_name || 'ระบบ', l.actor_email || '', typeLabel(typeOf(l)), actionText(l), changes(l), reasonText(l.reason), l.ip_address || ''];
         }));
         var csv = '﻿' + rows.map(function (r) { return r.map(esc).join(','); }).join('\r\n');
         var a = el('a');

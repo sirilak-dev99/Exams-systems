@@ -39,13 +39,17 @@ $editIcon = static fn (string $key, string $label): string =>
 ?>
 <div class="eb" id="examBuilder" data-bloom='<?= Security::escape(json_encode($bloomLevels, JSON_UNESCAPED_UNICODE)) ?>'>
     <?php /* ---------- หัวข้อ ---------- */ ?>
-    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams">ชุดสอบ</a> › <span id="ebCrumb">จัดชุดสอบ</span></nav>
+    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams">← ชุดสอบ</a> › <span id="ebCrumb">จัดชุดสอบ</span></nav>
 
     <div id="ebMain">
-        <header class="eb-head">
-            <h1 id="ebHeading">จัดชุดสอบ</h1>
-            <p id="ebIntro">ระบบเตรียมทุกอย่างให้จากค่าของวิชาแล้ว · ตรวจด้านล่าง ถ้าถูกต้องกด <b>เปิดสอบ</b> ได้เลย</p>
-        </header>
+        <section class="ed-panel task-head">
+            <div class="ed-hero__top">
+                <div class="ed-hero__text">
+                    <h1 id="ebHeading">จัดชุดสอบ</h1>
+                    <p id="ebIntro">ระบบเตรียมทุกอย่างให้จากค่าของวิชาแล้ว · ตรวจด้านล่าง ถ้าถูกต้องกด <b>เปิดสอบ</b> ได้เลย</p>
+                </div>
+            </div>
+        </section>
 
         <div class="alert eb-locks" id="ebLocks" role="note" hidden>
             <?= ui_icon('lock', 22) ?>

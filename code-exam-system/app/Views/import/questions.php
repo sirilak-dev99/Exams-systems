@@ -8,11 +8,18 @@ $bloomLevels = ['remember' => 'จำ', 'understand' => 'เข้าใจ', 'a
 ?>
 <div class="iq" id="importQuestions" data-bloom='<?= Security::escape(json_encode($bloomLevels, JSON_UNESCAPED_UNICODE)) ?>'>
     <?php /* ---------- หัวข้อ ---------- */ ?>
-    <div class="qf-head">
-        <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/questions">คลังข้อสอบ</a> › เพิ่มข้อสอบ</nav>
-        <h1>เพิ่มข้อสอบจากไฟล์ Word / Excel</h1>
-        <p class="iq-sub">ข้อสอบเข้าคลังเป็น "ร่าง" นิสิตยังไม่เห็น · มีแค่ 1–2 ข้อ? <a href="<?= Security::escape($appUrl) ?>/questions/create">พิมพ์ทีละข้อแทน</a></p>
-    </div>
+    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/questions">← คลังข้อสอบ</a> › เพิ่มข้อสอบจากไฟล์</nav>
+    <section class="ed-panel task-head">
+        <div class="ed-hero__top">
+            <div class="ed-hero__text">
+                <h1>เพิ่มข้อสอบจากไฟล์ Word / Excel</h1>
+                <p class="iq-sub">ข้อสอบเข้าคลังเป็น "ร่าง" นิสิตยังไม่เห็น · มีแค่ 1–2 ข้อ พิมพ์ทีละข้อจะเร็วกว่า</p>
+            </div>
+            <div class="ed-hero__actions">
+                <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/questions/create"><?= ui_icon('pencil', 18) ?> พิมพ์ทีละข้อ</a>
+            </div>
+        </div>
+    </section>
 
     <ol class="iq-steps" aria-label="ขั้นตอน">
         <li id="iqStep1" class="is-current"><span>1</span> เลือกไฟล์</li>

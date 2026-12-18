@@ -24,12 +24,18 @@ $authorName = (string)($authUser['display_name'] ?? '');
 $scenarioNew = ($_GET['scenario'] ?? '') === 'new' && empty($_GET['edit']);
 ?>
 <?php /* ---------- หัวข้อ ---------- */ ?>
-<div class="qf-head">
-    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/questions">คลังข้อสอบ</a> › <span id="qfCrumb">เพิ่มข้อสอบ</span></nav>
-    <h1 id="qfTitle">เพิ่มข้อสอบ · พิมพ์ทีละข้อ</h1>
-    <span class="qf-dest" id="qfDest">ปลายทาง: คลังข้อสอบ · นิสิตยังไม่เห็น</span>
-    <a href="<?= Security::escape($appUrl) ?>/import/questions">มีหลายข้อในไฟล์? เพิ่มจากไฟล์ Word / Excel แทน</a>
-</div>
+<nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/questions">← คลังข้อสอบ</a> › <span id="qfCrumb">เพิ่มข้อสอบ</span></nav>
+<section class="ed-panel task-head">
+    <div class="ed-hero__top">
+        <div class="ed-hero__text">
+            <h1 id="qfTitle">เพิ่มข้อสอบ · พิมพ์ทีละข้อ</h1>
+            <span class="qf-dest" id="qfDest">ปลายทาง: คลังข้อสอบ · นิสิตยังไม่เห็น</span>
+        </div>
+        <div class="ed-hero__actions">
+            <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import/questions"><?= ui_icon('upload', 18) ?> เพิ่มจากไฟล์ Word / Excel</a>
+        </div>
+    </div>
+</section>
 
 <div class="qf-layout">
     <form class="qf-form" id="questionForm" novalidate>

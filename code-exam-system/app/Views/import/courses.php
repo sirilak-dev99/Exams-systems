@@ -17,11 +17,15 @@ $importColumns = [
 ?>
 <div class="iq" id="importCourses" data-max-mb="<?= (int)$maxImportMb ?>">
     <?php /* ---------- หัวข้อ ---------- */ ?>
-    <div class="qf-head">
-        <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/import">นำเข้าข้อมูล</a> › นำเข้ารายวิชา</nav>
-        <h1>นำเข้ารายวิชาจาก Excel</h1>
-        <p class="iq-sub">เพิ่มรายวิชาหลายรายการพร้อมกัน · รหัสวิชาที่มีอยู่แล้วจะถูกข้าม ไม่ทับข้อมูลเดิม</p>
-    </div>
+    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/import">← นำเข้าข้อมูล</a> › นำเข้ารายวิชา</nav>
+    <section class="ed-panel task-head">
+        <div class="ed-hero__top">
+            <div class="ed-hero__text">
+                <h1>นำเข้ารายวิชาจาก Excel</h1>
+                <p class="iq-sub">เพิ่มรายวิชาหลายรายการพร้อมกัน · รหัสวิชาที่มีอยู่แล้วจะถูกข้าม ไม่ทับข้อมูลเดิม</p>
+            </div>
+        </div>
+    </section>
 
     <?php if (!$canManage): ?>
         <div class="alert" role="note"><?= ui_icon('lock', 22) ?><div><b>บัญชีนี้ไม่มีสิทธิ์จัดการรายวิชา</b><span>การนำเข้ารายวิชาต้องใช้สิทธิ์ "จัดการรายวิชา" กรุณาติดต่อผู้ดูแลระบบ</span></div></div>

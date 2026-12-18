@@ -15,13 +15,21 @@ $filters = [
 <div class="rh" id="resultsHome">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
     <section class="greet hub-hero" aria-label="<?= Security::escape($pageTitle) ?>">
-        <svg class="hub-hero__deco cm-hero__deco" aria-hidden="true" width="460" height="180" viewBox="0 0 460 180"><path d="M30 150c-6-40 14-74 52-86-6 38-24 70-52 86z" fill="#FFF2B2"/><path d="M60 156c4-34 30-58 64-60-10 32-34 54-64 60z" fill="#C9DBF0"/><rect x="200" y="20" width="96" height="150" rx="10" fill="#FFFFFF" fill-opacity=".9"/><path d="M226 60l10 10 20-20M226 100l10 10 20-20" stroke="#7FA8D6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="320" y="110" width="20" height="60" rx="3" fill="#C9DBF0"/><rect x="348" y="80" width="20" height="90" rx="3" fill="#7FA8D6"/><rect x="376" y="40" width="20" height="130" rx="3" fill="#7FA8D6"/><path d="M418 14h10v12h12v10h-12v12h-10V36h-12V26h12z" fill="#C9DBF0"/></svg>
+        <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
         <span class="dash-hero__icon"><svg width="72" height="72" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="4" height="9" rx="1" fill="currentColor"/><rect x="10" y="6" width="4" height="15" rx="1" fill="currentColor"/><rect x="17" y="9" width="4" height="12" rx="1" fill="currentColor"/></svg></span>
         <div class="greet__text">
             <h1><?= Security::escape($pageTitle) ?></h1>
             <p>ติดตามคะแนน วิเคราะห์ผลสอบ และตรวจสอบคุณภาพข้อสอบ</p>
         </div>
     </section>
+
+    <?php /* ---------- สรุป ---------- */ ?>
+    <ul class="cs-tiles" aria-label="สรุปผลสอบล่าสุด">
+        <li class="cs-tile cs-tile--blue"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('users', 18) ?></span><span class="cs-tile__label">ผู้มีสิทธิ์สอบ</span></span><b id="rhEligible">—</b></li>
+        <li class="cs-tile cs-tile--sky"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('check', 18) ?></span><span class="cs-tile__label" id="rhSubmittedLabel">ส่งข้อสอบแล้ว</span></span><b id="rhSubmitted">—</b></li>
+        <li class="cs-tile cs-tile--sun"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('clip', 18) ?></span><span class="cs-tile__label">ยังไม่เข้าสอบ</span></span><b id="rhNotTaken">—</b></li>
+        <li class="cs-tile cs-tile--sky"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('chart', 18) ?></span><span class="cs-tile__label">คะแนนเฉลี่ย</span></span><b id="rhMean">—</b></li>
+    </ul>
 
     <?php /* ---------- ตัวกรอง ---------- */ ?>
     <section class="card qb-filters" aria-label="ตัวกรองผลสอบ">
@@ -34,13 +42,6 @@ $filters = [
         <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาชุดสอบ</span><input type="search" id="rhSearch" placeholder="ค้นหาชื่อชุดสอบ" autocomplete="off"></label>
     </section>
 
-    <?php /* ---------- สรุป ---------- */ ?>
-    <section class="card qb-stats" aria-label="สรุปผลสอบล่าสุด">
-        <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('users', 24) ?></span><span><small>ผู้มีสิทธิ์สอบ</small><b id="rhEligible">—</b></span></div>
-        <div class="qb-stat qb-stat--ok"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('check', 24) ?></span><span><small id="rhSubmittedLabel">ส่งข้อสอบแล้ว</small><b id="rhSubmitted">—</b></span></div>
-        <div class="qb-stat rh-stat--warn"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('clip', 24) ?></span><span><small>ยังไม่เข้าสอบ</small><b id="rhNotTaken">—</b></span></div>
-        <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('chart', 24) ?></span><span><small>คะแนนเฉลี่ย</small><b id="rhMean">—</b></span></div>
-    </section>
     <p class="qf-hint rh-note" id="rhNote"></p>
 
     <?php /* ---------- กราฟ ---------- */ ?>
