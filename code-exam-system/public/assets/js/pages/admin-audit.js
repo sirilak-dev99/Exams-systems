@@ -8,6 +8,7 @@
 
     // ---------- ข้อความ ----------
     var LIMIT = 200;
+    var MAX_ROWS = 2000;
     var PAGE_SIZE = 10;
     var tableLabels = {
         exams: 'ชุดสอบ', questions: 'ข้อสอบ', question_versions: 'ข้อสอบ', attempts: 'การสอบ', attempt_answers: 'คะแนน',
@@ -29,6 +30,10 @@
         CREATE_STUDENT_ENROLLMENT: 'ลงทะเบียนนิสิตเข้าหลักสูตร',
         GRADUATE_STUDENTS_BATCH: 'บันทึกจบการศึกษา',
         CREATE_USER: 'เพิ่มผู้ใช้',
+        UPDATE_USER: 'แก้ไขข้อมูลผู้ใช้',
+        TOGGLE_USER_ACTIVE: 'เปิด/ปิดการใช้งานบัญชี',
+        DELETE_USER: 'ลบผู้ใช้',
+        SYNC_USER_ROLES: 'กำหนดบทบาทผู้ใช้',
         SYNC_ROLE_PERMISSIONS: 'แก้ไขสิทธิ์ของบทบาท',
         IMPORT_COURSES: 'นำเข้ารายวิชาจาก Excel',
         IMPORT_STUDENTS: 'นำเข้ารายชื่อนิสิตจาก Excel',
@@ -198,17 +203,8 @@
 
     // ---------- สถานะ ----------
     var logs = [];
+    var total = 0;
     var page = 1;
-
-    function matches(l) {
-        var from = $('auFrom').value;
-        var to = $('auTo').value;
-        var day = String(l.created_at || '').slice(0, 10);
-        var term = $('auSearch').value.trim().toLowerCase();
-        return (!from || day >= from) && (!to || day <= to)
-            && (!$('auType').value || typeOf(l) === $('auType').value)
-            && (!term || (String(l.actor_name || '') + ' ' + String(l.actor_email || '')).toLowerCase().indexOf(term) !== -1);
-    }
 
     // ---------- โหลดข้อมูล ----------
     function fetchUsers(offset) {
@@ -232,11 +228,49 @@
 
     var loadSeq = 0;
 
+    function query(first) {
+        var q = [];
+        var add = function (k, v) {
+            if (v) {
+                q.push(k + '=' + encodeURIComponent(v));
+            }
+        };
+        if (!first) {
+            add('entity_table', $('auType').value);
+            add('date_from', $('auFrom').value);
+            add('date_to', $('auTo').value);
+            add('q', $('auSearch').value.trim());
+        }
+        return q.join('&');
+    }
+
+    function fetchLogs(qs, offset, acc) {
+        return Api.get('/audit-logs?limit=' + LIMIT + '&offset=' + offset + (qs ? '&' + qs : '')).then(function (res) {
+            if (!res.ok) {
+                return res;
+            }
+            var got = res.data.logs || [];
+            var rows = acc.concat(got);
+            var all = Number(res.data.total);
+            var count = isFinite(all) && all > rows.length ? all : rows.length;
+            if (got.length === LIMIT && rows.length < count && rows.length < MAX_ROWS) {
+                return fetchLogs(qs, offset + LIMIT, rows);
+            }
+            return { ok: true, logs: rows, total: count };
+        });
+    }
+
     function load(first) {
-        var type = first ? '' : $('auType').value;
         var my = ++loadSeq;
+        var from = $('auFrom').value;
+        var to = $('auTo').value;
+        if (from && to && from > to) {
+            $('auError').querySelector('b').textContent = 'วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด';
+            $('auError').hidden = false;
+            return;
+        }
         $('auRows').setAttribute('aria-busy', 'true');
-        Promise.all([Api.get('/audit-logs?limit=' + LIMIT + (type ? '&entity_table=' + encodeURIComponent(type) : '')), lookups]).then(function (r) {
+        Promise.all([fetchLogs(query(first), 0, []), lookups]).then(function (r) {
             if (my !== loadSeq) {
                 return;
             }
@@ -246,11 +280,13 @@
                 $('auError').querySelector('b').textContent = res.error.message;
                 $('auError').hidden = false;
                 logs = [];
+                total = 0;
                 render();
                 return;
             }
             $('auError').hidden = true;
-            logs = res.data.logs || [];
+            logs = res.logs;
+            total = res.total;
             if (first) {
                 var types = {};
                 logs.forEach(function (l) { types[typeOf(l)] = true; });
@@ -260,8 +296,8 @@
                     $('auType').appendChild(o);
                 });
             }
-            $('auNote').textContent = logs.length >= LIMIT ? 'แสดง ' + LIMIT + ' รายการล่าสุด' + (type ? 'ของประเภท "' + typeLabel(type) + '"' : '') + ' (จำนวนสูงสุดที่ระบบส่งได้ต่อครั้ง)' : '';
-            $('auNote').hidden = logs.length < LIMIT;
+            $('auNote').textContent = total > logs.length ? 'แสดง ' + logs.length + ' รายการล่าสุดจากทั้งหมด ' + total + ' รายการ ใช้ตัวกรองวันที่หรือประเภทเพื่อดูรายการที่เก่ากว่า' : '';
+            $('auNote').hidden = total <= logs.length;
             render();
         });
     }
@@ -277,10 +313,10 @@
         var on = filtered();
         $('auClear').hidden = !on;
         $('adHeroEyebrow').textContent = on ? 'รายการตามตัวกรอง' : 'รายการล่าสุด';
-        $('adHeroTitle').textContent = list.length + ' รายการ';
+        $('adHeroTitle').textContent = total + ' รายการ';
         var days = list.map(function (l) { return String(l.created_at || '').slice(0, 10); }).filter(Boolean).sort();
         var range = days.length ? rangeText(days[0], days[days.length - 1]) : 'ยังไม่มีรายการ';
-        $('adHeroSub').textContent = range + (logs.length >= LIMIT ? ' · จาก ' + LIMIT + ' รายการล่าสุด' : '');
+        $('adHeroSub').textContent = range + (total > list.length ? ' · สรุปจาก ' + list.length + ' รายการล่าสุด' : '');
         var today = isoDay(new Date());
         var week = isoDay(new Date(Date.now() - 6 * 864e5));
         var actors = {};
@@ -297,11 +333,11 @@
         $('adWeekSub').textContent = 'เฉลี่ยวันละ ' + Math.round(nWeek / 7) + ' รายการ';
         $('adActors').textContent = Object.keys(actors).length + ' คน';
         $('adTypes').textContent = 'ทำรายการ ' + Object.keys(types).length + ' ประเภท';
-        $('auTotal').textContent = list.length ? list.length + ' รายการ' : '';
+        $('auTotal').textContent = total ? total + ' รายการ' : '';
     }
 
     function render() {
-        var list = logs.filter(matches);
+        var list = logs;
         renderSummary(list);
         var pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
         page = Math.min(page, pages);
@@ -324,7 +360,7 @@
             var td0 = el('td');
             td0.colSpan = 5;
             var e = el('div', 'empty empty--sm');
-            e.appendChild(el('b', '', logs.length ? 'ไม่พบรายการตามตัวกรอง' : 'ยังไม่มีบันทึกการใช้งาน'));
+            e.appendChild(el('b', '', filtered() ? 'ไม่พบรายการตามตัวกรอง' : 'ยังไม่มีบันทึกการใช้งาน'));
             td0.appendChild(e);
             tr0.appendChild(td0);
             body.appendChild(tr0);
@@ -383,7 +419,7 @@
             tr.appendChild(el('td', 'ad-reason' + (l.reason ? '' : ' muted'), l.reason || '–'));
             body.appendChild(tr);
         });
-        $('auCount').textContent = 'แสดง ' + (start + 1) + ' – ' + (start + shown.length) + ' จาก ' + list.length + ' รายการ';
+        $('auCount').textContent = 'แสดง ' + (start + 1) + ' – ' + (start + shown.length) + ' จาก ' + total + ' รายการ';
     }
 
     $('auPager').addEventListener('click', function (e) {
@@ -394,26 +430,25 @@
         }
     });
 
-    ['auFrom', 'auTo'].forEach(function (id) {
-        $(id).addEventListener('change', function () { page = 1; render(); });
+    ['auFrom', 'auTo', 'auType'].forEach(function (id) {
+        $(id).addEventListener('change', function () { page = 1; load(false); });
     });
-    $('auType').addEventListener('change', function () { page = 1; load(false); });
-    $('auSearch').addEventListener('input', function () { page = 1; render(); });
+    var searchTimer = null;
+    $('auSearch').addEventListener('input', function () {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(function () { page = 1; load(false); }, 350);
+    });
     $('auClear').addEventListener('click', function () {
-        var reload = $('auType').value !== '';
+        clearTimeout(searchTimer);
         ['auFrom', 'auTo', 'auType', 'auSearch'].forEach(function (id) { $(id).value = ''; });
         page = 1;
-        if (reload) {
-            load(false);
-        } else {
-            render();
-        }
+        load(false);
         $('auFrom').focus();
     });
 
     // ---------- ส่งออก ----------
     $('auExport').addEventListener('click', function () {
-        var list = logs.filter(matches);
+        var list = logs;
         var esc = function (v) { return '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"'; };
         var rows = [['เวลา', 'ผู้ทำ', 'อีเมล', 'ประเภท', 'รายการ', 'ค่าเดิม → ค่าใหม่', 'เหตุผล', 'IP']].concat(list.map(function (l) {
             return [l.created_at, l.actor_name || 'ระบบ', l.actor_email || '', typeLabel(typeOf(l)), actionText(l), changes(l), l.reason || '', l.ip_address || ''];
