@@ -8,6 +8,7 @@
 
     // ---------- ข้อความ ----------
     var bloom = JSON.parse(root.dataset.bloom || '{}');
+    var MAX_MB = Number(root.dataset.maxMb) || 10;
     var typeLabels = { multiple_choice: 'เลือกตอบ', true_false: 'ถูกผิด', short_answer: 'ตอบสั้น', essay: 'เขียนตอบ', matching: 'จับคู่', ordering: 'ไม่รองรับ' };
     var KEY = 'iqLast';
 
@@ -187,8 +188,8 @@
             setAlert('รองรับเฉพาะไฟล์ .docx .xlsx หรือ .csv');
             return;
         }
-        if (file.size > 10 * 1024 * 1024) {
-            setAlert('ไฟล์ต้องมีขนาดไม่เกิน 10 MB');
+        if (file.size > MAX_MB * 1024 * 1024) {
+            setAlert('ไฟล์ต้องมีขนาดไม่เกิน ' + MAX_MB + ' MB');
             return;
         }
         remember({ course: courseSel.value, chapter: chapterSel.value });

@@ -4,9 +4,10 @@ $crumbTitle  = 'คลังข้อสอบ';
 $pageScripts = ['/js/pages/import-questions.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
+$maxImportMb = class_exists('SystemSettingModel') ? SystemSettingModel::getInt('max_import_file_mb', 10) : 10;
 $bloomLevels = ['remember' => 'จำ', 'understand' => 'เข้าใจ', 'apply' => 'นำไปใช้', 'analyze' => 'วิเคราะห์', 'evaluate' => 'ประเมินค่า', 'create' => 'สร้างสรรค์'];
 ?>
-<div class="iq" id="importQuestions" data-bloom='<?= Security::escape(json_encode($bloomLevels, JSON_UNESCAPED_UNICODE)) ?>'>
+<div class="iq" id="importQuestions" data-max-mb="<?= (int)$maxImportMb ?>" data-bloom='<?= Security::escape(json_encode($bloomLevels, JSON_UNESCAPED_UNICODE)) ?>'>
     <?php /* ---------- หัวข้อ ---------- */ ?>
     <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/questions">← คลังข้อสอบ</a> › เพิ่มข้อสอบจากไฟล์</nav>
     <section class="ed-panel task-head">
@@ -43,7 +44,7 @@ $bloomLevels = ['remember' => 'จำ', 'understand' => 'เข้าใจ', 'a
                 <b>ลากไฟล์มาวางตรงนี้</b>
                 <span class="muted">หรือ</span>
                 <span class="btn btn--primary">เลือกไฟล์จากเครื่อง</span>
-                <span class="qf-hint">ไฟล์ Word (.docx) หรือ Excel (.xlsx) · ไม่เกิน 10 MB · นำเข้าได้ครั้งละไม่เกิน 500 ข้อ</span>
+                <span class="qf-hint">ไฟล์ Word (.docx) หรือ Excel (.xlsx) · ไม่เกิน <?= (int)$maxImportMb ?> MB · นำเข้าได้ครั้งละไม่เกิน 500 ข้อ</span>
                 <input type="file" id="iqFile" accept=".docx,.xlsx,.csv" class="sr-only">
             </label>
             <p class="iq-progress" id="iqProgress" aria-live="polite"></p>
