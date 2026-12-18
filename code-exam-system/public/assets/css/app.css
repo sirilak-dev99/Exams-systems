@@ -29420,3 +29420,90 @@ small.tk-wait {
   display: inline-block;
   margin-top: 8px;
 }
+
+/* ---------- 206. มือถือ: ปุ่มแบนเนอร์และเลขหน้าไม่ล้นจอ ---------- */
+
+.pager {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 760px) {
+  .hub-hero__actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .hub-hero__actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .hub-hero .greet__text {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 700px) {
+  .content .qb-stats,
+  .content .pc-stats__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 12px;
+  }
+
+  .content .qb-stats {
+    padding: 18px 16px;
+  }
+
+  .content :is(.qb-stats, .pc-stats__row) .qb-stat {
+    align-items: flex-start;
+    gap: 10px;
+    padding: 0;
+    border-left: 0;
+  }
+
+  .content :is(.qb-stats, .pc-stats__row) .qb-stat__icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .content :is(.qb-stats, .pc-stats__row) .qb-stat__icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .content :is(.qb-stats, .pc-stats__row) .qb-stat b {
+    font-size: 22px;
+  }
+}
+
+/* ---------- 207. รายงานผลสอบ: แถบแท็บติดด้านบน ---------- */
+
+.er .cv-hero {
+  padding-bottom: var(--card-pad);
+}
+
+.er-dock {
+  position: sticky;
+  top: calc(var(--er-dock-top, 78px) + 8px);
+  z-index: 20;
+  border-radius: 16px;
+  transition: box-shadow .2s ease;
+}
+
+.er-dock .cv-tabbar {
+  margin: 0;
+  background: #FFF;
+}
+
+.er-dock.is-stuck {
+  box-shadow: 0 10px 24px rgba(31, 58, 95, .14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .er-dock {
+    transition: none;
+  }
+}

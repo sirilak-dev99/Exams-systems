@@ -932,6 +932,51 @@
         UI.scrollTop();
     });
 
+    // ---------- แถบแท็บติดด้านบน ----------
+    var dock = $('erDock');
+    var topBar = document.querySelector('.topbar');
+    var mainBox = document.querySelector('.main');
+
+    function scroller() {
+        return mainBox && /auto|scroll/.test(window.getComputedStyle(mainBox).overflowY) ? mainBox : null;
+    }
+
+    function syncDock() {
+        var top = topBar ? Math.max(0, topBar.getBoundingClientRect().bottom) : 0;
+        root.style.setProperty('--er-dock-top', (topBar ? topBar.offsetHeight : 0) + 'px');
+        dock.classList.toggle('is-stuck', dock.getBoundingClientRect().top <= top + 9);
+    }
+
+    function alignPanel() {
+        var panel = currentTab() && $('erPanel-' + currentTab().dataset.tab);
+        if (!panel || !dock.classList.contains('is-stuck')) {
+            return;
+        }
+        var y = panel.getBoundingClientRect().top - dock.getBoundingClientRect().bottom - 12;
+        if (y >= 0) {
+            return;
+        }
+        var s = scroller();
+        (s || window).scrollTo({ top: Math.max(0, (s ? s.scrollTop : window.scrollY) + y), behavior: smooth ? 'smooth' : 'auto' });
+    }
+
+    if (dock) {
+        [window, mainBox].forEach(function (t) {
+            if (t) {
+                t.addEventListener('scroll', syncDock, { passive: true });
+            }
+        });
+        window.addEventListener('resize', syncDock);
+        if (tabList) {
+            tabList.addEventListener('click', function (e) {
+                if (e.target.closest('[role="tab"]')) {
+                    alignPanel();
+                }
+            });
+        }
+        syncDock();
+    }
+
     // ---------- เริ่มต้น ----------
     Api.loadQuestionCodes().then(load);
 })();

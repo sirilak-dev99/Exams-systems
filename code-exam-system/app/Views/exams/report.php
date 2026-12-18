@@ -40,6 +40,10 @@ $tabs = [
                 <div><b id="erStatRange">—</b><span>สูงสุด / ต่ำสุด</span></div>
                 <div><b id="erStatPass">—</b><span id="erStatPassLabel">ผ่านเกณฑ์</span></div>
             </div>
+        </section>
+
+        <?php /* ---------- แถบแท็บ ติดด้านบน ---------- */ ?>
+        <div class="er-dock" id="erDock">
             <div class="cv-tabbar" id="erTabbar">
                 <button class="cv-tabbar__nav cv-tabbar__nav--prev" type="button" data-scroll="-1" aria-label="เลื่อนแท็บไปทางซ้าย" tabindex="-1" hidden><?= ui_icon('chev', 18) ?></button>
                 <div class="cv-tabs" role="tablist" aria-label="รายงานผลสอบ" id="erTabs">
@@ -49,7 +53,7 @@ $tabs = [
                 </div>
                 <button class="cv-tabbar__nav cv-tabbar__nav--next" type="button" data-scroll="1" aria-label="เลื่อนแท็บไปทางขวา" tabindex="-1" hidden><?= ui_icon('chev', 18) ?></button>
             </div>
-        </section>
+        </div>
 
         <?php /* ---------- ภาพรวม ---------- */ ?>
         <div role="tabpanel" id="erPanel-overview" aria-labelledby="erTab-overview" class="er-panel" hidden>

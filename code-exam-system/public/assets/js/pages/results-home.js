@@ -212,10 +212,12 @@
             var sc = el('td');
             sc.appendChild(el('span', 'badge ex-status--' + st, statusLabels[st] || st));
             tr.appendChild(sc);
-            var act = el('td', 'center');
-            var a = el('a', 'btn btn--secondary btn--sm', 'ดูรายงาน');
+            var act = el('td', 'qb-actions');
+            var a = el('a', 'qb-act');
             a.href = Api.url('/exams?report=' + encodeURIComponent(e.id_exams));
-            a.setAttribute('aria-label', a.textContent + ' ' + e.title);
+            a.title = 'ดูรายงาน';
+            a.setAttribute('aria-label', 'ดูรายงาน ' + e.title);
+            a.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>';
             act.appendChild(a);
             tr.appendChild(act);
             body.appendChild(tr);
