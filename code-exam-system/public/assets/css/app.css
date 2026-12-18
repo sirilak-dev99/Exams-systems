@@ -4305,7 +4305,8 @@ button.pill {
 }
 
 .crumbs {
-  flex: none;
+  flex: 1 1 auto;
+  min-width: 0;
   color: var(--c-primary-dark);
   text-decoration: none;
 }
@@ -4317,37 +4318,6 @@ button.pill {
 .crumbs b {
   font-size: 17px;
   color: var(--c-primary-dark);
-}
-
-.topbar__search {
-  flex: 1 1 auto;
-  max-width: 620px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 50px;
-  padding: 0 18px;
-  border-radius: 999px;
-  background: #FFF9E6;
-  border: 1px solid #FFF2B2;
-  color: var(--c-primary-dark);
-}
-
-.topbar__search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  font: inherit;
-  font-size: 16px;
-  color: var(--c-text);
-  cursor: default;
-}
-
-.topbar__search input::placeholder {
-  color: #5B5470;
 }
 
 .topbar__bell {
@@ -4373,7 +4343,6 @@ button.pill {
 }
 
 @media (max-width: 900px) {
-  .topbar__search,
   .topbar__sep {
     display: none;
   }
@@ -13090,7 +13059,6 @@ button {
     max-width: 100%;
   }
 
-  .topbar__search,
   .topbar__sep {
     display: none;
   }
@@ -14607,17 +14575,6 @@ h3 {
 
 .crumbs svg {
   color: #5B88BE;
-}
-
-.topbar__search {
-  background: var(--c-surface);
-  border: 1px solid var(--c-line);
-  color: #5B7090;
-  box-shadow: 0 1px 2px rgba(31, 58, 95, .04);
-}
-
-.topbar__search input::placeholder {
-  color: #5B7090;
 }
 
 .topbar__bell,
@@ -17594,51 +17551,7 @@ button.qb-act[aria-expanded="true"] {
   justify-content: center;
 }
 
-/* ==================== 90. ค้นหาเมนู + กล่องแจ้งเตือนบนแถบบน ==================== */
-
-.topbar__search {
-  position: relative;
-}
-
-.topbar__search input {
-  cursor: text;
-}
-
-.top-search__list {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(100% + 8px);
-  z-index: 35;
-  list-style: none;
-  margin: 0;
-  padding: 6px;
-  max-height: 360px;
-  overflow-y: auto;
-  background: #fff;
-  border: 1px solid var(--c-line);
-  border-radius: 14px;
-  box-shadow: var(--shadow-lg);
-}
-
-.top-search__list a {
-  display: block;
-  padding: 10px 14px;
-  border-radius: 10px;
-  color: var(--c-ink);
-  text-decoration: none;
-}
-
-.top-search__list [aria-selected="true"] a,
-.top-search__list a:hover {
-  background: var(--c-primary-soft);
-  color: var(--c-primary-dark);
-}
-
-.top-search__none {
-  padding: 10px 14px;
-  color: var(--c-text-2);
-}
+/* ==================== 90. กล่องแจ้งเตือนบนแถบบน ==================== */
 
 .top-bell {
   flex: none;
