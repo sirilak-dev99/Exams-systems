@@ -23,14 +23,6 @@ $filters = [
         </div>
     </section>
 
-    <?php /* ---------- สรุป ---------- */ ?>
-    <ul class="cs-tiles" aria-label="สรุปผลสอบล่าสุด">
-        <li class="cs-tile cs-tile--blue"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('users', 18) ?></span><span class="cs-tile__label">ผู้มีสิทธิ์สอบ</span></span><b id="rhEligible">—</b></li>
-        <li class="cs-tile cs-tile--sky"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('check', 18) ?></span><span class="cs-tile__label" id="rhSubmittedLabel">ส่งข้อสอบแล้ว</span></span><b id="rhSubmitted">—</b></li>
-        <li class="cs-tile cs-tile--sun"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('clip', 18) ?></span><span class="cs-tile__label">ยังไม่เข้าสอบ</span></span><b id="rhNotTaken">—</b></li>
-        <li class="cs-tile cs-tile--sky"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('chart', 18) ?></span><span class="cs-tile__label">คะแนนเฉลี่ย</span></span><b id="rhMean">—</b></li>
-    </ul>
-
     <?php /* ---------- ตัวกรอง ---------- */ ?>
     <section class="card qb-filters" aria-label="ตัวกรองผลสอบ">
         <?php foreach ($filters as [$id, $icon, $label, $all]): ?>
@@ -42,6 +34,13 @@ $filters = [
         <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาชุดสอบ</span><input type="search" id="rhSearch" placeholder="ค้นหาชื่อชุดสอบ" autocomplete="off"></label>
     </section>
 
+    <?php /* ---------- สรุป ---------- */ ?>
+    <section class="card qb-stats" aria-label="สรุปผลสอบล่าสุด">
+        <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('users', 24) ?></span><span><small>ผู้มีสิทธิ์สอบ</small><b id="rhEligible">—</b></span></div>
+        <div class="qb-stat qb-stat--ok"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('check', 24) ?></span><span><small id="rhSubmittedLabel">ส่งข้อสอบแล้ว</small><b id="rhSubmitted">—</b></span></div>
+        <div class="qb-stat rh-stat--warn"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('clip', 24) ?></span><span><small>ยังไม่เข้าสอบ</small><b id="rhNotTaken">—</b></span></div>
+        <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('chart', 24) ?></span><span><small>คะแนนเฉลี่ย</small><b id="rhMean">—</b></span></div>
+    </section>
     <p class="qf-hint rh-note" id="rhNote"></p>
 
     <?php /* ---------- กราฟ ---------- */ ?>

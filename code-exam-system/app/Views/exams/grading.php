@@ -69,12 +69,12 @@ $gmShow   = ['all' => 'ทั้งหมด', 'open' => 'ยังไม่ไ�
 
     <?php if ($gqTab === 'mine'): ?>
         <?php /* ---------- สรุป ---------- */ ?>
-        <ul class="cs-tiles" aria-label="สรุปงานตรวจของฉัน">
-            <li class="cs-tile cs-tile--sun"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('inbox', 18) ?></span><span class="cs-tile__label">รอตรวจ</span></span><b id="gqWait">—</b></li>
-            <li class="cs-tile cs-tile--blue"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('pencil', 18) ?></span><span class="cs-tile__label">กำลังตรวจ</span></span><b id="gqDoing">—</b></li>
-            <li class="cs-tile cs-tile--sky"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('check', 18) ?></span><span class="cs-tile__label">ตรวจแล้ว</span></span><b id="gqDone">—</b></li>
-            <li class="cs-tile cs-tile--sky"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('clip', 18) ?></span><span class="cs-tile__label">ชุดสอบที่มีงาน</span></span><b id="gqExams">—</b></li>
-        </ul>
+        <section class="card qb-stats" aria-label="สรุปงานตรวจของฉัน">
+            <div class="qb-stat rh-stat--warn"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('inbox', 24) ?></span><span><small>รอตรวจ</small><b id="gqWait">—</b></span></div>
+            <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('pencil', 24) ?></span><span><small>กำลังตรวจ</small><b id="gqDoing">—</b></span></div>
+            <div class="qb-stat qb-stat--ok"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('check', 24) ?></span><span><small>ตรวจแล้ว</small><b id="gqDone">—</b></span></div>
+            <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('clip', 24) ?></span><span><small>ชุดสอบที่มีงาน</small><b id="gqExams">—</b></span></div>
+        </section>
 
         <div class="alert alert--danger" id="gqError" role="alert" hidden><b></b></div>
 
@@ -134,12 +134,12 @@ $gmShow   = ['all' => 'ทั้งหมด', 'open' => 'ยังไม่ไ�
         </div>
     <?php else: ?>
         <?php /* ---------- สรุป ---------- */ ?>
-        <ul class="cs-tiles" aria-label="สรุปงานตรวจของชุดสอบ">
-            <li class="cs-tile cs-tile--blue"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('file', 18) ?></span><span class="cs-tile__label">คำตอบข้อเขียน</span></span><b id="gmStatAll">—</b></li>
-            <li class="cs-tile cs-tile--sun"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('users', 18) ?></span><span class="cs-tile__label">ยังไม่มีผู้ตรวจ</span></span><b id="gmStatNone">—</b></li>
-            <li class="cs-tile cs-tile--sky"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('inbox', 18) ?></span><span class="cs-tile__label">รอตรวจ</span></span><b id="gmStatWait">—</b></li>
-            <li class="cs-tile cs-tile--sky"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('check', 18) ?></span><span class="cs-tile__label">ตรวจแล้ว</span></span><b id="gmStatDone">—</b></li>
-        </ul>
+        <section class="card qb-stats" aria-label="สรุปงานตรวจของชุดสอบ">
+            <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('file', 24) ?></span><span><small>คำตอบข้อเขียน</small><b id="gmStatAll">—</b></span></div>
+            <div class="qb-stat rh-stat--warn"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('users', 24) ?></span><span><small>ยังไม่มีผู้ตรวจ</small><b id="gmStatNone">—</b></span></div>
+            <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('inbox', 24) ?></span><span><small>รอตรวจ</small><b id="gmStatWait">—</b></span></div>
+            <div class="qb-stat qb-stat--ok"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('check', 24) ?></span><span><small>ตรวจแล้ว</small><b id="gmStatDone">—</b></span></div>
+        </section>
 
         <div class="alert alert--danger" id="gmError" role="alert" hidden><b></b></div>
         <div id="gmEmpty"></div>

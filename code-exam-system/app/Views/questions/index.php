@@ -41,10 +41,10 @@ $filters = [
     ['qbStatus',  'tag',    'สถานะ',     $statusLabels],
 ];
 $stats = [
-    ['all',       'bank',    'ข้อสอบทั้งหมด', 'blue'],
-    ['draft',     'pencil',  'ฉบับร่าง',      'sun'],
-    ['published', 'check',   'เผยแพร่',       'sky'],
-    ['archived',  'archive', 'เก็บถาวร',      'sky'],
+    ['all',       'bank',    'ข้อสอบทั้งหมด', ''],
+    ['draft',     'pencil',  'ฉบับร่าง',      ''],
+    ['published', 'check',   'เผยแพร่',       'qb-stat--ok'],
+    ['archived',  'archive', 'เก็บถาวร',      ''],
 ];
 ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
@@ -61,16 +61,6 @@ $stats = [
         <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/questions?scenarios=1"><?= ui_icon('file', 20) ?> จัดการสถานการณ์</a>
     </div>
 </section>
-
-<?php /* ---------- สรุป ---------- */ ?>
-<div class="cs-tiles cs-tiles--btn" role="group" aria-label="สรุปจำนวนข้อสอบ">
-    <?php foreach ($stats as [$key, $icon, $label, $tone]): ?>
-        <button class="cs-tile cs-tile--<?= $tone ?>" type="button" data-stat-filter="<?= $key === 'all' ? '' : $key ?>" aria-label="แสดง<?= Security::escape($label) ?>">
-            <span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon($icon, 18) ?></span><span class="cs-tile__label"><?= Security::escape($label) ?></span></span>
-            <b><span data-stat="<?= $key ?>">—</span> ข้อ</b>
-        </button>
-    <?php endforeach; ?>
-</div>
 
 <?php /* ---------- ตัวกรอง ---------- */ ?>
 <section class="card qb-filters" aria-label="ตัวกรองข้อสอบ">
@@ -94,6 +84,16 @@ $stats = [
         <input type="search" id="qbSearch" placeholder="ค้นหาด้วยข้อความหรือรหัส" autocomplete="off">
     </label>
     <button class="btn btn--secondary qb-reset" type="button" id="qbReset" hidden><?= ui_icon('refresh', 18) ?> ล้างตัวกรอง</button>
+</section>
+
+<?php /* ---------- สรุป ---------- */ ?>
+<section class="card qb-stats" aria-label="สรุปจำนวนข้อสอบ">
+    <?php foreach ($stats as [$key, $icon, $label, $mod]): ?>
+        <button class="qb-stat <?= $mod ?>" type="button" data-stat-filter="<?= $key === 'all' ? '' : $key ?>" aria-label="แสดง<?= Security::escape($label) ?>">
+            <span class="qb-stat__icon" aria-hidden="true"><?= ui_icon($icon, 24) ?></span>
+            <span><small><?= Security::escape($label) ?></small><b><span data-stat="<?= $key ?>">—</span> ข้อ</b></span>
+        </button>
+    <?php endforeach; ?>
 </section>
 
 <?php /* ---------- เลือกหลายข้อ ---------- */ ?>

@@ -60,12 +60,12 @@ $examId = (int)($_GET['proctor'] ?? 0);
 
         <?php /* ---------- ตัวเลขสรุป ---------- */ ?>
         <section class="card pc-stats" aria-label="สรุปผู้เข้าสอบ">
-            <ul class="cs-tiles pc-stats__row">
-                <li class="cs-tile cs-tile--blue"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('play', 18) ?></span><span class="cs-tile__label">กำลังทำ</span></span><b id="pcLive">0</b></li>
-                <li class="cs-tile cs-tile--sky"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('check', 18) ?></span><span class="cs-tile__label">ส่งแล้ว</span></span><b id="pcDone">0</b></li>
-                <li class="cs-tile cs-tile--sun"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('clip', 18) ?></span><span class="cs-tile__label">ยังไม่เข้าสอบ</span></span><b id="pcWait">0</b></li>
-                <li class="cs-tile cs-tile--sky"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('users', 18) ?></span><span class="cs-tile__label">มีสิทธิ์สอบ</span></span><b id="pcAll">0</b></li>
-            </ul>
+            <div class="pc-stats__row">
+                <div class="qb-stat pc-stat--live"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('play', 24) ?></span><div><small>กำลังทำ</small><b id="pcLive">0</b></div></div>
+                <div class="qb-stat qb-stat--ok"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('check', 24) ?></span><div><small>ส่งแล้ว</small><b id="pcDone">0</b></div></div>
+                <div class="qb-stat pc-stat--wait"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('clip', 24) ?></span><div><small>ยังไม่เข้าสอบ</small><b id="pcWait">0</b></div></div>
+                <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('users', 24) ?></span><div><small>มีสิทธิ์สอบ</small><b id="pcAll">0</b></div></div>
+            </div>
             <div class="pc-progress">
                 <div class="pc-progress__bar" aria-hidden="true"><span class="pc-progress__done" id="pcBarDone"></span><span class="pc-progress__live" id="pcBarLive"></span></div>
                 <span id="pcProgressText">ส่งแล้ว 0 จาก 0 คน</span>

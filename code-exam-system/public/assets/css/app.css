@@ -29391,56 +29391,11 @@ small.tk-wait {
   }
 }
 
-/* ---------- 204. การ์ดตัวเลขสรุปแบบเดียวกันทั้งระบบ ---------- */
-
-.cs-tiles--btn .cs-tile {
-  width: 100%;
-  margin: 0;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
-}
-
-.cs-tiles--btn .cs-tile:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 18px rgba(31, 58, 95, .12);
-}
-
-.cs-tiles--btn .cs-tile:focus-visible {
-  outline: 3px solid var(--c-dewy);
-  outline-offset: 2px;
-}
-
-.cs-tiles--btn .cs-tile[aria-pressed="true"] {
-  border-color: var(--c-primary);
-  box-shadow: inset 0 0 0 1px var(--c-primary), 0 6px 14px rgba(47, 95, 150, .16);
-}
-
-.content .pc-stats {
-  padding: 16px;
-}
-
-.cs-tile b .rh-pct {
-  margin-left: 6px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--tile-sub);
-}
+/* ---------- 204. การ์ดสรุป 4 ใบบนมือถือ เรียง 2×2 ---------- */
 
 @media (max-width: 600px) {
   .cs-tiles:has(> :nth-child(4):last-child) > :first-child {
     grid-column: auto;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cs-tiles--btn .cs-tile {
-    transition: none;
-  }
-
-  .cs-tiles--btn .cs-tile:hover {
-    transform: none;
   }
 }
 
