@@ -1,13 +1,10 @@
 -- MySQL Workbench Forward Engineering v15
--- exam_system_db2-v5 (Updated)
--- การเปลี่ยนแปลงล่าสุดใน v5:
+-- exam_system_db2-v5.2 (Updated)
+-- การเปลี่ยนแปลงล่าสุดใน v5.2:
 --   1) เพิ่มคอลัมน์ users.avatar_url (VARCHAR(255) NULL DEFAULT NULL) สำหรับเก็บรูปโปรไฟล์ผู้ใช้
 --   2) เพิ่มตาราง attempt_proctor_events สำหรับบันทึกเหตุการณ์คุมสอบรายบุคคล (เช่น การสลับหน้าจอ)
 --   3) อัปเดต chk_announcements_role ในตาราง announcements ให้รองรับ 'academic_staff' โดยตรง
---   4) เพิ่มบทบาท 'instructor' และเพิ่มสิทธิ์ 'student.track' ให้ทั้ง 'admin' และ 'academic_staff'
--- การเปลี่ยนแปลงจาก v4:
---   1) เพิ่มคอลัมน์ programs.duration_years (TINYINT UNSIGNED NOT NULL DEFAULT 4, CHECK 1..8)
---   2) เพิ่มตาราง student_graduation_batches และคอลัมน์ student_program_enrollments.graduation_batch_id
+--   4) ยกเลิกบทบาท 'instructor' และเพิ่มสิทธิ์ 'user.view' + 'student.track' ให้ 'admin' และ 'academic_staff'
 --   3) เพิ่มตาราง notifications สำหรับระบบแจ้งเตือนภายในระบบ
 -- การเปลี่ยนแปลงจาก v3:
 --   1) เพิ่มตาราง idempotency_keys สำหรับป้องกันการบันทึกคำตอบและส่งข้อสอบซ้ำ (Idempotency-Key)
@@ -1537,7 +1534,7 @@ CREATE TABLE IF NOT EXISTS `attempt_proctor_events` (
     ),
     INDEX `idx_proctor_user` (`users_id` ASC),
     CONSTRAINT `fk_proctor_attempt` FOREIGN KEY (`attempts_id`) REFERENCES `attempts` (`id_attempts`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
 -- `login_attempt_logs` (บันทึกการเข้าสู่ระบบ)
@@ -1861,16 +1858,16 @@ CREATE TABLE IF NOT EXISTS `idempotency_keys` (
     `action_type` ENUM(
         'save_answer',
         'submit_attempt'
-    ) COLLATE utf8mb4_unicode_ci NOT NULL,
-    `idempotency_key` VARCHAR(128) COLLATE utf8mb4_unicode_ci NOT NULL,
-    `request_hash` CHAR(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+    ) NOT NULL,
+    `idempotency_key` VARCHAR(128) NOT NULL,
+    `request_hash` CHAR(64) NOT NULL,
     `status` ENUM(
         'processing',
         'completed',
         'failed'
-    ) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'processing',
+    ) NOT NULL DEFAULT 'processing',
     `http_status` SMALLINT UNSIGNED DEFAULT NULL,
-    `response_body` LONGTEXT COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+    `response_body` LONGTEXT DEFAULT NULL,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     `expires_at` DATETIME NOT NULL,
@@ -1884,7 +1881,7 @@ CREATE TABLE IF NOT EXISTS `idempotency_keys` (
     KEY `idx_idempotency_expires_at` (`expires_at`),
     CONSTRAINT `fk_idempotency_users` FOREIGN KEY (`users_id`) REFERENCES `users` (`id_users`) ON DELETE CASCADE,
     CONSTRAINT `fk_idempotency_attempts` FOREIGN KEY (`attempts_id`) REFERENCES `attempts` (`id_attempts`) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
 -- Table `score_versions` (เก็บประวัติการแก้ไขคะแนน)
@@ -3228,7 +3225,6 @@ INSERT IGNORE INTO
 VALUES ('admin'),
     ('academic_staff'),
     ('teacher'),
-    ('instructor'),
     ('student');
 
 INSERT IGNORE INTO
@@ -3236,6 +3232,10 @@ INSERT IGNORE INTO
 VALUES (
         'user.manage',
         'จัดการผู้ใช้ บทบาท และสิทธิ์'
+    ),
+    (
+        'user.view',
+        'ดูรายชื่อผู้ใช้และทะเบียนนิสิตแบบอ่านอย่างเดียว'
     ),
     (
         'system.settings',
@@ -3287,7 +3287,7 @@ INSERT IGNORE INTO
 SELECT r.`id_roles`, p.`id_permissions`
 FROM `roles` r
     JOIN `permissions` p ON p.`code` IN (
-        'user.manage', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track'
+        'user.manage', 'user.view', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track'
     )
 WHERE
     r.`name` = 'admin';
@@ -3297,7 +3297,7 @@ INSERT IGNORE INTO
 SELECT r.`id_roles`, p.`id_permissions`
 FROM `roles` r
     JOIN `permissions` p ON p.`code` IN (
-        'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track'
+        'user.view', 'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track'
     )
 WHERE
     r.`name` = 'academic_staff';
@@ -3310,7 +3310,7 @@ FROM `roles` r
         'course.view', 'question.manage', 'exam.manage', 'exam.grade', 'report.view'
     )
 WHERE
-    r.`name` IN ('teacher', 'instructor');
+    r.`name` = 'teacher';
 
 INSERT IGNORE INTO
     `role_permissions` (`roles_id`, `permissions_id`)
