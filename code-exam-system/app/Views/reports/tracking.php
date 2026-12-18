@@ -71,8 +71,9 @@ require dirname(__DIR__) . '/includes/header.php';
     </section>
 
     <?php if (Security::hasPermission('student.track')): ?>
+    <?php $canStudentResults = Security::hasAnyRole(['academic_staff']) && !Security::hasAnyRole(['admin', 'super_admin']); ?>
     <?php /* ---------- นิสิตต่ำกว่าเกณฑ์ ---------- */ ?>
-    <section class="card card--flush tk-card" aria-labelledby="tkRiskTitle" id="tkRisk">
+    <section class="card card--flush tk-card" aria-labelledby="tkRiskTitle" id="tkRisk" data-results="<?= $canStudentResults ? '1' : '0' ?>">
         <div class="card__head ex-head tk-score-head">
             <h2 class="tk-title" id="tkRiskTitle"><?= ui_icon('users', 22) ?> นิสิตที่ผลสอบต่ำกว่าเกณฑ์ <span class="badge" id="tkRiskCount" hidden></span></h2>
             <button class="btn btn--secondary" type="button" id="tkRiskExport" aria-haspopup="dialog" disabled><?= ui_icon('upload', 18) ?> ส่งออก</button>
@@ -86,12 +87,12 @@ require dirname(__DIR__) . '/includes/header.php';
         </div>
         <div class="table-wrap">
             <table class="table qb-table">
-                <thead><tr><th scope="col">นิสิต</th><th scope="col">หลักสูตร</th><th scope="col" class="center">ชั้นปี</th><th scope="col">วิชาที่ต่ำกว่าเกณฑ์</th></tr></thead>
-                <tbody id="tkRiskRows"><tr><td colspan="4"><div class="empty"><b>กำลังโหลด…</b></div></td></tr></tbody>
+                <thead><tr><th scope="col">นิสิต</th><th scope="col">หลักสูตร</th><th scope="col" class="center">ชั้นปี</th><th scope="col">วิชาที่ต่ำกว่าเกณฑ์</th><?php if ($canStudentResults): ?><th scope="col" class="tk-col-more"><span class="sr-only">ผลสอบรายชุด</span></th><?php endif; ?></tr></thead>
+                <tbody id="tkRiskRows"><tr><td colspan="<?= $canStudentResults ? 5 : 4 ?>"><div class="empty"><b>กำลังโหลด…</b></div></td></tr></tbody>
             </table>
         </div>
         <div class="ex-foot tk-pagefoot" id="tkRiskFoot" hidden><span id="tkRiskRange" aria-live="polite"></span><nav class="pager" id="tkRiskPager" aria-label="เลือกหน้ารายชื่อนิสิต"></nav></div>
-        <p class="tk-foot muted">นับจากครั้งที่ได้คะแนนสูงสุดของแต่ละชุดสอบ เทียบกับเกณฑ์ผ่านของรายวิชา · ไม่แสดงคะแนนรายบุคคล</p>
+        <p class="tk-foot muted">นับจากครั้งที่ได้คะแนนสูงสุดของแต่ละชุดสอบ เทียบกับเกณฑ์ผ่านของรายวิชา · <?= $canStudentResults ? 'กดแถวเพื่อดูผลรายชุดสอบของนิสิต (อ่านอย่างเดียว ระบบบันทึกการเปิดดูทุกครั้ง)' : 'ไม่แสดงคะแนนรายบุคคล' ?></p>
     </section>
     <?php endif; ?>
 </div>

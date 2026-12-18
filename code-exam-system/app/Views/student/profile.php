@@ -2,13 +2,14 @@
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'โปรไฟล์ของฉัน';
 $pageTitle   = 'โปรไฟล์ของฉัน';
-$pageScripts = ['/js/student.js', '/js/pages/student-profile.js', '/js/change-password.js', '/js/avatar-upload.js'];
+$pageScripts = ['/js/student.js', '/js/pages/student-profile.js', '/js/change-password.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- ข้อมูลผู้ใช้ ----------
 $user      = $user ?? $authUser ?? [];
 $roleNames = ['student' => 'นิสิต', 'teacher' => 'อาจารย์ผู้สอน', 'academic_staff' => 'เจ้าหน้าที่วิชาการ', 'admin' => 'ผู้ดูแลระบบ'];
-$roles     = array_map(static fn ($r) => $roleNames[$r] ?? $r, (array)($user['roles'] ?? []));
+$roles     = array_values(array_unique(array_map(static fn ($r) => $roleNames[$r] ?? $r, (array)($user['roles'] ?? []))));
+$idleMinutes = class_exists('SystemSettingModel') ? SystemSettingModel::getInt('idle_timeout_min', intdiv(Security::IDLE_TIMEOUT_SECONDS, 60)) : intdiv(Security::IDLE_TIMEOUT_SECONDS, 60);
 ?>
 <div class="sr-page">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
@@ -31,12 +32,7 @@ $roles     = array_map(static fn ($r) => $roleNames[$r] ?? $r, (array)($user['ro
                 <div><dt><?= ui_icon('tag', 18) ?> รหัสนิสิต</dt><dd class="code"><?= Security::escape((string)($user['student_code'] ?? '—')) ?></dd></div>
                 <div><dt><?= ui_icon('inbox', 18) ?> อีเมล</dt><dd><?= Security::escape((string)($user['email'] ?? '—')) ?></dd></div>
             </dl>
-        </div>
-        <div class="avatar-edit sp-id__photo">
-            <input type="file" id="avatarFile" accept="image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1" aria-hidden="true">
-            <button type="button" class="btn btn--secondary btn--sm" id="avatarPick" aria-describedby="avatarHint"><?= ui_icon('upload', 18) ?><span>เปลี่ยนรูปโปรไฟล์</span></button>
-            <span class="field__hint" id="avatarHint">JPG, PNG หรือ WebP ไม่เกิน 2 MB</span>
-            <span class="field__error" id="avatarError" role="alert" hidden></span>
+            <p class="avatar-note"><?= ui_icon('user', 16) ?> รูปโปรไฟล์ดึงจากระบบทะเบียนของมหาวิทยาลัย</p>
         </div>
     </section>
 
@@ -54,7 +50,7 @@ $roles     = array_map(static fn ($r) => $roleNames[$r] ?? $r, (array)($user['ro
             <div class="sp-card__body">
                 <?php require dirname(__DIR__) . '/includes/change-password.php'; ?>
             </div>
-            <p class="sp-card__note">ลืมรหัสผ่านปัจจุบัน ให้ออกจากระบบแล้วกด "ลืมรหัสผ่าน?" ที่หน้าเข้าสู่ระบบ</p>
+            <p class="sp-card__note">ระบบออกจากระบบให้อัตโนมัติเมื่อไม่ได้ใช้งาน <?= (int)$idleMinutes ?> นาที · ลืมรหัสผ่านปัจจุบัน ให้ออกจากระบบแล้วกด "ลืมรหัสผ่าน?" ที่หน้าเข้าสู่ระบบ</p>
         </section>
     </div>
 </div>

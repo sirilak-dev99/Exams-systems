@@ -84,7 +84,7 @@ $examId = (int)($_GET['proctor'] ?? 0);
             <div class="qf-chips er-chips" id="pcChips" role="group" aria-label="กรองตามสถานะ"></div>
             <div class="table-wrap">
                 <table class="table qb-table">
-                    <thead><tr><th scope="col">นิสิต</th><th scope="col">กลุ่ม</th><th scope="col">สถานะ</th><th scope="col">ครั้งที่</th><th scope="col">เวลา</th><th scope="col" class="center">คะแนน</th><th scope="col"><span class="sr-only">สั่งการ</span></th></tr></thead>
+                    <thead><tr><th scope="col">นิสิต</th><th scope="col">กลุ่ม</th><th scope="col">สถานะ</th><th scope="col">ครั้งที่</th><th scope="col" class="center">ตอบแล้ว</th><th scope="col">เวลา</th><th scope="col" class="center">คะแนน</th><th scope="col"><span class="sr-only">สั่งการ</span></th></tr></thead>
                     <tbody id="pcRows"></tbody>
                 </table>
             </div>

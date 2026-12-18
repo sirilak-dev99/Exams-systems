@@ -129,7 +129,7 @@ $editIcon = static fn (string $key, string $label): string =>
                             <b id="ebOrderTitle">ลำดับและคะแนนในชุดสอบ</b>
                             <span class="qf-hint" id="ebOrderSum" aria-live="polite"></span>
                         </div>
-                        <p class="qf-hint">เรียงลำดับข้อด้วยปุ่มลูกศร · คะแนนรายข้อใช้เฉพาะชุดสอบนี้ ไม่เปลี่ยนคะแนนในคลัง</p>
+                        <p class="qf-hint">ลากที่จุดด้านหน้าหรือใช้ปุ่มลูกศรเพื่อเรียงลำดับข้อ · คะแนนรายข้อใช้เฉพาะชุดสอบนี้ ไม่เปลี่ยนคะแนนในคลัง</p>
                         <ol class="eb-order__list" id="ebOrderList" aria-labelledby="ebOrderTitle"></ol>
                     </div>
                 </div>

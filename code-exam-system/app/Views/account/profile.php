@@ -2,7 +2,7 @@
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle = 'โปรไฟล์ของฉัน';
 $pageTitle  = 'โปรไฟล์ของฉัน';
-$pageScripts = ['/js/change-password.js', '/js/avatar-upload.js'];
+$pageScripts = ['/js/change-password.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- ข้อมูลผู้ใช้ ----------
@@ -11,6 +11,8 @@ $roleNames = ['student' => 'นิสิต', 'teacher' => 'อาจารย�
 $roles     = array_values(array_unique(array_map(static fn ($r) => $roleNames[$r] ?? $r, (array)($user['roles'] ?? []))));
 $permNames = [
     'user.manage'      => 'จัดการผู้ใช้ บทบาท และสิทธิ์',
+    'user.view'        => 'ดูรายชื่อผู้ใช้และนิสิต (อ่านอย่างเดียว)',
+    'student.track'    => 'ติดตามผลการสอบและนิสิตที่ต่ำกว่าเกณฑ์',
     'system.settings'  => 'ตั้งค่าระบบ ข่าวประกาศ และประวัติการเข้าสู่ระบบ',
     'program.manage'   => 'จัดการหลักสูตร รุ่นหลักสูตร และภาคการศึกษา',
     'course.manage'    => 'จัดการรายวิชา การเปิดสอน กลุ่มเรียน และสมาชิก',
@@ -27,69 +29,60 @@ $canUsers    = Security::hasAnyRole(['admin', 'super_admin']);
 $idleMinutes = class_exists('SystemSettingModel') ? SystemSettingModel::getInt('idle_timeout_min', intdiv(Security::IDLE_TIMEOUT_SECONDS, 60)) : intdiv(Security::IDLE_TIMEOUT_SECONDS, 60);
 $name        = (string)($user['display_name'] ?? '');
 ?>
-<?php /* ---------- แบนเนอร์ ---------- */ ?>
-<section class="greet hub-hero stu-hero" aria-labelledby="apTitle">
-    <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
-    <span class="stu-hero__icon" aria-hidden="true"><?= ui_icon('user', 34) ?></span>
-    <div class="greet__text">
-        <h1 id="apTitle">โปรไฟล์ของฉัน</h1>
-        <p>ข้อมูลบัญชี สิทธิ์ที่ได้รับ และความปลอดภัยของบัญชี</p>
-    </div>
-</section>
+<div class="sr-page">
+    <?php /* ---------- แบนเนอร์ ---------- */ ?>
+    <?php $banner = [
+        'id' => 'apTitle',
+        'icon' => 'user',
+        'title' => 'โปรไฟล์ของฉัน',
+        'text' => 'ข้อมูลบัญชีที่ใช้เข้าสู่ระบบ สิทธิ์ที่ได้รับ และการเปลี่ยนรหัสผ่าน',
+    ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
 
-<div class="ap-grid">
     <?php /* ---------- บัญชี ---------- */ ?>
-    <section class="card profile-card" aria-labelledby="apName">
-        <div class="profile-card__head">
-            <span class="profile-card__avatar" data-my-avatar aria-hidden="true"><?= ui_icon('user', 40) ?></span>
-            <div>
-                <h2 id="apName"><?= Security::escape($name) ?></h2>
-                <p class="muted"><?= Security::escape(implode(' · ', $roles)) ?></p>
-            <div class="avatar-edit">
-                <input type="file" id="avatarFile" accept="image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1" aria-hidden="true">
-                <button type="button" class="btn btn--ghost btn--sm" id="avatarPick" aria-describedby="avatarHint"><?= ui_icon('upload', 18) ?><span>เปลี่ยนรูปโปรไฟล์</span></button>
-                <span class="field__hint" id="avatarHint">JPG, PNG หรือ WebP ไม่เกิน 2 MB</span>
-                <span class="field__error" id="avatarError" role="alert" hidden></span>
+    <section class="card sp-id" aria-label="ข้อมูลบัญชี">
+        <span class="sp-id__avatar" data-my-avatar aria-hidden="true"><?= ui_icon('user', 48) ?></span>
+        <div class="sp-id__text">
+            <h2><?= Security::escape($name) ?></h2>
+            <div class="sp-id__roles">
+                <?php foreach ($roles as $r): ?><span class="sp-role"><?= Security::escape($r) ?></span><?php endforeach; ?>
             </div>
-            </div>
+            <dl class="sp-id__facts">
+                <div><dt><?= ui_icon('inbox', 18) ?> อีเมล</dt><dd><?= Security::escape((string)($user['email'] ?? '—')) ?></dd></div>
+            </dl>
+            <p class="avatar-note"><?= ui_icon('user', 16) ?> รูปโปรไฟล์ดึงจากระบบทะเบียนของมหาวิทยาลัย</p>
         </div>
-        <dl class="info-list">
-            <dt>อีเมล</dt>
-            <dd><?= Security::escape((string)($user['email'] ?? '—')) ?></dd>
-            <dt>บทบาท</dt>
-            <dd><?= Security::escape($roles ? implode(', ', $roles) : '—') ?></dd>
-        </dl>
-        <?php if ($canUsers): ?>
-            <p class="qf-hint">แก้ชื่อหรืออีเมลได้ที่เมนู <a href="<?= Security::escape($appUrl) ?>/admin/users">ผู้ใช้และสิทธิ์</a></p>
-        <?php else: ?>
-            <p class="qf-hint">ต้องการแก้ชื่อหรืออีเมล ติดต่อผู้ดูแลระบบ</p>
-        <?php endif; ?>
     </section>
 
-    <?php /* ---------- ความปลอดภัย ---------- */ ?>
-    <section class="card" id="security" aria-labelledby="apSecTitle">
-        <div class="card__head"><h2 id="apSecTitle">ความปลอดภัยของบัญชี</h2></div>
-        <dl class="info-list">
-            <dt>ออกจากระบบอัตโนมัติ</dt>
-            <dd>เมื่อไม่ได้ใช้งาน <?= $idleMinutes ?> นาที</dd>
-        </dl>
-        <h3 class="cp-title">เปลี่ยนรหัสผ่าน</h3>
-        <?php require dirname(__DIR__) . '/includes/change-password.php'; ?>
-        <p class="qf-hint">ลืมรหัสผ่านปัจจุบัน ให้ออกจากระบบแล้วกด "ลืมรหัสผ่าน?" ที่หน้าเข้าสู่ระบบ</p>
-    </section>
+    <div class="sp-grid">
+        <?php /* ---------- สิทธิ์ ---------- */ ?>
+        <section class="card card--flush sp-card" aria-labelledby="apPermTitle">
+            <div class="card__head ex-head"><h2 id="apPermTitle"><?= ui_icon('shield', 22) ?> สิ่งที่บัญชีนี้ทำได้</h2></div>
+            <div class="sp-card__body">
+                <?php if ($perms): ?>
+                    <ul class="sp-perms">
+                        <?php foreach ($perms as $p): ?>
+                            <li><span class="sp-perms__icon" aria-hidden="true"><?= ui_icon('check', 16) ?></span><?= Security::escape($permNames[$p] ?? $p) ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php else: ?>
+                    <div class="empty empty--sm"><b>ยังไม่ได้รับสิทธิ์ใด</b><span>ติดต่อผู้ดูแลระบบ</span></div>
+                <?php endif; ?>
+            </div>
+            <?php if ($canUsers): ?>
+                <p class="sp-card__note">แก้ชื่อ อีเมล หรือบทบาทได้ที่เมนู <a href="<?= Security::escape($appUrl) ?>/admin/users">ผู้ใช้และสิทธิ์</a></p>
+            <?php else: ?>
+                <p class="sp-card__note">ต้องการแก้ชื่อ อีเมล หรือสิทธิ์ ติดต่อผู้ดูแลระบบ</p>
+            <?php endif; ?>
+        </section>
+
+        <?php /* ---------- ความปลอดภัย ---------- */ ?>
+        <section class="card card--flush sp-card" id="security" aria-labelledby="apSecTitle">
+            <div class="card__head ex-head"><h2 id="apSecTitle"><?= ui_icon('lock', 22) ?> เปลี่ยนรหัสผ่าน</h2></div>
+            <div class="sp-card__body">
+                <?php require dirname(__DIR__) . '/includes/change-password.php'; ?>
+            </div>
+            <p class="sp-card__note">ระบบออกจากระบบให้อัตโนมัติเมื่อไม่ได้ใช้งาน <?= (int)$idleMinutes ?> นาที · ลืมรหัสผ่านปัจจุบัน ให้ออกจากระบบแล้วกด "ลืมรหัสผ่าน?" ที่หน้าเข้าสู่ระบบ</p>
+        </section>
+    </div>
 </div>
-
-<?php /* ---------- สิทธิ์ ---------- */ ?>
-<section class="card" aria-labelledby="apPermTitle">
-    <div class="card__head"><h2 id="apPermTitle">สิ่งที่บัญชีนี้ทำได้</h2></div>
-    <?php if ($perms): ?>
-        <ul class="ap-perms">
-            <?php foreach ($perms as $p): ?>
-                <li><span class="ap-perms__icon" aria-hidden="true"><?= ui_icon('check', 18) ?></span><?= Security::escape($permNames[$p] ?? $p) ?></li>
-            <?php endforeach; ?>
-        </ul>
-    <?php else: ?>
-        <div class="empty empty--sm"><b>ยังไม่ได้รับสิทธิ์ใด</b><span>ติดต่อผู้ดูแลระบบ</span></div>
-    <?php endif; ?>
-</section>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

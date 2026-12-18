@@ -607,6 +607,11 @@
             var q = bank.filter(function (x) { return String(x.id_questions) === id; })[0];
             var li = el('li', 'eb-order__item');
             li.dataset.id = id;
+            var grip = el('span', 'eb-order__grip');
+            grip.title = 'ลากเพื่อเรียงลำดับ';
+            grip.setAttribute('aria-hidden', 'true');
+            grip.insertAdjacentHTML('beforeend', '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>');
+            li.appendChild(grip);
             li.appendChild(el('span', 'eb-order__no', String(i + 1)));
             var text = el('span', 'eb-order__text');
             text.appendChild(el('b', '', code(id)));
@@ -669,6 +674,72 @@
         var focusTo = again && !again.disabled ? again : $('ebOrderList').querySelector('li[data-id="' + id + '"] input') || $('ebPickSearch');
         focusTo.focus();
         $('ebOrderSum').textContent = (b.dataset.move === 'remove' ? 'นำ ' + code(id) + ' ออกแล้ว · ' : code(id) + ' อยู่ข้อที่ ' + (picked.indexOf(id) + 1) + ' · ') + $('ebOrderSum').textContent;
+    });
+
+    // ---------- ลากเรียงลำดับ ----------
+    var dragId = null;
+
+    function dropMark(li, after) {
+        $('ebOrderList').querySelectorAll('.is-drop-before, .is-drop-after').forEach(function (n) { n.classList.remove('is-drop-before', 'is-drop-after'); });
+        if (li) {
+            li.classList.add(after ? 'is-drop-after' : 'is-drop-before');
+        }
+    }
+
+    $('ebOrderList').addEventListener('mousedown', function (e) {
+        var g = e.target.closest('.eb-order__grip');
+        if (g) {
+            g.closest('li').draggable = true;
+        }
+    });
+    $('ebOrderList').addEventListener('dragstart', function (e) {
+        var li = e.target.closest('li[data-id]');
+        if (!li || !li.draggable) {
+            e.preventDefault();
+            return;
+        }
+        dragId = li.dataset.id;
+        li.classList.add('is-dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', dragId);
+    });
+    $('ebOrderList').addEventListener('dragover', function (e) {
+        if (!dragId) {
+            return;
+        }
+        var li = e.target.closest('li[data-id]');
+        e.preventDefault();
+        if (!li || li.dataset.id === dragId) {
+            dropMark(null);
+            return;
+        }
+        var r = li.getBoundingClientRect();
+        dropMark(li, e.clientY > r.top + r.height / 2);
+    });
+    $('ebOrderList').addEventListener('drop', function (e) {
+        if (!dragId) {
+            return;
+        }
+        e.preventDefault();
+        var li = $('ebOrderList').querySelector('.is-drop-before, .is-drop-after');
+        var id = dragId;
+        if (li) {
+            var after = li.classList.contains('is-drop-after');
+            picked.splice(picked.indexOf(id), 1);
+            picked.splice(picked.indexOf(li.dataset.id) + (after ? 1 : 0), 0, id);
+            orderDirty = true;
+            renderPick();
+            renderSummary();
+            $('ebOrderSum').textContent = code(id) + ' อยู่ข้อที่ ' + (picked.indexOf(id) + 1) + ' · ' + $('ebOrderSum').textContent;
+        }
+    });
+    $('ebOrderList').addEventListener('dragend', function () {
+        dragId = null;
+        dropMark(null);
+        $('ebOrderList').querySelectorAll('li[data-id]').forEach(function (n) {
+            n.draggable = false;
+            n.classList.remove('is-dragging');
+        });
     });
 
     $('ebOrderList').addEventListener('change', function (e) {

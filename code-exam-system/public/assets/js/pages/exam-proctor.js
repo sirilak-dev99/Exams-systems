@@ -453,7 +453,7 @@
         if (!list.length) {
             var tr0 = el('tr');
             var td0 = el('td');
-            td0.colSpan = 7;
+            td0.colSpan = 8;
             var e = el('div', 'empty empty--sm');
             e.appendChild(el('b', '', students.length ? 'ไม่พบนิสิตตามตัวกรอง' : 'ยังไม่มีนิสิตที่มีสิทธิ์สอบชุดนี้'));
             td0.appendChild(e);
@@ -475,6 +475,7 @@
             }
             tr.appendChild(td);
             tr.appendChild(el('td', 'center', s.attempt_no ? String(s.attempt_no) : '—'));
+            tr.appendChild(answeredCell(s, st));
 
             var timeTd = el('td', 'nowrap');
             if (st === 'submitted') {
@@ -501,6 +502,26 @@
         });
         $('pcCount').textContent = 'แสดง ' + list.length + ' จาก ' + students.length + ' คน';
         tick();
+    }
+
+    function answeredCell(s, st) {
+        var td = el('td', 'center nowrap');
+        var total = (detail.questions || []).length;
+        if (st === 'not_taken' || !s.id_attempts) {
+            td.textContent = '—';
+            return td;
+        }
+        var n = Number(s.answered_count) || 0;
+        td.appendChild(el('span', 'pc-ans__num', total ? n + ' / ' + total : String(n)));
+        if (total && st === 'in_progress') {
+            var bar = el('span', 'pc-ans__bar');
+            bar.setAttribute('aria-hidden', 'true');
+            var fill = el('span');
+            fill.style.width = Math.min(100, Math.round(n / total * 100)) + '%';
+            bar.appendChild(fill);
+            td.appendChild(bar);
+        }
+        return td;
     }
 
     $('pcChips').addEventListener('click', function (e) {

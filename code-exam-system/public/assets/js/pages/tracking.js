@@ -514,7 +514,7 @@
         $('tkRiskExport').disabled = !list.length;
         if (!list.length) {
             $('tkRiskFoot').hidden = true;
-            tableEmpty(body, 4, riskList.length ? 'ไม่พบนิสิตที่ตรงกับเงื่อนไข' : 'ไม่มีนิสิตที่ผลสอบต่ำกว่าเกณฑ์');
+            tableEmpty(body, canResults ? 5 : 4, riskList.length ? 'ไม่พบนิสิตที่ตรงกับเงื่อนไข' : 'ไม่มีนิสิตที่ผลสอบต่ำกว่าเกณฑ์');
             return;
         }
         riskPage = renderPager('tkRisk', riskPage, list.length, 'คน');
@@ -538,6 +538,116 @@
             cs.appendChild(wrap);
             tr.appendChild(cs);
             body.appendChild(tr);
+            if (canResults) {
+                resultToggle(tr, s);
+            }
+        });
+    }
+
+    // ---------- ผลสอบรายชุดของนิสิต ----------
+    var canResults = !!$('tkRisk') && $('tkRisk').dataset.results === '1';
+    var resultCache = {};
+    var resultLabels = { passed: ['ผ่าน', 'published'], failed: ['ไม่ผ่าน', 'closed'], pending: ['รอตรวจ', 'draft'], absent: ['ขาดสอบ', 'archived'] };
+    var chevron = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+
+    function resultTable(list) {
+        var wrap = el('div', 'table-wrap');
+        var t = el('table', 'table tk-res');
+        var head = el('tr');
+        [['วิชา', ''], ['ชุดสอบ', ''], ['คะแนน', 'center'], ['เกณฑ์ผ่าน', 'center'], ['ผล', 'center']].forEach(function (h) {
+            var th = el('th', h[1], h[0]);
+            th.scope = 'col';
+            head.appendChild(th);
+        });
+        var thead = el('thead');
+        thead.appendChild(head);
+        t.appendChild(thead);
+        var tb = el('tbody');
+        list.forEach(function (r) {
+            var tr = el('tr', r.status === 'failed' ? 'is-fail' : '');
+            var c = el('td', 'nowrap');
+            c.appendChild(el('span', 'cat-code', r.course_code));
+            c.title = r.course_name || '';
+            tr.appendChild(c);
+            var ex = el('td');
+            ex.appendChild(el('span', 'block', r.exam_title));
+            var meta = [r.term_label, r.attempt_count > 1 ? 'สอบ ' + r.attempt_count + ' ครั้ง' : '', r.make_up_status ? 'มีคำขอสอบชดเชย' : ''].filter(Boolean).join(' · ');
+            if (meta) {
+                ex.appendChild(el('small', 'muted', meta));
+            }
+            tr.appendChild(ex);
+            tr.appendChild(el('td', 'center nowrap', r.percent === null || r.percent === undefined ? '—' : fixed(r.percent) + '%'));
+            tr.appendChild(el('td', 'center nowrap', fixed(r.pass_percent) + '%'));
+            var lab = resultLabels[r.status] || [r.status, 'draft'];
+            var st = el('td', 'center');
+            st.appendChild(el('span', 'badge ex-status--' + lab[1], lab[0]));
+            tr.appendChild(st);
+            tb.appendChild(tr);
+        });
+        t.appendChild(tb);
+        wrap.appendChild(t);
+        return wrap;
+    }
+
+    function resultBox(box, s) {
+        box.textContent = '';
+        box.appendChild(el('p', 'muted', 'กำลังโหลดผลสอบ…'));
+        var term = $('tkTerm').value;
+        var key = s.id_users + '|' + term;
+        if (!resultCache[key]) {
+            resultCache[key] = Api.get('/api/admin/students/' + encodeURIComponent(s.id_users) + '/exam-results' + (term ? '?academic_terms_id=' + encodeURIComponent(term) : ''), { quiet: true });
+        }
+        resultCache[key].then(function (res) {
+            box.textContent = '';
+            if (!res.ok) {
+                delete resultCache[key];
+                box.appendChild(el('p', 'is-error', res.error && res.error.message ? res.error.message : 'โหลดผลสอบไม่สำเร็จ'));
+                return;
+            }
+            var list = res.data.results || [];
+            if (!list.length) {
+                box.appendChild(el('p', 'muted', 'ยังไม่มีผลสอบในภาคการศึกษานี้'));
+                return;
+            }
+            var count = function (st) { return list.filter(function (r) { return r.status === st; }).length; };
+            box.appendChild(el('p', 'tk-res__sum', 'ผลรายชุดสอบ ' + num(list.length) + ' ชุด · ผ่าน ' + num(count('passed')) + ' · ไม่ผ่าน ' + num(count('failed')) + ' · รอตรวจ ' + num(count('pending')) + ' · ขาดสอบ ' + num(count('absent'))));
+            box.appendChild(resultTable(list));
+            box.appendChild(el('small', 'muted', 'อ่านอย่างเดียว · ระบบบันทึกการเปิดดูข้อมูลนี้ไว้ตรวจสอบย้อนหลัง'));
+        });
+    }
+
+    function resultToggle(tr, s) {
+        var td = el('td', 'tk-col-more');
+        var btn = el('button', 'sr-more sr-more--toggle');
+        btn.type = 'button';
+        btn.setAttribute('aria-expanded', 'false');
+        btn.setAttribute('aria-label', 'ดูผลสอบรายชุดของ ' + s.display_name);
+        btn.insertAdjacentHTML('beforeend', chevron);
+        td.appendChild(btn);
+        tr.appendChild(td);
+        tr.classList.add('sr-row--more');
+        var sub = null;
+        tr.addEventListener('click', function (e) {
+            if (e.target.closest('a') || (e.target.closest('button') && e.target.closest('button') !== btn)) {
+                return;
+            }
+            var open = btn.getAttribute('aria-expanded') !== 'true';
+            btn.setAttribute('aria-expanded', String(open));
+            tr.classList.toggle('is-open', open);
+            if (open) {
+                sub = el('tr', 'sr-sub');
+                var c = el('td');
+                c.colSpan = tr.children.length;
+                var box = el('div', 'sr-sub__box tk-res__box');
+                box.setAttribute('aria-live', 'polite');
+                c.appendChild(box);
+                sub.appendChild(c);
+                tr.parentNode.insertBefore(sub, tr.nextSibling);
+                resultBox(box, s);
+            } else if (sub) {
+                sub.remove();
+                sub = null;
+            }
         });
     }
 

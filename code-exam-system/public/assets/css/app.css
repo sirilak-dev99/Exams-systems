@@ -21286,13 +21286,7 @@ button.top-bell__item {
 .user__avatar, .profile-card__avatar { position: relative; overflow: hidden; }
 .user__avatar .avatar-img, .profile-card__avatar .avatar-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; background: var(--c-surface, #fff); }
 .user__avatar.has-img > svg, .profile-card__avatar.has-img > svg { visibility: hidden; }
-.avatar-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
-.avatar-edit .btn { display: inline-flex; align-items: center; gap: 8px; }
-.avatar-edit .btn[aria-busy="true"] { cursor: progress; }
-.avatar-edit .field__error { flex-basis: 100%; }
-@media (max-width: 700px) {
-  .avatar-edit .btn { min-height: 44px; }
-}
+.avatar-note { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--c-muted); font-size: 13px; }
 
 /* ---------- 163. ภาพประกอบข้อสอบ ---------- */
 .qf-image__preview, .qv-media, .xp-q__img { margin: 0; max-width: 560px; border: 1px solid var(--c-line); border-radius: var(--radius); background: var(--c-line-2); overflow: hidden; }
@@ -21870,7 +21864,6 @@ small.tk-wait { margin-top: 4px; font-weight: 400; }
 .sp-id__facts > div { display: flex; align-items: center; gap: 8px; }
 .sp-id__facts dt { display: inline-flex; align-items: center; gap: 6px; color: var(--c-muted); font-size: 14px; font-weight: 600; }
 .sp-id__facts dd { margin: 0; color: var(--c-ink); font-weight: 700; overflow-wrap: anywhere; }
-.sp-id__photo { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; margin: 0; flex: none; }
 .sp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
 .sp-card .card__head { margin: 0; }
 .sp-card__body { padding: 18px 22px; }
@@ -21886,7 +21879,6 @@ small.tk-wait { margin-top: 4px; font-weight: 400; }
 @media (max-width: 640px) {
   .content .sp-id { flex-direction: column; align-items: flex-start; padding: 20px; gap: 16px; }
   .sp-id__avatar { width: 84px; height: 84px; }
-  .sp-id__photo { align-items: flex-start; }
   .sp-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sp-card__body { padding: 16px; }
 }
@@ -22123,4 +22115,37 @@ small.tk-wait { margin-top: 4px; font-weight: 400; }
 .sr .sr-dv__title:focus, .sr .sr-dv__title:focus-visible { outline: none; box-shadow: none; }
 @media (max-width: 640px) {
   .sr-crumb__sep, .sr-crumb__current { display: none; }
+}
+
+/* ---------- 198. คอลัมน์ตอบแล้วในหน้าคุมสอบ ---------- */
+.pc-ans__num { display: block; font-variant-numeric: tabular-nums; }
+.pc-ans__bar { display: block; width: 64px; height: 5px; margin: 4px auto 0; overflow: hidden; border-radius: 999px; background: var(--c-line-2); }
+.pc-ans__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--c-primary); }
+
+/* ---------- 199. ผลสอบรายชุดของนิสิตในหน้าติดตาม ---------- */
+.tk-col-more { width: 1%; text-align: right; white-space: nowrap; }
+#tkRisk tr.sr-sub > td { padding: 0 12px 14px; background: var(--c-primary-soft); }
+#tkRisk .sr-row--more.is-open > td { background: var(--c-primary-soft); border-bottom-color: transparent; }
+.tk-res__box .table-wrap { border: 1px solid var(--c-line); border-radius: 10px; }
+.tk-res__sum { margin: 0; color: var(--c-ink); font-size: 14px; font-weight: 600; }
+.tk-res th, .tk-res td { padding: 10px 12px; font-size: 14px; }
+.tk-res tr.is-fail > td { background: #FFF6F5; }
+.tk-res__box .is-error { margin: 0; color: var(--c-danger); }
+
+/* ---------- 200. โปรไฟล์บุคลากร (ใช้ดีไซน์เดียวกับนิสิต) ---------- */
+.sp-perms { list-style: none; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; }
+.sp-perms li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--c-primary-soft); color: var(--c-ink); font-weight: 600; }
+.sp-perms__icon { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 50%; background: #FFF; color: var(--c-success, #1E7B4F); }
+.sp-grid { align-items: stretch; }
+.sp-grid > .sp-card { align-self: stretch; display: flex; flex-direction: column; height: auto; }
+.sp-grid > .sp-card > .sp-card__body { flex: 1; }
+
+/* ---------- 201. ลากเรียงข้อใน Exam Builder ---------- */
+.eb-order__grip { flex: none; display: grid; place-items: center; width: 20px; height: 30px; margin-right: -6px; color: var(--c-muted); cursor: grab; }
+.eb-order__grip:hover { color: var(--c-primary); }
+.eb-order__item.is-dragging { opacity: .45; }
+.eb-order__item.is-drop-before { box-shadow: inset 0 3px 0 var(--c-primary); }
+.eb-order__item.is-drop-after { box-shadow: inset 0 -3px 0 var(--c-primary); }
+@media (max-width: 640px), (pointer: coarse) {
+  .eb-order__grip { display: none; }
 }
