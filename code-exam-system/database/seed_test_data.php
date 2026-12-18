@@ -21,7 +21,6 @@ try {
         INSERT IGNORE INTO roles (name) VALUES
         ('admin'),
         ('teacher'),
-        ('instructor'),
         ('academic_staff'),
         ('student')
     ");
@@ -32,6 +31,7 @@ try {
     $pdo->exec("
         INSERT IGNORE INTO permissions (code, description) VALUES
         ('user.manage', 'จัดการบัญชีผู้ใช้และบทบาท'),
+        ('user.view', 'ดูรายชื่อผู้ใช้และทะเบียนนิสิตแบบอ่านอย่างเดียว'),
         ('system.settings', 'ตั้งค่าระบบและดูบันทึกการทำงาน'),
         ('program.manage', 'จัดการหลักสูตรและรุ่นหลักสูตร'),
         ('course.manage', 'จัดการรายวิชาและรายวิชาที่เปิดสอน'),
@@ -52,22 +52,32 @@ try {
         JOIN roles r ON r.id_roles = rp.roles_id
         JOIN permissions p ON p.id_permissions = rp.permissions_id
         WHERE r.name = 'admin'
-        AND p.code NOT IN ('user.manage', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track')
+        AND p.code NOT IN ('user.manage', 'user.view', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track')
     ");
 
     $pdo->exec("
         INSERT IGNORE INTO role_permissions (roles_id, permissions_id)
         SELECT r.id_roles, p.id_permissions
         FROM roles r
-        JOIN permissions p ON p.code IN ('user.manage', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track')
+        JOIN permissions p ON p.code IN ('user.manage', 'user.view', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track')
         WHERE r.name = 'admin'
     ");
 
+    // กันกรณีเคยรัน seed เก่าที่ให้ user.manage กับ academic_staff
+    $pdo->exec("
+        DELETE rp
+        FROM role_permissions rp
+        JOIN roles r ON r.id_roles = rp.roles_id
+        JOIN permissions p ON p.id_permissions = rp.permissions_id
+        WHERE r.name = 'academic_staff'
+        AND p.code = 'user.manage'
+    ");
+
     $pdo->exec("
         INSERT IGNORE INTO role_permissions (roles_id, permissions_id)
         SELECT r.id_roles, p.id_permissions
         FROM roles r
-        JOIN permissions p ON p.code IN ('program.manage', 'course.manage', 'course.view', 'report.view', 'student.track')
+        JOIN permissions p ON p.code IN ('user.view', 'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track')
         WHERE r.name = 'academic_staff'
     ");
 
@@ -76,7 +86,7 @@ try {
         SELECT r.id_roles, p.id_permissions
         FROM roles r
         JOIN permissions p ON p.code IN ('course.view', 'question.manage', 'exam.manage', 'exam.grade', 'report.view')
-        WHERE r.name IN ('teacher', 'instructor')
+        WHERE r.name = 'teacher'
     ");
 
     $pdo->exec("

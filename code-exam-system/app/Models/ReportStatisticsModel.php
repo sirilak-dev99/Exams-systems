@@ -35,7 +35,7 @@ final class ReportStatisticsModel
             SELECT id_courses, code, name
             FROM courses
             WHERE id_courses = :id
-              AND deleted_at IS NULL
+                AND deleted_at IS NULL
             LIMIT 1
         ");
         $stmt->execute([':id' => $courseId]);
@@ -70,7 +70,13 @@ final class ReportStatisticsModel
                 att.score,
                 COALESCE(att.max_score, eq_max.max_score, 0) AS max_score,
                 att.submitted_at,
+                att.started_at,
                 att.deadline_at,
+                COALESCE((
+                    SELECT COUNT(*)
+                    FROM attempt_answers aa
+                    WHERE aa.attempts_id = att.id_attempts
+                ), 0) AS answered_count,
                 COALESCE((
                     SELECT COUNT(*)
                     FROM attempt_proctor_events ape
@@ -117,7 +123,8 @@ final class ReportStatisticsModel
         $inProgressCount = 0;
 
         foreach ($allRows as &$r) {
-            $r['switch_count'] = (int)($r['switch_count'] ?? 0);
+            $r['switch_count']   = (int)($r['switch_count'] ?? 0);
+            $r['answered_count'] = (int)($r['answered_count'] ?? 0);
             $attStatus = $r['attempt_status'] ?? null;
             if ($attStatus === 'submitted' || $attStatus === 'auto_submitted') {
                 $r['participation_status'] = 'submitted';

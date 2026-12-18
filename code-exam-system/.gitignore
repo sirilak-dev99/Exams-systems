@@ -19,3 +19,7 @@ storage/rate_limits/
 /phpunit.xml
 /tests/
 *.postman_collection.json
+storage/uploads/*
+!storage/uploads/.gitkeep
+!storage/uploads/learning-contents/
+!storage/uploads/learning-contents/.gitkeep

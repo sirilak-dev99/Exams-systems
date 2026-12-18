@@ -1434,20 +1434,18 @@ final class MeModel
         }
     }
 
-    public function updateAvatarUrl(int $userId, string $avatarUrl): bool
+    public function updateAvatarUrl(int $userId, ?string $avatarUrl): bool
     {
         $stmt = $this->db->prepare("
-            UPDATE users
-            SET avatar_url = :avatar_url,
-                updated_at = NOW()
-            WHERE id_users = :uid
-            LIMIT 1
-        ");
+        UPDATE users
+        SET avatar_url = :avatar_url,
+            updated_at = NOW()
+        WHERE id_users = :uid
+        LIMIT 1
+    ");
         return $stmt->execute([
             ':avatar_url' => $avatarUrl,
             ':uid'        => $userId,
         ]);
     }
-
-
 }
