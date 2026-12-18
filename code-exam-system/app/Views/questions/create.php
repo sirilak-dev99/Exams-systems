@@ -144,7 +144,7 @@ $scenarioNew = ($_GET['scenario'] ?? '') === 'new' && empty($_GET['edit']);
                 <img id="qImageImg" alt="ภาพประกอบโจทย์">
             </figure>
             <div class="qf-image__actions">
-                <input type="file" id="qImageFile" accept="image/jpeg,image/png,image/webp,image/gif" class="sr-only" tabindex="-1" aria-hidden="true">
+                <input type="file" id="qImageFile" accept="image/jpeg,image/png,image/webp,image/gif" class="sr-only" aria-label="เลือกไฟล์รูปประกอบโจทย์" tabindex="-1" aria-hidden="true">
                 <button type="button" class="btn btn--ghost btn--sm" id="qImagePick" aria-describedby="qImageHint"><?= ui_icon('upload', 18) ?><span>แนบรูปภาพ</span></button>
                 <button type="button" class="btn btn--ghost btn--sm qf-image__remove" id="qImageRemove" hidden><?= ui_icon('trash', 18) ?><span>ลบรูป</span></button>
                 <span class="field__hint" id="qImageHint">JPG, PNG, WebP หรือ GIF ไม่เกิน 5 MB</span>

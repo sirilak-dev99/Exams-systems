@@ -704,25 +704,25 @@
     }
 
     function loadTeaching() {
-        var me = homeCourses.dataset.user;
-        Promise.all([Api.get('/course-offerings'), Api.get('/academic-terms')]).then(function (r) {
-            var offerings = (r[0].ok ? r[0].data.course_offerings || [] : []).filter(function (o) { return o.status === 'open'; });
-            var terms = r[1].ok ? r[1].data.academic_terms || [] : [];
-            var current = terms.filter(function (t) { return t.status === 'active'; })[0];
-            return Promise.all(offerings.map(function (o) {
-                return Api.get('/course-offerings/' + encodeURIComponent(o.id_course_offerings) + '/sections').then(function (sr) {
-                    var secs = sr.ok ? sr.data.sections || [] : [];
-                    return Promise.all(secs.map(function (sec) {
-                        return Api.get('/sections/' + encodeURIComponent(sec.id_sections) + '/staff').then(function (st) {
-                            var staff = st.ok ? st.data.staff || [] : [];
-                            return staff.some(function (p) { return String(p.user_id) === me; }) ? sec.section_no : null;
-                        });
-                    })).then(function (nos) {
-                        nos = nos.filter(Boolean);
-                        return nos.length ? { o: o, sections: nos, current: !!current && String(current.id_academic_terms) === String(o.academic_terms_id) } : null;
-                    });
-                });
-            }));
+        Api.get('/me/teaching-sections').then(function (res) {
+            var byOffering = {};
+            var rows = [];
+            (res.ok ? res.data.sections || [] : []).forEach(function (sec) {
+                if (sec.offering_status !== 'open') {
+                    return;
+                }
+                var row = byOffering[sec.id_course_offerings];
+                if (!row) {
+                    row = byOffering[sec.id_course_offerings] = {
+                        o: { id_course_offerings: sec.id_course_offerings, courses_id: sec.id_courses, course_code: sec.course_code, course_name: sec.course_name },
+                        sections: [],
+                        current: sec.term_status === 'active'
+                    };
+                    rows.push(row);
+                }
+                row.sections.push(sec.section_no);
+            });
+            return rows;
         }).then(function (rows) {
             rows = (rows || []).filter(Boolean).sort(function (a, b) {
                 return (b.current ? 1 : 0) - (a.current ? 1 : 0) || String(a.o.course_code).localeCompare(String(b.o.course_code));

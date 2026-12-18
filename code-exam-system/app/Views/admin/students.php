@@ -12,9 +12,7 @@ $canManage = Security::hasPermission('user.manage');
         'icon'    => 'users',
         'title'   => 'จัดการนิสิต',
         'text'    => $canManage ? 'ทะเบียนนิสิต ชั้นปี การจบการศึกษา และรายชื่อในแต่ละรายวิชา' : 'เลือกภาคการศึกษาและรายวิชาเพื่อดูรายชื่อนิสิต',
-        'actions' => $canManage
-            ? '<button class="btn btn--primary" type="button" id="asPromote">เลื่อนชั้นปี / จบการศึกษา</button>'
-            : '<a class="btn btn--primary" href="' . Security::escape($appUrl) . '/import/students">นำเข้าจาก Excel</a>',
+        'actions' => $canManage ? '<button class="btn btn--primary" type="button" id="asPromote">เลื่อนชั้นปี / จบการศึกษา</button>' : '',
     ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
 
     <?php if ($canManage): ?>

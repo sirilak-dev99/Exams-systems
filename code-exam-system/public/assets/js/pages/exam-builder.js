@@ -187,7 +187,18 @@
         });
     }
 
-    var offeringsReady = Api.get('/course-offerings').then(function (res) {
+    var mineSections = null;
+    var offeringsReady = Promise.all([Api.get('/course-offerings'), Api.get('/me/teaching-sections')]).then(function (all) {
+        var res = all[0];
+        var mineOfferings = null;
+        if (all[1].ok) {
+            mineSections = {};
+            mineOfferings = {};
+            (all[1].data.sections || []).forEach(function (s) {
+                mineSections[s.id_sections] = true;
+                mineOfferings[s.id_course_offerings] = true;
+            });
+        }
         offeringSel.textContent = '';
         if (!res.ok) {
             offeringSel.appendChild(option('', 'โหลดรายวิชาไม่สำเร็จ'));
@@ -195,9 +206,9 @@
             return;
         }
         (res.data.course_offerings || []).forEach(function (o) { allOfferings[o.id_course_offerings] = o; });
-        var list = (res.data.course_offerings || []).filter(function (o) { return o.status === 'open'; });
+        var list = (res.data.course_offerings || []).filter(function (o) { return o.status === 'open' && (!mineOfferings || mineOfferings[o.id_course_offerings]); });
         list.forEach(function (o) { offerings[o.id_course_offerings] = o; });
-        offeringSel.appendChild(option('', list.length ? 'เลือกรายวิชา' : 'ยังไม่มีรายวิชาที่เปิดสอนอยู่'));
+        offeringSel.appendChild(option('', list.length ? 'เลือกรายวิชา' : 'ยังไม่มีรายวิชาที่คุณสอนและเปิดสอนอยู่'));
         list.forEach(function (o) {
             offeringSel.appendChild(option(o.id_course_offerings, o.course_code + ' ' + o.course_name + ' · ' + o.term_no + '/' + o.academic_year));
         });
@@ -231,8 +242,12 @@
         }
         var id = String(o.id_course_offerings);
         var pSections = Api.get('/course-offerings/' + encodeURIComponent(id) + '/sections').then(function (res) {
-            var list = res.ok ? res.data.sections || [] : [];
+            var list = (res.ok ? res.data.sections || [] : []).filter(function (s) { return editId || !mineSections || mineSections[s.id_sections]; });
             return Promise.all(list.map(function (s) {
+                if (mineSections && !mineSections[s.id_sections]) {
+                    s.members = [];
+                    return s;
+                }
                 return Api.get('/sections/' + encodeURIComponent(s.id_sections) + '/members').then(function (r) {
                     s.members = (r.ok ? r.data.members || [] : []).filter(function (m) { return m.enrollment_status === 'enrolled' && !m.dropped_at; });
                     return s;
