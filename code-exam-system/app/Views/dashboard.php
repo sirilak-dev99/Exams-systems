@@ -158,17 +158,27 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
 
 <?php /* ---------- การเข้าสู่ระบบล่าสุด ---------- */ ?>
 <?php if ($canSettings): ?>
-<section class="card card--flush" aria-labelledby="dashLoginTitle">
-    <div class="card__head">
-        <div class="sec-title"><?= ui_icon('lock', 22) ?><h2 id="dashLoginTitle">การเข้าสู่ระบบล่าสุด</h2></div>
-        <span class="muted" id="dashLoginSum"></span>
+<section class="card card--flush dash-panel dlg" aria-labelledby="dashLoginTitle" id="dashLogins">
+    <div class="card__head ex-head">
+        <h2 id="dashLoginTitle"><?= ui_icon('lock', 22) ?> การเข้าสู่ระบบ <span class="dlg__window">24 ชั่วโมงล่าสุด</span></h2>
         <a class="dash-card__more" href="<?= Security::escape($appUrl) ?>/admin/settings?view=logins">ดูประวัติทั้งหมด ›</a>
     </div>
-    <div class="table-wrap">
-        <table class="table qb-table">
-            <thead><tr><th scope="col">เวลา</th><th scope="col">ผู้ใช้</th><th scope="col">ช่องทาง</th><th scope="col">ผล</th><th scope="col">IP</th></tr></thead>
-            <tbody id="dashLoginRows" aria-live="polite"></tbody>
-        </table>
+    <div class="dlg__body" id="dashLoginBody" aria-busy="true">
+        <div class="dlg__status dlg__status--loading" id="dashLoginStatus" role="status">
+            <span class="dlg__status-ico" aria-hidden="true"><?= ui_icon('shield', 24) ?></span>
+            <div class="dlg__status-text">
+                <b id="dashLoginHead">กำลังตรวจสอบ…</b>
+                <span id="dashLoginStats"></span>
+            </div>
+        </div>
+        <section class="dlg__group" id="dashLoginFailBox" aria-labelledby="dashLoginFailTitle" hidden>
+            <h3 id="dashLoginFailTitle">ต้องตรวจสอบ <span class="dlg__n" id="dashLoginFailN"></span></h3>
+            <ul class="dlg__list" id="dashLoginFails"></ul>
+        </section>
+        <section class="dlg__group" aria-labelledby="dashLoginUserTitle">
+            <h3 id="dashLoginUserTitle">ผู้ใช้ที่เข้าระบบล่าสุด</h3>
+            <ul class="dlg__list" id="dashLoginUsers" aria-live="polite"></ul>
+        </section>
     </div>
 </section>
 <?php endif; ?>

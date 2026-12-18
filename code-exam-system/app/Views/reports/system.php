@@ -8,10 +8,25 @@ require dirname(__DIR__) . '/includes/header.php';
 // ---------- รายการรายงาน: [หมวด => [[คีย์, ชื่อในเมนู, ชื่อเต็ม, ไอคอน, ดูได้]]] ----------
 $canUsers    = Security::hasPermission('user.manage');
 $canSettings = Security::hasPermission('system.settings');
+$canResults  = Security::hasAnyRole(['admin', 'academic_staff']);
 $reportGroups = [
+    'ภาพรวม' => [
+        ['o-term', 'ภาพรวมภาคการศึกษา', 'ภาพรวมภาคการศึกษา', 'home', $canResults],
+    ],
     'ผู้ใช้และรายวิชา' => [
         ['users',   'รายชื่อผู้ใช้งาน', 'แสดงรายชื่อผู้ใช้งานทั้งหมด (แยกกลุ่มตามผู้ใช้)', 'users', $canUsers],
         ['courses', 'รายชื่อวิชา',     'แสดงรายชื่อวิชาทั้งหมด (แยกกลุ่มตามกลุ่มวิชา)', 'book', true],
+    ],
+    'ทะเบียนและการเรียนการสอน' => [
+        ['g-students',  'นิสิตแยกตามหลักสูตรและชั้นปี', 'จำนวนนิสิตแยกตามหลักสูตร ชั้นปี และสถานภาพ', 'users', $canResults],
+        ['g-offerings', 'การเปิดสอนรายภาค',         'รายวิชาที่เปิดสอน กลุ่มเรียน ผู้สอน และจำนวนนิสิต', 'book', $canResults],
+        ['g-batches',   'เลื่อนชั้นปีและจบการศึกษา',  'ประวัติการเลื่อนชั้นปีและการบันทึกจบการศึกษา', 'layers', $canResults],
+    ],
+    'ผลการสอบ' => [
+        ['r-course',  'ผลสอบแยกตามรายวิชา',  'ผลการสอบแยกตามรายวิชา', 'chart', $canResults],
+        ['r-program', 'ผลสอบแยกตามหลักสูตร', 'ผลการสอบแยกตามหลักสูตร', 'school', $canResults],
+        ['r-year',    'ผลไม่ผ่านแยกตามชั้นปี', 'ผลสอบที่ไม่ผ่านเกณฑ์ แยกตามชั้นปีของนิสิต', 'users', $canResults],
+        ['r-absent',  'การขาดสอบ',          'การขาดสอบในชุดสอบที่ปิดแล้ว', 'clip', $canResults],
     ],
     'คลังข้อสอบ' => [
         ['q-course',   'ข้อสอบแยกตามวิชา',        'จำนวนข้อสอบทั้งหมดแยกตามวิชา', 'chart', true],
@@ -25,6 +40,7 @@ $reportGroups = [
     ],
     'ระบบ' => [
         ['usage', 'ประวัติการใช้งาน', 'ประวัติการใช้งาน', 'log', $canSettings],
+        ['exports', 'การส่งออกข้อมูลผลสอบ', 'ประวัติการส่งออกข้อมูลผลสอบและคำตอบ', 'upload', $canSettings],
     ],
 ];
 ?>
@@ -35,7 +51,7 @@ $reportGroups = [
         <span class="dash-hero__icon" aria-hidden="true"><?= ui_icon('list', 64) ?></span>
         <div class="greet__text">
             <h1 id="srPageTitle">รายงาน</h1>
-            <p>รายงานภาพรวมของระบบ · ผู้ใช้ รายวิชา คลังข้อสอบ และชุดสอบ · กดแถวเพื่อดูรายละเอียด · รายงานคลังข้อสอบและชุดสอบกรองตามวันที่และสถานะได้ · ส่งออกเป็น Excel หรือ PDF พร้อมเลือกเงื่อนไขได้</p>
+            <p>รายงานภาพรวมของระบบ · ผู้ใช้ รายวิชา ผลการสอบ คลังข้อสอบ และชุดสอบ · กดแถวเพื่อดูรายละเอียด · รายงานคลังข้อสอบและชุดสอบกรองตามวันที่และสถานะได้ · ส่งออกเป็น Excel หรือ PDF พร้อมเลือกเงื่อนไขได้</p>
         </div>
     </section>
 
@@ -81,28 +97,16 @@ $reportGroups = [
                 <button class="btn btn--ghost btn--sm sr-filters__clear" type="button" id="srFiClear" hidden><?= ui_icon('refresh', 16) ?> ล้างตัวกรอง</button>
                 <p class="sr-filters__msg" id="srFiMsg" role="alert" hidden></p>
             </form>
+            <?php /* ---------- ภาคการศึกษา ---------- */ ?>
+            <form class="sr-filters sr-term" id="srTermFilter" aria-label="เลือกภาคการศึกษา" hidden>
+                <label class="sr-filters__field" for="srTerm">
+                    <span class="sr-filters__label"><?= ui_icon('calendar', 18) ?> ภาคการศึกษา</span>
+                    <select class="select" id="srTerm"><option value="">ทุกภาคการศึกษา</option></select>
+                </label>
+                <a class="sr-term__link" href="<?= Security::escape($appUrl) ?>/?view=results">ดูผลรายชุดสอบและนิสิตที่ต้องติดตาม ›</a>
+            </form>
             <div id="srContent" aria-live="polite"><p class="muted">กำลังโหลด…</p></div>
         </section>
-    </div>
-</div>
-
-<?php /* ---------- แผงรายละเอียด ---------- */ ?>
-<div class="modal sr-drawer" id="srDrawer" role="dialog" aria-modal="true" aria-labelledby="srDrTitle">
-    <div class="modal__box sr-drawer__box">
-        <div class="modal__head sr-drawer__head">
-            <div class="grow">
-                <span class="sr-drawer__eyebrow" id="srDrEyebrow"></span>
-                <h2 id="srDrTitle">รายละเอียด</h2>
-                <p class="muted" id="srDrSub"></p>
-            </div>
-            <button class="modal__close" type="button" id="srDrClose" data-modal-close aria-label="ปิด">✕</button>
-        </div>
-        <div class="sr-drawer__body" id="srDrBody" aria-live="polite"></div>
-        <div class="modal__foot sr-drawer__foot">
-            <button class="btn btn--ghost btn--sm" type="button" id="srDrPrev">‹ ก่อนหน้า</button>
-            <span class="muted sr-drawer__pos" id="srDrPos"></span>
-            <button class="btn btn--ghost btn--sm" type="button" id="srDrNext">ถัดไป ›</button>
-        </div>
     </div>
 </div>
 

@@ -42,16 +42,18 @@ require dirname(__DIR__) . '/includes/header.php';
     </section>
     <div class="alert alert--danger" id="lgError" role="alert" hidden><b></b></div>
 
-    <?php /* ---------- ตาราง ---------- */ ?>
-    <section class="card card--flush" aria-labelledby="lgListTitle">
-        <div class="card__head ex-head"><h2 id="lgListTitle"><?= ui_icon('log', 24) ?> รายการ</h2></div>
-        <div class="table-wrap">
-            <table class="table qb-table">
-                <thead><tr><th scope="col">เวลา</th><th scope="col">ผู้ใช้</th><th scope="col">ผลลัพธ์</th><th scope="col">IP</th><th scope="col">อุปกรณ์</th></tr></thead>
-                <tbody id="lgRows"><tr><td colspan="5"><div class="empty"><b>กำลังโหลด…</b></div></td></tr></tbody>
-            </table>
+    <?php /* ---------- ไทม์ไลน์ ---------- */ ?>
+    <section class="card card--flush lgt" aria-labelledby="lgListTitle">
+        <div class="card__head ex-head">
+            <h2 id="lgListTitle"><?= ui_icon('log', 24) ?> รายการ</h2>
+            <span class="lgt__total" id="lgTotal" aria-live="polite"></span>
         </div>
-        <div class="ex-foot"><span id="lgCount" aria-live="polite"></span><nav class="pager" id="lgPager" aria-label="เลือกหน้า"></nav></div>
+        <div class="lgt__days" id="lgRows" aria-busy="true"><div class="lgt__empty">กำลังโหลด…</div></div>
+        <div class="ex-foot lgt__foot">
+            <span id="lgCount" aria-live="polite"></span>
+            <label class="lgt__size">แสดง <select id="lgSize" aria-label="จำนวนรายการต่อหน้า"><option value="20">20</option><option value="50">50</option><option value="100">100</option></select> ต่อหน้า</label>
+            <nav class="pager" id="lgPager" aria-label="เลือกหน้า"></nav>
+        </div>
     </section>
 </div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

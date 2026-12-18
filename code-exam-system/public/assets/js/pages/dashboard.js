@@ -72,7 +72,6 @@
     function loadAdmin() {
         // ---------- ตัวเลขสรุป ----------
         var targetLabels = { all: 'ทุกคน', student: 'นิสิต', teacher: 'อาจารย์', academic_staff: 'เจ้าหน้าที่วิชาการ', admin: 'ผู้ดูแลระบบ' };
-        var methodLabels = { password: 'รหัสผ่าน', google: 'Google', sso: 'SSO' };
         var thMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
         function has(key) {
@@ -310,38 +309,206 @@
             });
         }
 
-        // ---------- การเข้าสู่ระบบล่าสุด ----------
-        var loginRows = q('#dashLoginRows');
-        if (loginRows) {
-            Api.get('/api/admin/login-logs?limit=6').then(function (res) {
-                var logs = res.ok ? res.data.logs || [] : [];
-                loginRows.textContent = '';
-                if (!logs.length) {
-                    var tr0 = el('tr');
-                    var td0 = el('td', 'muted', res.ok ? 'ยังไม่มีประวัติการเข้าสู่ระบบ' : 'โหลดข้อมูลไม่สำเร็จ');
-                    td0.colSpan = 5;
-                    tr0.appendChild(td0);
-                    loginRows.appendChild(tr0);
+        // ---------- การเข้าสู่ระบบ 24 ชั่วโมงล่าสุด ----------
+        var loginBody = q('#dashLoginBody');
+        if (loginBody) {
+            var loginReasons = { invalid_password: 'รหัสผ่านไม่ถูกต้อง', user_not_found: 'ไม่พบบัญชีนี้', account_inactive: 'บัญชีถูกปิดใช้งาน', rate_limited: 'ลองผิดบ่อยเกินไป' };
+            var loginRoles = { admin: 'ผู้ดูแลระบบ', academic_staff: 'เจ้าหน้าที่วิชาการ', teacher: 'อาจารย์ผู้สอน', student: 'นิสิต' };
+            var LOGIN_PAGE = 200;
+            var LOGIN_MAX = 1000;
+            var loginCutoff = new Date(Date.now() - 864e5);
+            var loginYesterday = new Date(loginCutoff.getFullYear(), loginCutoff.getMonth(), loginCutoff.getDate());
+            var loginFrom = loginYesterday.getFullYear() + '-' + String(loginYesterday.getMonth() + 1).padStart(2, '0') + '-' + String(loginYesterday.getDate()).padStart(2, '0');
+
+            var loginDate = function (v) {
+                var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(v || ''));
+                return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) : null;
+            };
+
+            var loginWhen = function (v) {
+                var d = loginDate(v);
+                if (!d) {
+                    return '—';
+                }
+                var hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' น.';
+                return d.toDateString() === new Date().toDateString() ? hm : 'เมื่อวาน ' + hm;
+            };
+
+            var loginInitial = function (name) {
+                var s = String(name || '').replace(/^(นาย|นางสาว|นาง|อ\.|ดร\.|ผศ\.|รศ\.|ศ\.)+/, '').trim().replace(/^[เแโใไ]+/, '');
+                return s ? s.charAt(0).toUpperCase() : '?';
+            };
+
+            var loginDevice = function (ua) {
+                ua = String(ua || '');
+                if (!ua) {
+                    return '';
+                }
+                var os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
+                var br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : /curl/.test(ua) ? 'curl' : 'เบราว์เซอร์อื่น';
+                return br + (os ? ' · ' + os : '');
+            };
+
+            var loginOk = function (l) {
+                return !!l.is_success && l.is_success !== '0';
+            };
+
+            var fetchLogins = function (offset, acc) {
+                return Api.get('/api/admin/login-logs?limit=' + LOGIN_PAGE + '&offset=' + offset + '&date_from=' + loginFrom).then(function (res) {
+                    if (!res.ok) {
+                        return acc.length ? { ok: true, logs: acc, partial: true } : res;
+                    }
+                    var got = res.data.logs || [];
+                    var rows = acc.concat(got.filter(function (l) {
+                        var d = loginDate(l.attempted_at);
+                        return d && d >= loginCutoff;
+                    }));
+                    var last = got.length ? loginDate(got[got.length - 1].attempted_at) : null;
+                    if (got.length === LOGIN_PAGE && last && last >= loginCutoff && offset + LOGIN_PAGE < LOGIN_MAX) {
+                        return fetchLogins(offset + LOGIN_PAGE, rows);
+                    }
+                    return { ok: true, logs: rows, partial: got.length === LOGIN_PAGE && !!last && last >= loginCutoff };
+                });
+            };
+
+            var loginItem = function (cls, avatar, title, sub, meta, time) {
+                var li = el('li', 'dlg__row' + (cls ? ' ' + cls : ''));
+                var av = el('span', 'dlg__avatar', avatar);
+                av.setAttribute('aria-hidden', 'true');
+                li.appendChild(av);
+                var who = el('div', 'dlg__who');
+                who.appendChild(title);
+                who.appendChild(el('small', '', sub));
+                li.appendChild(who);
+                li.appendChild(el('span', 'dlg__meta', meta));
+                li.appendChild(time);
+                return li;
+            };
+
+            var loginTime = function (v) {
+                var t = el('time', 'dlg__time', loginWhen(v));
+                t.dateTime = String(v || '').replace(' ', 'T');
+                return t;
+            };
+
+            var renderFails = function (fails) {
+                var box = q('#dashLoginFailBox');
+                var list = q('#dashLoginFails');
+                list.textContent = '';
+                box.hidden = !fails.length;
+                q('#dashLoginFailN').textContent = fails.length ? '(' + fails.length.toLocaleString('th-TH') + ')' : '';
+                fails.slice(0, 5).forEach(function (l) {
+                    var title = el('b', '', l.display_name || l.identifier || 'ไม่ทราบบัญชี');
+                    var sub = (loginReasons[l.failure_reason] || l.failure_reason || 'ไม่ทราบสาเหตุ') + (l.display_name ? ' · ' + (l.user_email || l.identifier || '') : '');
+                    var meta = [loginDevice(l.user_agent), l.ip_address ? 'IP ' + l.ip_address : ''].filter(Boolean).join(' · ') || '—';
+                    var li = loginItem('dlg__row--fail', '!', title, sub, meta, loginTime(l.attempted_at));
+                    if (l.user_agent) {
+                        li.querySelector('.dlg__meta').title = l.user_agent;
+                    }
+                    list.appendChild(li);
+                });
+                if (fails.length > 5) {
+                    var more = el('li', 'dlg__more');
+                    var a = el('a', '', 'ดูอีก ' + (fails.length - 5) + ' รายการในประวัติการเข้าสู่ระบบ ›');
+                    a.href = q('#dashLogins .dash-card__more').href;
+                    more.appendChild(a);
+                    list.appendChild(more);
+                }
+            };
+
+            var renderUsers = function (oks) {
+                var list = q('#dashLoginUsers');
+                list.textContent = '';
+                var groups = {};
+                var order = [];
+                oks.forEach(function (l) {
+                    var key = l.users_id ? 'u' + l.users_id : 'i' + l.identifier;
+                    if (!groups[key]) {
+                        groups[key] = { log: l, count: 0 };
+                        order.push(key);
+                    }
+                    groups[key].count++;
+                });
+                if (!order.length) {
+                    list.appendChild(el('li', 'dlg__empty', 'ยังไม่มีผู้ใช้เข้าสู่ระบบใน 24 ชั่วโมงล่าสุด'));
+                    return 0;
+                }
+                order.slice(0, 5).forEach(function (key) {
+                    var g = groups[key];
+                    var l = g.log;
+                    var name = l.display_name || l.identifier || '—';
+                    var title = el('b', '');
+                    title.appendChild(document.createTextNode(name));
+                    var role = el('span', 'dlg__role', '');
+                    role.hidden = true;
+                    title.appendChild(role);
+                    var meta = g.count.toLocaleString('th-TH') + ' ครั้ง' + (loginDevice(l.user_agent) ? ' · ' + loginDevice(l.user_agent) : '');
+                    var li = loginItem('', loginInitial(name), title, l.user_email || l.identifier || '', meta, loginTime(l.attempted_at));
+                    list.appendChild(li);
+                    if (l.users_id && (l.user_email || l.identifier)) {
+                        Api.get('/api/admin/users?limit=5&q=' + encodeURIComponent(l.user_email || l.identifier)).then(function (res) {
+                            var u = (res.ok ? res.data.users || [] : []).filter(function (x) { return Number(x.id_users) === Number(l.users_id); })[0];
+                            var names = u ? (u.roles || []).map(function (r) { return loginRoles[r.name] || r.name; }) : [];
+                            if (names.length) {
+                                role.textContent = names.join(', ');
+                                role.hidden = false;
+                            }
+                        });
+                    }
+                });
+                if (order.length > 5) {
+                    list.appendChild(el('li', 'dlg__more dlg__more--muted', 'และผู้ใช้อีก ' + (order.length - 5) + ' คน'));
+                }
+                return order.length;
+            };
+
+            Promise.all([fetchLogins(0, []), Api.get('/api/admin/login-logs/summary?window_min=1440')]).then(function (r) {
+                var res = r[0];
+                var sum = r[1];
+                loginBody.removeAttribute('aria-busy');
+                var box = q('#dashLoginStatus');
+                if (!res.ok) {
+                    box.className = 'dlg__status dlg__status--neutral';
+                    q('#dashLoginHead').textContent = 'โหลดข้อมูลการเข้าสู่ระบบไม่สำเร็จ';
+                    q('#dashLoginStats').textContent = res.error && res.error.message ? res.error.message : '';
+                    q('#dashLoginUsers').textContent = '';
                     return;
                 }
-                logs.forEach(function (l) {
-                    var tr = el('tr');
-                    tr.appendChild(el('td', 'nowrap', timeLabel(l.attempted_at) + (/^\d{2}:\d{2}/.test(timeLabel(l.attempted_at)) ? ' น.' : '')));
-                    var who = el('td');
-                    who.appendChild(el('b', 'block', l.display_name || l.identifier || '—'));
-                    who.appendChild(el('small', 'muted', l.user_email || l.identifier || ''));
-                    tr.appendChild(who);
-                    tr.appendChild(el('td', '', methodLabels[l.login_method] || l.login_method || '—'));
-                    var st = el('td');
-                    st.appendChild(el('span', 'badge ' + (l.is_success ? 'badge--active' : 'badge--closed'), l.is_success ? 'สำเร็จ' : 'ไม่สำเร็จ'));
-                    if (!l.is_success && l.failure_reason) {
-                        st.appendChild(el('small', 'muted block', l.failure_reason));
-                    }
-                    tr.appendChild(st);
-                    tr.appendChild(el('td', 'code nowrap', l.ip_address || '—'));
-                    loginRows.appendChild(tr);
-                });
-                q('#dashLoginSum').textContent = 'ทั้งหมด ' + (Number(res.data.total) || logs.length).toLocaleString('th-TH') + ' ครั้ง';
+                var logs = res.logs;
+                var fails = logs.filter(function (l) { return !loginOk(l); });
+                var oks = logs.filter(loginOk);
+                renderFails(fails);
+                var people = renderUsers(oks);
+
+                var o = sum.ok ? sum.data.overview || {} : {};
+                var total = sum.ok ? Number(o.total_attempts) || 0 : logs.length;
+                var failN = sum.ok ? Number(o.failed_count) || 0 : fails.length;
+                var flagged = sum.ok ? (sum.data.flagged_identifiers || []).concat(sum.data.flagged_ips || []) : [];
+                var threshold = sum.ok ? Number(sum.data.failed_threshold) || 0 : 0;
+
+                var state = !total ? 'neutral' : flagged.length ? 'danger' : failN ? 'warn' : 'ok';
+                box.className = 'dlg__status dlg__status--' + state;
+                var head = {
+                    neutral: 'ยังไม่มีการเข้าสู่ระบบใน 24 ชั่วโมงล่าสุด',
+                    ok: 'ปกติ · ไม่พบการเข้าสู่ระบบที่ผิดปกติ',
+                    warn: 'มีการเข้าสู่ระบบไม่สำเร็จ ' + failN.toLocaleString('th-TH') + ' ครั้ง',
+                    danger: 'พบการลองรหัสผ่านผิดซ้ำ ' + flagged.length + ' รายการ'
+                }[state];
+                q('#dashLoginHead').textContent = head;
+                var parts = [];
+                if (total) {
+                    parts.push('ผู้ใช้ ' + people.toLocaleString('th-TH') + ' คน' + (res.partial ? '+' : ''));
+                    parts.push('สำเร็จ ' + (total - failN).toLocaleString('th-TH') + ' ครั้ง');
+                    parts.push('ไม่สำเร็จ ' + failN.toLocaleString('th-TH') + ' ครั้ง');
+                }
+                if (state === 'warn' && threshold) {
+                    parts.push('ยังไม่มีบัญชีหรือ IP ที่ผิดถึง ' + threshold + ' ครั้ง');
+                }
+                if (state === 'danger') {
+                    var f = flagged[0];
+                    parts.unshift((f.identifier || 'IP ' + f.ip_address) + ' ผิด ' + f.failed_attempts + ' ครั้ง' + (flagged.length > 1 ? ' และอื่น ๆ' : ''));
+                }
+                q('#dashLoginStats').textContent = parts.join(' · ');
             });
         }
 
