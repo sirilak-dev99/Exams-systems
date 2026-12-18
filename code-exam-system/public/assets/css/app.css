@@ -29374,3 +29374,113 @@ small.tk-wait {
     display: none;
   }
 }
+
+/* ---------- 203. เมนูรายงาน ติดด้านบน แถบเลื่อนตาม ---------- */
+
+@media (min-width: 901px) {
+  .sr .sr-menu {
+    position: sticky;
+    top: calc(var(--sr-sticky-top, 78px) + 12px);
+    max-height: calc(100vh - var(--sr-sticky-top, 78px) - 36px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--c-primary-line) transparent;
+  }
+
+  .sr .sr-menu__ink {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: transform .36s cubic-bezier(.4, 0, .2, 1), height .36s cubic-bezier(.4, 0, .2, 1), width .36s cubic-bezier(.4, 0, .2, 1);
+  }
+
+  .sr .sr-menu__ink::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 0;
+    width: 4px;
+    border-radius: 0 4px 4px 0;
+    background: var(--c-primary);
+  }
+
+  .sr .sr-menu__ink::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: var(--ink-x, 14px);
+    border-radius: 12px;
+    background: var(--c-primary-soft);
+  }
+
+  .sr .sr-menu__ink.is-ready {
+    opacity: 1;
+  }
+
+  .sr .sr-menu__ink.is-instant {
+    transition: none;
+  }
+
+  .sr .sr-menu a {
+    z-index: 1;
+    transition: background-color .2s ease, color .25s ease;
+  }
+
+  .sr .sr-menu .sr-menu__ico {
+    transition: background-color .25s ease, color .25s ease;
+  }
+
+  .sr .sr-menu:has(.sr-menu__ink.is-ready) a[aria-current] {
+    background: transparent;
+  }
+
+  .sr .sr-menu:has(.sr-menu__ink.is-ready) a[aria-current]::before {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .sr .sr-menu__ink {
+    display: none;
+  }
+}
+
+.sr .sr-menu__ink + .sr-menu__group {
+  margin-top: 0;
+}
+
+.sr .sr-content {
+  animation: srContentIn .28s ease both;
+}
+
+@keyframes srContentIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sr .sr-menu__ink,
+  .sr .sr-menu a,
+  .sr .sr-menu .sr-menu__ico {
+    transition: none;
+  }
+
+  .sr .sr-content {
+    animation: none;
+  }
+}
