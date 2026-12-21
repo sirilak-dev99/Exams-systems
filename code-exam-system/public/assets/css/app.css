@@ -6484,8 +6484,13 @@ a.qb-act {
   padding-top: 16px;
 }
 
+.eb-card__name {
+  padding: 0 20px 18px 76px;
+}
+
 @media (max-width: 700px) {
-  .eb-card__body {
+  .eb-card__body,
+  .eb-card__name {
     padding-left: 20px;
   }
 }

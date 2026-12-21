@@ -1161,9 +1161,9 @@
             setFieldError(offeringSel, 'กรุณาเลือกรายวิชา');
             problems.push(offeringSel);
         }
-        if ($('ebTitle').value.trim() === '') {
-            setFieldError($('ebTitle'), 'กรุณาตั้งชื่อชุดสอบ');
-            problems.push($('ebTitle'));
+        if (publish && currentOffering() && !checkedSections().length) {
+            problems.push($('ebSections').querySelector('input') || offeringSel);
+            toast('เลือกกลุ่มเรียนอย่างน้อย 1 กลุ่มก่อนเปิดสอบ', 'danger');
         }
         var start = startDate();
         var close = closeDate();
@@ -1175,6 +1175,15 @@
             openCard('t');
             setFieldError($('ebClose'), 'เวลาปิดต้องไม่น้อยกว่าเวลาเริ่ม + เวลาทำข้อสอบ');
             problems.push($('ebClose'));
+        }
+        if (publish && checkedSections().length && !chosenPeople().length) {
+            openCard('w');
+            problems.push($('ebPeople'));
+            toast('ยังไม่มีนิสิตที่มีสิทธิ์สอบ', 'danger');
+        }
+        if ($('ebTitle').value.trim() === '') {
+            setFieldError($('ebTitle'), 'กรุณาตั้งชื่อชุดสอบ');
+            problems.push($('ebTitle'));
         }
         var badScore = radio('mode') === 'fixed' && !lockQuestions ? Array.prototype.filter.call($('ebOrderList').querySelectorAll('input'), function (n) {
             var bad = n.value.trim() === '' || isNaN(Number(n.value)) || Number(n.value) < 0;
@@ -1188,14 +1197,6 @@
         }
         var n = 0;
         if (publish) {
-            if (!checkedSections().length) {
-                problems.push($('ebSections').querySelector('input') || offeringSel);
-                toast('เลือกกลุ่มเรียนอย่างน้อย 1 กลุ่มก่อนเปิดสอบ', 'danger');
-            } else if (!chosenPeople().length) {
-                openCard('w');
-                problems.push($('ebPeople'));
-                toast('ยังไม่มีนิสิตที่มีสิทธิ์สอบ', 'danger');
-            }
             n = radio('mode') === 'blueprint' ? wantTotal() : picked.length;
             if (lockQuestions) {
                 n = n || 1;
@@ -1470,12 +1471,12 @@
         var list = $('ebConfirmList');
         list.textContent = '';
         [
-            ['ชุดสอบ', $('ebTitle').value.trim()],
             ['รายวิชา', o ? o.course_code + ' ' + o.course_name : '—'],
-            ['ข้อสอบ', $('ebQValue').textContent],
             ['วันและเวลา', $('ebTValue').textContent],
             ['ผู้มีสิทธิ์สอบ', $('ebWValue').textContent],
-            ['กติกา', $('ebAValue').textContent]
+            ['กติกา', $('ebAValue').textContent],
+            ['ชุดสอบ', $('ebTitle').value.trim()],
+            ['ข้อสอบ', $('ebQValue').textContent]
         ].forEach(function (row) {
             var d = el('div');
             d.appendChild(el('dt', '', row[0]));
