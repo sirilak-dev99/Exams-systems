@@ -158,7 +158,9 @@
                 return Api.get('/exams/' + encodeURIComponent(x.id_exams) + '/grading-assignments?grader_id=self').then(function (r) {
                     done++;
                     $('gqProgress').textContent = 'กำลังค้นหางาน ' + done + '/' + exams.length + ' ชุดสอบ…';
-                    var list = r.ok ? (r.data.assignments || []).filter(function (ga) { return ACTIVE.indexOf(ga.status) !== -1; }) : [];
+                    var list = r.ok ? (r.data.assignments || []).filter(function (ga) {
+                        return ACTIVE.indexOf(ga.status) !== -1 && String(ga.exams_id) === String(x.id_exams);
+                    }) : [];
                     if (list.length) {
                         groups.push(build(x, list));
                     }

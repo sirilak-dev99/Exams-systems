@@ -60,6 +60,7 @@
     var exams = [];
     var offerings = {};
     var page = 1;
+    var RECENT = 7;
     var filters = { course: $('rhCourse'), term: $('rhTerm'), status: $('rhStatus'), section: $('rhSection') };
 
     // ---------- โหลดข้อมูล ----------
@@ -118,6 +119,7 @@
     Object.keys(filters).forEach(function (k) { filters[k].addEventListener('change', function () { page = 1; render(); }); });
     $('rhSearch').addEventListener('input', function () { page = 1; render(); });
     $('rhExam').addEventListener('change', function () { renderSelected(findExam($('rhExam').value)); });
+    $('rhLineRange').addEventListener('change', function () { renderLine(findExam($('rhExam').value)); });
     $('rhPrint').addEventListener('click', function () { window.print(); });
 
     function findExam(id) {
@@ -131,6 +133,13 @@
 
     function passOf(e) {
         return e.offering && e.offering.pass_percent !== null && e.offering.pass_percent !== undefined ? Number(e.offering.pass_percent) : null;
+    }
+
+    var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+    function dayText(v) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || '');
+        return m ? Number(m[3]) + ' ' + months[Number(m[2]) - 1] + ' ' + (Number(m[1]) + 543) : '';
     }
 
     // ---------- วาดหน้า ----------
@@ -203,10 +212,12 @@
             var sc = el('td');
             sc.appendChild(el('span', 'badge ex-status--' + st, statusLabels[st] || st));
             tr.appendChild(sc);
-            var act = el('td', 'center');
-            var a = el('a', 'btn btn--secondary btn--sm', 'ดูรายงาน');
+            var act = el('td', 'qb-actions');
+            var a = el('a', 'qb-act');
             a.href = Api.url('/exams?report=' + encodeURIComponent(e.id_exams));
-            a.setAttribute('aria-label', a.textContent + ' ' + e.title);
+            a.title = 'ดูรายงาน';
+            a.setAttribute('aria-label', 'ดูรายงาน ' + e.title);
+            a.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>';
             act.appendChild(a);
             tr.appendChild(act);
             body.appendChild(tr);
@@ -236,31 +247,59 @@
         $('rhMean').textContent = s && s.mean_score !== null ? fmt(s.mean_score, 1) + ' / ' + Number(e.total_score) : '—';
         $('rhNote').textContent = e ? 'ตัวเลขด้านบนเป็นของชุดสอบ "' + e.title + '"' + (e.offering ? ' · ' + e.offering.course_code : '') : '';
 
+        renderLine(e);
+        renderQuality(e);
+        if (!s || !s.submitted_count || e.waiting) {
+            renderDist(e);
+            return;
+        }
+        $('rhDist').textContent = '';
+        $('rhDistRead').textContent = '';
+        Api.get('/exams/' + encodeURIComponent(e.id_exams) + '/essay-answers?status=pending').then(function (res) {
+            e.waiting = {};
+            (res.ok ? res.data.answers || [] : []).forEach(function (a) { e.waiting[a.attempts_id] = true; });
+            if ($('rhExam').value === String(e.id_exams)) {
+                renderDist(e);
+            }
+        });
+    }
+
+    function renderDist(e) {
         var dist = $('rhDist');
         var read = $('rhDistRead');
         read.textContent = '';
+        var waiting = 0;
         var pass = e ? passOf(e) : null;
-        var percents = e && e.report ? (e.report.students || []).filter(function (x) { return x.participation_status === 'submitted' && x.percent !== null; }).map(function (x) { return Number(x.percent); }) : [];
+        var percents = e && e.report ? (e.report.students || []).filter(function (x) { 
+            if (x.participation_status === 'submitted' && e.waiting && e.waiting[x.id_attempts]) {
+                waiting++;
+                return false;
+            }
+            return x.participation_status === 'submitted' && x.percent !== null;
+        }).map(function (x) { return Number(x.percent); }) : [];
+        if (waiting) {
+            $('rhNote').textContent += ' · คะแนนเฉลี่ยยังไม่รวมข้อเขียนที่รอตรวจ ' + waiting + ' คน';
+        }
         if (!percents.length) {
             dist.textContent = '';
             var em = el('div', 'empty empty--sm');
-            em.appendChild(el('b', '', e ? 'ยังไม่มีผู้ส่งข้อสอบในชุดนี้' : 'ยังไม่มีชุดสอบ'));
+            em.appendChild(el('b', '', waiting ? 'แสดงเมื่อตรวจข้อเขียนครบแล้ว' : e ? 'ยังไม่มีผู้ส่งข้อสอบในชุดนี้' : 'ยังไม่มีชุดสอบ'));
             dist.appendChild(em);
         } else {
             var bins = ReportCharts.histogram(dist, percents, pass);
             var passed = pass === null ? percents.length : percents.filter(function (p) { return p >= pass; }).length;
             var top = bins.slice().sort(function (a, b) { return b.count - a.count; })[0];
             read.appendChild(el('p', '', 'อ่านกราฟนี้: แท่งแต่ละแท่ง = จำนวนนิสิตที่ได้คะแนนในช่วงนั้น · สีฟ้า = ผ่านเกณฑ์' + (pass !== null ? ' ' + pass + '%' : '') + ' · สีส้ม = ต่ำกว่าเกณฑ์'));
-            read.appendChild(el('p', '', 'สรุป: ผ่าน ' + passed + ' คน ไม่ผ่าน ' + (percents.length - passed) + ' คน · นิสิตส่วนใหญ่ได้ ' + top.label + '%'));
+            read.appendChild(el('p', '', 'สรุป: ผ่าน ' + passed + ' คน ไม่ผ่าน ' + (percents.length - passed) + ' คน' + (waiting ? ' รอตรวจ ' + waiting + ' คน (ยังไม่แสดงในกราฟ)' : '') + ' · นิสิตส่วนใหญ่ได้ ' + top.label + '%'));
         }
-        renderLine(e);
-        renderQuality(e);
     }
 
     function renderLine(e) {
         var box = $('rhLine');
         var read = $('rhLineRead');
         read.textContent = '';
+        var range = $('rhLineRange');
+        range.hidden = true;
         if (!e || !e.offering) {
             box.textContent = '';
             return;
@@ -269,16 +308,33 @@
         $('rhLineTitle').lastChild.textContent = ' คะแนนเฉลี่ยรายชุดสอบ · ' + o.course_code;
         var same = exams.filter(function (x) { return x.offering && x.offering.courses_id === o.courses_id && x.offering.academic_terms_id === o.academic_terms_id; })
             .sort(function (a, b) { return String(a.open_at || '').localeCompare(String(b.open_at || '')); });
-        var points = same.map(function (x) { return { label: x.title, value: avgPercent(x) }; });
-        if (!points.some(function (p) { return p.value !== null; })) {
+        var scored = same.filter(function (x) { return avgPercent(x) !== null; });
+        if (!scored.length) {
             box.textContent = '';
             var em = el('div', 'empty empty--sm');
             em.appendChild(el('b', '', 'ยังไม่มีคะแนนของรายวิชานี้'));
             box.appendChild(em);
             return;
         }
-        read.appendChild(el('p', '', 'อ่านกราฟนี้: แต่ละจุด = คะแนนเฉลี่ยของชุดสอบหนึ่งในภาคนี้ เรียงตามวันสอบ · เส้นประ = เกณฑ์ผ่าน'));
-        ReportCharts.line(box, points, passOf(e));
+        var pass = passOf(e);
+        var shown = scored;
+        var older = false;
+        if (scored.length > RECENT) {
+            range.hidden = false;
+            range.options[1].textContent = 'ทั้งหมด (' + scored.length + ')';
+            if (range.value === 'recent') {
+                var last = scored.length - RECENT;
+                var at = scored.indexOf(e);
+                older = at !== -1 && at < last;
+                var from = older ? Math.max(0, at - Math.floor(RECENT / 2)) : last;
+                shown = scored.slice(from, from + RECENT);
+            }
+        }
+        read.appendChild(el('p', '', 'อ่านกราฟนี้: แต่ละจุด = คะแนนเฉลี่ยของชุดสอบหนึ่งในภาคนี้ เรียงตามวันสอบ' + (pass !== null ? ' · เส้นประ = เกณฑ์ผ่าน ' + pass + '%' : '') + ' · คลิกที่จุดเพื่อดูชื่อเต็ม'));
+        read.appendChild(el('p', '', 'แสดง ' + (shown.length < scored.length ? shown.length + ' จาก ' : '') + scored.length + ' ชุดสอบที่มีคะแนน' + (older ? ' (ช่วงของชุดที่เลือก)' : '') + (same.length > scored.length ? ' · อีก ' + (same.length - scored.length) + ' ชุดยังไม่มีคะแนน' : '')));
+        ReportCharts.line(box, shown.map(function (x) {
+            return { label: x.title, sub: dayText(x.open_at), value: avgPercent(x), current: x === e };
+        }), pass);
     }
 
     function renderQuality(e) {

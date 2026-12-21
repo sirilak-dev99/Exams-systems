@@ -85,7 +85,7 @@
     var list       = $('qOptions');
     var labels     = 'กขคงจฉ';
     var MAX_OPTIONS = labels.length;
-    var COURSE_KEY = 'qfCourse';
+    var COURSE_KEY = 'qfCourse:' + ((document.querySelector('meta[name="user-id"]') || {}).content || '0');
     var withMarks  = { multiple_choice: true, true_false: true };
     var withRows   = { multiple_choice: true, true_false: true, short_answer: true, matching: true };
     var subParent  = {};
@@ -117,15 +117,19 @@
     }
 
     // ---------- รายวิชา ----------
-    var coursesReady = Api.get('/courses').then(function (res) {
+    var coursesReady = Promise.all([Api.get('/courses'), Api.get('/me/teaching-sections')]).then(function (r) {
+        var res = r[0];
         courseSel.textContent = '';
-        if (!res.ok) {
+        if (!res.ok || !r[1].ok) {
             courseSel.appendChild(option('', 'โหลดรายวิชาไม่สำเร็จ'));
-            setFieldError(courseSel, res.error.message);
+            setFieldError(courseSel, (res.ok ? r[1] : res).error.message);
             return;
         }
-        var courses = (res.data.courses || []).slice().sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
-        courseSel.appendChild(option('', courses.length ? 'เลือกรายวิชา' : 'ยังไม่มีรายวิชา'));
+        var taught = {};
+        (r[1].data.sections || []).forEach(function (s) { taught[s.id_courses] = true; });
+        var courses = (res.data.courses || []).filter(function (c) { return taught[c.id_courses]; })
+            .sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
+        courseSel.appendChild(option('', courses.length ? 'เลือกรายวิชา' : 'ท่านยังไม่ได้เป็นผู้สอนรายวิชาใด'));
         courses.forEach(function (c) { courseSel.appendChild(option(c.id_courses, c.code + ' ' + c.name)); });
         var last = (new URLSearchParams(window.location.search).get('course') || '').replace(/\D/g, '') || recall(COURSE_KEY);
         if (!editId && last && courseSel.querySelector('option[value="' + last.replace(/\D/g, '') + '"]')) {
@@ -475,6 +479,85 @@
 
     $('qScContent').addEventListener('input', updatePreview);
 
+    // ---------- ภาพประกอบโจทย์ ----------
+    var qImage = '';
+    var imgBusy = false;
+    var IMG_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+    function setImage(url) {
+        qImage = url || '';
+        var src = Api.mediaUrl(qImage);
+        $('qImagePreview').hidden = !src;
+        $('qImageRemove').hidden = !src;
+        $('qImagePick').querySelector('span').textContent = src ? 'เปลี่ยนรูป' : 'แนบรูปภาพ';
+        if (src) {
+            $('qImageImg').src = src;
+            $('qPreviewImg').src = src;
+        } else {
+            $('qImageImg').removeAttribute('src');
+            $('qPreviewImg').removeAttribute('src');
+        }
+        $('qPreviewImg').hidden = !src;
+    }
+
+    function imageError(text) {
+        $('qImageError').textContent = text || '';
+        $('qImageError').hidden = !text;
+    }
+
+    $('qImagePick').addEventListener('click', function () {
+        if (!imgBusy) {
+            $('qImageFile').click();
+        }
+    });
+
+    $('qImageFile').addEventListener('change', function () {
+        var input = this;
+        var f = input.files && input.files[0];
+        input.value = '';
+        if (!f) {
+            return;
+        }
+        imageError('');
+        if (IMG_TYPES.indexOf(f.type) === -1) {
+            imageError('รองรับเฉพาะไฟล์ JPG, PNG, WebP หรือ GIF');
+            return;
+        }
+        if (f.size > 5 * 1024 * 1024) {
+            imageError('รูปภาพต้องมีขนาดไม่เกิน 5 MB');
+            return;
+        }
+        var fd = new FormData();
+        fd.append('image', f);
+        var pick = $('qImagePick');
+        var label = pick.querySelector('span');
+        imgBusy = true;
+        pick.disabled = true;
+        pick.setAttribute('aria-busy', 'true');
+        label.textContent = 'กำลังอัปโหลด…';
+        Api.upload('/questions/upload-image', fd, { quiet: true }).then(function (res) {
+            imgBusy = false;
+            pick.disabled = false;
+            pick.setAttribute('aria-busy', 'false');
+            if (!res.ok) {
+                setImage(qImage);
+                imageError(res.error && res.error.message ? res.error.message : 'อัปโหลดรูปไม่สำเร็จ ลองอีกครั้ง');
+                pick.focus();
+                return;
+            }
+            setImage(res.data.image_url);
+            dirty = true;
+            pick.focus();
+        });
+    });
+
+    $('qImageRemove').addEventListener('click', function () {
+        setImage('');
+        imageError('');
+        dirty = true;
+        $('qImagePick').focus();
+    });
+
     // ---------- ตัวอย่าง ----------
     function updatePreview() {
         var type = currentType();
@@ -741,6 +824,7 @@
                 bloom_levels_code: Api.bloomCode(form.querySelector('input[name="bloom"]:checked').value),
                 type: type,
                 text: $('qText').value.trim(),
+                image: qImage || '',
                 explanation: $('qExplain').value.trim(),
                 options: withRows[type] ? rows : [],
                 manual_max_score: type === 'essay' ? Number($('qMaxScore').value) : null,
@@ -847,6 +931,7 @@
             }
             setRadio('bloom', Api.bloomKey(q.bloom_levels_code));
             $('qText').value = q.text || '';
+            setImage(q.image || '');
             $('qExplain').value = q.explanation || '';
             if (q.manual_max_score !== null && q.manual_max_score !== undefined) {
                 $('qMaxScore').value = Number(q.manual_max_score);

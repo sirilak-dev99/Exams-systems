@@ -19,7 +19,7 @@ $groupData = array_map(static function (array $g): array {
 }, $courseGroups);
 ?>
 <?php
-$catalogTab = '/course-groups'; $catalogPart = 'head'; require dirname(__DIR__) . '/includes/catalog-tabs.php';
+$catalogTab = '/course-groups';
 $courseTotal = array_sum(array_map(static fn ($g) => (int)$g['courses_count'], $courseGroups));
 $emptyGroups = count(array_filter($courseGroups, static fn ($g) => (int)$g['courses_count'] === 0));
 ?>
@@ -29,8 +29,8 @@ $emptyGroups = count(array_filter($courseGroups, static fn ($g) => (int)$g['cour
         'icon'    => 'folder',
         'eyebrow' => 'กลุ่มวิชา',
         'title'   => count($courseGroups) . ' กลุ่มวิชา',
-        'sub'     => 'กดหลักสูตรของกลุ่มเพื่อดูรายวิชาในกลุ่มนั้น',
-        'stats'   => [[$courseTotal, 'รายวิชาทั้งหมด', 'cgStatCourses'], [$emptyGroups, 'กลุ่มที่ยังไม่มีวิชา', 'cgStatEmpty']],
+        'sub'     => 'กดหลักสูตรของกลุ่มเพื่อดูรายวิชา',
+        'stats'   => [[$courseTotal, 'รายวิชาทั้งหมด', 'cgStatCourses', 'book', 'รายวิชาในทุกกลุ่ม'], [$emptyGroups, 'กลุ่มที่ยังไม่มีวิชา', 'cgStatEmpty', 'folder', 'เพิ่มรายวิชาได้ที่แท็บรายวิชา']],
         'add'     => ['groupNewBtn', '+ เพิ่มกลุ่มวิชา'],
     ]; require dirname(__DIR__) . '/includes/catalog-hero.php'; ?>
 

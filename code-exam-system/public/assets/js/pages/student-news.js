@@ -9,7 +9,7 @@
     var el = S.el;
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     var NEW_DAYS = 7;
-    var audience = { student: 'สำหรับนิสิต', teacher: 'สำหรับอาจารย์', instructor: 'สำหรับอาจารย์', admin: 'สำหรับผู้ดูแลระบบ' };
+    var audience = { student: 'สำหรับนิสิต', teacher: 'สำหรับอาจารย์', admin: 'สำหรับผู้ดูแลระบบ' };
 
     // ---------- โหลดข้อมูล ----------
     function load() {
@@ -27,17 +27,57 @@
                 S.empty(list, { icon: 'news', title: 'ยังไม่มีประกาศ', text: 'ข่าวและประกาศจากคณะจะแสดงที่นี่' });
                 return;
             }
-            list.textContent = '';
-            var now = new Date();
-            items.forEach(function (a) { list.appendChild(card(a, now)); });
+            news = items;
+            renderStats();
+            document.getElementById('snBar').hidden = items.length < 4;
+            renderList();
             openFromHash();
         });
     }
 
+    // ---------- สรุปและค้นหา ----------
+    var news = [];
+
+    function stat(id, text) {
+        document.getElementById(id).textContent = text;
+    }
+
+    function renderStats() {
+        var now = new Date();
+        var fresh = news.filter(function (a) { var d = S.parseSql(a.created_at); return d && now - d < NEW_DAYS * 86400000; }).length;
+        var withFiles = news.filter(function (a) { return (a.attachments || []).some(function (f) { return f.file_url; }); }).length;
+        var last = news[0];
+        stat('snAll', news.length + ' เรื่อง');
+        stat('snNew', fresh + ' เรื่อง');
+        stat('snNewSub', fresh ? 'มีประกาศใหม่ที่ยังไม่ควรพลาด' : 'ไม่มีประกาศใหม่ในสัปดาห์นี้');
+        stat('snFiles', withFiles + ' เรื่อง');
+        stat('snFilesSub', withFiles ? 'กดชื่อไฟล์เพื่อเปิดดู' : 'ยังไม่มีประกาศที่แนบไฟล์');
+        stat('snLast', last ? S.dateText(last.created_at, { year: false }) : '—');
+        stat('snLastSub', last && last.created_by_name ? 'โดย ' + last.created_by_name : '');
+        document.getElementById('snStats').hidden = false;
+    }
+
+    function renderList() {
+        var q = document.getElementById('snSearch').value.trim().toLowerCase();
+        var shown = news.filter(function (a) { return !q || (a.title + ' ' + (a.content || '')).toLowerCase().indexOf(q) !== -1; });
+        var count = document.getElementById('snCount');
+        count.textContent = shown.length === news.length ? news.length + ' เรื่อง' : 'พบ ' + shown.length + ' จาก ' + news.length;
+        count.hidden = false;
+        list.textContent = '';
+        if (!shown.length) {
+            S.empty(list, { small: true, icon: 'search', title: 'ไม่พบประกาศที่ค้นหา', text: 'ลองใช้คำค้นอื่น' });
+            return;
+        }
+        var now = new Date();
+        shown.forEach(function (a) { list.appendChild(card(a, now)); });
+    }
+
+    document.getElementById('snSearch').addEventListener('input', renderList);
+
     // ---------- ประกาศ ----------
     function card(a, now) {
         var d = S.parseSql(a.created_at);
-        var art = el('article', 'card stu-news');
+        var art = el('article', 'stu-news sn-row');
         art.id = 'news-' + a.id_announcements;
         var date = el('div', 'stu-news__date');
         date.setAttribute('aria-hidden', 'true');

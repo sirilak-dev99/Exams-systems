@@ -1,54 +1,53 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'ผู้ใช้และสิทธิ์';
-$pageScripts = ['/js/pages/admin-users.js'];
+$pageScripts = ['/js/user-summary.js', '/js/pages/admin-users.js'];
 require dirname(__DIR__) . '/includes/header.php';
 ?>
-<div id="adminUsers" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
+<div class="at-page" id="adminUsers" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
-    <section class="greet hub-hero stu-hero" aria-labelledby="auTitle">
-        <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
-        <span class="stu-hero__icon" aria-hidden="true"><?= ui_icon('shield', 34) ?></span>
-        <div class="greet__text">
-            <h1 id="auTitle">ผู้ใช้และสิทธิ์</h1>
-            <p>บัญชีผู้ใช้ บทบาท และการเปิดหรือปิดการใช้งาน</p>
-        </div>
-        <div class="hub-hero__actions">
-            <button class="btn btn--primary" type="button" id="auNew">+ เพิ่มผู้ใช้</button>
-        </div>
-    </section>
+    <?php $banner = [
+        'id'      => 'auTitle',
+        'icon'    => 'shield',
+        'title'   => 'ผู้ใช้และสิทธิ์',
+        'text'    => 'บัญชีผู้ใช้ บทบาท และการเปิดหรือปิดการใช้งาน',
+        'actions' => '<button class="btn btn--primary" type="button" id="auNew">+ เพิ่มผู้ใช้</button>',
+    ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
 
-    <?php /* ---------- แท็บ ---------- */ ?>
-    <nav class="tabs" aria-label="ผู้ใช้และสิทธิ์">
-        <a href="<?= Security::escape($appUrl) ?>/admin/users" aria-current="page">ผู้ใช้</a>
-        <a href="<?= Security::escape($appUrl) ?>/admin/roles">บทบาทและสิทธิ์</a>
-    </nav>
+    <?php require dirname(__DIR__) . '/includes/user-summary.php'; ?>
+
+    <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
+    <div class="cat-card as-card">
+        <nav class="cv-tabbar cat-tabbar cat-tabbar--formal" aria-label="ผู้ใช้และสิทธิ์">
+            <div class="cv-tabs cat-tabs">
+                <a href="<?= Security::escape($appUrl) ?>/admin/users" aria-current="page"><?= ui_icon('users', 18) ?><span>ผู้ใช้</span></a>
+                <a href="<?= Security::escape($appUrl) ?>/admin/roles"><?= ui_icon('shield', 18) ?><span>บทบาทและสิทธิ์</span></a>
+            </div>
+        </nav>
+        <section class="card qb-filters" role="search" aria-label="ตัวกรองผู้ใช้">
+            <label class="qb-filter" for="auRole">
+                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('shield', 22) ?></span>
+                <span class="qb-filter__text"><b>บทบาท</b><select id="auRole"><option value="">ทุกบทบาท</option></select></span>
+            </label>
+            <label class="qb-filter" for="auActive">
+                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('check', 22) ?></span>
+                <span class="qb-filter__text"><b>สถานะ</b><select id="auActive">
+                    <option value="">ทุกสถานะ</option>
+                    <option value="1">ใช้งานอยู่</option>
+                    <option value="0">ปิดใช้งาน</option>
+                </select></span>
+            </label>
+            <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาผู้ใช้</span><input type="search" id="auSearch" placeholder="ชื่อ อีเมล หรือรหัสนิสิต" autocomplete="off"></label>
+        </section>
+    </div>
 
     <div class="alert alert--danger" id="auError" role="alert" hidden><b></b></div>
 
-    <?php /* ---------- ตัวเลขสรุป ---------- */ ?>
-    <section class="card qb-stats au-stats" id="auStats" aria-label="สรุปจำนวนผู้ใช้"></section>
-
-    <?php /* ---------- ตัวกรอง ---------- */ ?>
-    <section class="card qb-filters" role="search" aria-label="ตัวกรองผู้ใช้">
-        <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาผู้ใช้</span><input type="search" id="auSearch" placeholder="ชื่อ อีเมล หรือรหัสนิสิต" autocomplete="off"></label>
-        <label class="qb-filter" for="auRole">
-            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('shield', 22) ?></span>
-            <span class="qb-filter__text"><b>บทบาท</b><select id="auRole"><option value="">ทุกบทบาท</option></select></span>
-        </label>
-        <label class="qb-filter" for="auActive">
-            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('check', 22) ?></span>
-            <span class="qb-filter__text"><b>สถานะ</b><select id="auActive">
-                <option value="">ทุกสถานะ</option>
-                <option value="1">ใช้งานอยู่</option>
-                <option value="0">ปิดใช้งาน</option>
-            </select></span>
-        </label>
-    </section>
-
     <?php /* ---------- รายการ ---------- */ ?>
     <section class="card card--flush" aria-labelledby="auListTitle">
-        <h2 class="sr-only" id="auListTitle">รายชื่อผู้ใช้</h2>
+        <div class="card__head ex-head">
+            <h2 id="auListTitle"><?= ui_icon('users', 24) ?> รายชื่อผู้ใช้</h2>
+        </div>
         <div class="table-wrap">
             <table class="table qb-table au-table">
                 <thead>

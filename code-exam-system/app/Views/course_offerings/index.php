@@ -64,50 +64,65 @@ $percent = function ($value): string {
             <span class="pg-detail__icon" aria-hidden="true"><?= ui_icon('layers', 28) ?></span>
             <div class="pg-detail__title">
                 <h1 id="coTitle"><?= Security::escape((string)$detail['course_code']) ?> <?= Security::escape((string)$detail['course_name']) ?></h1>
-                <p><span class="badge badge--offering-<?= Security::escape((string)$detail['status']) ?>"><?= Security::escape($statusLabels[$detail['status']] ?? (string)$detail['status']) ?></span> ภาคการศึกษา <b><?= (int)$detail['term_no'] ?>/<?= (int)$detail['academic_year'] ?></b></p>
+                <p class="co-meta"><span class="badge badge--offering-<?= Security::escape((string)$detail['status']) ?>"><?= Security::escape($statusLabels[$detail['status']] ?? (string)$detail['status']) ?></span> <span>ภาคการศึกษา <?= (int)$detail['term_no'] ?>/<?= (int)$detail['academic_year'] ?></span><span class="co-meta__dot" aria-hidden="true"></span><span><b id="coStatSections">—</b> กลุ่มเรียน</span><span class="co-meta__dot" aria-hidden="true"></span><span>ผู้สอน <b id="coStatStaff">—</b> คน</span></p>
             </div>
             <?php if ($canManage): ?>
                 <div class="btn-row pg-detail__acts">
-                    <button class="btn btn--secondary" type="button" id="sectionAddBtn">+ เพิ่มกลุ่มเรียน</button>
-                    <button class="btn btn--primary" type="button" id="enrollBtn" data-pv="<?= (int)($detail['program_versions_id'] ?? 0) ?>" data-course="<?= (int)($detail['courses_id'] ?? 0) ?>"><?= ui_icon('users', 18) ?> ลงทะเบียนนิสิต</button>
+                    <button class="btn btn--primary" type="button" id="sectionAddBtn">+ เพิ่มกลุ่มเรียน</button>
                 </div>
             <?php endif; ?>
         </div>
-        <dl class="pg-facts">
-            <div><dt>กลุ่มเรียน</dt><dd id="coStatSections">—</dd></div>
-            <div><dt>ผู้สอน</dt><dd id="coStatStaff">—</dd></div>
-            <div><dt>นิสิต</dt><dd id="coStatStudents">—</dd></div>
-            <div><dt>เกณฑ์ผ่าน</dt><dd><?= Security::escape($percent($detail['pass_percent'] ?? null)) ?></dd></div>
-        </dl>
     </header>
 
-    <div class="pg-pane">
+    <div class="co-layout">
+        <?php /* ---------- กลุ่มเรียนและผู้สอน ---------- */ ?>
+        <section class="co-main" aria-label="กลุ่มเรียนและผู้สอน">
+            <div class="alert alert--danger" id="groupsError" role="alert" hidden><b></b></div>
+            <div id="groupsTable" aria-live="polite"><p class="muted">กำลังโหลด…</p></div>
+        </section>
+
         <?php /* ---------- ผู้ประสานงาน ---------- */ ?>
-        <section class="co-coord" aria-labelledby="coordTitle">
-            <span class="pg-set__icon" aria-hidden="true"><?= ui_icon('user', 22) ?></span>
-            <div class="co-coord__text">
-                <h2 id="coordTitle">ผู้ประสานงานรายวิชา</h2>
-                <p>เลือกจากผู้สอนที่อยู่ในกลุ่มเรียนแล้ว · "ยังไม่กำหนด" คือยังไม่มีผู้ประสานงาน</p>
-            </div>
-            <div class="field co-coord__field">
-                <label class="sr-only" for="coordSelect">ผู้ประสานงานรายวิชา</label>
+        <aside class="co-side" aria-labelledby="coordTitle">
+            <h2 id="coordTitle">ผู้ประสานงานรายวิชา</h2>
+            <div class="co-side__person" id="coordPerson" aria-live="polite"></div>
+            <div class="field"<?= $canManage ? '' : ' hidden' ?>>
+                <label class="field__label" for="coordSelect">เลือกจากผู้สอนในกลุ่มเรียน</label>
                 <select class="select" id="coordSelect" disabled><option value="">กำลังโหลด…</option></select>
                 <span class="field__error" id="coordError" role="alert" hidden></span>
             </div>
-        </section>
-
-        <?php /* ---------- กลุ่มเรียนและผู้สอน ---------- */ ?>
-        <section class="groups co-groups" aria-labelledby="groupsTitle">
-            <div>
-                <h2 class="pg-sec" id="groupsTitle"><?= ui_icon('layers', 22) ?> กลุ่มเรียนและผู้สอน</h2>
-                <p class="pg-sec__sub">ผู้สอนทุกคนในกลุ่มเรียนจัดหัวข้อ ออกข้อสอบ และดูผลสอบของรายวิชานี้ได้ · เพิ่มได้จากผู้ใช้ที่มีบทบาทอาจารย์</p>
-            </div>
-            <div class="alert alert--danger" id="groupsError" role="alert" hidden><b></b></div>
-            <div class="co-table" id="groupsTable" aria-live="polite"><p class="muted">กำลังโหลด…</p></div>
-        </section>
+            <p class="co-side__note">ผู้สอนทุกคนจัดหัวข้อ ออกข้อสอบ และดูผลสอบของรายวิชานี้ได้</p>
+        </aside>
     </div>
-    <template id="coIcons"><span data-i="users"><?= ui_icon('users', 20) ?></span><span data-i="pencil"><?= ui_icon('pencil', 20) ?></span><span data-i="trash"><?= ui_icon('trash', 20) ?></span></template>
+    <template id="coIcons"><span data-i="pencil"><?= ui_icon('pencil', 20) ?></span><span data-i="trash"><?= ui_icon('trash', 20) ?></span></template>
 </section>
+
+<?php if ($canManage): ?>
+<?php /* ---------- เพิ่มผู้สอน ---------- */ ?>
+<div class="modal" id="staffModal" role="dialog" aria-modal="true" aria-labelledby="staffModalTitle">
+    <form class="modal__box" id="staffForm" novalidate>
+        <div class="modal__head">
+            <h2 id="staffModalTitle">เพิ่มผู้สอน</h2>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="alert alert--danger" id="staffError" role="alert" hidden><b></b></div>
+        <div class="en-filters">
+            <div class="field grow">
+                <label class="field__label" for="staffSearch">ค้นหา</label>
+                <input class="input" type="search" id="staffSearch" placeholder="ชื่อหรืออีเมล" autocomplete="off">
+            </div>
+            <div class="field field--sm">
+                <label class="field__label" for="staffRole">บทบาท</label>
+                <select class="select" id="staffRole"><option value="teacher">ผู้สอน</option><option value="assistant">ผู้ช่วยสอน</option></select>
+            </div>
+        </div>
+        <div class="en-list co-pick" id="staffList" aria-live="polite"></div>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit" id="staffSave" disabled>เพิ่มผู้สอน</button>
+        </div>
+    </form>
+</div>
+<?php endif; ?>
 
 <?php /* ---------- ฟอร์มกลุ่มเรียน ---------- */ ?>
 <div class="modal" id="sectionModal" role="dialog" aria-modal="true" aria-labelledby="sectionModalTitle">
@@ -130,74 +145,9 @@ $percent = function ($value): string {
     </form>
 </div>
 
-<?php /* ---------- รายชื่อนิสิต ---------- */ ?>
-<div class="modal" id="membersModal" role="dialog" aria-modal="true" aria-labelledby="membersModalTitle">
-    <div class="modal__box modal__box--lg">
-        <div class="modal__head">
-            <div class="grow">
-                <h2 id="membersModalTitle">รายชื่อนิสิต</h2>
-                <p class="muted" id="membersModalSub"></p>
-            </div>
-            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
-        </div>
-        <div class="alert alert--danger" id="membersError" role="alert" hidden><b></b></div>
-        <div id="membersList" aria-live="polite"></div>
-        <p class="muted small">นิสิตที่นำออกยังเห็นผลสอบเดิมของตัวเอง</p>
-    </div>
-</div>
-
-<?php /* ---------- ลงทะเบียนนิสิต ---------- */ ?>
-<div class="modal" id="enrollModal" role="dialog" aria-modal="true" aria-labelledby="enrollTitle">
-    <div class="modal__box modal__box--lg">
-        <div class="modal__head">
-            <div class="grow">
-                <h2 id="enrollTitle">ลงทะเบียนนิสิตในวิชานี้</h2>
-                <p class="muted" id="enrollSub">แสดงเฉพาะนิสิตที่กำลังศึกษาในหลักสูตรฉบับเดียวกับรายวิชา</p>
-            </div>
-            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
-        </div>
-        <div class="alert alert--danger" id="enrollError" role="alert" hidden><b></b></div>
-        <div class="alert" id="enrollNoPerm" role="note" hidden><?= ui_icon('lock', 22) ?><div><b>ค้นหานิสิตไม่ได้</b><span>การเลือกนิสิตต้องใช้สิทธิ์ "จัดการผู้ใช้" กรุณาให้ผู้ดูแลระบบลงทะเบียนแทน</span></div></div>
-        <div id="enrollBody">
-            <div class="en-filters">
-                <div class="field field--sm">
-                    <label class="field__label" for="enSection">ลงในกลุ่ม<span class="req">*</span></label>
-                    <select class="select" id="enSection"></select>
-                </div>
-                <div class="field field--sm">
-                    <label class="field__label" for="enYear">ชั้นปี</label>
-                    <select class="select" id="enYear"><option value="">ทุกชั้นปี</option></select>
-                </div>
-                <div class="field grow">
-                    <label class="field__label" for="enSearch">ค้นหา</label>
-                    <input class="input" type="search" id="enSearch" placeholder="รหัสนิสิต หรือชื่อ" autocomplete="off">
-                </div>
-            </div>
-            <details class="en-paste">
-                <summary>วางรายการรหัสนิสิตจาก Excel</summary>
-                <div class="field">
-                    <label class="field__label" for="enCodes">รหัสนิสิต คั่นด้วยขึ้นบรรทัดใหม่ ช่องว่าง หรือจุลภาค</label>
-                    <textarea class="textarea" id="enCodes" rows="3" placeholder="66160001&#10;66160002"></textarea>
-                </div>
-                <button class="btn btn--secondary btn--sm" type="button" id="enPick">เลือกตามรายการนี้</button>
-                <span class="muted small" id="enPickMsg" aria-live="polite"></span>
-            </details>
-            <div class="en-bar">
-                <label class="en-all"><input type="checkbox" id="enAll"> เลือกทั้งหมดที่แสดง</label>
-                <span class="muted" id="enCount" aria-live="polite"></span>
-            </div>
-            <div class="en-list" id="enList" aria-live="polite"><p class="muted">กำลังโหลด…</p></div>
-        </div>
-        <div class="modal__foot">
-            <span class="muted grow" id="enProgress" aria-live="polite"></span>
-            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
-            <button class="btn btn--primary" type="button" id="enSave" disabled>ลงทะเบียน</button>
-        </div>
-    </div>
-</div>
 <?php else: ?>
 <?php
-$catalogTab = '/course-offerings'; $catalogPart = 'head'; require dirname(__DIR__) . '/includes/catalog-tabs.php';
+$catalogTab = '/course-offerings';
 $heroTerm = $termId !== '' && isset($termOptions[(int)$termId]) ? $termOptions[(int)$termId] : null;
 if ($heroTerm === null && $courseOfferings) {
     $latestTerm = $courseOfferings;
@@ -216,7 +166,7 @@ $heroNoSec = count(array_filter($heroRows, static fn ($o) => (int)$o['sections_c
         'eyebrow' => $heroTerm ? 'เปิดสอนในภาค' : 'เปิดสอนรายวิชา',
         'title'   => $heroTerm ? 'ภาค ' . $heroTerm : ($filtered ? 'ไม่พบตามตัวกรอง' : 'ยังไม่มีการเปิดสอน'),
         'sub'     => $heroTerm ? 'เปิดสอน ' . $heroOpen . ' จาก ' . count($heroRows) . ' รายวิชา · ' . $heroSecs . ' กลุ่มเรียน' : ($filtered ? 'ลองเปลี่ยนหรือล้างตัวกรอง' : 'เลือกภาคการศึกษาและรายวิชาจากหลักสูตรเพื่อเปิดสอน'),
-        'stats'   => $heroTerm ? [[$heroSecs, 'กลุ่มเรียนทั้งหมด'], [$heroNoSec, 'วิชาที่ยังไม่มีกลุ่มเรียน']] : [],
+        'stats'   => $heroTerm ? [[$heroSecs, 'กลุ่มเรียนทั้งหมด', null, 'users', 'ในภาคนี้'], [$heroNoSec, 'วิชาที่ยังไม่มีกลุ่มเรียน', null, 'tag', $heroNoSec ? 'ควรเพิ่มกลุ่มเรียน' : 'ทุกวิชามีกลุ่มเรียนแล้ว']] : [],
         'add'     => $canManage ? ['offeringNewBtn', '+ เปิดสอนรายวิชา'] : null,
     ]; require dirname(__DIR__) . '/includes/catalog-hero.php'; ?>
 

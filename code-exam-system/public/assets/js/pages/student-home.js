@@ -11,6 +11,12 @@
         return document.getElementById(id);
     }
 
+    // ---------- สรุป ----------
+    function stat(id, value, sub) {
+        $(id).textContent = value;
+        $(id + 'Sub').textContent = sub;
+    }
+
     // ---------- การสอบ ----------
     function loadExams() {
         S.loading(openBox, 1);
@@ -21,6 +27,8 @@
             if (r.state === 'error') {
                 S.failed(openBox, r.error, loadExams);
                 $('shSoon').textContent = '';
+                stat('shStOpen', '—', 'โหลดข้อมูลไม่สำเร็จ');
+                stat('shStSoon', '—', 'โหลดข้อมูลไม่สำเร็จ');
                 return;
             }
             var now = S.serverNow(r.data);
@@ -28,17 +36,22 @@
                 x._state = S.examState(x, now);
                 return x;
             });
-            renderOpen(exams.filter(function (x) { return x._state === 'in_progress' || x._state === 'open'; }), now);
-            renderSoon(exams.filter(function (x) { return x._state === 'upcoming'; }), now);
+            var open = exams.filter(function (x) { return x._state === 'in_progress' || x._state === 'open'; });
+            var soon = exams.filter(function (x) { return x._state === 'upcoming'; });
+            renderOpen(open, now);
+            renderSoon(soon, now);
+            var doing = open.filter(function (x) { return x._state === 'in_progress'; }).length;
+            var close = open.map(function (x) { return S.parseSql(x.close_at); }).filter(Boolean).sort(function (a, b) { return a - b; })[0];
+            stat('shStOpen', open.length + ' ชุด', doing ? 'กำลังทำค้างอยู่ ' + doing + ' ชุด' : close ? 'ปิดเร็วสุดอีก ' + S.untilText(close - now) : 'ยังไม่มีชุดสอบที่เปิดให้ทำ');
+            var next = soon.map(function (x) { return S.parseSql(x.open_at); }).filter(Boolean).sort(function (a, b) { return a - b; })[0];
+            stat('shStSoon', soon.length + ' ชุด', next ? 'ครั้งถัดไป ' + S.dateText(next, { year: false }) + ' ' + S.hm(next) + ' น.' : 'ยังไม่มีกำหนดสอบ');
         });
     }
 
     function renderOpen(list, now) {
         openBox.textContent = '';
         if (!list.length) {
-            var card = el('div', 'card');
-            S.empty(card, { small: true, icon: 'clip', title: 'ยังไม่มีชุดสอบที่เปิดให้ทำ', text: 'เมื่ออาจารย์เปิดสอบ ชุดสอบจะแสดงที่นี่' });
-            openBox.appendChild(card);
+            S.empty(openBox, { small: true, icon: 'clip', title: 'ยังไม่มีชุดสอบที่เปิดให้ทำ', text: 'เมื่ออาจารย์เปิดสอบ ชุดสอบจะแสดงที่นี่' });
             return;
         }
         list.sort(function (a, b) { return (a._state === 'in_progress' ? -1 : 0) - (b._state === 'in_progress' ? -1 : 0) || (S.parseSql(a.close_at) || 0) - (S.parseSql(b.close_at) || 0); });
@@ -103,6 +116,12 @@
             S.done(box);
             var list = r.state === 'ok' ? r.data.results || [] : [];
             box.textContent = '';
+            if (r.state !== 'ok') {
+                stat('shStDone', '—', 'โหลดข้อมูลไม่สำเร็จ');
+            } else {
+                var wait = list.filter(function (x) { return !(x.score_visible && x.total_score !== null && x.total_score !== undefined); }).length;
+                stat('shStDone', list.length + ' ครั้ง', !list.length ? 'ยังไม่มีผลสอบ' : wait ? 'รอประกาศผล ' + wait + ' ครั้ง' : 'ประกาศผลครบทุกครั้ง');
+            }
             if (!list.length) {
                 miniEmpty(box, 'ยังไม่มีผลสอบ');
                 return;
@@ -117,6 +136,18 @@
                 li.appendChild(el('span', 'stu-mini__score' + (visible ? '' : ' is-wait'), visible ? S.num(x.total_score) + '/' + S.num(x.max_score) : x.score_pending ? 'รอตรวจข้อเขียน' : 'รอประกาศผล'));
                 box.appendChild(li);
             });
+        });
+    }
+
+    // ---------- รายวิชา ----------
+    function loadCourses() {
+        S.load('/me/courses').then(function (r) {
+            if (r.state !== 'ok') {
+                stat('shStCourse', '—', 'โหลดข้อมูลไม่สำเร็จ');
+                return;
+            }
+            var n = (r.data.courses || []).length;
+            stat('shStCourse', n + ' วิชา', n ? 'ดูเนื้อหาการเรียนได้ที่เมนูรายวิชา' : 'ยังไม่มีรายวิชาที่ลงทะเบียน');
         });
     }
 
@@ -139,4 +170,5 @@
     loadExams();
     loadResults();
     loadNotice();
+    loadCourses();
 })();

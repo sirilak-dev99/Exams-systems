@@ -209,7 +209,9 @@
             box.value = q.id_questions;
             box.checked = !!selected[q.id_questions];
             box.setAttribute('aria-label', 'เลือก ' + code(q.id_questions));
-            check.appendChild(box);
+            var hit = el('label', 'qb-hit');
+            hit.appendChild(box);
+            check.appendChild(hit);
             tr.appendChild(check);
 
             tr.appendChild(el('td', 'qb-code nowrap', code(q.id_questions)));

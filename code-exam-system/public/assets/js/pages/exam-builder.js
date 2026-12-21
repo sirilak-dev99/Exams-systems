@@ -187,7 +187,18 @@
         });
     }
 
-    var offeringsReady = Api.get('/course-offerings').then(function (res) {
+    var mineSections = null;
+    var offeringsReady = Promise.all([Api.get('/course-offerings'), Api.get('/me/teaching-sections')]).then(function (all) {
+        var res = all[0];
+        var mineOfferings = null;
+        if (all[1].ok) {
+            mineSections = {};
+            mineOfferings = {};
+            (all[1].data.sections || []).forEach(function (s) {
+                mineSections[s.id_sections] = true;
+                mineOfferings[s.id_course_offerings] = true;
+            });
+        }
         offeringSel.textContent = '';
         if (!res.ok) {
             offeringSel.appendChild(option('', 'โหลดรายวิชาไม่สำเร็จ'));
@@ -195,9 +206,9 @@
             return;
         }
         (res.data.course_offerings || []).forEach(function (o) { allOfferings[o.id_course_offerings] = o; });
-        var list = (res.data.course_offerings || []).filter(function (o) { return o.status === 'open'; });
+        var list = (res.data.course_offerings || []).filter(function (o) { return o.status === 'open' && (!mineOfferings || mineOfferings[o.id_course_offerings]); });
         list.forEach(function (o) { offerings[o.id_course_offerings] = o; });
-        offeringSel.appendChild(option('', list.length ? 'เลือกรายวิชา' : 'ยังไม่มีรายวิชาที่เปิดสอนอยู่'));
+        offeringSel.appendChild(option('', list.length ? 'เลือกรายวิชา' : 'ยังไม่มีรายวิชาที่คุณสอนและเปิดสอนอยู่'));
         list.forEach(function (o) {
             offeringSel.appendChild(option(o.id_course_offerings, o.course_code + ' ' + o.course_name + ' · ' + o.term_no + '/' + o.academic_year));
         });
@@ -231,8 +242,12 @@
         }
         var id = String(o.id_course_offerings);
         var pSections = Api.get('/course-offerings/' + encodeURIComponent(id) + '/sections').then(function (res) {
-            var list = res.ok ? res.data.sections || [] : [];
+            var list = (res.ok ? res.data.sections || [] : []).filter(function (s) { return editId || !mineSections || mineSections[s.id_sections]; });
             return Promise.all(list.map(function (s) {
+                if (mineSections && !mineSections[s.id_sections]) {
+                    s.members = [];
+                    return s;
+                }
                 return Api.get('/sections/' + encodeURIComponent(s.id_sections) + '/members').then(function (r) {
                     s.members = (r.ok ? r.data.members || [] : []).filter(function (m) { return m.enrollment_status === 'enrolled' && !m.dropped_at; });
                     return s;
@@ -607,6 +622,11 @@
             var q = bank.filter(function (x) { return String(x.id_questions) === id; })[0];
             var li = el('li', 'eb-order__item');
             li.dataset.id = id;
+            var grip = el('span', 'eb-order__grip');
+            grip.title = 'ลากเพื่อเรียงลำดับ';
+            grip.setAttribute('aria-hidden', 'true');
+            grip.insertAdjacentHTML('beforeend', '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>');
+            li.appendChild(grip);
             li.appendChild(el('span', 'eb-order__no', String(i + 1)));
             var text = el('span', 'eb-order__text');
             text.appendChild(el('b', '', code(id)));
@@ -669,6 +689,72 @@
         var focusTo = again && !again.disabled ? again : $('ebOrderList').querySelector('li[data-id="' + id + '"] input') || $('ebPickSearch');
         focusTo.focus();
         $('ebOrderSum').textContent = (b.dataset.move === 'remove' ? 'นำ ' + code(id) + ' ออกแล้ว · ' : code(id) + ' อยู่ข้อที่ ' + (picked.indexOf(id) + 1) + ' · ') + $('ebOrderSum').textContent;
+    });
+
+    // ---------- ลากเรียงลำดับ ----------
+    var dragId = null;
+
+    function dropMark(li, after) {
+        $('ebOrderList').querySelectorAll('.is-drop-before, .is-drop-after').forEach(function (n) { n.classList.remove('is-drop-before', 'is-drop-after'); });
+        if (li) {
+            li.classList.add(after ? 'is-drop-after' : 'is-drop-before');
+        }
+    }
+
+    $('ebOrderList').addEventListener('mousedown', function (e) {
+        var g = e.target.closest('.eb-order__grip');
+        if (g) {
+            g.closest('li').draggable = true;
+        }
+    });
+    $('ebOrderList').addEventListener('dragstart', function (e) {
+        var li = e.target.closest('li[data-id]');
+        if (!li || !li.draggable) {
+            e.preventDefault();
+            return;
+        }
+        dragId = li.dataset.id;
+        li.classList.add('is-dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', dragId);
+    });
+    $('ebOrderList').addEventListener('dragover', function (e) {
+        if (!dragId) {
+            return;
+        }
+        var li = e.target.closest('li[data-id]');
+        e.preventDefault();
+        if (!li || li.dataset.id === dragId) {
+            dropMark(null);
+            return;
+        }
+        var r = li.getBoundingClientRect();
+        dropMark(li, e.clientY > r.top + r.height / 2);
+    });
+    $('ebOrderList').addEventListener('drop', function (e) {
+        if (!dragId) {
+            return;
+        }
+        e.preventDefault();
+        var li = $('ebOrderList').querySelector('.is-drop-before, .is-drop-after');
+        var id = dragId;
+        if (li) {
+            var after = li.classList.contains('is-drop-after');
+            picked.splice(picked.indexOf(id), 1);
+            picked.splice(picked.indexOf(li.dataset.id) + (after ? 1 : 0), 0, id);
+            orderDirty = true;
+            renderPick();
+            renderSummary();
+            $('ebOrderSum').textContent = code(id) + ' อยู่ข้อที่ ' + (picked.indexOf(id) + 1) + ' · ' + $('ebOrderSum').textContent;
+        }
+    });
+    $('ebOrderList').addEventListener('dragend', function () {
+        dragId = null;
+        dropMark(null);
+        $('ebOrderList').querySelectorAll('li[data-id]').forEach(function (n) {
+            n.draggable = false;
+            n.classList.remove('is-dragging');
+        });
     });
 
     $('ebOrderList').addEventListener('change', function (e) {
@@ -1482,9 +1568,30 @@
                 return;
             }
             editStatus = editId ? x.status : 'draft';
-            var stText = { draft: 'แก้ไขฉบับร่าง', published: 'แก้ไขชุดสอบที่เผยแพร่อยู่ · การแก้มีผลกับนิสิตทันที', closed: 'ชุดสอบที่ปิดแล้ว · เปิดสอบอีกครั้งไม่ได้ หากต้องสอบซ่อมให้กด "สร้างรอบสอบซ่อม" ที่หน้ารายละเอียดชุดสอบ' };
+            var stText = { draft: 'แก้ไขฉบับร่าง', published: 'แก้ไขชุดสอบที่เผยแพร่อยู่ · การแก้มีผลกับนิสิตทันที', closed: 'ชุดสอบที่ปิดแล้ว · แก้ไขรายละเอียดได้ แต่เปิดสอบอีกครั้งไม่ได้' };
+            if (editId) {
+                var locks = [];
+                if (x.status === 'closed') {
+                    locks.push('เปิดสอบอีกครั้ง · หากต้องสอบซ่อมให้กด "สร้างรอบสอบซ่อม" ที่หน้ารายละเอียดชุดสอบ');
+                }
+                if (lockQuestions) {
+                    locks.push('รายการข้อสอบ · มีการสอบหรือการแก้ข้อระหว่างสอบแล้ว (เปลี่ยนข้อได้ที่หน้าคุมสอบ)');
+                }
+                if (lockSections) {
+                    locks.push('กลุ่มเรียน · มีผู้มีสิทธิ์สอบหรือรหัสเข้าสอบแล้ว');
+                }
+                locks.push('รายวิชา ชื่อ ประเภท รูปแบบการจัดข้อ และการสลับข้อ · กำหนดได้ตอนสร้างเท่านั้น');
+                var lockList = $('ebLockList');
+                lockList.textContent = '';
+                locks.forEach(function (t) {
+                    var li = document.createElement('li');
+                    li.textContent = t;
+                    lockList.appendChild(li);
+                });
+                $('ebLocks').hidden = false;
+            }
             $('ebIntro').textContent = editId
-                ? stText[x.status] + (lockQuestions ? ' · มีการสอบหรือการแก้ข้อระหว่างสอบแล้ว จึงแก้รายการข้อสอบไม่ได้ (เปลี่ยนข้อได้ที่หน้าคุมสอบ)' : '') + (lockSections ? ' · มีผู้มีสิทธิ์สอบหรือรหัสเข้าสอบแล้ว จึงเปลี่ยนกลุ่มเรียนไม่ได้' : '') + ' · รายวิชา ชื่อ ประเภท รูปแบบการจัดข้อ และการสลับข้อแก้ไม่ได้หลังสร้าง'
+                ? stText[x.status] || 'แก้ไขชุดสอบ'
                 : makeup ? 'รอบสอบซ่อมของ "' + x.title + '" · เลือกเฉพาะนิสิตที่ต้องสอบซ่อม คนที่ไม่ได้เลือกจะไม่เห็นชุดนี้ · คะแนนและสถิติแยกจากชุดเดิม'
                 : 'คัดลอกจาก "' + x.title + '" · ตรวจรายวิชา กลุ่มเรียน และเวลาสอบก่อนบันทึก';
             if (makeup) {

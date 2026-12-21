@@ -453,6 +453,10 @@
         bloomKey: bloomKey,
         bloomCode: bloomCode,
         url: function (path) { return baseUrl + path; },
+        mediaUrl: function (v) {
+            v = String(v || '');
+            return /^https?:\/\//i.test(v) ? v : (v ? baseUrl + (v.charAt(0) === '/' ? '' : '/') + v : '');
+        },
         can: function (code) { return permissions.indexOf(code) !== -1; },
         get: function (path) { return request('GET', path); },
         post: function (path, body, opts) { return request('POST', path, body || {}, opts); },

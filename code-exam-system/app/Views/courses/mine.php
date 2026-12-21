@@ -17,7 +17,7 @@ $filters = [
 <div id="myCourses" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-scope="<?= $scopeAll ? 'all' : 'mine' ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
     <section class="greet hub-hero" aria-label="จัดการรายวิชา">
-        <svg class="hub-hero__deco cm-hero__deco" aria-hidden="true" width="460" height="180" viewBox="0 0 460 180"><path d="M30 150c-6-40 14-74 52-86-6 38-24 70-52 86z" fill="#FFF2B2"/><path d="M60 156c4-34 30-58 64-60-10 32-34 54-64 60z" fill="#C9DBF0"/><path d="M150 120c40-14 80-14 110 4v34c-30-16-70-16-110-4z" fill="#FFFFFF" fill-opacity=".85"/><path d="M370 120c-40-14-80-14-110 4v34c30-16 70-16 110-4z" fill="#FFFFFF" fill-opacity=".85"/><path d="M146 156c40-12 80-12 114 6 34-18 74-18 114-6v8H146z" fill="#C9DBF0"/><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
+        <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
         <span class="dash-hero__icon"><svg width="72" height="72" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 5c2.9-1.6 6-1.6 9 .3V20.5c-3-1.9-6.1-1.9-9-.3z" fill="currentColor"/><path d="M21.5 5c-2.9-1.6-6-1.6-9 .3V20.5c3-1.9 6.1-1.9 9-.3z" fill="currentColor"/></svg></span>
         <div class="greet__text">
             <h1>จัดการรายวิชา</h1>
@@ -27,11 +27,6 @@ $filters = [
 
     <?php /* ---------- ตัวกรอง ---------- */ ?>
     <section class="card qb-filters cm-filters" aria-label="ตัวกรองรายวิชา">
-        <label class="qb-search">
-            <?= ui_icon('search', 20) ?>
-            <span class="sr-only">ค้นหารายวิชา</span>
-            <input type="search" id="cmSearch" placeholder="ค้นหารหัสวิชาหรือชื่อรายวิชา" autocomplete="off">
-        </label>
         <?php foreach ($filters as [$id, $icon, $label]): ?>
             <label class="qb-filter" for="<?= $id ?>"<?= $id === 'cmProgram' ? ' id="cmProgramWrap" hidden' : '' ?>>
                 <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon($icon, 22) ?></span>
@@ -41,6 +36,11 @@ $filters = [
                 </span>
             </label>
         <?php endforeach; ?>
+        <label class="qb-search">
+            <?= ui_icon('search', 20) ?>
+            <span class="sr-only">ค้นหารายวิชา</span>
+            <input type="search" id="cmSearch" placeholder="ค้นหารหัสวิชาหรือชื่อรายวิชา" autocomplete="off">
+        </label>
         <button class="btn btn--secondary cm-reset" type="button" id="cmReset"><?= ui_icon('refresh', 18) ?> ล้างตัวกรอง</button>
     </section>
 

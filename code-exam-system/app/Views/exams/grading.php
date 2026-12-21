@@ -12,7 +12,7 @@ $gmShow   = ['all' => 'ทั้งหมด', 'open' => 'ยังไม่ไ�
 <div class="gq" id="gradingQueue" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
     <section class="greet hub-hero" aria-label="<?= Security::escape($pageTitle) ?>">
-        <svg class="hub-hero__deco cm-hero__deco" aria-hidden="true" width="460" height="180" viewBox="0 0 460 180"><path d="M30 150c-6-40 14-74 52-86-6 38-24 70-52 86z" fill="#FFF2B2"/><path d="M60 156c4-34 30-58 64-60-10 32-34 54-64 60z" fill="#C9DBF0"/><rect x="196" y="22" width="104" height="148" rx="10" fill="#FFFFFF" fill-opacity=".92"/><path d="M216 52h64M216 72h64M216 92h40" stroke="#C9DBF0" stroke-width="6" stroke-linecap="round"/><path d="M220 124l10 10 22-22" stroke="#7FA8D6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M330 150l70-70 18 18-70 70h-18z" fill="#7FA8D6"/><path d="M400 80l12-12 18 18-12 12z" fill="#FFF2B2"/><path d="M418 14h10v12h12v10h-12v12h-10V36h-12V26h12z" fill="#C9DBF0"/></svg>
+        <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
         <span class="dash-hero__icon" aria-hidden="true"><?= ui_icon('pencil', 64) ?></span>
         <div class="greet__text">
             <h1><?= Security::escape($pageTitle) ?></h1>

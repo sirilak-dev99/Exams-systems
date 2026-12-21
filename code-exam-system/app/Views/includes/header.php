@@ -32,6 +32,7 @@ $scripts   = array_merge(['/js/api.js'], $authUser !== null ? ['/js/topbar.js'] 
 <title><?= Security::escape($pageTitle) ?> · ระบบคลังข้อสอบ คณะพยาบาลศาสตร์</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="icon" type="image/svg+xml" href="<?= Security::escape($appUrl) ?>/assets/img/favicon.svg">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= Security::escape($appUrl) ?>/assets/css/app.css?v=<?= Security::escape($cssVer) ?>">
 <?php /* ---------- สคริปต์ ---------- */ ?>
@@ -52,19 +53,27 @@ $scripts   = array_merge(['/js/api.js'], $authUser !== null ? ['/js/topbar.js'] 
         <header class="topbar">
             <button class="menu-toggle" type="button" id="menuToggle" aria-controls="sideNav" aria-expanded="false" aria-label="เปิดเมนู"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
             <a class="crumbs" href="<?= Security::escape($appUrl) ?>/"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 11h2.5v9.5h5.5v-6h3v6H19V11h2.5z" fill="currentColor"/></svg><b><?= Security::escape($crumbTitle ?? $pageTitle) ?></b></a>
-            <?php /* ---------- ค้นหา ---------- */ ?>
-            <div class="topbar__search" id="topSearch">
-                <?= ui_icon('search', 22) ?>
-                <input type="search" id="topSearchInput" placeholder="ค้นหาเมนูหรือหน้าที่ต้องการ..." aria-label="ค้นหาเมนู" role="combobox" aria-expanded="false" aria-controls="topSearchList" aria-autocomplete="list" autocomplete="off">
-                <ul class="top-search__list" id="topSearchList" role="listbox" aria-label="ผลการค้นหา" hidden></ul>
-            </div>
             <?php /* ---------- การแจ้งเตือน ---------- */ ?>
             <details class="profile top-bell" id="topBell" data-grading="<?= Security::hasPermission('exam.manage') ? '1' : '0' ?>">
                 <summary class="topbar__bell" aria-label="การแจ้งเตือน" id="topBellBtn"><?= ui_icon('bell', 26) ?><span class="top-bell__n" id="topBellN" hidden></span></summary>
                 <div class="profile__menu top-bell__menu">
-                    <div class="profile__head"><b>การแจ้งเตือน</b></div>
+                    <div class="profile__head top-bell__head"><b>การแจ้งเตือน <span class="top-bell__new" id="topBellNew" hidden></span></b><button type="button" class="link-btn top-bell__readall" id="topBellReadAll" hidden>อ่านทั้งหมด</button></div>
                     <div id="topBellBody"><div class="empty empty--sm"><?= ui_icon('inbox', 32) ?><b>กำลังโหลด…</b></div></div>
                 </div>
+                <template id="topBellIcons">
+                    <i data-type="new_submission"><?= ui_icon('clip', 18) ?></i>
+                    <i data-type="makeup_request"><?= ui_icon('refresh', 18) ?></i>
+                    <i data-type="makeup_reviewed"><?= ui_icon('refresh', 18) ?></i>
+                    <i data-type="grading"><?= ui_icon('pencil', 18) ?></i>
+                    <i data-type="grading_assigned"><?= ui_icon('pencil', 18) ?></i>
+                    <i data-type="proctor_alert"><?= ui_icon('eye', 18) ?></i>
+                    <i data-type="new_exam"><?= ui_icon('file-plus', 18) ?></i>
+                    <i data-type="exam_upcoming"><?= ui_icon('calendar', 18) ?></i>
+                    <i data-type="exam_closing_soon"><?= ui_icon('bolt', 18) ?></i>
+                    <i data-type="exam_results_announced"><?= ui_icon('check', 18) ?></i>
+                    <i data-type="new_announcement"><?= ui_icon('news', 18) ?></i>
+                    <i data-type="default"><?= ui_icon('bell', 18) ?></i>
+                </template>
             </details>
             <span class="topbar__sep" aria-hidden="true"></span>
             <?php /* ---------- เมนูโปรไฟล์ ---------- */ ?>
@@ -82,12 +91,12 @@ $scripts   = array_merge(['/js/api.js'], $authUser !== null ? ['/js/topbar.js'] 
                     <div class="profile__sep" role="separator"></div>
                     <?php if (in_array('student', (array)($authUser['roles'] ?? []), true)): ?>
                         <?php $onProfile = str_ends_with(rtrim((string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH), '/'), '/student/profile'); ?>
-                        <a class="profile__item<?= $onProfile ? ' is-current' : '' ?>" href="<?= Security::escape($appUrl) ?>/student/profile"<?= $onProfile ? ' aria-current="page"' : '' ?>><?= ui_icon('user', 20) ?>โปรไฟล์ของฉัน</a>
+                        <?php $profileUrl = $appUrl . '/student/profile'; ?>
                     <?php else: ?>
                         <?php $onProfile = ($_GET['view'] ?? '') === 'profile'; ?>
-                        <a class="profile__item<?= $onProfile ? ' is-current' : '' ?>" href="<?= Security::escape($appUrl) ?>/?view=profile"<?= $onProfile ? ' aria-current="page"' : '' ?>><?= ui_icon('user', 20) ?>โปรไฟล์ของฉัน</a>
+                        <?php $profileUrl = $appUrl . '/?view=profile'; ?>
                     <?php endif; ?>
-                    <span class="profile__item profile__item--soon" aria-disabled="true"><?= ui_icon('gear', 20) ?>ตั้งค่า<small>เร็วๆ นี้</small></span>
+                    <a class="profile__item<?= $onProfile ? ' is-current' : '' ?>" href="<?= Security::escape($profileUrl) ?>"<?= $onProfile ? ' aria-current="page"' : '' ?>><?= ui_icon('user', 20) ?>โปรไฟล์ของฉัน</a>
                     <div class="profile__sep" role="separator"></div>
                     <form method="post" action="<?= Security::escape($appUrl) ?>/logout" data-logout>
                         <input type="hidden" name="_csrf" value="<?= Security::escape(Security::csrfToken()) ?>">

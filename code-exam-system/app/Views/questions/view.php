@@ -33,7 +33,7 @@ $questionId = (int)($_GET['view'] ?? 0);
                     <h2 id="qvQTitle">คำถามและตัวเลือก</h2>
                     <p class="qf-preview__scenario" id="qvScenario" hidden></p>
                     <p class="qv-stem" id="qvStem"></p>
-                    <p class="qf-hint" id="qvMedia">ไม่มีรูปภาพประกอบ</p>
+                    <figure class="qv-media" id="qvMedia" hidden><img id="qvMediaImg" alt="ภาพประกอบโจทย์"></figure>
                     <ol class="qv-options" id="qvOptions"></ol>
                 </section>
 
