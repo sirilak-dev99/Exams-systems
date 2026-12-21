@@ -417,12 +417,12 @@
     function updateTry() {
         var btn = $('ebTryBtn');
         var n = wantTotal();
-        btn.disabled = !editId || !n || lockQuestions;
-        $('ebTryHint').textContent = !editId
-            ? 'บันทึกเป็นร่างก่อน แล้วกดแก้ไขชุดสอบ จึงลองสุ่มดูตัวอย่างจากคลังจริงได้'
+        var o = currentOffering();
+        btn.disabled = (!editId && !o) || !n || lockQuestions;
+        $('ebTryHint').textContent = !editId && !o ? 'เลือกรายวิชาก่อน'
             : lockQuestions ? 'มีนิสิตเข้าสอบแล้ว จึงสุ่มใหม่ไม่ได้'
-            : !n ? 'ใส่จำนวนข้อในตารางก่อน'
-            : 'ตรวจกับคลังจริงว่าสุ่มได้ครบ ' + n + ' ข้อ และดูว่าจะได้ข้อไหนบ้าง · ยังไม่บันทึก';
+            : !n ? 'ใส่จำนวนข้อก่อน'
+            : 'ดูว่าจะได้ข้อไหนบ้าง · ยังไม่บันทึก';
     }
 
     function tryShortages(list) {
@@ -504,7 +504,8 @@
         body.textContent = '';
         body.appendChild(el('p', 'eb-try__loading', 'กำลังสุ่มจากคลัง…'));
         again.disabled = true;
-        return Api.post('/exams/' + encodeURIComponent(editId) + '/blueprint/preview', { rules: rules }, { quiet: true }).then(function (res) {
+        var path = editId ? '/exams/' + encodeURIComponent(editId) : '/courses/' + encodeURIComponent(currentOffering().courses_id);
+        return Api.post(path + '/blueprint/preview', { rules: rules }, { quiet: true }).then(function (res) {
             again.disabled = false;
             body.textContent = '';
             if (res.ok) {
@@ -562,34 +563,6 @@
         $('ebQuickHint').textContent = !currentOffering() ? 'เลือกรายวิชาก่อน'
             : !max ? 'คลังของรายวิชานี้ยังไม่มีข้อที่เผยแพร่'
             : 'จากคลังที่มี ' + max + ' ข้อ';
-        renderSplit();
-    }
-
-    function renderSplit() {
-        var list = $('ebSplit');
-        list.textContent = '';
-        rowKeys().forEach(function (r) {
-            var h = bloomCodes.reduce(function (t, b) { return t + have(r, b); }, 0);
-            if (!h) {
-                return;
-            }
-            var w = bloomCodes.reduce(function (t, b) { return t + (want[cellKey(r, b)] || 0); }, 0);
-            var ch = chapters.filter(function (c) { return String(c.id_chapters) === r; })[0];
-            var li = el('li', w ? '' : 'is-zero');
-            li.appendChild(el('span', 'eb-split__name', ch ? Api.chapterLabel(ch) : 'ไม่ระบุบท'));
-            var bar = el('span', 'eb-split__bar');
-            var fill = el('span');
-            fill.style.width = Math.round(w / h * 100) + '%';
-            bar.appendChild(fill);
-            bar.setAttribute('aria-hidden', 'true');
-            li.appendChild(bar);
-            li.appendChild(el('b', 'eb-split__n', w + ' ข้อ'));
-            li.appendChild(el('span', 'eb-split__have', 'มี ' + h));
-            list.appendChild(li);
-        });
-        if (!list.children.length) {
-            list.appendChild(el('li', 'is-zero', currentOffering() ? 'คลังของรายวิชานี้ยังไม่มีข้อที่เผยแพร่' : 'เลือกรายวิชาก่อน'));
-        }
     }
 
     root.addEventListener('click', function (e) {
@@ -612,17 +585,11 @@
         }
     });
 
-    $('ebGridToggle').addEventListener('click', function () {
-        var open = $('ebGridAdv').hidden;
-        $('ebGridAdv').hidden = !open;
-        this.setAttribute('aria-expanded', String(open));
-        this.textContent = open ? 'ซ่อนตารางรายบทและระดับ' : 'ปรับจำนวนรายบทและระดับเอง';
-    });
-
     function renderGrid() {
         renderQuick();
         var body = $('ebGrid');
         body.textContent = '';
+        $('ebGridFoot').textContent = '';
         var keys = rowKeys();
         if (!keys.length) {
             var tr0 = el('tr');
@@ -642,7 +609,7 @@
                 var w = want[k] || 0;
                 var h = have(r, b);
                 rowTotal += w;
-                var td = el('td', w > h ? 'is-short' : '');
+                var td = el('td', w > h ? 'is-short' : w ? '' : 'is-zero');
                 var ctl = el('div', 'eb-step');
                 var dec = el('button', '', '−');
                 dec.type = 'button';
@@ -665,6 +632,14 @@
             tr.appendChild(el('td', 'eb-grid__total', String(rowTotal)));
             body.appendChild(tr);
         });
+        var foot = $('ebGridFoot');
+        var ft = el('tr');
+        ft.appendChild(el('th', '', 'รวม'));
+        bloomCodes.forEach(function (bc) {
+            ft.appendChild(el('td', '', String(keys.reduce(function (t, r) { return t + (want[cellKey(r, bc)] || 0); }, 0))));
+        });
+        ft.appendChild(el('td', 'eb-grid__total', String(wantTotal())));
+        foot.appendChild(ft);
     }
 
     $('ebGrid').addEventListener('click', function (e) {
@@ -1213,7 +1188,7 @@
         var essayMax = essays.reduce(function (m, q) { return Math.max(m, Number(q.manual_max_score) || 0); }, 0);
         $('ebEssayNote').hidden = !essays.length || essayMax <= 1;
         $('ebEssayNote').textContent = essays.length
-            ? '⚠ คลังมีข้ออัตนัย ' + essays.length + ' ข้อที่อาจถูกสุ่มมา ข้ออัตนัยที่สุ่มได้จะคิดแค่ 1 คะแนน (ในคลังตั้งไว้สูงสุด ' + essayMax + ' คะแนน) ถ้าต้องการให้คิดคะแนนเต็มของข้อ ใช้ "เลือกข้อเอง"'
+            ? '⚠ คลังมีข้ออัตนัย ' + essays.length + ' ข้อ ถ้าสุ่มได้จะคิดข้อละ 1 คะแนน · อยากให้คิดเต็ม ' + essayMax + ' คะแนน ให้ใช้ "เลือกข้อเอง"'
             : '';
         var o = currentOffering();
         $('ebANote').textContent = o && o.pass_percent !== null && o.pass_percent !== undefined ? 'เกณฑ์ผ่าน ' + Number(o.pass_percent) + '% ตามรายวิชา' : '';

@@ -261,36 +261,29 @@ $steps = [
                 <div id="ebGridBox" class="eb-q__sub">
                     <label class="eb-q__h" for="ebQuickN">ต้องการกี่ข้อ</label>
                     <div class="eb-quick__row">
-                        <button class="btn btn--secondary eb-quick__step" type="button" data-quick="-5" aria-label="ลด 5 ข้อ">−5</button>
+                        <button class="btn btn--secondary eb-quick__step" type="button" data-quick="-1" aria-label="ลด 1 ข้อ">−</button>
                         <input class="input eb-quick__n" type="number" id="ebQuickN" min="0" step="1" inputmode="numeric" aria-describedby="ebQuickHint">
-                        <button class="btn btn--secondary eb-quick__step" type="button" data-quick="5" aria-label="เพิ่ม 5 ข้อ">+5</button>
+                        <button class="btn btn--secondary eb-quick__step" type="button" data-quick="1" aria-label="เพิ่ม 1 ข้อ">+</button>
                         <span class="eb-quick__hint" id="ebQuickHint"></span>
                     </div>
 
-                    <div class="eb-split">
-                        <b class="eb-split__title">ระบบจะหยิบข้อจากแต่ละบทแบบนี้</b>
-                        <ul class="eb-split__list" id="ebSplit"></ul>
+                    <div id="ebGridAdv" class="eb-plan">
+                    <div class="eb-plan__head">
+                        <b class="eb-q__h" id="ebPlanTitle">ระบบแบ่งให้แล้วตามนี้</b>
+                        <span class="qf-hint">จะแก้ช่องไหนก็กด − / + ได้ · ตัวเลขเล็ก = ข้อที่มีในคลัง</span>
                     </div>
-
-                    <ol class="eb-how" aria-label="ระบบสุ่มอย่างไร">
-                        <li>แบ่งจำนวนข้อให้แต่ละบทและแต่ละระดับ ตามสัดส่วนข้อที่มีในคลัง</li>
-                        <li>หยิบข้อจริงจากคลังตอนกด <b>บันทึกเป็นร่าง</b> หรือ <b>เปิดสอบ</b></li>
-                        <li>นิสิตทุกคนได้ข้อชุดเดียวกัน ทุกข้อคิด 1 คะแนน</li>
-                    </ol>
-                    <p class="eb-warn small" id="ebEssayNote" hidden></p>
-
-                    <button class="eb-link eb-quick__more" type="button" id="ebGridToggle" aria-expanded="false" aria-controls="ebGridAdv">ปรับจำนวนรายบทและระดับเอง</button>
-                    <div id="ebGridAdv" hidden>
-                    <p class="qf-hint">ตัวเลขใหญ่ = จำนวนข้อที่ต้องการ · ตัวเลขเล็ก = ข้อที่มีในคลัง · ถ้าเปลี่ยนจำนวนข้อด้านบน ระบบจะแบ่งใหม่ทั้งตาราง</p>
-                    <div class="table-wrap">
-                        <table class="eb-grid">
+                    <div class="table-wrap eb-plan__wrap">
+                        <table class="eb-grid" aria-labelledby="ebPlanTitle">
                             <thead><tr><th scope="col">บท</th><?php foreach ($bloomLevels as $label): ?><th scope="col"><?= Security::escape($label) ?></th><?php endforeach; ?><th scope="col">รวม</th></tr></thead>
                             <tbody id="ebGrid"></tbody>
+                            <tfoot id="ebGridFoot"></tfoot>
                         </table>
                     </div>
+                    <p class="eb-plan__foot">แบ่งตามสัดส่วนข้อที่มีในคลัง · หยิบข้อจริงตอนกดบันทึก · นิสิตทุกคนได้ข้อชุดเดียวกัน · ข้อละ 1 คะแนน</p>
+                    <p class="eb-warn small" id="ebEssayNote" hidden></p>
                     <div class="eb-try">
                         <button class="btn btn--secondary btn--sm" type="button" id="ebTryBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>ลองสุ่มดูตัวอย่าง</button>
-                        <span class="qf-hint" id="ebTryHint">ตรวจกับคลังจริงว่าสุ่มได้ครบ และดูว่าจะได้ข้อไหนบ้าง · ยังไม่บันทึก</span>
+                        <span class="qf-hint" id="ebTryHint">ดูว่าจะได้ข้อไหนบ้าง · ยังไม่บันทึก</span>
                     </div>
                     </div>
                 </div>
