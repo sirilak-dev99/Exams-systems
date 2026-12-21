@@ -393,4 +393,97 @@ final class ProgramController extends Controller
         $this->programModel->updateVersionDocument($versionId, null, null);
         $this->json(200, ['deleted_document_for_version_id' => $versionId], null);
     }
+
+    // POST /programs/full (สร้างหลักสูตร + รุ่นหลักสูตร + ผูกรายวิชาทั้งหมดใน transaction เดียว)
+    public function storeWithCurriculum(): void
+    {
+        Security::requirePermission('program.manage');
+        $this->verifyCsrfIfWeb();
+
+        Security::startSession();
+        $actorId = (int)(
+            $_SESSION['user']['id_users']
+            ?? $_SESSION['user_id']
+            ?? $_SESSION['id_users']
+            ?? 0
+        );
+        if ($actorId <= 0) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return;
+        }
+
+        $input   = $this->readInput();
+        $program = is_array($input['program'] ?? null) ? $input['program'] : $input;
+        $version = is_array($input['version'] ?? null) ? $input['version'] : [];
+        $courses = is_array($input['courses'] ?? null) ? $input['courses'] : [];
+
+        $code          = strtoupper(trim((string)($program['code'] ?? '')));
+        $name          = trim((string)($program['name'] ?? ''));
+        $status        = trim((string)($program['status'] ?? 'active'));
+        $durationYears = array_key_exists('duration_years', $program) && $program['duration_years'] !== ''
+            ? $this->parsePositiveId($program['duration_years'])
+            : 4;
+
+        if ($code === '' || $name === '') {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณากรอกรหัสหลักสูตรและชื่อหลักสูตร']);
+            return;
+        }
+
+        if ($durationYears === null || $durationYears < 1 || $durationYears > 8) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'duration_years ต้องอยู่ระหว่าง 1 ถึง 8']);
+            return;
+        }
+
+        if (!in_array($status, ProgramModel::ALLOWED_STATUSES, true)) {
+            $this->json(422, null, ['code' => 'INVALID_STATUS', 'message' => 'สถานะต้องเป็น active, inactive หรือ archived']);
+            return;
+        }
+
+        $versionNo     = isset($version['version_no']) && $version['version_no'] !== ''
+            ? (int)$version['version_no']
+            : 1;
+        $effectiveFrom = !empty($version['effective_from']) ? trim((string)$version['effective_from']) : null;
+        $effectiveTo   = !empty($version['effective_to']) ? trim((string)$version['effective_to']) : null;
+        $versionStatus = trim((string)($version['status'] ?? 'active'));
+
+        if ($versionNo < 1) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'version_no ต้องมากกว่าหรือเท่ากับ 1']);
+            return;
+        }
+
+        if ($effectiveFrom !== null && $effectiveTo !== null && $effectiveTo < $effectiveFrom) {
+            $this->json(422, null, ['code' => 'INVALID_DATE_RANGE', 'message' => 'effective_to ต้องไม่น้อยกว่า effective_from']);
+            return;
+        }
+
+        if (!in_array($versionStatus, ProgramModel::ALLOWED_STATUSES, true)) {
+            $this->json(422, null, ['code' => 'INVALID_STATUS', 'message' => 'สถานะรุ่นหลักสูตรต้องเป็น active, inactive หรือ archived']);
+            return;
+        }
+
+        $result = $this->programModel->createProgramWithVersionAndCourses(
+            [
+                'code'           => $code,
+                'name'           => $name,
+                'duration_years' => $durationYears,
+                'status'         => $status,
+            ],
+            [
+                'version_no'     => $versionNo,
+                'effective_from' => $effectiveFrom,
+                'effective_to'   => $effectiveTo,
+                'status'         => $versionStatus,
+            ],
+            $courses,
+            $actorId
+        );
+
+        if (isset($result['error'])) {
+            [$statusCode, $errCode, $errMsg] = $result['error'];
+            $this->json($statusCode, null, ['code' => $errCode, 'message' => $errMsg]);
+            return;
+        }
+
+        $this->json(201, $result['data'], null);
+    }
 }

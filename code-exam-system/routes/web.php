@@ -18,6 +18,7 @@ $router->post('/exams/create', [ExamController::class, 'store']);
 // หลักสูตรและรุ่นหลักสูตร (Programs & Versions)
 $router->get('/programs', [ProgramController::class, 'index']);
 $router->post('/programs', [ProgramController::class, 'store']);
+$router->post('/programs/full', [ProgramController::class, 'storeWithCurriculum']);
 $router->post('/programs/{id}', [ProgramController::class, 'update']); // ใช้ยิงอัปเดตหลักสูตร
 $router->post('/programs/{id}/delete', [ProgramController::class, 'destroy']); // หรือเรียกผ่าน _method=DELETE ใน update/destroy
 
