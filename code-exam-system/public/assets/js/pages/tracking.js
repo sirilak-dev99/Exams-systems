@@ -666,7 +666,15 @@
     function loadScores() {
         var seq = ++scoreSeq;
         var term = $('tkTerm').value;
-        var qs = term ? '?academic_terms_id=' + encodeURIComponent(term) : '';
+        var course = $('tkCourse').value;
+        var params = [];
+        if (term) {
+            params.push('academic_terms_id=' + encodeURIComponent(term));
+        }
+        if (course) {
+            params.push('courses_id=' + encodeURIComponent(course));
+        }
+        var qs = params.length ? '?' + params.join('&') : '';
         Api.get('/api/admin/reports/exam-summary' + qs).then(function (res) {
             if (seq !== scoreSeq) {
                 return;
@@ -715,6 +723,11 @@
             s = "'" + s;
         }
         return '"' + s.replace(/"/g, '""') + '"';
+    }
+
+    function courseText() {
+        var sel = $('tkCourse');
+        return sel.value ? sel.options[sel.selectedIndex].textContent : 'ทุกรายวิชา';
     }
 
     function termText() {
@@ -993,7 +1006,7 @@
             return;
         }
         xSource = source;
-        $('tkXSub').textContent = source.title + ' · ' + termText();
+        $('tkXSub').textContent = source.title + ' · ' + termText() + ' · ' + courseText();
         var box = $('tkXBody');
         box.textContent = '';
         source.build(box);
@@ -1021,7 +1034,7 @@
             return;
         }
         var meta = $('tkXForm').elements.meta.checked;
-        var cond = ['ภาคการศึกษา: ' + termText()].concat(xSource.conditions());
+        var cond = ['ภาคการศึกษา: ' + termText(), 'รายวิชา: ' + courseText()].concat(xSource.conditions());
         var head = xSource.head();
         xDialog.close();
         if (radio('format') === 'pdf') {
@@ -1125,6 +1138,27 @@
         });
     }
 
+    function loadCourses() {
+        var sel = $('tkCourse');
+        var keep = sel.value;
+        var term = $('tkTerm').value;
+        sel.disabled = true;
+        return Api.get('/api/reports/tracking-courses' + (term ? '?academic_terms_id=' + encodeURIComponent(term) : ''), { quiet: true }).then(function (res) {
+            var list = res.ok ? (res.data || {}).courses || [] : [];
+            sel.textContent = '';
+            var all = el('option', '', list.length ? 'ทุกรายวิชา (' + list.length + ')' : 'ทุกรายวิชา');
+            all.value = '';
+            sel.appendChild(all);
+            list.forEach(function (c) {
+                var o = el('option', '', (c.code ? c.code + ' ' : '') + (c.name || ''));
+                o.value = c.id_courses;
+                sel.appendChild(o);
+            });
+            sel.value = list.some(function (c) { return String(c.id_courses) === keep; }) ? keep : '';
+            sel.disabled = !list.length;
+        });
+    }
+
     // ---------- โหลดข้อมูล ----------
     function load() {
         $('tkReload').disabled = true;
@@ -1154,6 +1188,11 @@
     $('tkTerm').addEventListener('change', function () {
         scorePage = 1;
         riskPage = 1;
+        loadCourses().then(loadScores);
+    });
+    $('tkCourse').addEventListener('change', function () {
+        scorePage = 1;
+        riskPage = 1;
         loadScores();
     });
     if ($('tkRiskSearch')) {
@@ -1163,5 +1202,5 @@
         });
     }
     load();
-    loadTerms().then(loadScores);
+    loadTerms().then(loadCourses).then(loadScores);
 })();

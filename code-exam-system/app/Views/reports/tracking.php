@@ -51,6 +51,7 @@ require dirname(__DIR__) . '/includes/header.php';
             <h2 class="tk-title" id="tkScoreTitle"><?= ui_icon('chart', 22) ?> สรุปผลคะแนน</h2>
             <div class="tk-tools">
                 <label class="tk-term"><span class="sr-only">ภาคการศึกษา</span><select class="select" id="tkTerm" disabled><option value="">ทุกภาคการศึกษา</option></select></label>
+                <label class="tk-term"><span class="sr-only">รายวิชา</span><select class="select" id="tkCourse" disabled><option value="">ทุกรายวิชา</option></select></label>
                 <button class="btn btn--secondary" type="button" id="tkScoreExport" aria-haspopup="dialog" disabled><?= ui_icon('upload', 18) ?> ส่งออก</button>
             </div>
         </div>
