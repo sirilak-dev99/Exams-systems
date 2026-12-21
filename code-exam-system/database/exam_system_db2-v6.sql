@@ -7,6 +7,7 @@
 --   3) course_members.result (pending/passed/failed), result_calculated_at, INDEX idx_cm_enrollment_result
 --   อัปเกรดจาก v5.2: database/migrations/v5.2_to_v6.sql
 --   หมายเหตุ: ไฟล์นี้สร้างและ USE สคีมา exam_system หากต้องการสร้าง exam_system_test ให้แก้ชื่อสคีมาก่อนรัน
+--   4) program_versions: เพิ่ม document_file_name, document_file_path, document_uploaded_at สำหรับเก็บไฟล์เล่มหลักสูตร
 -- การเปลี่ยนแปลงใน v5.2:
 --   1) เพิ่มคอลัมน์ users.avatar_url (VARCHAR(255) NULL DEFAULT NULL) สำหรับเก็บรูปโปรไฟล์ผู้ใช้
 --   2) เพิ่มตาราง attempt_proctor_events สำหรับบันทึกเหตุการณ์คุมสอบรายบุคคล (เช่น การสลับหน้าจอ)
@@ -161,6 +162,9 @@ CREATE TABLE IF NOT EXISTS `program_versions` (
     `effective_from` DATE NULL,
     `effective_to` DATE NULL,
     `status` VARCHAR(20) NOT NULL DEFAULT 'active',
+    `document_file_name` VARCHAR(255) NULL DEFAULT NULL COMMENT 'ชื่อไฟล์เล่มหลักสูตรเดิม',
+    `document_file_path` VARCHAR(500) NULL DEFAULT NULL COMMENT 'path ไฟล์บนเซิร์ฟเวอร์',
+    `document_uploaded_at` DATETIME NULL DEFAULT NULL COMMENT 'วันเวลาที่อัปโหลดไฟล์ล่าสุด',
     PRIMARY KEY (`id_program_versions`),
     UNIQUE INDEX `uq_program_version` (
         `programs_id` ASC,
