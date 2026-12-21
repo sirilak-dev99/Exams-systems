@@ -2,7 +2,6 @@
 // ---------- แท็บ: [path, ชื่อ, ไอคอน, สิทธิ์] ----------
 $catalogTabs = [
     ['/programs',         'หลักสูตร',       'school',   Security::hasPermission('program.manage')],
-    ['/course-groups',    'กลุ่มวิชา',       'folder',   Security::hasPermission('course.manage')],
     ['/courses',          'รายวิชา',        'book',     Security::hasPermission('course.view')],
     ['/academic-terms',   'ภาคการศึกษา',    'calendar', Security::hasPermission('course.view')],
     ['/course-offerings', 'เปิดสอนรายวิชา', 'layers',   Security::hasPermission('course.view') && !Security::hasPermission('program.manage')],

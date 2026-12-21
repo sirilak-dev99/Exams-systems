@@ -9,6 +9,7 @@
 
     var baseUrl = meta('app-url').replace(/\/+$/, '');
     var permissions = meta('permissions').split(/\s+/).filter(Boolean);
+    var roles = meta('roles').split(/\s+/).filter(Boolean);
 
     // ---------- ข้อความ error ----------
     var statusMessages = {
@@ -458,6 +459,7 @@
             return /^https?:\/\//i.test(v) ? v : (v ? baseUrl + (v.charAt(0) === '/' ? '' : '/') + v : '');
         },
         can: function (code) { return permissions.indexOf(code) !== -1; },
+        isAdmin: function () { return roles.indexOf('admin') !== -1 || roles.indexOf('super_admin') !== -1; },
         get: function (path) { return request('GET', path); },
         post: function (path, body, opts) { return request('POST', path, body || {}, opts); },
         upload: function (path, formData, opts) { return request('POST', path, formData, opts); },

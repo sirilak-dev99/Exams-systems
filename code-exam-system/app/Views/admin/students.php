@@ -3,7 +3,8 @@
 $crumbTitle  = 'จัดการนิสิต';
 $pageScripts = ['/js/enroll-dialog.js', '/js/pages/admin-students.js', '/js/pages/admin-registry.js'];
 require dirname(__DIR__) . '/includes/header.php';
-$canManage = Security::hasPermission('user.manage');
+$canManage   = Security::hasPermission('user.manage');
+$canOverride = $canManage && Security::hasAnyRole(['admin', 'super_admin']);
 ?>
 <div class="at-page" id="adminStudents" data-manage="<?= $canManage ? '1' : '0' ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
@@ -12,7 +13,6 @@ $canManage = Security::hasPermission('user.manage');
         'icon'    => 'users',
         'title'   => 'จัดการนิสิต',
         'text'    => $canManage ? 'ทะเบียนนิสิต ชั้นปี การจบการศึกษา และรายชื่อในแต่ละรายวิชา' : 'เลือกภาคการศึกษาและรายวิชาเพื่อดูรายชื่อนิสิต',
-        'actions' => $canManage ? '<button class="btn btn--primary" type="button" id="asPromote">เลื่อนชั้นปี / จบการศึกษา</button>' : '',
     ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
 
     <?php if ($canManage): ?>
@@ -132,7 +132,12 @@ $canManage = Security::hasPermission('user.manage');
     <?php /* ---------- ประวัติเลื่อนชั้นและจบการศึกษา ---------- */ ?>
     <section id="panelHist" role="tabpanel" aria-labelledby="tabHist" class="as-panel" hidden>
         <div class="card card--flush">
-            <div class="card__head ex-head"><h2><?= ui_icon('school', 24) ?> ประวัติเลื่อนชั้นและจบการศึกษา</h2></div>
+            <div class="card__head ex-head">
+                <h2><?= ui_icon('school', 24) ?> ประวัติเลื่อนชั้นและจบการศึกษา</h2>
+                <?php if ($canOverride): ?>
+                    <button class="btn btn--secondary" type="button" id="asPromote"><?= ui_icon('pencil', 18) ?> แก้ไขชั้นปี / จบการศึกษาเอง</button>
+                <?php endif; ?>
+            </div>
             <div class="table-wrap">
                 <table class="table qb-table">
                     <thead>
@@ -242,11 +247,12 @@ $canManage = Security::hasPermission('user.manage');
     <form class="modal__box as-promote" id="prForm" novalidate>
         <div class="modal__head">
             <div class="grow">
-                <h2 id="prTitle">เลื่อนชั้นปี / บันทึกจบการศึกษา</h2>
-                <p class="muted">ทำกับนิสิตสถานะ "กำลังศึกษา" ทั้งรุ่นในครั้งเดียว · ชั้นปี 4 ขึ้นไปเลือกได้ว่าจบการศึกษาหรือเรียนต่อปีถัดไป</p>
+                <h2 id="prTitle">แก้ไขชั้นปี / บันทึกจบการศึกษาเอง</h2>
+                <p class="muted">ใช้เฉพาะกรณีพิเศษ · ทำกับนิสิตสถานะ "กำลังศึกษา" ทั้งรุ่นในครั้งเดียว</p>
             </div>
             <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
         </div>
+        <p class="as-rule" role="note"><?= ui_icon('refresh', 18) ?><span><b>ปกติระบบเลื่อนชั้นปีให้อัตโนมัติ</b> เมื่อปิดภาคเรียนปกติ (ภาค 1 และ 2) · ใช้หน้านี้เมื่อต้องแก้ชั้นปีเองหรือบันทึกจบการศึกษา ต้องระบุเหตุผลทุกครั้ง และระบบอัตโนมัติจะไม่เขียนทับ</span></p>
         <div class="alert alert--danger" id="prError" role="alert" hidden><b></b></div>
         <div class="alert alert--success" id="prDone" role="status" hidden><b></b></div>
         <div class="form-grid">
@@ -283,8 +289,10 @@ $canManage = Security::hasPermission('user.manage');
             <div class="as-pick__list" id="prList" aria-live="polite"></div>
         </fieldset>
         <div class="field" id="prNoteField">
-            <label class="field__label" for="prNote">หมายเหตุ</label>
-            <input class="input" id="prNote" maxlength="255" placeholder="เช่น เลื่อนชั้นปีประจำปีการศึกษา 2569">
+            <label class="field__label" for="prNote">เหตุผลที่แก้ไขเอง<span class="req">*</span></label>
+            <input class="input" id="prNote" maxlength="255" placeholder="เช่น อนุมัติตามมติกรรมการประจำคณะ ครั้งที่ 5/2569" aria-describedby="prNoteHint prNoteError" required>
+            <span class="field__hint" id="prNoteHint">บันทึกไว้ในประวัติของนิสิตทุกคนที่เลือก</span>
+            <span class="field__error" id="prNoteError" hidden></span>
         </div>
         <div class="modal__foot">
             <span class="muted grow" id="prProgress" aria-live="polite"></span>

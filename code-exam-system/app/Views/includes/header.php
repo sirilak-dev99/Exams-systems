@@ -29,6 +29,10 @@ $scripts   = array_merge(['/js/api.js'], $authUser !== null ? ['/js/topbar.js'] 
     ['course.view', 'course.manage', 'program.manage', 'question.manage', 'exam.manage', 'exam.grade', 'report.view', 'user.manage', 'system.settings', 'attempt.take', 'attempt.view_own'],
     static fn (string $code): bool => Security::hasPermission($code)
 ))) ?>">
+<meta name="roles" content="<?= Security::escape(implode(' ', array_filter(
+    ['admin', 'super_admin', 'academic_staff', 'teacher', 'student'],
+    static fn (string $role): bool => Security::hasRole($role)
+))) ?>">
 <title><?= Security::escape($pageTitle) ?> · ระบบคลังข้อสอบ คณะพยาบาลศาสตร์</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

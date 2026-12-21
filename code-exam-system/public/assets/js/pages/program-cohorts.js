@@ -13,7 +13,7 @@
     var programId = String(panel.dataset.id);
     var statusLabels = { studying: 'กำลังศึกษา', suspended: 'พักการศึกษา', graduated: 'สำเร็จการศึกษา', resigned: 'ลาออก', dismissed: 'พ้นสภาพ' };
     var statusClass = { studying: 'published', suspended: 'draft', graduated: 'live', resigned: 'archived', dismissed: 'archived' };
-    var canPromote = Api.can('user.manage');
+    var canPromote = Api.can('user.manage') && Api.isAdmin();
     var FINAL_YEAR = Number(panel.dataset.years) || 4;
     var MAX_YEARS = 8;
     var loaded = false;

@@ -163,239 +163,11 @@
     }
 
     // ---------- เพิ่มหลักสูตร ----------
-    var programModal = $('programModal');
-    var programForm  = $('programForm');
-    var programError = $('programFormError');
-
-    var created = null;
-
-    function goToCreated() {
-        window.location.href = Api.url('/programs?program=' + created.programId);
-    }
-
-    function startMode() {
-        var picked = programForm.querySelector('input[name="start"]:checked');
-        return picked ? picked.value : 'empty';
-    }
-
-    function lockProgramInfo(locked) {
-        $('pName').readOnly = locked;
-        $('pCode').readOnly = locked;
-        $('pStatus').disabled = locked;
-        $('pVersionNo').readOnly = locked;
-        $('pDuration').readOnly = locked;
-    }
-
     document.addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-program-new]');
-        if (btn && programModal) {
-            programForm.reset();
-            clearForm(programForm, programError);
-            lockProgramInfo(false);
-            $('pCopyFields').hidden = true;
-            loadSourceVersions();
-            showModal(programModal, btn, $('pName'));
+        if (e.target.closest('[data-program-new]')) {
+            window.location.href = Api.url('/programs?new=1');
         }
     });
-
-    // ---------- ฉบับต้นทาง ----------
-    function loadSourceVersions() {
-        var programSel = $('pSrcProgram');
-        var versionSel = $('pSrcVersion');
-        var hint       = $('pSrcVersionHint');
-        var id         = programSel.value;
-
-        setFieldError(versionSel, '');
-        versionSel.textContent = '';
-        versionSel.disabled = true;
-        hint.textContent = '';
-        if (!id) {
-            versionSel.appendChild(option('', 'เลือกหลักสูตรก่อน'));
-            return;
-        }
-        versionSel.appendChild(option('', 'กำลังโหลด…'));
-
-        Api.get('/programs/' + encodeURIComponent(id) + '/versions').then(function (res) {
-            if (programSel.value !== id) {
-                return;
-            }
-            versionSel.textContent = '';
-            if (!res.ok) {
-                versionSel.appendChild(option('', 'โหลดฉบับไม่สำเร็จ'));
-                setFieldError(versionSel, res.error.message);
-                return;
-            }
-            var list = (res.data.versions || []).slice().sort(function (a, b) { return b.version_no - a.version_no; });
-            if (!list.length) {
-                versionSel.appendChild(option('', 'ยังไม่มีฉบับ'));
-                hint.textContent = 'หลักสูตรนี้ยังไม่มีฉบับให้คัดลอก';
-                return;
-            }
-            list.forEach(function (v) {
-                versionSel.appendChild(option(v.id_program_versions, 'ฉบับที่ ' + v.version_no + ' · ' + (statusLabels[v.status] || v.status)));
-            });
-            var active = list.filter(function (v) { return v.status === 'active'; })[0] || list[0];
-            versionSel.value = String(active.id_program_versions);
-            versionSel.disabled = false;
-            countSourceCourses();
-        });
-    }
-
-    function countSourceCourses() {
-        var versionSel = $('pSrcVersion');
-        var hint       = $('pSrcVersionHint');
-        var id         = versionSel.value;
-        hint.textContent = '';
-        if (!id) {
-            return;
-        }
-        Api.get('/program-versions/' + encodeURIComponent(id) + '/courses').then(function (res) {
-            if (versionSel.value !== id || !res.ok) {
-                return;
-            }
-            var n = (res.data.courses || []).length;
-            hint.textContent = n ? 'จะคัดลอก ' + n + ' รายวิชา' : 'ฉบับนี้ยังไม่มีรายวิชา';
-        });
-    }
-
-    if (programForm) {
-        programForm.addEventListener('change', function (e) {
-            if (e.target.name === 'start') {
-                $('pCopyFields').hidden = startMode() !== 'copy';
-            } else if (e.target.id === 'pSrcProgram') {
-                setFieldError(e.target, '');
-                loadSourceVersions();
-            } else if (e.target.id === 'pSrcVersion') {
-                setFieldError(e.target, '');
-                countSourceCourses();
-            }
-        });
-    }
-
-    // ---------- บันทึก ----------
-    function copyCourses(sourceVersionId) {
-        return Api.get('/program-versions/' + encodeURIComponent(sourceVersionId) + '/courses').then(function (res) {
-            if (!res.ok) {
-                return { failed: -1, message: res.error.message };
-            }
-            var items  = res.data.courses || [];
-            var failed = 0;
-            var chain  = Promise.resolve();
-            items.forEach(function (c) {
-                chain = chain.then(function () {
-                    return Api.post('/program-versions/' + encodeURIComponent(created.versionId) + '/courses', {
-                        courses_id: c.courses_id,
-                        semester_no: c.semester_no,
-                        year_level: c.year_level
-                    }).then(function (r) {
-                        if (!r.ok && r.error.code !== 'DUPLICATE_BINDING') {
-                            failed++;
-                        }
-                    });
-                });
-            });
-            return chain.then(function () { return { failed: failed, total: items.length }; });
-        });
-    }
-
-    if (programForm) {
-        programForm.addEventListener('submit', function (e) {
-            e.preventDefault();
-            clearForm(programForm, programError);
-
-            var values = {
-                code: $('pCode').value.trim().toUpperCase(),
-                name: $('pName').value.trim(),
-                status: $('pStatus').value,
-                duration_years: Number($('pDuration').value)
-            };
-            var versionNo = Number($('pVersionNo').value);
-            var copy      = startMode() === 'copy';
-            var sourceId  = $('pSrcVersion').value;
-            var invalid   = [];
-
-            if (values.name === '') {
-                setFieldError($('pName'), 'กรุณากรอกชื่อหลักสูตร');
-                invalid.push($('pName'));
-            }
-            if (values.code === '') {
-                setFieldError($('pCode'), 'กรุณากรอกรหัสหลักสูตร');
-                invalid.push($('pCode'));
-            }
-            if (!Number.isInteger(versionNo) || versionNo < 1) {
-                setFieldError($('pVersionNo'), 'ฉบับที่ต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป');
-                invalid.push($('pVersionNo'));
-            }
-            if (!Number.isInteger(values.duration_years) || values.duration_years < 1 || values.duration_years > 8) {
-                setFieldError($('pDuration'), 'ระยะเวลาหลักสูตรต้องอยู่ระหว่าง 1 ถึง 8 ปี');
-                invalid.push($('pDuration'));
-            }
-            if (copy && !$('pSrcProgram').value) {
-                setFieldError($('pSrcProgram'), 'กรุณาเลือกหลักสูตรต้นทาง');
-                invalid.push($('pSrcProgram'));
-            } else if (copy && !sourceId) {
-                setFieldError($('pSrcVersion'), 'กรุณาเลือกฉบับที่จะคัดลอก');
-                invalid.push($('pSrcVersion'));
-            }
-            if (invalid.length) {
-                invalid[0].focus();
-                return;
-            }
-
-            var btn = programForm.querySelector('button[type="submit"]');
-            setBusy(btn, true);
-
-            var step = created ? Promise.resolve({ ok: true }) : Api.post('/programs', values).then(function (res) {
-                if (res.ok) {
-                    created = { programId: res.data.program.id_programs, versionId: null };
-                    lockProgramInfo(true);
-                }
-                return res;
-            });
-
-            step.then(function (res) {
-                if (!res.ok || created.versionId) {
-                    return res;
-                }
-                return Api.post('/programs/' + encodeURIComponent(created.programId) + '/versions', {
-                    version_no: versionNo,
-                    status: values.status
-                }).then(function (r) {
-                    if (r.ok) {
-                        created.versionId = r.data.id_program_versions;
-                    }
-                    return r;
-                });
-            }).then(function (res) {
-                if (!res.ok) {
-                    setBusy(btn, false);
-                    if (res.error.code === 'DUPLICATE_CODE') {
-                        setFieldError($('pCode'), res.error.message);
-                        $('pCode').focus();
-                    } else if (created) {
-                        setAlert(programError, 'สร้างหลักสูตรแล้ว แต่สร้างฉบับไม่สำเร็จ: ' + res.error.message + ' · กดบันทึกอีกครั้งเพื่อลองต่อ');
-                    } else {
-                        setAlert(programError, res.error.message);
-                    }
-                    return;
-                }
-                if (!copy) {
-                    goToCreated();
-                    return;
-                }
-                return copyCourses(sourceId).then(function (result) {
-                    if (result.failed === 0) {
-                        goToCreated();
-                        return;
-                    }
-                    setBusy(btn, false);
-                    setAlert(programError, result.failed < 0
-                        ? 'สร้างหลักสูตรแล้ว แต่โหลดรายวิชาต้นทางไม่สำเร็จ: ' + result.message + ' · กดบันทึกอีกครั้งเพื่อลองต่อ'
-                        : 'สร้างหลักสูตรแล้ว แต่คัดลอกไม่สำเร็จ ' + result.failed + ' จาก ' + result.total + ' รายวิชา · กดบันทึกอีกครั้งเพื่อลองต่อ');
-                });
-            });
-        });
-    }
 
     // ---------- รายการหลักสูตร ----------
     document.querySelectorAll('[data-program-row]').forEach(function (row) {
@@ -744,6 +516,9 @@
     var offeringByBinding = {};
     var selectedTerm = null;
     var groupParam = new URLSearchParams(window.location.search).get('group') || '';
+    if (!/^[1-9]\d*$/.test(groupParam)) {
+        groupParam = '';
+    }
 
     function loadCatalog() {
         return Promise.all([
@@ -890,9 +665,15 @@
     }
 
     // ---------- กลุ่มวิชา ----------
+    var groupBy = 'year';
+
     function groupOf(b) {
         var c = courseById[b.courses_id] || {};
         return { id: c.course_groups_id ? String(c.course_groups_id) : '0', name: c.course_group_name || 'ไม่ระบุกลุ่ม' };
+    }
+
+    function byName(a, b) {
+        return String(a.name).localeCompare(String(b.name), 'th');
     }
 
     function groupList() {
@@ -904,8 +685,24 @@
             }
             map[g.id].items.push(b);
         });
-        return Object.keys(map).map(function (k) { return map[k]; })
-            .sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'th'); });
+        return Object.keys(map).map(function (k) { return map[k]; }).sort(byName);
+    }
+
+    function groupTone(id) {
+        var ids = (groups ? groups.map(function (g) { return String(g.id_course_groups); }) : groupList().map(function (g) { return g.id; }))
+            .sort(function (a, b) { return a - b; });
+        var i = ids.indexOf(String(id));
+        return 'pg-tone--' + ((i < 0 ? Number(id) || 0 : i) % 6);
+    }
+
+    function groupTag(g) {
+        return el('span', 'pg-gtag ' + groupTone(g.id), g.name);
+    }
+
+    function groupDot(id) {
+        var dot = el('span', 'pg-gchip__dot ' + groupTone(id));
+        dot.setAttribute('aria-hidden', 'true');
+        return dot;
     }
 
     function groupHref(id) {
@@ -921,195 +718,103 @@
     }
 
     function scoped() {
-        if (groupParam === '' || groupParam === 'all') {
-            return bindings;
-        }
-        return bindings.filter(function (b) { return groupOf(b).id === groupParam; });
+        return groupParam ? bindings.filter(function (b) { return groupOf(b).id === groupParam; }) : bindings;
     }
 
-    function isGroupMode() {
-        return /^[1-9]\d*$/.test(groupParam);
-    }
-
-    function groupInfo(id) {
-        var g = (groups || []).filter(function (x) { return String(x.id_course_groups) === String(id); })[0];
-        var l = groupList().filter(function (x) { return x.id === String(id); })[0];
-        return {
-            id: String(id),
-            name: g ? g.name : (l ? l.name : 'กลุ่มวิชา'),
-            total: g ? (+g.courses_count || 0) : (l ? l.items.length : 0),
-            here: l ? l.items.length : 0
-        };
-    }
-
-    function groupCard(id, name, sub, ratio, extra) {
-        var a = el('a', 'pg-group' + (extra || ''));
-        a.href = groupHref(id);
-        a.dataset.group = id;
-        var tile = el('span', 'pg-group__icon');
-        tile.setAttribute('aria-hidden', 'true');
-        tile.appendChild(icon('folder'));
-        a.appendChild(tile);
-        var body = el('span', 'pg-group__body');
-        body.appendChild(el('b', '', name));
-        body.appendChild(el('small', '', sub));
-        if (ratio !== null) {
-            var bar = el('span', 'pg-group__bar');
-            bar.setAttribute('aria-hidden', 'true');
-            var fill = el('i');
-            fill.style.width = Math.round(ratio * 100) + '%';
-            bar.appendChild(fill);
-            body.appendChild(bar);
-        }
-        a.appendChild(body);
-        a.appendChild(icon('chev'));
-        return a;
-    }
-
-    function renderGroups() {
-        var box = $('groupCards');
+    function renderGroupChips() {
+        var box = $('groupChips');
         var list = groupList();
         box.textContent = '';
-        if (!versions.length) {
-            messageBox(box, 'ยังไม่มีฉบับหลักสูตร · เพิ่มฉบับที่แท็บ "ตั้งค่าหลักสูตร" ก่อน');
-        }
-        list.forEach(function (g) {
-            var opened = g.items.filter(function (b) { return offeringByBinding[b.id_program_version_courses]; }).length;
-            box.appendChild(groupCard(g.id, g.name, g.items.length + ' รายวิชา' + (selectedTerm ? ' · เปิดสอนแล้ว ' + opened : ''), selectedTerm ? opened / g.items.length : null));
+        box.hidden = !list.length;
+        [{ id: '', name: 'ทุกกลุ่มวิชา', items: bindings }].concat(list).forEach(function (g) {
+            var on = groupParam === g.id;
+            var b = el('button', 'pg-gchip' + (on ? ' is-on' : ''));
+            b.type = 'button';
+            b.dataset.group = g.id;
+            b.setAttribute('aria-pressed', String(on));
+            if (g.id) {
+                b.appendChild(groupDot(g.id));
+            }
+            b.appendChild(el('span', '', g.name));
+            b.appendChild(el('b', 'pg-gchip__n', String(g.items.length)));
+            box.appendChild(b);
         });
-        if (groups) {
-            var add = el('button', 'pg-group pg-group--add');
-            add.type = 'button';
-            var addIcon = el('span', 'pg-group__icon');
-            addIcon.setAttribute('aria-hidden', 'true');
-            addIcon.appendChild(icon('plus'));
-            add.appendChild(addIcon);
-            var addBody = el('span', 'pg-group__body');
-            addBody.appendChild(el('b', '', 'เพิ่มกลุ่มวิชา'));
-            addBody.appendChild(el('small', '', 'สร้างกลุ่มแล้วเข้าไปเพิ่มรายวิชา'));
-            add.appendChild(addBody);
-            add.addEventListener('click', function () { openGroupNew(add); });
-            box.appendChild(add);
-        }
-
-        var empty = (groups || []).filter(function (g) { return !(+g.courses_count); })
-            .sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'th'); });
-        var ebox = $('emptyGroupCards');
-        ebox.textContent = '';
-        empty.forEach(function (g) {
-            ebox.appendChild(groupCard(String(g.id_course_groups), g.name, 'ยังไม่มีรายวิชา · กดเพื่อเพิ่มรายวิชาแรก', null, ' pg-group--empty'));
-        });
-        $('emptyGroupWrap').hidden = !empty.length;
-    }
-
-    function fillGroupFilter() {
-        var select = $('courseGroup');
-        select.textContent = '';
-        select.appendChild(option('all', 'ทุกกลุ่มวิชา'));
-        groupList().forEach(function (g) {
-            select.appendChild(option(g.id, g.name + ' (' + g.items.length + ')'));
-        });
-        select.value = groupParam && select.querySelector('option[value="' + groupParam + '"]') ? groupParam : 'all';
-    }
-
-    function applyGroup() {
-        var inGroup = groupParam !== '';
-        var gm = isGroupMode();
-        $('groupView').hidden = inGroup;
-        $('courseView').hidden = !inGroup;
-        var title = groupParam === 'all' ? 'รายวิชาทั้งหมดในหลักสูตร' : groupInfo(groupParam).name;
-        $('programHead').hidden = gm;
-        $('groupHead').hidden = !gm;
-        $('tabCohorts').hidden = gm;
-        $('tabSettings').hidden = gm;
-        $('tabGroupSettings').hidden = !gm;
-        $('courseTabLabel').textContent = gm ? 'รายวิชาในกลุ่ม' : 'กลุ่มวิชาและรายวิชา';
-        var current = tabs.filter(function (t) { return t.getAttribute('aria-selected') === 'true'; })[0];
-        if (!current || current.hidden) {
-            showTab($('tabCourses'));
-        }
-        $('groupBackBtn').hidden = gm;
-        $('groupTitle').hidden = gm;
-        $('courseGroup').hidden = gm;
-        $('courseAddBtn').textContent = gm ? '+ เพิ่มรายวิชาในกลุ่ม' : '+ เพิ่มรายวิชาในหลักสูตร';
-        $('groupHeadTitle').textContent = title;
-        if (gm) {
-            fillGroupSettings();
-        }
-        $('groupTitle').querySelector('span').textContent = title;
-        $('crumbGroup').hidden = !inGroup;
-        $('crumbGroup').querySelector('span').textContent = title;
-        if (inGroup) {
-            $('crumbProgram').removeAttribute('aria-current');
-        } else {
-            $('crumbProgram').setAttribute('aria-current', 'page');
-        }
-        $('crumbProgram').href = groupHref('');
-        $('pgStatAllLabel').textContent = groupParam === '' || groupParam === 'all' ? 'รายวิชาในหลักสูตร' : 'รายวิชาในกลุ่มนี้';
-        fillGroupFilter();
-        renderCourses();
     }
 
     function setGroup(id) {
         groupParam = id || '';
-        window.history.pushState(null, '', groupHref(groupParam));
-        applyGroup();
-        var focus = isGroupMode() ? $('groupHeadTitle') : (groupParam ? $('groupTitle') : $('groupCards').querySelector('a'));
-        if (focus) {
-            if (focus.tagName === 'H1' || focus.tagName === 'H2') {
-                focus.tabIndex = -1;
-            }
-            focus.focus();
+        window.history.replaceState(null, '', groupHref(groupParam));
+        renderCourses();
+        var on = $('groupChips').querySelector('[aria-pressed="true"]');
+        if (on) {
+            on.focus();
         }
     }
 
-    panel.addEventListener('click', function (e) {
-        var a = e.target.closest('a[data-group]');
-        if (!a || e.ctrlKey || e.metaKey || e.shiftKey) {
-            return;
+    $('groupChips').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-group]');
+        if (b) {
+            setGroup(b.dataset.group);
         }
-        e.preventDefault();
-        setGroup(a.dataset.group);
     });
 
-    window.addEventListener('popstate', function () {
-        groupParam = new URLSearchParams(window.location.search).get('group') || '';
-        applyGroup();
+    document.querySelectorAll('[data-by]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            groupBy = btn.dataset.by;
+            document.querySelectorAll('[data-by]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === btn)); });
+            renderCourses();
+        });
     });
 
-    $('courseGroup').addEventListener('change', function () {
-        setGroup(this.value);
-    });
+    function sortRows(rows) {
+        var yr = function (b) { return (b.year_level || 99) * 10 + (b.semester_no || 9); };
+        return rows.slice().sort(function (a, b) {
+            var g = groupBy === 'group' ? byName(groupOf(a), groupOf(b)) : 0;
+            return g || yr(a) - yr(b) || String(a.course_code).localeCompare(String(b.course_code));
+        });
+    }
+
+    function sectionOf(b) {
+        if (groupBy === 'group') {
+            var g = groupOf(b);
+            return { key: 'g' + g.id, label: g.name, dot: g.id };
+        }
+        if (!b.year_level) {
+            return { key: 'y0', label: 'ยังไม่ระบุชั้นปี', dot: '' };
+        }
+        return { key: 'y' + b.year_level + '-' + (b.semester_no || 0), label: 'ชั้นปีที่ ' + b.year_level + (b.semester_no ? ' · ภาคการศึกษาที่ ' + b.semester_no : ''), dot: '' };
+    }
 
     function renderCourses() {
+        if (groupParam && !groupList().some(function (g) { return g.id === groupParam; })) {
+            groupParam = '';
+        }
+        renderGroupChips();
         var year = $('courseYear').value;
         var q = $('courseSearch').value.trim().toLowerCase();
-        var scope = scoped();
-        renderGroups();
-        $('groupAllLink').href = groupHref('all');
-        var rows = scope.filter(function (b) {
+        var rows = sortRows(scoped().filter(function (b) {
             if (year !== '' && String(b.year_level || '') !== year) {
                 return false;
             }
-            return q === '' || (b.course_code + ' ' + b.course_name).toLowerCase().indexOf(q) !== -1;
-        });
+            return q === '' || (b.course_code + ' ' + b.course_name + ' ' + groupOf(b).name).toLowerCase().indexOf(q) !== -1;
+        }));
 
-        var opened = scope.filter(function (b) { return offeringByBinding[b.id_program_version_courses]; }).length;
-        $('courseTabCount').textContent = '(' + (isGroupMode() ? scope.length : bindings.length) + ')';
-        $('pgStatAll').textContent = scope.length;
+        var opened = bindings.filter(function (b) { return offeringByBinding[b.id_program_version_courses]; }).length;
+        $('courseTabCount').textContent = '(' + bindings.length + ')';
+        $('pgStatAll').textContent = bindings.length;
         $('pgStatOpen').textContent = selectedTerm ? opened : '—';
         $('pgStatOpenLabel').textContent = selectedTerm ? 'เปิดสอน' + termTitle() : 'เปิดสอนภาคนี้';
-        $('pgStatWait').textContent = selectedTerm ? scope.length - opened : '—';
-        $('courseCount').textContent = 'แสดง ' + rows.length + ' จาก ' + scope.length + ' รายวิชา';
+        $('pgStatWait').textContent = selectedTerm ? bindings.length - opened : '—';
+        $('courseCount').textContent = 'แสดง ' + rows.length + ' จาก ' + bindings.length + ' รายวิชา';
 
         var box = $('courseTable');
-        $('courseView').querySelector('.pg-filters').hidden = !scope.length && isGroupMode();
-        if (!rows.length && !scope.length && isGroupMode()) {
+        document.querySelector('.pg-filters').hidden = !bindings.length;
+        if (!bindings.length) {
             box.textContent = '';
             var first = el('div', 'empty pg-first');
             first.appendChild(icon('folder'));
-            first.appendChild(el('b', '', 'ยังไม่มีรายวิชาในกลุ่มนี้'));
-            first.appendChild(el('span', 'muted', 'เพิ่มรายวิชาแรกของกลุ่ม แล้วค่อยเปิดสอนในภาคการศึกษา'));
+            first.appendChild(el('b', '', 'ยังไม่มีรายวิชาในหลักสูตรนี้'));
+            first.appendChild(el('span', 'muted', 'เพิ่มรายวิชาพร้อมชั้นปีและภาคที่เรียน แล้วค่อยเปิดสอนในภาคการศึกษา'));
             var firstBtn = el('button', 'btn btn--primary', '+ เพิ่มรายวิชาแรก');
             firstBtn.type = 'button';
             firstBtn.disabled = !versions.length;
@@ -1119,16 +824,19 @@
             return;
         }
         if (!rows.length) {
-            messageBox(box, scope.length ? 'ไม่พบรายวิชาที่ตรงกับเงื่อนไข' : 'ยังไม่มีรายวิชาในกลุ่มนี้');
+            messageBox(box, 'ไม่พบรายวิชาที่ตรงกับเงื่อนไข');
             return;
         }
 
         box.textContent = '';
         var table = el('table', 'table qb-table pg-table');
         var head  = el('tr');
-        var cols = [['รายวิชา', ''], ['ชั้นปี · ภาค', ''], [termTitle(), ''], ['ผู้ประสานงาน', ''], ['กลุ่มเรียน', 'center'], ['ข้อสอบ', 'num'], ['จัดการ', 'center']];
+        var cols = [['รายวิชา', ''], [termTitle(), ''], ['ผู้ประสานงาน', ''], ['กลุ่มเรียน', 'center'], ['ข้อสอบ', 'num'], ['จัดการ', 'center']];
+        if (groupBy === 'group') {
+            cols.splice(1, 0, ['ชั้นปี · ภาค', '']);
+        }
         if (questionCount === null) {
-            cols.splice(5, 1);
+            cols = cols.filter(function (col) { return col[0] !== 'ข้อสอบ'; });
         }
         cols.forEach(function (col) {
             var th = el('th', col[1], col[0]);
@@ -1137,9 +845,30 @@
         });
         table.appendChild(el('thead')).appendChild(head);
 
+        var counts = {};
+        rows.forEach(function (b) {
+            var k = sectionOf(b).key;
+            counts[k] = (counts[k] || 0) + 1;
+        });
         var body = table.appendChild(el('tbody'));
+        var lastKey = null;
         rows.forEach(function (b) {
             var course = courseById[b.courses_id] || {};
+            var sec = sectionOf(b);
+            if (sec.key !== lastKey) {
+                lastKey = sec.key;
+                var str = el('tr', 'pg-table__sec');
+                var sth = el('th');
+                sth.colSpan = cols.length;
+                sth.scope = 'colgroup';
+                if (sec.dot) {
+                    sth.appendChild(groupDot(sec.dot));
+                }
+                sth.appendChild(el('span', '', sec.label));
+                sth.appendChild(el('small', '', counts[sec.key] + ' รายวิชา'));
+                str.appendChild(sth);
+                body.appendChild(str);
+            }
             var offering = offeringByBinding[b.id_program_version_courses] || null;
             var tr = el('tr');
 
@@ -1151,9 +880,15 @@
             } else {
                 nameCell.appendChild(el('b', '', b.course_name));
             }
-            nameCell.appendChild(el('small', '', b.course_code + (course.course_group_name ? ' · ' + course.course_group_name : '')));
+            var meta = el('small', 'pg-cmeta', b.course_code);
+            if (groupBy === 'year') {
+                meta.appendChild(groupTag(groupOf(b)));
+            }
+            nameCell.appendChild(meta);
             tr.appendChild(nameCell);
-            tr.appendChild(el('td', 'nowrap', yearSemLabel(b)));
+            if (groupBy === 'group') {
+                tr.appendChild(el('td', 'nowrap', yearSemLabel(b)));
+            }
 
             var stateCell = el('td', 'nowrap');
             if (offering) {
@@ -1259,7 +994,7 @@
         if (!versions.length || !pvId) {
             bindings = [];
             setAddEnabled(false);
-            renderGroups();
+            renderGroupChips();
             $('courseTabCount').textContent = '(0)';
             $('courseCount').textContent = '';
             messageBox(box, 'ยังไม่มีฉบับหลักสูตร · เพิ่มฉบับที่แท็บ "ตั้งค่าหลักสูตร" ก่อน จึงจะเพิ่มรายวิชาได้');
@@ -1275,7 +1010,7 @@
             bindings = res.data.courses || [];
             setAddEnabled(true);
             fillYearFilter();
-            applyGroup();
+            renderCourses();
         });
     }
 
@@ -1359,7 +1094,7 @@
         var select = $('cExisting');
         select.textContent = '';
         select.appendChild(option('', 'เลือกรายวิชา'));
-        allCourses.filter(function (c) { return !bound[c.id_courses] && (!isGroupMode() || String(c.course_groups_id) === groupParam); })
+        allCourses.filter(function (c) { return !bound[c.id_courses]; })
             .sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); })
             .forEach(function (c) { select.appendChild(option(c.id_courses, c.code + ' ' + c.name)); });
     }
@@ -1376,11 +1111,7 @@
         $('courseModalTitle').textContent = binding ? 'แก้ไขข้อมูลรายวิชา' : 'เพิ่มรายวิชา';
 
         var course = binding ? (courseById[binding.courses_id] || {}) : {};
-        fillGroupSelect(binding ? course.course_groups_id : (isGroupMode() ? groupParam : ''));
-        $('cGroup').disabled = !binding && isGroupMode();
-        if (!binding && isGroupMode()) {
-            $('courseModalSub').textContent = 'เพิ่มเข้ากลุ่ม ' + groupInfo(groupParam).name + ' · ' + panel.dataset.name;
-        }
+        fillGroupSelect(binding ? course.course_groups_id : groupParam);
         fillExistingSelect();
         if (!groups && !binding) {
             courseForm.querySelector('input[name="mode"][value="existing"]').checked = true;
@@ -1498,25 +1229,108 @@
         }
     });
 
-    // ---------- เพิ่มกลุ่มวิชา ----------
+    // ---------- จัดการกลุ่มวิชา ----------
+    var groupModal = $('groupManageModal');
     var groupNewForm = $('groupNewForm');
+    var groupEditing = '';
 
-    function openGroupNew(trigger) {
-        groupNewForm.reset();
-        clearForm(groupNewForm, $('groupNewFormError'));
-        showModal($('groupNewModal'), trigger, $('gNewName'));
+    function cleanName(v) {
+        return String(v || '').trim().replace(/\s+/g, ' ');
     }
 
-    $('groupAddBtn').addEventListener('click', function () { openGroupNew($('groupAddBtn')); });
-
     function sameName(a, b) {
-        return String(a || '').trim().replace(/\s+/g, ' ').toLowerCase() === String(b || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        return cleanName(a).toLowerCase() === cleanName(b).toLowerCase();
+    }
+
+    function findGroup(id) {
+        return (groups || []).filter(function (x) { return String(x.id_course_groups) === String(id); })[0] || null;
+    }
+
+    function renderGroupList() {
+        var ul = $('groupList');
+        ul.textContent = '';
+        var list = (groups || []).slice().sort(byName);
+        if (!list.length) {
+            ul.appendChild(el('li', 'pg-glist__empty', 'ยังไม่มีกลุ่มวิชา · เพิ่มกลุ่มแรกด้านบน'));
+        }
+        list.forEach(function (g) {
+            var id = String(g.id_course_groups);
+            var n = +g.courses_count || 0;
+            var li = el('li', 'pg-glist__item');
+            li.appendChild(groupDot(id));
+            var acts = el('span', 'pg-glist__acts');
+            if (groupEditing === id) {
+                var input = el('input', 'input');
+                input.id = 'gEditName';
+                input.maxLength = 100;
+                input.value = g.name;
+                input.setAttribute('aria-label', 'ชื่อใหม่ของกลุ่ม ' + g.name);
+                li.appendChild(input);
+                var cancel = el('button', 'btn btn--ghost btn--sm', 'ยกเลิก');
+                cancel.type = 'button';
+                cancel.dataset.gCancel = id;
+                var save = el('button', 'btn btn--primary btn--sm', 'บันทึก');
+                save.type = 'button';
+                save.dataset.gSave = id;
+                acts.appendChild(cancel);
+                acts.appendChild(save);
+            } else {
+                var text = el('span', 'pg-glist__text');
+                text.appendChild(el('b', '', g.name));
+                text.appendChild(el('small', '', n ? n + ' รายวิชา (รวมทุกหลักสูตร)' : 'ยังไม่มีรายวิชา'));
+                li.appendChild(text);
+                var edit = el('button', 'btn btn--ghost btn--sm', 'แก้ชื่อ');
+                edit.type = 'button';
+                edit.dataset.gEdit = id;
+                edit.setAttribute('aria-label', 'แก้ชื่อกลุ่ม ' + g.name);
+                var del = el('button', 'btn btn--ghost btn--sm pg-glist__del', 'ลบ');
+                del.type = 'button';
+                del.dataset.gDel = id;
+                del.disabled = n > 0;
+                del.setAttribute('aria-label', n ? 'ลบกลุ่ม ' + g.name + ' ไม่ได้ เพราะยังมีรายวิชา' : 'ลบกลุ่ม ' + g.name);
+                acts.appendChild(edit);
+                acts.appendChild(del);
+            }
+            li.appendChild(acts);
+            ul.appendChild(li);
+        });
+    }
+
+    function refreshGroups(message) {
+        return loadCatalog().then(function () {
+            renderGroupList();
+            renderCourses();
+            if (message) {
+                UI.toast(message);
+            }
+        });
+    }
+
+    function groupFail(res) {
+        setAlert($('groupManageError'), (res.error && res.error.message) || 'บันทึกไม่สำเร็จ');
+    }
+
+    function focusEdit(id) {
+        var b = $('groupList').querySelector('[data-g-edit="' + id + '"]');
+        if (b) {
+            b.focus();
+        }
+    }
+
+    if ($('groupManageBtn')) {
+        $('groupManageBtn').addEventListener('click', function () {
+            groupEditing = '';
+            groupNewForm.reset();
+            clearForm(groupNewForm, $('groupManageError'));
+            renderGroupList();
+            showModal(groupModal, $('groupManageBtn'), $('gNewName'));
+        });
     }
 
     groupNewForm.addEventListener('submit', function (e) {
         e.preventDefault();
-        clearForm(groupNewForm, $('groupNewFormError'));
-        var name = $('gNewName').value.trim().replace(/\s+/g, ' ');
+        clearForm(groupNewForm, $('groupManageError'));
+        var name = cleanName($('gNewName').value);
         if (!name) {
             setFieldError($('gNewName'), 'กรุณากรอกชื่อกลุ่มวิชา');
             $('gNewName').focus();
@@ -1532,161 +1346,108 @@
         Api.post('/course-groups', { name: name }, { quiet: true }).then(function (res) {
             setBusy(btn, false);
             if (!res.ok) {
-                var code = res.error && res.error.code;
-                if (code === 'DUPLICATE_GROUP' || code === 'VALIDATION_ERROR') {
+                if (res.error && (res.error.code === 'DUPLICATE_GROUP' || res.error.code === 'VALIDATION_ERROR')) {
                     setFieldError($('gNewName'), res.error.message);
                     $('gNewName').focus();
                 } else {
-                    setAlert($('groupNewFormError'), (res.error && res.error.message) || 'บันทึกไม่สำเร็จ');
+                    groupFail(res);
                 }
                 return;
             }
-            hideModal();
-            var id = String(res.data.course_group.id_course_groups);
-            loadCatalog().then(function () {
-                setGroup(id);
-                UI.toast('สร้างกลุ่ม "' + name + '" แล้ว · เพิ่มรายวิชาแรกได้เลย');
-            });
+            $('gNewName').value = '';
+            refreshGroups('เพิ่มกลุ่ม "' + name + '" แล้ว').then(function () { $('gNewName').focus(); });
         });
     });
 
-    // ---------- ตั้งค่ากลุ่มวิชา ----------
-    var groupEditForm = $('groupEditForm');
-    var usageCache = {};
-
-    function loadUsage(id) {
-        if (!usageCache[id]) {
-            usageCache[id] = Api.get('/programs').then(function (res) {
-                var programs = res.ok ? res.data.programs || [] : [];
-                return Promise.all(programs.map(function (p) {
-                    return Api.get('/programs/' + encodeURIComponent(p.id_programs) + '/versions').then(function (v) {
-                        var list = v.ok ? v.data.versions || [] : [];
-                        var ver = list.filter(function (x) { return x.status === 'active'; })[0] || list[0];
-                        if (!ver) {
-                            return null;
-                        }
-                        return Api.get('/program-versions/' + encodeURIComponent(ver.id_program_versions) + '/courses').then(function (c) {
-                            var n = (c.ok ? c.data.courses || [] : []).filter(function (b) {
-                                var course = courseById[b.courses_id];
-                                return course && String(course.course_groups_id) === id;
-                            }).length;
-                            return n ? { program: p, count: n } : null;
-                        });
-                    });
-                }));
-            }).then(function (found) { return found.filter(Boolean); });
-        }
-        return usageCache[id];
+    function cancelEdit() {
+        var id = groupEditing;
+        groupEditing = '';
+        renderGroupList();
+        focusEdit(id);
     }
 
-    function fillGroupSettings() {
-        var info = groupInfo(groupParam);
-        if (groupEditForm.dataset.group !== info.id || groupEditForm.dataset.name !== info.name) {
-            groupEditForm.dataset.group = info.id;
-            groupEditForm.dataset.name = info.name;
-            $('gsName').value = info.name;
-            clearForm(groupEditForm, $('groupEditFormError'));
-        }
-        var del = $('groupDeleteBtn');
-        del.disabled = info.total > 0;
-        $('groupDeleteHint').textContent = info.total > 0
-            ? 'ลบไม่ได้ เพราะยังมีรายวิชา ' + info.total + ' วิชาในกลุ่มนี้ (รวมทุกหลักสูตร) · ย้ายรายวิชาไปกลุ่มอื่นก่อน'
-            : 'กลุ่มนี้ยังไม่มีรายวิชา จึงลบได้ · ลบแล้วกู้คืนไม่ได้';
-        $('groupDeleteError').hidden = true;
-
-        var ul = $('groupUsage');
-        loadUsage(info.id).then(function (list) {
-            if (groupParam !== info.id) {
-                return;
-            }
-            ul.textContent = '';
-            if (!list.length) {
-                ul.appendChild(el('li', 'pg-versions__empty', 'ยังไม่อยู่ในหลักสูตรใด · เพิ่มรายวิชาแรกเพื่อผูกกับหลักสูตรนี้'));
-            }
-            list.forEach(function (u) {
-                var here = String(u.program.id_programs) === String(programId);
-                var li = el('li', here ? 'is-current' : '');
-                var text = el('div', 'pg-versions__text');
-                text.appendChild(el('b', '', u.program.code + ' · ' + u.program.name));
-                text.appendChild(el('small', '', u.count + ' รายวิชาในกลุ่มนี้'));
-                li.appendChild(text);
-                if (here) {
-                    li.appendChild(el('span', 'pg-versions__here', 'หลักสูตรนี้'));
-                }
-                ul.appendChild(li);
-            });
-            $('groupUsageNote').hidden = list.length < 2;
-        });
-    }
-
-    $('groupEditBtn').addEventListener('click', function () {
-        selectTab($('tabGroupSettings'));
-        $('tabGroupSettings').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    });
-
-    groupEditForm.addEventListener('reset', function (e) {
-        e.preventDefault();
-        $('gsName').value = groupEditForm.dataset.name || '';
-        clearForm(groupEditForm, $('groupEditFormError'));
-    });
-
-    groupEditForm.addEventListener('submit', function (e) {
-        e.preventDefault();
-        clearForm(groupEditForm, $('groupEditFormError'));
-        var id = groupEditForm.dataset.group;
-        var name = $('gsName').value.trim().replace(/\s+/g, ' ');
+    function saveGroupName(id) {
+        var input = $('gEditName');
+        var g = findGroup(id);
+        var name = cleanName(input.value);
+        $('groupManageError').hidden = true;
         if (!name) {
-            setFieldError($('gsName'), 'กรุณากรอกชื่อกลุ่มวิชา');
-            $('gsName').focus();
+            setAlert($('groupManageError'), 'กรุณากรอกชื่อกลุ่มวิชา');
+            input.focus();
             return;
         }
-        if (name === groupEditForm.dataset.name) {
-            UI.toast('ชื่อกลุ่มไม่ได้เปลี่ยน');
+        if (g && name === g.name) {
+            cancelEdit();
             return;
         }
-        if ((groups || []).some(function (g) { return String(g.id_course_groups) !== id && sameName(g.name, name); })) {
-            setFieldError($('gsName'), 'มีกลุ่มวิชาชื่อนี้อยู่แล้ว');
-            $('gsName').focus();
+        if ((groups || []).some(function (x) { return String(x.id_course_groups) !== id && sameName(x.name, name); })) {
+            setAlert($('groupManageError'), 'มีกลุ่มวิชาชื่อนี้อยู่แล้ว');
+            input.focus();
             return;
         }
-        var btn = groupEditForm.querySelector('button[type="submit"]');
+        var btn = $('groupList').querySelector('[data-g-save="' + id + '"]');
         setBusy(btn, true);
         Api.post('/course-groups/' + encodeURIComponent(id), { name: name }, { quiet: true }).then(function (res) {
             setBusy(btn, false);
             if (!res.ok) {
-                var code = res.error && res.error.code;
-                if (code === 'DUPLICATE_GROUP' || code === 'VALIDATION_ERROR') {
-                    setFieldError($('gsName'), res.error.message);
-                    $('gsName').focus();
-                } else {
-                    setAlert($('groupEditFormError'), (res.error && res.error.message) || 'บันทึกไม่สำเร็จ');
-                }
+                groupFail(res);
+                input.focus();
                 return;
             }
-            UI.toast('เปลี่ยนชื่อกลุ่มเป็น "' + name + '" แล้ว');
-            loadCatalog().then(applyGroup);
+            groupEditing = '';
+            refreshGroups('เปลี่ยนชื่อกลุ่มเป็น "' + name + '" แล้ว').then(function () { focusEdit(id); });
         });
-    });
+    }
 
-    $('groupDeleteBtn').addEventListener('click', function () {
-        var info = groupInfo(groupParam);
-        var btn = $('groupDeleteBtn');
-        UI.ask('ลบกลุ่มวิชา "' + info.name + '"?\nลบแล้วกู้คืนไม่ได้').then(function (yes) {
+    function deleteGroup(id) {
+        var g = findGroup(id);
+        var name = g ? g.name : '';
+        UI.ask('ลบกลุ่มวิชา "' + name + '"?\nลบแล้วกู้คืนไม่ได้', 'ลบกลุ่ม').then(function (yes) {
             if (!yes) {
                 return;
             }
-            setBusy(btn, true);
-            Api.remove('/course-groups/' + encodeURIComponent(info.id), { quiet: true }).then(function (res) {
-                setBusy(btn, false);
-                if (res.ok) {
-                    UI.toast('ลบกลุ่มวิชา "' + info.name + '" แล้ว');
-                    loadCatalog().then(function () { setGroup(''); });
+            Api.remove('/course-groups/' + encodeURIComponent(id), { quiet: true }).then(function (res) {
+                if (!res.ok) {
+                    groupFail(res);
                     return;
                 }
-                $('groupDeleteError').textContent = (res.error && res.error.message) || 'ลบไม่สำเร็จ';
-                $('groupDeleteError').hidden = false;
+                refreshGroups('ลบกลุ่มวิชา "' + name + '" แล้ว').then(function () { $('gNewName').focus(); });
             });
         });
+    }
+
+    $('groupList').addEventListener('click', function (e) {
+        var b = e.target.closest('button');
+        if (!b) {
+            return;
+        }
+        if (b.dataset.gEdit) {
+            groupEditing = b.dataset.gEdit;
+            $('groupManageError').hidden = true;
+            renderGroupList();
+            $('gEditName').focus();
+            $('gEditName').select();
+        } else if (b.dataset.gCancel) {
+            cancelEdit();
+        } else if (b.dataset.gSave) {
+            saveGroupName(b.dataset.gSave);
+        } else if (b.dataset.gDel) {
+            deleteGroup(b.dataset.gDel);
+        }
+    });
+
+    $('groupList').addEventListener('keydown', function (e) {
+        if (e.target.id !== 'gEditName') {
+            return;
+        }
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            saveGroupName(groupEditing);
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            cancelEdit();
+        }
     });
 
     // ---------- ลบหลักสูตร ----------

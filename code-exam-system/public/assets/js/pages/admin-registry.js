@@ -422,7 +422,7 @@
         hist.forEach(function (h) {
             var li = el('li');
             li.appendChild(el('b', '', 'ปี ' + h.from_year_level + ' → ปี ' + h.to_year_level));
-            li.appendChild(el('span', '', [h.term_label ? 'ภาค ' + h.term_label : null, h.promotion_batch_id ? 'เลื่อนชั้นทั้งรุ่น' : h.reason].filter(Boolean).join(' · ')));
+            li.appendChild(el('span', '', [h.term_label ? 'ภาค ' + h.term_label : null, h.source === 'auto' ? 'อัตโนมัติเมื่อปิดภาคเรียน' : 'แก้ไขเอง' + (h.reason ? ': ' + h.reason : '')].filter(Boolean).join(' · ')));
             li.appendChild(el('small', 'muted', dateText(h.changed_at, true) + (h.changed_by_name ? ' · ' + h.changed_by_name : '')));
             ol.appendChild(li);
         });
@@ -564,7 +564,7 @@
         var from = Number($('prFrom').value);
         var fin = prFinal();
         $('prTermLabel').textContent = grad ? 'ภาคเรียนที่จบการศึกษา' : 'มีผลตั้งแต่ภาคเรียน';
-        $('prNote').placeholder = grad ? 'เช่น จบการศึกษาประจำปีการศึกษา 2569' : 'เช่น เลื่อนชั้นปีประจำปีการศึกษา 2569';
+        $('prNote').placeholder = grad ? 'เช่น อนุมัติให้สำเร็จการศึกษาตามมติกรรมการประจำคณะ ครั้งที่ 5/2569' : 'เช่น ปรับชั้นปีหลังกลับจากพักการศึกษา ตามบันทึกข้อความที่ 123/2569';
         $('prDateField').hidden = !grad;
         $('prLegend').textContent = grad ? 'นิสิตที่จบการศึกษา' : 'นิสิตที่จะเลื่อนชั้น';
         $('prAllHint').textContent = grad ? 'เอาเครื่องหมายออกสำหรับนิสิตที่ยังไม่จบ แล้วค่อยเลือก "เลื่อนเป็นปี ' + (from + 1) + '" ให้คนที่เหลือ' : 'เอาเครื่องหมายออกสำหรับนิสิตที่ไม่เลื่อนชั้น เช่น ซ้ำชั้น';
@@ -695,6 +695,7 @@
         $('prFrom').value = String(from >= 1 && from <= MAX_LEVEL ? from : 1);
         fillTerms($('prTerm'));
         $('prNote').value = '';
+        noteError('');
         $('prDate').value = today();
         $('prDate').max = today();
         prWant = { to: opts.to || '', admission: opts.admission || '' };
@@ -703,7 +704,25 @@
         prDialog.open(trigger, $('prProgram'));
     }
 
-    $('asPromote').addEventListener('click', function () { openPromote(this); });
+    if ($('asPromote')) {
+        $('asPromote').addEventListener('click', function () { openPromote(this); });
+    }
+
+    function noteError(message) {
+        $('prNoteError').textContent = message;
+        $('prNoteError').hidden = !message;
+        if (message) {
+            $('prNote').setAttribute('aria-invalid', 'true');
+        } else {
+            $('prNote').removeAttribute('aria-invalid');
+        }
+    }
+
+    $('prNote').addEventListener('input', function () {
+        if (this.value.trim()) {
+            noteError('');
+        }
+    });
 
     function afterSave(done, verb) {
         loadStudents(false);
@@ -753,7 +772,7 @@
                 program_versions_id: Number($('prProgram').value),
                 academic_terms_id: Number($('prTerm').value),
                 graduated_date: date,
-                note: $('prNote').value.trim() || null,
+                note: $('prNote').value.trim(),
                 enrollment_ids: boxes.map(function (b) { return Number(b.value); })
             }).then(function (res) {
                 prBusy = false;
@@ -788,7 +807,7 @@
                 academic_terms_id: Number($('prTerm').value),
                 from_year_level: from,
                 to_year_level: to,
-                note: $('prNote').value.trim() || null,
+                note: $('prNote').value.trim(),
                 enrollment_ids: ids.length === prTargets.length ? null : ids
             }).then(function (res) {
                 prBusy = false;
@@ -817,6 +836,11 @@
         if (!$('prTerm').value) {
             setAlert('prError', 'ยังไม่มีภาคการศึกษาในระบบ กรุณาเพิ่มที่เมนู "ภาคการศึกษา" ก่อน');
             $('prTerm').focus();
+            return;
+        }
+        if (!$('prNote').value.trim()) {
+            noteError('กรุณาระบุเหตุผลที่แก้ไขเอง');
+            $('prNote').focus();
             return;
         }
         if (isGrad()) {
@@ -855,7 +879,7 @@
                 var e = el('div', 'empty empty--sm');
                 e.appendChild(el('b', '', failed ? failed.error.message : 'ยังไม่เคยเลื่อนชั้นปีหรือบันทึกจบการศึกษาทั้งรุ่น'));
                 if (!failed) {
-                    e.appendChild(el('span', '', 'ใช้ปุ่ม "เลื่อนชั้นปี" ด้านบนเมื่อสิ้นปีการศึกษา'));
+                    e.appendChild(el('span', '', 'ระบบเลื่อนชั้นปีให้อัตโนมัติเมื่อปิดภาคเรียน · ตารางนี้แสดงเฉพาะการแก้ไขทั้งรุ่นโดยผู้ดูแลระบบ'));
                 }
                 td0.appendChild(e);
                 tr0.appendChild(td0);
