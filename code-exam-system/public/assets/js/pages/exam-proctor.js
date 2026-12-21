@@ -76,6 +76,7 @@
     var filter = '';
     var lastLoad = null;
     var lastSig = null;
+    var away = {};
     var needCode = false;
     var codesLoaded = false;
 
@@ -155,10 +156,65 @@
             }
             lastSig = sig;
             students = next;
+            loadAway();
             lastLoad = new Date();
             $('pcUpdated').textContent = 'ข้อมูลเปลี่ยนล่าสุด ' + clock(lastLoad) + ' น. · ตรวจอัตโนมัติทุก ' + (REFRESH_MS / 1000) + ' วินาที';
             renderRows();
         });
+    }
+
+    // ---------- ออกนอกหน้าสอบ ----------
+    function loadAway() {
+        students.forEach(function (s) {
+            var n = Number(s.switch_count) || 0;
+            var id = s.id_attempts;
+            if (!id || !n || (away[id] && away[id].n === n)) {
+                return;
+            }
+            away[id] = { n: n, sec: away[id] ? away[id].sec : null, last: away[id] ? away[id].last : null };
+            Api.get('/attempts/' + encodeURIComponent(id) + '/proctor-status', { quiet: true }).then(function (res) {
+                if (!res.ok) {
+                    return;
+                }
+                away[id] = { n: Number(res.data.switch_count) || n, sec: Number(res.data.away_seconds) || 0, last: res.data.last_switch_at || null };
+                renderRows();
+            });
+        });
+    }
+
+    function duration(sec) {
+        var m = Math.floor(sec / 60);
+        var s = sec % 60;
+        return m ? m + ' นาที' + (s ? ' ' + s + ' วิ' : '') : s + ' วิ';
+    }
+
+    function awayCell(s, st) {
+        var td = el('td', 'nowrap');
+        var n = Number(s.switch_count) || 0;
+        if (st === 'not_taken' || !s.id_attempts) {
+            td.textContent = '—';
+            return td;
+        }
+        if (!n) {
+            td.appendChild(el('span', 'pc-away pc-away--none', 'ไม่มี'));
+            return td;
+        }
+        var info = away[s.id_attempts] || {};
+        var heavy = n >= 3 || (info.sec || 0) >= 60;
+        td.appendChild(el('span', 'pc-away' + (heavy ? ' pc-away--warn' : ''), n + ' ครั้ง'));
+        var last = info.last ? parseSql(info.last) : null;
+        var note = [];
+        if (info.sec) {
+            note.push('รวม ' + duration(info.sec));
+        }
+        if (last) {
+            note.push('ล่าสุด ' + String(last.getHours()).padStart(2, '0') + ':' + String(last.getMinutes()).padStart(2, '0'));
+        }
+        if (note.length) {
+            td.appendChild(el('small', 'block muted', note.join(' · ')));
+        }
+        td.title = 'ออกนอกหน้าสอบ ' + n + ' ครั้ง' + (info.sec ? ' รวม ' + duration(info.sec) : '') + ' · ใช้เป็นข้อสังเกต ไม่ใช่หลักฐานทุจริต';
+        return td;
     }
 
     // ---------- หัวคุมสอบ ----------
@@ -453,7 +509,7 @@
         if (!list.length) {
             var tr0 = el('tr');
             var td0 = el('td');
-            td0.colSpan = 8;
+            td0.colSpan = 9;
             var e = el('div', 'empty empty--sm');
             e.appendChild(el('b', '', students.length ? 'ไม่พบนิสิตตามตัวกรอง' : 'ยังไม่มีนิสิตที่มีสิทธิ์สอบชุดนี้'));
             td0.appendChild(e);
@@ -463,19 +519,17 @@
         list.forEach(function (s) {
             var st = s.participation_status;
             var tr = el('tr', st === 'not_taken' ? 'is-muted' : '');
-            var who = el('td');
+            var who = el('td', 'pc-name');
             who.appendChild(el('b', 'block', s.display_name));
             who.appendChild(el('small', 'muted', s.student_code || ''));
             tr.appendChild(who);
             tr.appendChild(el('td', '', s.section_no || '—'));
             var td = el('td');
             td.appendChild(el('span', 'badge ex-status--' + stClass[st], stLabels[st]));
-            if (Number(s.switch_count) > 0) {
-                td.appendChild(el('small', 'block is-warn', 'สลับจอ ' + Number(s.switch_count) + ' ครั้ง'));
-            }
             tr.appendChild(td);
             tr.appendChild(el('td', 'center', s.attempt_no ? String(s.attempt_no) : '—'));
             tr.appendChild(answeredCell(s, st));
+            tr.appendChild(awayCell(s, st));
 
             var timeTd = el('td', 'nowrap');
             if (st === 'submitted') {
