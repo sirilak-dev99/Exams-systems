@@ -1149,6 +1149,7 @@ final class ReportStatisticsModel
             $passedCount    = 0;
             $failedCount    = 0;
             $failedByYear   = [];
+            $passedByYear   = [];
 
             foreach ($rows as $r) {
                 $attStatus = (string)($r['attempt_status'] ?? '');
@@ -1171,16 +1172,18 @@ final class ReportStatisticsModel
                 $scores[] = round($earned, 2);
                 $pct = $maxSc > 0 ? (($earned / $maxSc) * 100.0) : 0.0;
 
+                $yrKey = (string)(int)($r['year_level'] ?? 0);
                 if ($pct >= $passPct) {
                     $passedCount++;
+                    $passedByYear[$yrKey] = ($passedByYear[$yrKey] ?? 0) + 1;
                 } else {
                     $failedCount++;
-                    $yrKey = (string)(int)($r['year_level'] ?? 0);
                     $failedByYear[$yrKey] = ($failedByYear[$yrKey] ?? 0) + 1;
                 }
             }
 
             ksort($failedByYear);
+            ksort($passedByYear);
 
             $result[] = [
                 'id_exams'             => $examId,
@@ -1194,10 +1197,12 @@ final class ReportStatisticsModel
                 'submitted_count'      => $submittedCount,
                 'absent_count'         => $absentCount,
                 'mean_score'           => $scores !== [] ? round(array_sum($scores) / count($scores), 2) : null,
+                'full_score'           => round($fallbackMaxScore, 2),
                 'max_score'            => $scores !== [] ? round(max($scores), 2) : null,
                 'min_score'            => $scores !== [] ? round(min($scores), 2) : null,
                 'passed_count'         => $passedCount,
                 'failed_count'         => $failedCount,
+                'passed_by_year_level' => $passedByYear,
                 'failed_by_year_level' => $failedByYear,
             ];
         }

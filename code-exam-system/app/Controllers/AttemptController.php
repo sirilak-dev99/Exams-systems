@@ -643,16 +643,48 @@ final class AttemptController extends Controller
 
         $isOwner = ((int)$attempt['users_id'] === $userId);
         if (!$isOwner) {
-            if (!Security::hasAnyPermission(['exam.manage', 'report.view'])) {
+            if (
+                !Security::hasAnyRole(['admin', 'super_admin', 'academic_staff'])
+                && !Security::hasAnyPermission(['exam.manage', 'report.view'])
+            ) {
                 $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'ไม่มีสิทธิ์ดูข้อมูลคุมสอบของรอบสอบนี้']);
                 return;
             }
             if (!$this->assertCanAccessExamId((int)$attempt['exams_id'])) {
                 return;
             }
+            $isOversight = Security::hasAnyRole(['admin', 'super_admin', 'academic_staff']);
+            if (!$isOversight && !$this->assertCanAccessExamId((int)$attempt['exams_id'])) {
+                return;
+            }
         }
 
         $summary = $this->model->getProctorSummaryForAttempt($attemptId);
+
+        $awaySeconds  = 0;
+        $lastSwitchAt = null;
+        $events       = is_array($summary['events'] ?? null) ? $summary['events'] : [];
+
+        foreach ($events as $ev) {
+            if (!is_array($ev)) {
+                continue;
+            }
+            $type = (string)($ev['event_type'] ?? '');
+            $meta = is_array($ev['meta'] ?? null) ? $ev['meta'] : [];
+
+            if (isset($meta['away_seconds']) && is_numeric($meta['away_seconds'])) {
+                $awaySeconds += max(0, (int)$meta['away_seconds']);
+            } elseif (isset($meta['duration_seconds']) && is_numeric($meta['duration_seconds'])) {
+                $awaySeconds += max(0, (int)$meta['duration_seconds']);
+            }
+
+            if (in_array($type, ['tab_switch', 'window_blur', 'visibility_hidden', 'blur', 'switch_tab'], true)) {
+                $evTime = $ev['created_at'] ?? $ev['occurred_at'] ?? $ev['logged_at'] ?? null;
+                if ($evTime !== null && ($lastSwitchAt === null || strcmp((string)$evTime, (string)$lastSwitchAt) > 0)) {
+                    $lastSwitchAt = (string)$evTime;
+                }
+            }
+        }
 
         $this->json(200, [
             'attempt_id'        => $attemptId,
@@ -660,10 +692,11 @@ final class AttemptController extends Controller
             'deadline_at'       => $attempt['deadline_at'],
             'remaining_seconds' => $this->model->computeRemainingSeconds($attempt),
             'switch_count'      => $summary['switch_count'],
+            'away_seconds'      => $summary['away_seconds'] ?? $awaySeconds,
+            'last_switch_at'    => $summary['last_switch_at'] ?? $lastSwitchAt,
             'total_events'      => $summary['total_events'],
             'by_type'           => $summary['by_type'],
-            'events'            => $summary['events'],
+            'events'            => $events,
         ], null);
     }
-    
 }

@@ -143,8 +143,13 @@ final class LocationConsentController extends Controller
 
         $accuracyMeters = null;
         if (array_key_exists('accuracy_meters', $input) && $input['accuracy_meters'] !== null && $input['accuracy_meters'] !== '') {
-            if (!is_numeric($input['accuracy_meters']) || !is_finite((float)$input['accuracy_meters']) || (float)$input['accuracy_meters'] < 0) {
-                $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'accuracy_meters ต้องเป็นตัวเลขที่ไม่ติดลบ']);
+            if (
+                !is_numeric($input['accuracy_meters'])
+                || !is_finite((float)$input['accuracy_meters'])
+                || (float)$input['accuracy_meters'] < 0
+                || (float)$input['accuracy_meters'] > 100000
+            ) {
+                $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'accuracy_meters ต้องอยู่ระหว่าง 0 ถึง 100000 เมตร']);
                 return;
             }
             $accuracyMeters = (float)$input['accuracy_meters'];
@@ -190,5 +195,4 @@ final class LocationConsentController extends Controller
 
         return (int)$uid;
     }
-
 }

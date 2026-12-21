@@ -7,6 +7,8 @@ if (PHP_SAPI !== 'cli') {
     exit("Forbidden: CLI only\n");
 }
 
+date_default_timezone_set('Asia/Bangkok');
+
 $projectRoot = dirname(__DIR__);
 require_once $projectRoot . '/core/CronLock.php';
 require_once $projectRoot . '/config/env.php';
@@ -15,11 +17,19 @@ require_once $projectRoot . '/core/Database.php';
 require_once $projectRoot . '/core/Logger.php';
 
 $dryRun        = in_array('--dry-run', $argv ?? [], true);
-$logFile       = $projectRoot . '/logs/app.log';
+$logDir        = $projectRoot . '/logs';
+$logFile       = $logDir . '/app.log';
 $retentionDays = 90;
 $cutoffDate    = (new DateTimeImmutable('now'))
     ->modify("-{$retentionDays} days")
     ->format('Y-m-d H:i:s');
+
+$writeLog = static function (string $message) use ($logDir, $logFile): void {
+    if (!is_dir($logDir)) {
+        @mkdir($logDir, 0775, true);
+    }
+    @file_put_contents($logFile, '[' . date('Y-m-d H:i:s') . '] ' . $message . PHP_EOL, FILE_APPEND | LOCK_EX);
+};
 
 $lock = new CronLock('cleanup_location_logs');
 if (!$lock->acquire()) {
@@ -36,7 +46,7 @@ try {
         FROM exam_location_logs ell
         JOIN exams e ON e.id_exams = ell.exams_id
         WHERE e.status IN ('closed', 'archived')
-          AND e.close_at <= :cutoff
+          AND COALESCE(e.close_at, e.updated_at) <= :cutoff
     ";
 
     $countStmt = $db->prepare("SELECT COUNT(*) {$whereSql}");
@@ -60,10 +70,7 @@ try {
 
         $summary = "[PDPA GPS CLEANUP] Deleted {$deletedTotal} rows from exam_location_logs (exam closed <= {$cutoffDate})";
         echo $summary . PHP_EOL;
-
-        if (class_exists('Logger')) {
-            @file_put_contents($logFile, '[' . date('Y-m-d H:i:s') . '] ' . $summary . PHP_EOL, FILE_APPEND | LOCK_EX);
-        }
+        $writeLog($summary);
     }
 } catch (Throwable $e) {
     if (isset($db) && $db instanceof PDO && $db->inTransaction()) {
@@ -71,10 +78,7 @@ try {
     }
     $errMsg = '[PDPA GPS CLEANUP ERROR] ' . $e->getMessage();
     fwrite(STDERR, $errMsg . PHP_EOL);
-
-    if (class_exists('Logger')) {
-        @file_put_contents($logFile, '[' . date('Y-m-d H:i:s') . '] ' . $errMsg . PHP_EOL, FILE_APPEND | LOCK_EX);
-    }
+    $writeLog($errMsg);
     $exitCode = 1;
 } finally {
     $lock->release();
