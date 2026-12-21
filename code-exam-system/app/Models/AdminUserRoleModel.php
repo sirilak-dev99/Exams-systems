@@ -15,13 +15,21 @@ final class AdminUserRoleModel
      * 1. GET /api/admin/users
      * ดึงรายชื่อผู้ใช้ทั้งหมดที่ยังไม่ถูกลบ พร้อมค้นหา กรองตาม role / active
      */
-    public function listUsers(?string $search = null, ?string $roleName = null, ?int $active = null, int $limit = 50, int $offset = 0, ?string $department = null): array
-    {
+    public function listUsers(
+        ?string $search = null,
+        ?string $roleName = null,
+        ?int $active = null,
+        int $limit = 50,
+        int $offset = 0,
+        ?string $department = null,
+        string $sort = 'newest'
+    ): array {
         $safeLimit  = max(1, min(200, $limit));
         $safeOffset = max(0, $offset);
 
         $sql = "
             SELECT DISTINCT
+                u.id_users,
                 u.email,
                 u.student_code,
                 u.staff_code,
@@ -29,6 +37,8 @@ final class AdminUserRoleModel
                 u.academic_title,
                 u.department,
                 u.active,
+                u.created_at,
+                u.updated_at
             FROM users u
             LEFT JOIN user_roles ur ON ur.users_id = u.id_users
             LEFT JOIN roles r ON r.id_roles = ur.roles_id
@@ -38,10 +48,11 @@ final class AdminUserRoleModel
         $params = [];
 
         if ($search !== null && $search !== '') {
-            $sql .= " AND (u.email LIKE :q_email OR u.student_code LIKE :q_code OR u.display_name LIKE :q_name)";
+            $sql .= " AND (u.email LIKE :q_email OR u.student_code LIKE :q_code OR u.staff_code LIKE :q_staff OR u.display_name LIKE :q_name)";
             $like = '%' . $search . '%';
             $params[':q_email'] = $like;
             $params[':q_code']  = $like;
+            $params[':q_staff'] = $like;
             $params[':q_name']  = $like;
         }
 
@@ -54,12 +65,21 @@ final class AdminUserRoleModel
             $sql .= " AND u.active = :active";
             $params[':active'] = $active;
         }
+
         if ($department !== null && $department !== '') {
             $sql .= " AND u.department = :department";
             $params[':department'] = $department;
         }
 
-        $sql .= " ORDER BY u.id_users DESC LIMIT {$safeLimit} OFFSET {$safeOffset}";
+        $orderBy = match (strtolower(trim($sort))) {
+            'oldest'    => 'u.id_users ASC',
+            'name_asc'  => 'u.display_name ASC, u.id_users DESC',
+            'name_desc' => 'u.display_name DESC, u.id_users DESC',
+            'email_asc' => 'u.email ASC, u.id_users DESC',
+            default     => 'u.id_users DESC',
+        };
+
+        $sql .= " ORDER BY {$orderBy} LIMIT {$safeLimit} OFFSET {$safeOffset}";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
@@ -69,7 +89,7 @@ final class AdminUserRoleModel
             return [];
         }
 
-        $userIds = array_map(static fn(array $r): int => (int)$r['id_users'], $rows);
+        $userIds  = array_map(static fn(array $r): int => (int)$r['id_users'], $rows);
         $rolesMap = $this->getRolesByUserIds($userIds);
 
         $result = [];
@@ -91,6 +111,52 @@ final class AdminUserRoleModel
         }
 
         return $result;
+    }
+
+    public function countUsers(
+        ?string $search = null,
+        ?string $roleName = null,
+        ?int $active = null,
+        ?string $department = null
+    ): int {
+        $sql = "
+            SELECT COUNT(DISTINCT u.id_users)
+            FROM users u
+            LEFT JOIN user_roles ur ON ur.users_id = u.id_users
+            LEFT JOIN roles r ON r.id_roles = ur.roles_id
+            WHERE u.deleted_at IS NULL
+        ";
+
+        $params = [];
+
+        if ($search !== null && $search !== '') {
+            $sql .= " AND (u.email LIKE :q_email OR u.student_code LIKE :q_code OR u.staff_code LIKE :q_staff OR u.display_name LIKE :q_name)";
+            $like = '%' . $search . '%';
+            $params[':q_email'] = $like;
+            $params[':q_code']  = $like;
+            $params[':q_staff'] = $like;
+            $params[':q_name']  = $like;
+        }
+
+        if ($roleName !== null && $roleName !== '') {
+            $sql .= " AND r.name = :role_name";
+            $params[':role_name'] = $roleName;
+        }
+
+        if ($active !== null) {
+            $sql .= " AND u.active = :active";
+            $params[':active'] = $active;
+        }
+
+        if ($department !== null && $department !== '') {
+            $sql .= " AND u.department = :department";
+            $params[':department'] = $department;
+        }
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return (int)$stmt->fetchColumn();
     }
 
     public function findUserById(int $userId): ?array
