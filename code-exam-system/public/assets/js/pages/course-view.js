@@ -253,7 +253,7 @@
         var manageUrl = Api.url('/course-offerings?offering=' + encodeURIComponent(o.id_course_offerings));
         document.querySelectorAll('[data-manage]').forEach(function (a) {
             a.href = manageUrl;
-            a.hidden = !Api.can('course.manage');
+            a.hidden = !Api.can('course.manage') && !leadsCourse();
         });
         $('cvEnroll').hidden = !Api.can('course.manage') || !window.EnrollDialog;
 
@@ -1268,6 +1268,13 @@
 
     function isOutsider() {
         return !Api.can('course.manage') && !teachesCourse();
+    }
+
+    function leadsCourse() {
+        var me = $('courseView').dataset.user;
+        return (data.sections || []).some(function (s) {
+            return (s.staff || []).some(function (p) { return String(p.user_id) === me && p.staff_role === 'coordinator'; });
+        });
     }
 
     function teachesCourse() {

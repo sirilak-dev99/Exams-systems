@@ -17,6 +17,9 @@
     var emails = {};
     var peopleReady = false;
     var formerRole = {};
+    var me = (document.querySelector('meta[name="user-id"]') || {}).content || '';
+    var searchSeq = 0;
+    var searchTimer = null;
 
     // ---------- ตัวช่วย ----------
     function $(id) {
@@ -114,37 +117,58 @@
         return b;
     }
 
-    // ---------- รายชื่อผู้สอนในระบบ ----------
-    function loadPeople() {
-        if (Api.can('user.manage')) {
-            return Api.get('/api/admin/users?active=1&limit=200&role=teacher').then(function (r) {
-                (r.ok ? r.data.users || [] : []).forEach(function (u) {
-                    if (u.active === undefined || Number(u.active) === 1 || u.active === true) {
-                        people[u.id_users] = u.display_name || u.email;
-                        emails[u.id_users] = u.email || '';
-                    }
-                });
-            });
+    function errorText(err) {
+        if (err && err.code === 'LAST_COORDINATOR') {
+            return 'ต้องมีผู้ประสานงานรายวิชาอย่างน้อย 1 คนในกลุ่มเรียน ตั้งคนอื่นเป็นผู้ประสานงานก่อน';
         }
-        return Api.get('/course-offerings').then(function (res) {
-            var offerings = res.ok ? (res.data.course_offerings || []) : [];
-            return Promise.all(offerings.map(function (o) {
-                return Api.get('/course-offerings/' + encodeURIComponent(o.id_course_offerings) + '/sections');
-            }));
-        }).then(function (results) {
-            var ids = [];
-            results.forEach(function (r) {
-                (r.ok ? (r.data.sections || []) : []).forEach(function (s) { ids.push(s.id_sections); });
+        return err ? err.message : '';
+    }
+
+    // ---------- สิทธิ์จัดการผู้สอน ----------
+    function isLead(sectionId) {
+        return (staffBySection[sectionId] || []).some(function (p) {
+            return String(p.user_id) === me && p.staff_role === 'coordinator';
+        });
+    }
+
+    function canStaff(sectionId) {
+        return canManage || isLead(sectionId);
+    }
+
+    function anyLead() {
+        return sections.some(function (s) { return isLead(s.id_sections); });
+    }
+
+    function leadCount(sectionId) {
+        return (staffBySection[sectionId] || []).filter(function (p) { return p.staff_role === 'coordinator'; }).length;
+    }
+
+    // ---------- รายชื่อผู้สอนในระบบ ----------
+    function searchPeople(q) {
+        var seq = ++searchSeq;
+        return Api.get('/teachers/search?q=' + encodeURIComponent(q || ''), { quiet: true }).then(function (r) {
+            if (seq !== searchSeq) {
+                return;
+            }
+            people = {};
+            emails = {};
+            (r.ok ? r.data.teachers || [] : []).forEach(function (u) {
+                people[u.id_users] = u.display_name || u.email;
+                emails[u.id_users] = u.email || '';
             });
-            return Promise.all(ids.map(function (id) {
-                return Api.get('/sections/' + encodeURIComponent(id) + '/staff');
-            }));
-        }).then(function (results) {
-            results.forEach(function (r) {
-                (r.ok ? (r.data.staff || []) : []).forEach(function (s) {
-                    people[s.user_id] = s.display_name;
-                    emails[s.user_id] = s.email || '';
-                });
+        });
+    }
+
+    function loadPeople() {
+        if (!Api.can('user.manage')) {
+            return Promise.resolve();
+        }
+        return Api.get('/api/admin/users?active=1&limit=200&role=teacher').then(function (r) {
+            (r.ok ? r.data.users || [] : []).forEach(function (u) {
+                if (u.active === undefined || Number(u.active) === 1 || u.active === true) {
+                    people[u.id_users] = u.display_name || u.email;
+                    emails[u.id_users] = u.email || '';
+                }
             });
         });
     }
@@ -202,13 +226,17 @@
         var current = staff.filter(function (p) { return p.staff_role === 'coordinator'; })[0];
 
         select.textContent = '';
-        select.appendChild(option('', Object.keys(names).length ? 'ยังไม่กำหนด' : 'ยังไม่มีผู้สอนในวิชานี้'));
+        if (!current) {
+            select.appendChild(option('', Object.keys(names).length ? 'ยังไม่กำหนด' : 'ยังไม่มีผู้สอนในวิชานี้'));
+        }
         Object.keys(names).forEach(function (id) {
             select.appendChild(option(id, names[id]));
         });
         select.value = current ? String(current.user_id) : '';
         select.dataset.current = select.value;
-        select.disabled = !canManage || !Object.keys(names).length;
+        var allowed = canManage || anyLead();
+        $('coordField').hidden = !allowed;
+        select.disabled = !allowed || !Object.keys(names).length;
 
         var box = $('coordPerson');
         box.textContent = '';
@@ -220,7 +248,8 @@
         var select = $('coordSelect');
         var chosen = select.value;
         var name = chosen ? select.options[select.selectedIndex].textContent : '';
-        UI.ask(chosen ? 'ตั้ง ' + name + ' เป็นผู้ประสานงานรายวิชา?' : 'ยกเลิกผู้ประสานงานรายวิชา?\nผู้ประสานงานเดิมจะกลับเป็นผู้สอน').then(function (yes) {
+        var self = chosen !== me && anyLead() && !canManage;
+        UI.ask('ตั้ง ' + name + ' เป็นผู้ประสานงานรายวิชา?\nผู้ประสานงานเดิมจะกลับเป็นผู้สอน' + (self ? ' และคุณจะจัดการผู้สอนไม่ได้อีก' : '')).then(function (yes) {
             if (!yes) {
                 select.value = select.dataset.current || '';
                 return;
@@ -231,30 +260,43 @@
 
     function saveCoordinator(chosen) {
         var select = $('coordSelect');
-        var calls = [];
-        var staff = allStaff();
-        var chosenRows = staff.filter(function (p) { return String(p.user_id) === chosen; });
-        var keepRow = chosenRows.filter(function (p) { return p.staff_role === 'coordinator'; })[0] || chosenRows[0] || null;
-        staff.forEach(function (p) {
-            if (p === keepRow) {
-                if (p.staff_role !== 'coordinator') {
-                    formerRole[p.id_section_staff] = p.staff_role;
-                    calls.push(Api.post('/section-staff/' + encodeURIComponent(p.id_section_staff), { staff_role: 'coordinator' }));
-                }
-            } else if (p.staff_role === 'coordinator' && String(p.user_id) !== chosen) {
-                calls.push(Api.post('/section-staff/' + encodeURIComponent(p.id_section_staff), { staff_role: formerRole[p.id_section_staff] || 'teacher' }));
-                delete formerRole[p.id_section_staff];
+        var first = [];
+        var then = [];
+        var touched = {};
+        sections.forEach(function (s) {
+            var rows = staffBySection[s.id_sections] || [];
+            var mine = rows.filter(function (p) { return String(p.user_id) === chosen; })[0];
+            var olds = rows.filter(function (p) { return p.staff_role === 'coordinator' && String(p.user_id) !== chosen; });
+            if (!mine && !olds.length) {
+                return;
             }
+            if (mine && mine.staff_role !== 'coordinator') {
+                formerRole[mine.id_section_staff] = mine.staff_role;
+                first.push(function () { return Api.post('/section-staff/' + encodeURIComponent(mine.id_section_staff), { staff_role: 'coordinator' }); });
+            } else if (!mine && !touched[chosen + ':' + s.id_sections]) {
+                touched[chosen + ':' + s.id_sections] = true;
+                first.push(function () { return Api.post('/sections/' + encodeURIComponent(s.id_sections) + '/staff', { user_id: parseInt(chosen, 10), staff_role: 'coordinator' }); });
+            }
+            olds.forEach(function (p) {
+                then.push(function () { return Api.post('/section-staff/' + encodeURIComponent(p.id_section_staff), { staff_role: formerRole[p.id_section_staff] || 'teacher' }); });
+                delete formerRole[p.id_section_staff];
+            });
         });
         $('coordError').hidden = true;
         select.disabled = true;
-        Promise.all(calls).then(function (results) {
+        var run = function (list) { return Promise.all(list.map(function (f) { return f(); })); };
+        run(first).then(function (a) {
+            var failed = a.filter(function (r) { return !r.ok; })[0];
+            return failed ? [failed] : run(then);
+        }).then(function (results) {
             var failed = results.filter(function (r) { return !r.ok; })[0];
             if (failed) {
-                $('coordError').textContent = failed.error.message;
+                $('coordError').textContent = errorText(failed.error);
                 $('coordError').hidden = false;
+            } else {
+                UI.toast('ตั้งผู้ประสานงานรายวิชาแล้ว', 'success');
             }
-            load();
+            load().then(startPeople);
         });
     }
 
@@ -276,11 +318,12 @@
         return box;
     }
 
-    function staffRow(p) {
+    function staffRow(p, s) {
+        var manage = canStaff(s.id_sections);
         var chip = el('li', 'co-person');
         chip.appendChild(avatar(p.display_name, p.staff_role === 'coordinator' ? 'co-avatar--lead' : ''));
         chip.appendChild(who(p.display_name, p.email));
-        if (canManage && p.staff_role !== 'coordinator') {
+        if (manage && p.staff_role !== 'coordinator') {
             var role = el('select', 'select co-person__role');
             role.setAttribute('aria-label', 'บทบาทของ ' + p.display_name);
             ['teacher', 'assistant'].forEach(function (k) { role.appendChild(option(k, roleLabels[k])); });
@@ -294,7 +337,7 @@
                     role.disabled = true;
                     Api.post('/section-staff/' + encodeURIComponent(p.id_section_staff), { staff_role: role.value }).then(function (res) {
                         if (!res.ok) {
-                            setAlert($('groupsError'), res.error.message);
+                            setAlert($('groupsError'), errorText(res.error));
                         }
                         load();
                     });
@@ -304,7 +347,7 @@
         } else {
             chip.appendChild(el('span', 'co-person__tag' + (p.staff_role === 'coordinator' ? ' co-person__tag--lead' : ''), roleLabels[p.staff_role] || p.staff_role));
         }
-        if (canManage) {
+        if (manage && !(p.staff_role === 'coordinator' && leadCount(s.id_sections) <= 1)) {
             var x = el('button', 'co-person__remove', 'นำออก');
             x.type = 'button';
             x.setAttribute('aria-label', 'นำ ' + p.display_name + ' ออกจากกลุ่ม');
@@ -317,7 +360,7 @@
                     Api.remove('/section-staff/' + encodeURIComponent(p.id_section_staff)).then(function (res) {
                         if (!res.ok) {
                             setBusy(x, false);
-                            setAlert($('groupsError'), res.error.message);
+                            setAlert($('groupsError'), errorText(res.error));
                             return;
                         }
                         load();
@@ -335,11 +378,27 @@
 
     function renderPicker() {
         var current = {};
-        (staffBySection[staffTarget.id_sections] || []).forEach(function (p) { current[p.user_id] = true; });
+        if ($('staffAll').checked) {
+            var seen = {};
+            sections.forEach(function (s) {
+                (staffBySection[s.id_sections] || []).forEach(function (p) { seen[p.user_id] = (seen[p.user_id] || 0) + 1; });
+            });
+            Object.keys(seen).forEach(function (id) {
+                if (seen[id] === sections.length) {
+                    current[id] = true;
+                }
+            });
+        } else {
+            (staffBySection[staffTarget.id_sections] || []).forEach(function (p) { current[p.user_id] = true; });
+        }
         var q = $('staffSearch').value.trim().toLowerCase();
         var rest = Object.keys(people).filter(function (id) { return !current[id]; });
+        var remote = !Api.can('user.manage');
+        if (remote && !q) {
+            rest = [];
+        }
         var list = rest.filter(function (id) {
-            return !q || (people[id] + ' ' + (emails[id] || '')).toLowerCase().indexOf(q) !== -1;
+            return remote || !q || (people[id] + ' ' + (emails[id] || '')).toLowerCase().indexOf(q) !== -1;
         }).sort(function (a, b) { return people[a].localeCompare(people[b], 'th'); });
         var count = Object.keys(staffPicked).length;
         $('staffSave').disabled = !count;
@@ -348,7 +407,7 @@
         box.textContent = '';
         if (!list.length) {
             var empty = el('div', 'empty empty--sm');
-            empty.appendChild(el('b', '', !peopleReady ? 'กำลังโหลดรายชื่อ…' : rest.length ? 'ไม่พบชื่อที่ค้นหา' : 'ไม่มีอาจารย์ให้เพิ่มแล้ว'));
+            empty.appendChild(el('b', '', !peopleReady ? 'กำลังโหลดรายชื่อ…' : remote && !q ? 'พิมพ์ชื่อหรืออีเมลของอาจารย์เพื่อค้นหา' : rest.length || q ? 'ไม่พบชื่อที่ค้นหา' : 'ไม่มีอาจารย์ให้เพิ่มแล้ว'));
             box.appendChild(empty);
             return;
         }
@@ -378,12 +437,26 @@
         $('staffForm').reset();
         setAlert($('staffError'), '');
         $('staffModalTitle').textContent = 'เพิ่มผู้สอน กลุ่ม ' + s.section_no;
+        $('staffAllBox').hidden = sections.length < 2;
         renderPicker();
         showModal($('staffModal'), trigger, $('staffSearch'));
     }
 
     if ($('staffForm')) {
-        $('staffSearch').addEventListener('input', renderPicker);
+        $('staffSearch').addEventListener('input', function () {
+            if (Api.can('user.manage')) {
+                renderPicker();
+                return;
+            }
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () {
+                searchPeople($('staffSearch').value.trim()).then(renderPicker);
+            }, 250);
+        });
+        $('staffAll').addEventListener('change', function () {
+            $('staffModalTitle').textContent = 'เพิ่มผู้สอน ' + ($('staffAll').checked ? 'ทุกกลุ่มเรียน' : 'กลุ่ม ' + staffTarget.section_no);
+            renderPicker();
+        });
         $('staffForm').addEventListener('submit', function (e) {
             e.preventDefault();
             var ids = Object.keys(staffPicked);
@@ -393,14 +466,19 @@
             }
             setAlert($('staffError'), '');
             setBusy(btn, true);
+            var all = $('staffAll').checked && sections.length > 1;
             Promise.all(ids.map(function (id) {
-                return Api.post('/sections/' + encodeURIComponent(staffTarget.id_sections) + '/staff', { user_id: parseInt(id, 10), staff_role: $('staffRole').value });
+                var body = { user_id: parseInt(id, 10), staff_role: $('staffRole').value };
+                if (all) {
+                    body.apply_to_all_sections = true;
+                }
+                return Api.post('/sections/' + encodeURIComponent(staffTarget.id_sections) + '/staff', body);
             })).then(function (results) {
                 setBusy(btn, false);
                 var failed = results.filter(function (r) { return !r.ok; });
                 var ok = results.length - failed.length;
                 if (ok) {
-                    UI.toast('เพิ่มผู้สอน ' + ok + ' คนในกลุ่ม ' + staffTarget.section_no + ' แล้ว', 'success');
+                    UI.toast('เพิ่มผู้สอน ' + ok + ' คน' + (all ? 'ในทุกกลุ่มเรียน' : 'ในกลุ่ม ' + staffTarget.section_no) + ' แล้ว', 'success');
                 }
                 if (!failed.length) {
                     hideModal();
@@ -414,7 +492,7 @@
                 });
                 load().then(function () {
                     renderPicker();
-                    setAlert($('staffError'), 'เพิ่มไม่สำเร็จ ' + failed.length + ' คน: ' + failed[0].error.message);
+                    setAlert($('staffError'), 'เพิ่มไม่สำเร็จ ' + failed.length + ' คน: ' + errorText(failed[0].error));
                 });
             });
         });
@@ -447,12 +525,14 @@
             title.appendChild(el('p', 'muted', staff.length ? 'ผู้สอน ' + staff.length + ' คน' : 'ยังไม่มีผู้สอน'));
             head.appendChild(title);
             var actions = el('div', 'co-card__acts');
-            if (canManage) {
+            if (canStaff(s.id_sections)) {
                 var add = el('button', 'btn btn--secondary btn--sm', '+ เพิ่มผู้สอน');
                 add.type = 'button';
                 add.setAttribute('aria-label', 'เพิ่มผู้สอนในกลุ่ม ' + s.section_no);
                 add.addEventListener('click', function () { openStaff(add, s); });
                 actions.appendChild(add);
+            }
+            if (canManage) {
                 var edit = iconBtn('pencil', 'แก้ไขกลุ่ม ' + s.section_no);
                 edit.addEventListener('click', function () { openSection(edit, s); });
                 var del = iconBtn('trash', 'ลบกลุ่ม ' + s.section_no, true);
@@ -465,10 +545,10 @@
 
             if (staff.length) {
                 var list = el('ul', 'co-people');
-                staff.forEach(function (p) { list.appendChild(staffRow(p)); });
+                staff.forEach(function (p) { list.appendChild(staffRow(p, s)); });
                 card.appendChild(list);
             } else {
-                card.appendChild(el('p', 'co-card__none muted', canManage ? 'กด "+ เพิ่มผู้สอน" เพื่อกำหนดผู้สอนของกลุ่มนี้' : 'รอเจ้าหน้าที่กำหนดผู้สอน'));
+                card.appendChild(el('p', 'co-card__none muted', canStaff(s.id_sections) ? 'กด "+ เพิ่มผู้สอน" เพื่อกำหนดผู้สอนของกลุ่มนี้' : 'รอเจ้าหน้าที่กำหนดผู้สอน'));
             }
             grid.appendChild(card);
         });
@@ -548,14 +628,17 @@
     }
 
     // ---------- เริ่มต้น ----------
-    load().then(function () {
-        if (canManage) {
-            loadPeople().then(function () {
-                peopleReady = true;
-                if (openModal === $('staffModal')) {
-                    renderPicker();
-                }
-            });
+    function startPeople() {
+        if (peopleReady || !(canManage || anyLead())) {
+            return;
         }
-    });
+        loadPeople().then(function () {
+            peopleReady = true;
+            if (openModal === $('staffModal')) {
+                renderPicker();
+            }
+        });
+    }
+
+    load().then(startPeople);
 })();

@@ -85,7 +85,7 @@ $percent = function ($value): string {
         <aside class="co-side" aria-labelledby="coordTitle">
             <h2 id="coordTitle">ผู้ประสานงานรายวิชา</h2>
             <div class="co-side__person" id="coordPerson" aria-live="polite"></div>
-            <div class="field"<?= $canManage ? '' : ' hidden' ?>>
+            <div class="field" id="coordField" hidden>
                 <label class="field__label" for="coordSelect">เลือกจากผู้สอนในกลุ่มเรียน</label>
                 <select class="select" id="coordSelect" disabled><option value="">กำลังโหลด…</option></select>
                 <span class="field__error" id="coordError" role="alert" hidden></span>
@@ -96,7 +96,6 @@ $percent = function ($value): string {
     <template id="coIcons"><span data-i="pencil"><?= ui_icon('pencil', 20) ?></span><span data-i="trash"><?= ui_icon('trash', 20) ?></span></template>
 </section>
 
-<?php if ($canManage): ?>
 <?php /* ---------- เพิ่มผู้สอน ---------- */ ?>
 <div class="modal" id="staffModal" role="dialog" aria-modal="true" aria-labelledby="staffModalTitle">
     <form class="modal__box" id="staffForm" novalidate>
@@ -115,6 +114,7 @@ $percent = function ($value): string {
                 <select class="select" id="staffRole"><option value="teacher">ผู้สอน</option><option value="assistant">ผู้ช่วยสอน</option></select>
             </div>
         </div>
+        <label class="co-allsec" id="staffAllBox" hidden><input type="checkbox" id="staffAll"> <span>เพิ่มในทุกกลุ่มเรียนของรายวิชานี้</span></label>
         <div class="en-list co-pick" id="staffList" aria-live="polite"></div>
         <div class="modal__foot">
             <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
@@ -122,7 +122,6 @@ $percent = function ($value): string {
         </div>
     </form>
 </div>
-<?php endif; ?>
 
 <?php /* ---------- ฟอร์มกลุ่มเรียน ---------- */ ?>
 <div class="modal" id="sectionModal" role="dialog" aria-modal="true" aria-labelledby="sectionModalTitle">
