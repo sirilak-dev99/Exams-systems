@@ -33,6 +33,7 @@ final class ExamControlEventModel
                 ece.exams_id,
                 ece.sections_id,
                 ece.event_type,
+                ece.minutes,
                 ece.reason,
                 ece.affected_attempts_count,
                 ece.triggered_by,
@@ -66,17 +67,18 @@ final class ExamControlEventModel
         $events = [];
         foreach ($stmt->fetchAll() as $r) {
             $events[] = [
-                'id_exam_control_events' => (int)$r['id_exam_control_events'],
-                'exams_id'               => (int)$r['exams_id'],
-                'sections_id'            => $r['sections_id'] !== null ? (int)$r['sections_id'] : null,
-                'section_no'             => $r['section_no'],
-                'event_type'             => $r['event_type'],
-                'reason'                 => $r['reason'],
+                'id_exam_control_events'  => (int)$r['id_exam_control_events'],
+                'exams_id'                => (int)$r['exams_id'],
+                'sections_id'             => $r['sections_id'] !== null ? (int)$r['sections_id'] : null,
+                'section_no'              => $r['section_no'],
+                'event_type'              => $r['event_type'],
+                'minutes'                 => $r['minutes'] !== null ? (int)$r['minutes'] : null,
+                'reason'                  => $r['reason'],
                 'affected_attempts_count' => (int)$r['affected_attempts_count'],
-                'triggered_by'           => (int)$r['triggered_by'],
-                'triggered_by_name'      => $r['triggered_by_name'],
-                'triggered_by_email'     => $r['triggered_by_email'],
-                'triggered_at'           => $r['triggered_at'],
+                'triggered_by'            => (int)$r['triggered_by'],
+                'triggered_by_name'       => $r['triggered_by_name'],
+                'triggered_by_email'      => $r['triggered_by_email'],
+                'triggered_at'            => $r['triggered_at'],
             ];
         }
 
@@ -113,6 +115,14 @@ final class ExamControlEventModel
             if (!$exam) {
                 $this->db->rollBack();
                 return ['error' => [404, 'EXAM_NOT_FOUND', 'ไม่พบชุดข้อสอบที่ระบุ']];
+            }
+            if ($exam['status'] !== 'published') {
+                $this->db->rollBack();
+                return ['error' => [422, 'EXAM_NOT_PUBLISHED', 'สามารถสั่งควบคุมห้องสอบได้เฉพาะชุดข้อสอบที่เปิดเผยแพร่แล้วเท่านั้น']];
+            }
+
+            if ($eventType === 'pause' && $minutes === null) {
+                $minutes = 15;
             }
 
             if ($sectionId !== null) {
@@ -213,10 +223,18 @@ final class ExamControlEventModel
                     ]);
                 } elseif ($eventType === 'resume') {
                     $this->db->prepare("
-                        UPDATE attempts
-                        SET locked_until = NULL,
-                            control_event_id = :ev_id
-                        WHERE id_attempts = :aid
+                    UPDATE attempts
+                    SET deadline_at = CASE
+                            WHEN locked_until IS NOT NULL AND locked_until > NOW()
+                            THEN GREATEST(
+                                started_at,
+                                DATE_SUB(deadline_at, INTERVAL TIMESTAMPDIFF(SECOND, NOW(), locked_until) SECOND)
+                            )
+                            ELSE deadline_at
+                        END,
+                        locked_until = NULL,
+                        control_event_id = :ev_id
+                    WHERE id_attempts = :aid
                     ")->execute([
                         ':ev_id' => $eventId,
                         ':aid'   => $aid,
@@ -326,6 +344,7 @@ final class ExamControlEventModel
             'sections_id'             => $r['sections_id'] !== null ? (int)$r['sections_id'] : null,
             'section_no'              => $r['section_no'],
             'event_type'              => $r['event_type'],
+            'minutes'                 => $r['minutes'] !== null ? (int)$r['minutes'] : null,
             'reason'                  => $r['reason'],
             'affected_attempts_count' => (int)$r['affected_attempts_count'],
             'triggered_by'            => (int)$r['triggered_by'],

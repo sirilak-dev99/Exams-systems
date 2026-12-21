@@ -28,7 +28,7 @@ final class LocationConsentModel
                 SELECT id_exams, status, require_location_consent
                 FROM exams
                 WHERE id_exams = :eid
-                  AND deleted_at IS NULL
+                    AND deleted_at IS NULL
                 LIMIT 1
             ");
             $stmtExam->execute([':eid' => $examId]);
@@ -46,14 +46,15 @@ final class LocationConsentModel
                 return ['error' => [422, 'LOCATION_NOT_REQUIRED', 'ชุดข้อสอบนี้ไม่จำเป็นต้องเก็บข้อมูลตำแหน่ง (GPS)']];
             }
 
-            // ตรวจว่านิสิตมีสิทธิ์สอบในชุดนี้จริง (กันคนนอกยิงสร้าง Consent)
+            // ตรวจสิทธิ์และล็อกแถว exam_eligibilities เพื่อกัน race condition ตอนสร้าง Consent ครั้งแรกซ้อนกัน
             $stmtElig = $this->db->prepare("
                 SELECT 1
                 FROM exam_eligibilities
                 WHERE exams_id = :eid
-                  AND users_id = :uid
-                  AND status = 'eligible'
+                    AND users_id = :uid
+                    AND status = 'eligible'
                 LIMIT 1
+                FOR UPDATE
             ");
             $stmtElig->execute([':eid' => $examId, ':uid' => $userId]);
             if (!$stmtElig->fetchColumn()) {
@@ -66,8 +67,8 @@ final class LocationConsentModel
                     SELECT id_attempts, status
                     FROM attempts
                     WHERE id_attempts = :aid
-                      AND exams_id = :eid
-                      AND users_id = :uid
+                        AND exams_id = :eid
+                        AND users_id = :uid
                     LIMIT 1
                     FOR UPDATE
                 ");
@@ -88,10 +89,10 @@ final class LocationConsentModel
                 SELECT id_exam_location_consents
                 FROM exam_location_consents
                 WHERE exams_id = :eid
-                  AND users_id = :uid
-                  AND consent_given = 1
-                  AND revoked_at IS NULL
-                  AND (attempts_id <=> :aid)
+                    AND users_id = :uid
+                    AND consent_given = 1
+                    AND revoked_at IS NULL
+                    AND (attempts_id <=> :aid)
                 ORDER BY id_exam_location_consents DESC
                 LIMIT 1
                 FOR UPDATE
@@ -103,6 +104,9 @@ final class LocationConsentModel
                 $this->db->commit();
                 return ['data' => ['consent' => $this->findConsentById((int)$existingId)]];
             }
+
+            $safeVersion   = trim($consentVersion) !== '' ? mb_substr(trim($consentVersion), 0, 20) : 'v1';
+            $safeUserAgent = $userAgent !== null ? mb_substr($userAgent, 0, 255) : null;
 
             $stmtIns = $this->db->prepare("
                 INSERT INTO exam_location_consents (
@@ -117,9 +121,9 @@ final class LocationConsentModel
                 ':eid' => $examId,
                 ':uid' => $userId,
                 ':aid' => $attemptId,
-                ':ver' => $consentVersion !== '' ? substr($consentVersion, 0, 30) : 'v1',
+                ':ver' => $safeVersion,
                 ':ip'  => $ipAddress,
-                ':ua'  => $userAgent,
+                ':ua'  => $safeUserAgent,
             ]);
 
             $consentId = (int)$this->db->lastInsertId();
@@ -196,11 +200,15 @@ final class LocationConsentModel
         ?float $accuracyMeters,
         ?string $ipAddress
     ): array {
-        if ($latitude < -90.0 || $latitude > 90.0 || $longitude < -180.0 || $longitude > 180.0) {
+        if (
+            !is_finite($latitude) || !is_finite($longitude)
+            || $latitude < -90.0 || $latitude > 90.0
+            || $longitude < -180.0 || $longitude > 180.0
+        ) {
             return ['error' => [422, 'INVALID_COORDINATES', 'ค่าพิกัดละติจูดหรือลองจิจูดไม่ถูกต้อง']];
         }
-        if ($accuracyMeters !== null && $accuracyMeters < 0.0) {
-            return ['error' => [422, 'INVALID_ACCURACY', 'ค่าความคลาดเคลื่อนต้องไม่ติดลบ']];
+        if ($accuracyMeters !== null && (!is_finite($accuracyMeters) || $accuracyMeters < 0.0 || $accuracyMeters > 100000.0)) {
+            return ['error' => [422, 'INVALID_ACCURACY', 'ค่าความคลาดเคลื่อนต้องอยู่ระหว่าง 0 ถึง 100000 เมตร']];
         }
 
         $this->db->beginTransaction();
@@ -209,7 +217,7 @@ final class LocationConsentModel
                 SELECT id_attempts, exams_id, users_id, status
                 FROM attempts
                 WHERE id_attempts = :aid
-                  AND users_id = :uid
+                    AND users_id = :uid
                 LIMIT 1
                 FOR UPDATE
             ");
@@ -232,8 +240,8 @@ final class LocationConsentModel
                 SELECT id_exam_location_consents, attempts_id, consent_given, revoked_at
                 FROM exam_location_consents
                 WHERE id_exam_location_consents = :cid
-                  AND users_id = :uid
-                  AND exams_id = :eid
+                    AND users_id = :uid
+                    AND exams_id = :eid
                 LIMIT 1
                 FOR UPDATE
             ");
@@ -289,9 +297,19 @@ final class LocationConsentModel
             ]);
 
             $logId = (int)$this->db->lastInsertId();
+
+            $stmtCap = $this->db->prepare("
+                SELECT captured_at
+                FROM exam_location_logs
+                WHERE id_exam_location_logs = :id
+                LIMIT 1
+            ");
+            $stmtCap->execute([':id' => $logId]);
+            $capturedAt = (string)$stmtCap->fetchColumn();
+
             $this->db->commit();
 
-            return ['data' => ['log_id' => $logId, 'captured_at' => date('Y-m-d H:i:s')]];
+            return ['data' => ['log_id' => $logId, 'captured_at' => $capturedAt]];
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();

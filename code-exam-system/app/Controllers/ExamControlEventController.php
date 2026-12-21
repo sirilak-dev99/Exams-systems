@@ -111,6 +111,8 @@ final class ExamControlEventController extends Controller
                 $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณาระบุจำนวนนาทีที่ต้องการขยายเวลา (minutes)']);
                 return;
             }
+        } else {
+            $minutes = 15;
         }
 
         $attemptIds = null;
@@ -161,5 +163,4 @@ final class ExamControlEventController extends Controller
 
         return (int)$uid;
     }
-
 }
