@@ -41,6 +41,11 @@ $router->post('/program-versions/{id}/courses', [ProgramVersionCourseController:
 $router->post('/program-version-courses/{id}', [ProgramVersionCourseController::class, 'update']);
 $router->post('/program-version-courses/{id}/delete', [ProgramVersionCourseController::class, 'destroy']);
 
+// ไฟล์เล่มหลักสูตร (ผูกกับ program_versions)
+$router->post('/program-versions/{id}/document', [ProgramController::class, 'uploadVersionDocument']);
+$router->get('/program-versions/{id}/document', [ProgramController::class, 'viewVersionDocument']);
+$router->post('/program-versions/{id}/document/delete', [ProgramController::class, 'deleteVersionDocument']);
+
 // ภาคเรียน (Academic Terms)
 $router->get('/academic-terms', [AcademicTermController::class, 'index']);
 $router->post('/academic-terms', [AcademicTermController::class, 'store']);

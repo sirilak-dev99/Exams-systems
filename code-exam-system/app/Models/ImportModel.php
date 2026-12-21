@@ -80,15 +80,22 @@ final class ImportModel
 
     /**
      * นำเข้ารายวิชา (POST /api/import/courses)
-     * คอลัมน์ที่รองรับ: code*, name*, course_groups_id หรือ course_group_name
+     * คอลัมน์ที่รองรับ:
+     *   - จำเป็น: code, name, (course_groups_id หรือ course_group_name หรือส่ง defaultGroupId)
+     *   - ทางเลือก (สำหรับแผนการเรียน): program_versions_id, year_level, semester_no, is_required (1/0)
      */
-    public function importCourses(array $rows, int $actorUserId, bool $dryRun = false, ?int $defaultGroupId = null): array
-    {
-        // โหลดรายวิชาที่มีอยู่แล้วและกลุ่มวิชาทั้งหมด
-        $existingCodes = [];
-        $stmtCodes = $this->db->query("SELECT UPPER(code) FROM courses WHERE deleted_at IS NULL");
-        foreach ($stmtCodes->fetchAll(PDO::FETCH_COLUMN) as $c) {
-            $existingCodes[(string)$c] = true;
+    public function importCourses(
+        array $rows,
+        int $actorUserId,
+        bool $dryRun = false,
+        ?int $defaultGroupId = null,
+        ?int $defaultProgramVersionId = null
+    ): array {
+        // โหลดรายวิชาที่มีอยู่แล้ว (map code => id_courses)
+        $existingCourses = [];
+        $stmtCodes = $this->db->query("SELECT id_courses, UPPER(code) AS code FROM courses WHERE deleted_at IS NULL");
+        foreach ($stmtCodes->fetchAll() as $c) {
+            $existingCourses[(string)$c['code']] = (int)$c['id_courses'];
         }
 
         $groupsById   = [];
@@ -104,6 +111,24 @@ final class ImportModel
             return ['error' => [404, 'COURSE_GROUP_NOT_FOUND', 'ไม่พบกลุ่มวิชาเริ่มต้น (course_groups_id) ที่ระบุ']];
         }
 
+        // โหลด program_versions ที่มีอยู่
+        $validPvIds = [];
+        $stmtPv = $this->db->query("SELECT id_program_versions FROM program_versions");
+        foreach ($stmtPv->fetchAll(PDO::FETCH_COLUMN) as $pv) {
+            $validPvIds[(int)$pv] = true;
+        }
+
+        if ($defaultProgramVersionId !== null && !isset($validPvIds[$defaultProgramVersionId])) {
+            return ['error' => [404, 'PROGRAM_VERSION_NOT_FOUND', 'ไม่พบรุ่นหลักสูตรเริ่มต้น (program_versions_id) ที่ระบุ']];
+        }
+
+        // โหลดคู่ (program_versions_id, courses_id) ที่มีอยู่แล้ว
+        $existingPvc = [];
+        $stmtPvc = $this->db->query("SELECT program_versions_id, courses_id FROM program_version_courses");
+        foreach ($stmtPvc->fetchAll() as $row) {
+            $existingPvc[(int)$row['program_versions_id'] . ':' . (int)$row['courses_id']] = true;
+        }
+
         $seenInFile = [];
         $validRows  = [];
         $skipped    = [];
@@ -113,10 +138,15 @@ final class ImportModel
             $rowNo = $entry['row_no'];
             $d     = $entry['data'];
 
-            $code      = strtoupper(trim($d['code'] ?? ($d['course_code'] ?? '')));
-            $name      = trim($d['name'] ?? ($d['course_name'] ?? ''));
+            $code       = strtoupper(trim($d['code'] ?? ($d['course_code'] ?? '')));
+            $name       = trim($d['name'] ?? ($d['course_name'] ?? ''));
             $groupIdRaw = trim($d['course_groups_id'] ?? '');
             $groupName  = trim($d['course_group_name'] ?? '');
+
+            $pvRaw         = trim($d['program_versions_id'] ?? '');
+            $yearLevelRaw  = trim($d['year_level'] ?? '');
+            $semesterNoRaw = trim($d['semester_no'] ?? ($d['semester'] ?? ''));
+            $isRequiredRaw = trim($d['is_required'] ?? '');
 
             $rowErrors = [];
             if ($code === '' || mb_strlen($code) > 20) {
@@ -126,30 +156,77 @@ final class ImportModel
                 $rowErrors[] = 'name ต้องมีความยาว 1-150 ตัวอักษร';
             }
 
+            $existingCourseId = $existingCourses[$code] ?? null;
+
             $resolvedGroupId = null;
             $newGroupName    = null;
 
-            if ($groupIdRaw !== '') {
-                if (!ctype_digit($groupIdRaw) || !isset($groupsById[(int)$groupIdRaw])) {
-                    $rowErrors[] = "ไม่พบ course_groups_id = {$groupIdRaw} ในระบบ";
-                } else {
-                    $resolvedGroupId = (int)$groupIdRaw;
-                }
-            } elseif ($groupName !== '') {
-                if (mb_strlen($groupName) > 100) {
-                    $rowErrors[] = 'course_group_name ต้องไม่เกิน 100 ตัวอักษร';
-                } else {
-                    $lowerName = mb_strtolower($groupName);
-                    if (isset($groupsByName[$lowerName])) {
-                        $resolvedGroupId = $groupsByName[$lowerName];
+            if ($existingCourseId === null) {
+                if ($groupIdRaw !== '') {
+                    if (!ctype_digit($groupIdRaw) || !isset($groupsById[(int)$groupIdRaw])) {
+                        $rowErrors[] = "ไม่พบ course_groups_id = {$groupIdRaw} ในระบบ";
                     } else {
-                        $newGroupName = $groupName;
+                        $resolvedGroupId = (int)$groupIdRaw;
                     }
+                } elseif ($groupName !== '') {
+                    if (mb_strlen($groupName) > 100) {
+                        $rowErrors[] = 'course_group_name ต้องไม่เกิน 100 ตัวอักษร';
+                    } else {
+                        $lowerName = mb_strtolower($groupName);
+                        if (isset($groupsByName[$lowerName])) {
+                            $resolvedGroupId = $groupsByName[$lowerName];
+                        } else {
+                            $newGroupName = $groupName;
+                        }
+                    }
+                } elseif ($defaultGroupId !== null) {
+                    $resolvedGroupId = $defaultGroupId;
+                } else {
+                    $rowErrors[] = 'กรุณาระบุ course_groups_id หรือ course_group_name';
                 }
-            } elseif ($defaultGroupId !== null) {
-                $resolvedGroupId = $defaultGroupId;
-            } else {
-                $rowErrors[] = 'กรุณาระบุ course_groups_id หรือ course_group_name';
+            }
+
+            // ตรวจสอบข้อมูลแผนการเรียน (ทางเลือก)
+            $resolvedPvId = null;
+            if ($pvRaw !== '') {
+                if (!ctype_digit($pvRaw) || !isset($validPvIds[(int)$pvRaw])) {
+                    $rowErrors[] = "ไม่พบ program_versions_id = {$pvRaw} ในระบบ";
+                } else {
+                    $resolvedPvId = (int)$pvRaw;
+                }
+            } elseif ($defaultProgramVersionId !== null) {
+                $resolvedPvId = $defaultProgramVersionId;
+            }
+
+            $resolvedYearLevel  = null;
+            $resolvedSemesterNo = null;
+            $resolvedIsRequired = 1;
+
+            if ($yearLevelRaw !== '') {
+                if (!ctype_digit($yearLevelRaw) || (int)$yearLevelRaw < 1 || (int)$yearLevelRaw > 8) {
+                    $rowErrors[] = 'year_level ต้องเป็นตัวเลข 1-8';
+                } else {
+                    $resolvedYearLevel = (int)$yearLevelRaw;
+                }
+            }
+
+            if ($semesterNoRaw !== '') {
+                if (!ctype_digit($semesterNoRaw) || (int)$semesterNoRaw < 1 || (int)$semesterNoRaw > 3) {
+                    $rowErrors[] = 'semester_no ต้องเป็นตัวเลข 1-3';
+                } else {
+                    $resolvedSemesterNo = (int)$semesterNoRaw;
+                }
+            }
+
+            if ($isRequiredRaw !== '') {
+                $lowerReq = strtolower($isRequiredRaw);
+                if (in_array($lowerReq, ['1', 'true', 'yes', 'required'], true)) {
+                    $resolvedIsRequired = 1;
+                } elseif (in_array($lowerReq, ['0', 'false', 'no', 'elective'], true)) {
+                    $resolvedIsRequired = 0;
+                } else {
+                    $rowErrors[] = 'is_required ต้องเป็น 1 หรือ 0';
+                }
             }
 
             if ($rowErrors !== []) {
@@ -161,7 +238,8 @@ final class ImportModel
                 continue;
             }
 
-            if (isset($seenInFile[$code])) {
+            $dedupKey = $code . '|' . ($resolvedPvId ?? 0);
+            if (isset($seenInFile[$dedupKey])) {
                 $skipped[] = [
                     'row_no' => $rowNo,
                     'code'   => $code,
@@ -169,23 +247,39 @@ final class ImportModel
                 ];
                 continue;
             }
-            $seenInFile[$code] = true;
+            $seenInFile[$dedupKey] = true;
 
-            if (isset($existingCodes[$code])) {
-                $skipped[] = [
-                    'row_no' => $rowNo,
-                    'code'   => $code,
-                    'reason' => 'รหัสวิชานี้มีอยู่ในระบบแล้ว',
-                ];
-                continue;
+            // ถ้าวิชามีอยู่แล้ว: หากไม่ผูกหลักสูตร หรือผูกเข้าหลักสูตรนี้ไปแล้ว ให้ข้าม
+            if ($existingCourseId !== null) {
+                if ($resolvedPvId === null) {
+                    $skipped[] = [
+                        'row_no' => $rowNo,
+                        'code'   => $code,
+                        'reason' => 'รหัสวิชานี้มีอยู่ในระบบแล้ว',
+                    ];
+                    continue;
+                }
+                if (isset($existingPvc[$resolvedPvId . ':' . $existingCourseId])) {
+                    $skipped[] = [
+                        'row_no' => $rowNo,
+                        'code'   => $code,
+                        'reason' => 'รายวิชานี้ผูกอยู่ในรุ่นหลักสูตรนี้แล้ว',
+                    ];
+                    continue;
+                }
             }
 
             $validRows[] = [
-                'row_no'           => $rowNo,
-                'code'             => $code,
-                'name'             => $name,
-                'course_groups_id' => $resolvedGroupId,
-                'new_group_name'   => $newGroupName,
+                'row_no'              => $rowNo,
+                'existing_course_id'  => $existingCourseId,
+                'code'                => $code,
+                'name'                => $name,
+                'course_groups_id'    => $resolvedGroupId,
+                'new_group_name'      => $newGroupName,
+                'program_versions_id' => $resolvedPvId,
+                'year_level'          => $resolvedYearLevel,
+                'semester_no'         => $resolvedSemesterNo,
+                'is_required'         => $resolvedIsRequired,
             ];
         }
 
@@ -206,6 +300,8 @@ final class ImportModel
         }
 
         $insertedItems = [];
+        $linkedCount   = 0;
+
         $this->db->beginTransaction();
         try {
             $stmtCreateGroup = $this->db->prepare("
@@ -219,33 +315,68 @@ final class ImportModel
                     :gid, :created_by, :code, :name, NOW(), NOW()
                 )
             ");
+            $stmtInsertPvc = $this->db->prepare("
+                INSERT INTO program_version_courses (
+                    program_versions_id, courses_id, year_level, semester_no, is_required
+                ) VALUES (
+                    :pv_id, :course_id, :year_level, :semester_no, :is_required
+                )
+            ");
 
             foreach ($validRows as $item) {
-                $gid = $item['course_groups_id'];
-                if ($gid === null && $item['new_group_name'] !== null) {
-                    $lowerName = mb_strtolower($item['new_group_name']);
-                    if (isset($groupsByName[$lowerName])) {
-                        $gid = $groupsByName[$lowerName];
-                    } else {
-                        $stmtCreateGroup->execute([':name' => $item['new_group_name']]);
-                        $gid = (int)$this->db->lastInsertId();
-                        $groupsByName[$lowerName] = $gid;
+                $courseId = $item['existing_course_id'];
+                $gid      = $item['course_groups_id'];
+
+                if ($courseId === null) {
+                    if ($gid === null && $item['new_group_name'] !== null) {
+                        $lowerName = mb_strtolower($item['new_group_name']);
+                        if (isset($groupsByName[$lowerName])) {
+                            $gid = $groupsByName[$lowerName];
+                        } else {
+                            $stmtCreateGroup->execute([':name' => $item['new_group_name']]);
+                            $gid = (int)$this->db->lastInsertId();
+                            $groupsByName[$lowerName] = $gid;
+                        }
+                    }
+
+                    $stmtInsertCourse->execute([
+                        ':gid'        => $gid,
+                        ':created_by' => $actorUserId,
+                        ':code'       => $item['code'],
+                        ':name'       => $item['name'],
+                    ]);
+                    $courseId = (int)$this->db->lastInsertId();
+                    $existingCourses[$item['code']] = $courseId;
+                }
+
+                $pvcId = null;
+                if ($item['program_versions_id'] !== null) {
+                    $pvcKey = $item['program_versions_id'] . ':' . $courseId;
+                    if (!isset($existingPvc[$pvcKey])) {
+                        $stmtInsertPvc->execute([
+                            ':pv_id'       => $item['program_versions_id'],
+                            ':course_id'   => $courseId,
+                            ':year_level'  => $item['year_level'],
+                            ':semester_no' => $item['semester_no'],
+                            ':is_required' => $item['is_required'],
+                        ]);
+                        $pvcId = (int)$this->db->lastInsertId();
+                        $existingPvc[$pvcKey] = true;
+                        $linkedCount++;
                     }
                 }
 
-                $stmtInsertCourse->execute([
-                    ':gid'        => $gid,
-                    ':created_by' => $actorUserId,
-                    ':code'       => $item['code'],
-                    ':name'       => $item['name'],
-                ]);
-
                 $insertedItems[] = [
-                    'row_no'           => $item['row_no'],
-                    'id_courses'       => (int)$this->db->lastInsertId(),
-                    'code'             => $item['code'],
-                    'name'             => $item['name'],
-                    'course_groups_id' => $gid,
+                    'row_no'                     => $item['row_no'],
+                    'id_courses'                 => $courseId,
+                    'code'                       => $item['code'],
+                    'name'                       => $item['name'],
+                    'course_groups_id'           => $gid,
+                    'program_versions_id'        => $item['program_versions_id'],
+                    'id_program_version_courses' => $pvcId,
+                    'year_level'                 => $item['year_level'],
+                    'semester_no'                => $item['semester_no'],
+                    'is_required'                => $item['is_required'],
                 ];
             }
 
@@ -263,6 +394,7 @@ final class ImportModel
                 'total_rows'     => count($rows),
                 'valid_count'    => count($validRows),
                 'inserted_count' => count($insertedItems),
+                'linked_count'   => $linkedCount,
                 'skipped_count'  => count($skipped),
                 'error_count'    => count($errors),
                 'inserted'       => $insertedItems,

@@ -153,7 +153,10 @@ final class ProgramModel
                 version_no,
                 effective_from,
                 effective_to,
-                status
+                status,
+                document_file_name,
+                document_file_path,
+                document_uploaded_at
             FROM program_versions
             WHERE programs_id = :program_id
             ORDER BY version_no DESC
@@ -216,5 +219,45 @@ final class ProgramModel
         ]);
 
         return (int)$this->db->lastInsertId();
+    }
+
+    public function findVersionById(int $versionId): ?array
+    {
+        $stmt = $this->db->prepare("
+            SELECT
+                id_program_versions,
+                programs_id,
+                version_no,
+                effective_from,
+                effective_to,
+                status,
+                document_file_name,
+                document_file_path,
+                document_uploaded_at
+            FROM program_versions
+            WHERE id_program_versions = :id
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $versionId]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    public function updateVersionDocument(int $versionId, ?string $fileName, ?string $filePath): bool
+    {
+        $stmt = $this->db->prepare("
+            UPDATE program_versions
+            SET document_file_name = :file_name,
+                document_file_path = :file_path,
+                document_uploaded_at = " . ($filePath !== null ? 'NOW()' : 'NULL') . "
+            WHERE id_program_versions = :id
+        ");
+
+        return $stmt->execute([
+            ':id'        => $versionId,
+            ':file_name' => $fileName,
+            ':file_path' => $filePath,
+        ]);
     }
 }

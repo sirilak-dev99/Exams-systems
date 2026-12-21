@@ -15,14 +15,15 @@ final class ImportController extends Controller
     }
 
     // GET /api/import/courses/template
+    // GET /api/import/courses/template
     public function coursesTemplate(): void
     {
         Security::requirePermission('course.manage');
 
         $csv = "\xEF\xBB\xBF"
-            . "code,name,course_groups_id,course_group_name\r\n"
-            . "IT401,Web Engineering,1,\r\n"
-            . "IT402,Software Quality Assurance,,กลุ่มวิชาวิศวกรรมซอฟต์แวร์\r\n";
+            . "code,name,course_groups_id,course_group_name,program_versions_id,year_level,semester_no,is_required\r\n"
+            . "IT401,Web Engineering,1,,1,4,1,1\r\n"
+            . "IT402,Software Quality Assurance,,กลุ่มวิชาวิศวกรรมซอฟต์แวร์,1,4,2,1\r\n";
 
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="courses_import_template.csv"');
@@ -55,6 +56,14 @@ final class ImportController extends Controller
                 return;
             }
         }
+        $defaultProgramVersionId = null;
+        if (isset($_POST['program_versions_id']) && $_POST['program_versions_id'] !== '') {
+            $defaultProgramVersionId = $this->parsePositiveId($_POST['program_versions_id']);
+            if ($defaultProgramVersionId === null) {
+                $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'program_versions_id ต้องเป็นจำนวนเต็มบวก']);
+                return;
+            }
+        }
 
         $dryRun = $this->isDryRun();
 
@@ -66,7 +75,7 @@ final class ImportController extends Controller
             return;
         }
 
-        $result = $this->model->importCourses($parsed['rows'], $actorId, $dryRun, $defaultGroupId);
+        $result = $this->model->importCourses($parsed['rows'], $actorId, $dryRun, $defaultGroupId, $defaultProgramVersionId);
         $this->cleanupTempFile($file['tmp_name']);
 
         if (isset($result['error'])) {
