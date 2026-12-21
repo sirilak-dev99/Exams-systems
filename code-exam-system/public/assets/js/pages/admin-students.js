@@ -71,6 +71,7 @@
     var search   = $('sSearch');
     var sections = [];
     var members  = [];
+    var offerings = [];
     var token    = 0;
 
     // ---------- ตาราง ----------
@@ -92,7 +93,7 @@
         sections.forEach(function (s) { sectionNo[s.id_sections] = s.section_no; });
 
         var wrap  = el('div', 'table-wrap');
-        var table = el('table', 'table');
+        var table = el('table', 'table qb-table');
         var head  = el('tr');
         ['รหัสนิสิต', 'ชื่อ-นามสกุล', 'อีเมล', 'กลุ่ม', 'สถานะ', 'ลงทะเบียนเมื่อ'].forEach(function (label) {
             var th = el('th', '', label);
@@ -103,8 +104,10 @@
         var body = table.appendChild(el('tbody'));
         rows.forEach(function (m) {
             var tr = el('tr');
-            tr.appendChild(el('td', 'code nowrap', m.student_code || '—'));
-            tr.appendChild(el('td', '', m.display_name));
+            var code = el('td', 'nowrap');
+            code.appendChild(m.student_code ? el('span', 'cat-code', m.student_code) : document.createTextNode('—'));
+            tr.appendChild(code);
+            tr.appendChild(el('td')).appendChild(el('b', '', m.display_name));
             tr.appendChild(el('td', '', m.email || '—'));
             tr.appendChild(el('td', 'nowrap', sectionNo[m.section_id] || '—'));
             var st = el('td');
@@ -118,7 +121,7 @@
         var box = $('studentList');
         box.textContent = '';
         box.appendChild(wrap);
-        box.appendChild(el('div', 'table-foot', 'ทั้งหมด ' + rows.length + ' คน'));
+        box.appendChild(el('div', 'ex-foot', 'ทั้งหมด ' + rows.length + ' คน'));
     }
 
     // ---------- โหลดข้อมูล ----------
@@ -180,6 +183,7 @@
         offering.disabled = true;
         fillSelect(section, [], 'ทุกกลุ่ม');
         section.disabled = true;
+        syncEnroll();
         render();
         if (!term.value) {
             return;
@@ -194,6 +198,7 @@
                 return;
             }
             var list = res.data.course_offerings || [];
+            offerings = list;
             fillSelect(offering, list.map(function (o) { return [o.id_course_offerings, o.course_code + ' ' + o.course_name]; }), list.length ? 'เลือกรายวิชา' : 'ภาคนี้ยังไม่มีรายวิชาที่เปิดสอน');
             offering.disabled = list.length === 0;
         });
@@ -230,18 +235,32 @@
             return;
         }
         var on = !!offering.value;
-        a.href = on ? Api.url('/course-offerings?offering=' + encodeURIComponent(offering.value) + '&enroll=1') : '#';
         a.setAttribute('aria-disabled', String(!on));
         a.title = on ? '' : 'เลือกภาคการศึกษาและรายวิชาก่อน';
     }
 
     if ($('sEnroll')) {
-        $('sEnroll').addEventListener('click', function (e) {
+        $('sEnroll').addEventListener('click', function () {
             if (this.getAttribute('aria-disabled') === 'true') {
-                e.preventDefault();
                 UI.toast('เลือกภาคการศึกษาและรายวิชาก่อน', 'info');
                 offering.disabled ? term.focus() : offering.focus();
+                return;
             }
+            var o = offerings.filter(function (x) { return String(x.id_course_offerings) === offering.value; })[0];
+            EnrollDialog.open({
+                trigger: this,
+                offeringId: o.id_course_offerings,
+                versionId: o.program_versions_id,
+                courseId: o.courses_id,
+                title: o.course_code + ' ' + o.course_name,
+                sectionId: section.value,
+                onSaved: function (sectionId) {
+                    if (section.value && section.value !== String(sectionId)) {
+                        section.value = String(sectionId);
+                    }
+                    loadMembers();
+                }
+            });
         });
         syncEnroll();
     }

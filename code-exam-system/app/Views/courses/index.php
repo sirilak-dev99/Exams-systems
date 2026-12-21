@@ -49,7 +49,7 @@ $courseData = array_map(static fn (array $c): array => [
 ], $courses);
 ?>
 <?php
-$catalogTab = '/courses'; $catalogPart = 'head'; require dirname(__DIR__) . '/includes/catalog-tabs.php';
+$catalogTab = '/courses';
 $latest = $courses;
 usort($latest, static fn ($x, $y) => strcmp((string)($y['created_at'] ?? ''), (string)($x['created_at'] ?? '')));
 $latest = $latest[0] ?? null;
@@ -60,8 +60,8 @@ $latest = $latest[0] ?? null;
         'icon'    => 'book',
         'eyebrow' => 'รายวิชา',
         'title'   => count($courses) . ' รายวิชา',
-        'sub'     => 'ผูกกับรุ่นหลักสูตรแล้วจึงเปิดสอนในแต่ละภาคได้',
-        'stats'   => [[count($groupOptions), 'กลุ่มวิชาที่ใช้', 'ccStatGroups'], [$latest ? (string)$latest['code'] : '—', 'เพิ่มล่าสุด']],
+        'sub'     => 'ผูกกับรุ่นหลักสูตรแล้วจึงเปิดสอนได้',
+        'stats'   => [[count($groupOptions), 'กลุ่มวิชาที่ใช้', 'ccStatGroups', 'folder', 'กลุ่มที่มีรายวิชา'], [$latest ? (string)$latest['code'] : '—', 'เพิ่มล่าสุด', null, 'bolt', $latest ? (string)$latest['name'] : 'ยังไม่มีรายวิชา']],
         'add'     => $canManage ? ['courseNewBtn', '+ เพิ่มรายวิชา'] : null,
     ]; require dirname(__DIR__) . '/includes/catalog-hero.php'; ?>
 

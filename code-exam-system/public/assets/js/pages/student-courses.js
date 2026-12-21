@@ -194,6 +194,12 @@
             img.src = url;
             img.alt = c.title;
             img.loading = 'lazy';
+            img.addEventListener('error', function () {
+                var note = el('p', 'slc__missing');
+                note.appendChild(S.icon('file', 18));
+                note.appendChild(el('span', '', 'แสดงตัวอย่างรูปไม่ได้ ลองกดเปิดไฟล์ หรือแจ้งอาจารย์ผู้สอน'));
+                img.replaceWith(note);
+            });
             box.appendChild(img);
         }
         var acts = el('div', 'slc__acts');
@@ -217,7 +223,7 @@
         var title = el('b', 'slc__title', c.title);
         text.appendChild(title);
         var meta = el('span', 'slc__sub');
-        meta.appendChild(el('span', 'slc__type', t.label));
+        meta.appendChild(el('span', 'slc__type slc__type--' + (typeInfo[c.content_type] ? c.content_type : 'mixed'), t.label));
         var when = c.updated_at || c.created_at;
         meta.appendChild(el('span', '', 'อัปเดต ' + S.dateText(when)));
         var atts = c.attachments || [];
@@ -287,6 +293,29 @@
         });
     }
 
+    function setCount(text) {
+        var n = document.getElementById('slcCount');
+        n.textContent = text;
+        n.hidden = false;
+    }
+
+    function renderStats() {
+        var by = function (types) { return detail.items.filter(function (c) { return types.indexOf(c.content_type) !== -1; }).length; };
+        var fresh = detail.items.filter(function (c) {
+            var d = S.parseSql(c.updated_at || c.created_at);
+            return d && Date.now() - d.getTime() < 7 * 864e5;
+        }).length;
+        var last = detail.items.map(function (c) { return S.parseSql(c.updated_at || c.created_at); }).filter(Boolean).sort(function (a, b) { return b - a; })[0];
+        document.getElementById('slcStAll').textContent = detail.items.length + ' รายการ';
+        document.getElementById('slcStAllSub').textContent = fresh ? 'ใหม่ใน 7 วัน ' + fresh + ' รายการ' : last ? 'อัปเดตล่าสุด ' + S.dateText(last) : 'ยังไม่มีเนื้อหา';
+        var files = detail.items.reduce(function (n, c) { return n + (c.attachments || []).length; }, 0);
+        document.getElementById('slcStDoc').textContent = by(['text', 'file', 'mixed']) + ' รายการ';
+        document.getElementById('slcStDocSub').textContent = files ? 'ไฟล์แนบรวม ' + files + ' ไฟล์' : 'บทความและไฟล์ประกอบการเรียน';
+        document.getElementById('slcStVideo').textContent = by(['video']) + ' รายการ';
+        document.getElementById('slcStLink').textContent = by(['link']) + ' รายการ';
+        document.getElementById('slcStats').hidden = false;
+    }
+
     function renderItems() {
         var box = document.getElementById('slcList');
         var q = detail.q.toLowerCase();
@@ -295,6 +324,7 @@
                 && (!q || (c.title + ' ' + (c.description || '')).toLowerCase().indexOf(q) !== -1);
         });
         box.textContent = '';
+        setCount(shown.length === detail.items.length ? detail.items.length + ' รายการ' : 'แสดง ' + shown.length + ' จาก ' + detail.items.length);
         if (!shown.length) {
             S.empty(box, { icon: 'inbox', title: 'ไม่พบเนื้อหาที่ค้นหา', text: 'ลองเปลี่ยนคำค้นหรือประเภทเนื้อหา', small: true });
             return;
@@ -333,7 +363,6 @@
             document.getElementById('slcTitle').textContent = course.name || (mine && mine.course_name) || 'เนื้อหาบทเรียน';
             var names = mine ? (mine.instructors || []).map(function (i) { return i.display_name; }).filter(Boolean) : [];
             document.getElementById('slcMeta').textContent = [
-                'เนื้อหาบทเรียน ' + detail.items.length + ' รายการ',
                 mine && mine.section_no ? 'กลุ่มเรียน ' + mine.section_no : null,
                 names.length ? 'ผู้สอน ' + names.join(', ') : null
             ].filter(Boolean).join(' · ');
@@ -342,6 +371,7 @@
                 return;
             }
             document.getElementById('slcBar').hidden = false;
+            renderStats();
             renderTypes();
             renderItems();
         });

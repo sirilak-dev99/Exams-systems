@@ -35,6 +35,18 @@
         return document.getElementById(id);
     }
 
+    function paintQImage(fig, url) {
+        var src = Api.mediaUrl(url);
+        var img = fig.querySelector('img');
+        fig.hidden = !src;
+        if (src) {
+            img.src = src;
+            img.alt = 'ภาพประกอบโจทย์';
+        } else {
+            img.removeAttribute('src');
+        }
+    }
+
     function el(tag, className, text) {
         var n = document.createElement(tag);
         if (className) {
@@ -207,6 +219,29 @@
         var close = sqlTime(x.close_at);
         var btn = $('xpStartBtn');
         clearTimeout(windowTimer);
+        var left = x.remaining_attempts;
+        if (left !== null && left !== undefined && Number(left) <= 0) {
+            $('xpIntroEyebrow').textContent = 'ใช้สิทธิ์สอบครบแล้ว';
+            $('xpCodeField').hidden = true;
+            btn.disabled = true;
+            btn.hidden = true;
+            var rules = document.querySelector('.xp-rules');
+            if (rules) {
+                rules.hidden = true;
+            }
+            setAlert('');
+            if (!$('xpResultsLink')) {
+                var link = document.createElement('a');
+                link.id = 'xpResultsLink';
+                link.className = 'btn btn--primary btn--lg';
+                link.href = Api.url('/student/results');
+                link.textContent = 'ดูผลการสอบ';
+                btn.parentNode.insertBefore(link, btn.nextSibling);
+            }
+            $('xpQuotaNote').hidden = false;
+            $('xpQuotaNote').querySelector('span').textContent = 'สอบไปแล้ว ' + num(x.attempts_used) + ' จาก ' + num(x.max_attempts) + ' ครั้ง · ถ้าต้องการสอบเพิ่มด้วยเหตุจำเป็น ติดต่ออาจารย์ผู้สอน';
+            return;
+        }
         if (open && now < open) {
             $('xpIntroEyebrow').textContent = 'ยังไม่ถึงเวลาสอบ';
             btn.disabled = true;
@@ -554,6 +589,8 @@
         setMode(store(key('mode')) === 'all' ? 'all' : 'one');
         startClock();
         keepAwake();
+        recoverAway();
+        awayStatus();
         window.addEventListener('beforeunload', guard);
         window.addEventListener('online', flushAll);
         if (waiting().length) {
@@ -722,6 +759,124 @@
         if (pausedUntil || Date.now() - lastBeat > HEARTBEAT_MS) {
             heartbeat();
         }
+    });
+
+    // ---------- บันทึกการออกจากหน้าสอบ ----------
+    var lastSent = {};
+    var awayFrom = null;
+    var awayType = null;
+    var blurTimer = null;
+
+    function watching() {
+        return !!attempt && !finished && !submitting && !pausedUntil && !$('xpExam').hidden;
+    }
+
+    function logEvent(type, meta, slot) {
+        if (!attempt || finished) {
+            return;
+        }
+        var t = Date.now();
+        var k = slot || type;
+        if (lastSent[k] && t - lastSent[k] < 3000) {
+            return;
+        }
+        lastSent[k] = t;
+        Api.post('/attempts/' + encodeURIComponent(attempt.id_attempts) + '/proctor-events', { event_type: type, meta: meta || {} }, { quiet: true }).then(function (res) {
+            if (res.ok && AWAY_TYPES.indexOf(type) !== -1) {
+                awayStatus();
+            }
+        });
+    }
+
+    // ---------- คำเตือนการออกจากหน้าสอบ ----------
+    var AWAY_TYPES = ['tab_switch', 'window_blur', 'visibility_hidden', 'fullscreen_exit'];
+    var awaySeen = 0;
+
+    function awayStatus() {
+        if (!attempt || finished) {
+            return;
+        }
+        Api.get('/attempts/' + encodeURIComponent(attempt.id_attempts) + '/proctor-status').then(function (res) {
+            if (!res.ok || finished) {
+                return;
+            }
+            var n = Number(res.data.switch_count) || 0;
+            if (n > awaySeen) {
+                awaySeen = n;
+                $('xpAwayCount').textContent = n;
+                $('xpAway').hidden = false;
+            }
+        });
+    }
+
+    $('xpAwayClose').addEventListener('click', function () {
+        $('xpAway').hidden = true;
+    });
+
+    function leave(type) {
+        if (!watching() || awayFrom) {
+            return;
+        }
+        awayFrom = Date.now();
+        awayType = type;
+        store(key('away'), { type: type, at: awayFrom });
+    }
+
+    function back() {
+        if (!awayFrom) {
+            return;
+        }
+        var ms = Date.now() - awayFrom;
+        var type = awayType;
+        awayFrom = null;
+        awayType = null;
+        store(key('away'), null);
+        if (type === 'window_blur' && ms < 1500) {
+            return;
+        }
+        logEvent(type, { away_ms: ms });
+    }
+
+    function recoverAway() {
+        var a = store(key('away'));
+        store(key('away'), null);
+        if (a && a.type) {
+            logEvent(a.type, { away_ms: null, recovered: true });
+        }
+    }
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') {
+            clearTimeout(blurTimer);
+            if (awayType === 'window_blur') {
+                awayType = 'visibility_hidden';
+                store(key('away'), { type: awayType, at: awayFrom });
+            }
+            leave('visibility_hidden');
+        } else {
+            back();
+        }
+    });
+    window.addEventListener('blur', function () {
+        clearTimeout(blurTimer);
+        blurTimer = setTimeout(function () {
+            if (document.visibilityState === 'visible' && !document.hasFocus()) {
+                leave('window_blur');
+            }
+        }, 400);
+    });
+    window.addEventListener('focus', function () {
+        clearTimeout(blurTimer);
+        if (awayType === 'window_blur') {
+            back();
+        }
+    });
+    ['copy', 'paste'].forEach(function (name) {
+        $('xpExam').addEventListener(name, function () {
+            if (watching()) {
+                logEvent('copy_paste', { action: name }, 'copy_paste-' + name);
+            }
+        });
     });
 
     // ---------- เต็มจอ ----------
@@ -937,6 +1092,7 @@
         $('xpQNo').textContent = 'ข้อ ' + (current + 1) + ' จาก ' + questions.length;
         $('xpQMeta').textContent = (typeLabels[q.type] || q.type) + ' · ' + num(q.score) + ' คะแนน';
         $('xpQText').textContent = q.text || '';
+        paintQImage($('xpQImg'), q.image);
         var flag = $('xpFlag');
         flag.setAttribute('aria-pressed', flags[q.id_exam_questions] ? 'true' : 'false');
         flag.textContent = flags[q.id_exam_questions] ? '★ ทำเครื่องหมายทบทวนแล้ว' : '☆ ทบทวนข้อนี้ภายหลัง';
@@ -997,6 +1153,12 @@
             head.appendChild(flag);
             card.appendChild(head);
             card.appendChild(el('div', 'xp-q__text', q.text || ''));
+            if (q.image) {
+                var fig = el('figure', 'xp-q__img');
+                fig.appendChild(el('img'));
+                paintQImage(fig, q.image);
+                card.appendChild(fig);
+            }
             var ans = el('div', 'xp-q__answer');
             renderAnswer(q, ans);
             card.appendChild(ans);
@@ -1089,6 +1251,13 @@
                 label.appendChild(input);
                 label.appendChild(el('span', 'xp-opt__mark', q.type === 'true_false' ? '' : 'กขคดจฉชซ'.charAt(i)));
                 label.appendChild(el('span', 'xp-opt__text', o.text));
+                if (o.image) {
+                    var oi = el('img', 'xp-opt__img');
+                    oi.src = Api.mediaUrl(o.image);
+                    oi.alt = 'ภาพประกอบตัวเลือก ' + (q.type === 'true_false' ? '' : 'กขคดจฉชซ'.charAt(i));
+                    oi.loading = 'lazy';
+                    label.appendChild(oi);
+                }
                 fs.appendChild(label);
             });
             fs.addEventListener('change', function () {
@@ -1457,7 +1626,8 @@
         window.removeEventListener('beforeunload', guard);
         closeModal();
         $('xpLowTime').hidden = true;
-        ['pending', 'flags', 'at', 'consent', 'mode', 'submitKey'].forEach(function (k) { store(key(k), null); });
+        $('xpAway').hidden = true;
+        ['pending', 'flags', 'at', 'consent', 'mode', 'submitKey', 'away'].forEach(function (k) { store(key(k), null); });
         var done = questions.filter(answered).length;
         var a = data && data.attempt ? data.attempt : attempt;
         $('xpDoneText').textContent = note || 'คำตอบของคุณถูกบันทึกและส่งให้อาจารย์เรียบร้อย';

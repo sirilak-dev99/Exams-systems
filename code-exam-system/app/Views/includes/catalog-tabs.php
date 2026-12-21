@@ -18,17 +18,12 @@ foreach ($catalogTabs as [$href, , , $can]) {
 ?>
 <?php if ($catalogPart !== 'tabs'): ?>
 <?php /* ---------- หัวข้อ ---------- */ ?>
-<div class="page-head">
-    <div class="page-head__text">
-        <?php if (Security::hasPermission('program.manage')): ?>
-            <h1>หลักสูตรและรายวิชา</h1>
-            <p>ทุกหลักสูตรของคณะ · เปิดภาคการศึกษา จัดรายวิชา กลุ่มเรียน และผู้สอน</p>
-        <?php else: ?>
-            <h1>จัดการรายวิชา</h1>
-            <p>ภาคการศึกษา และรายวิชาที่เปิดสอนในแต่ละภาค</p>
-        <?php endif; ?>
-    </div>
-</div>
+<?php $banner = Security::hasPermission('program.manage')
+    ? ['id' => 'catTitle', 'icon' => 'school', 'title' => 'หลักสูตรและรายวิชา', 'text' => 'ทุกหลักสูตรของคณะ · เปิดภาคการศึกษา จัดรายวิชา กลุ่มเรียน และผู้สอน']
+    : ['id' => 'catTitle', 'icon' => 'book', 'title' => 'จัดการรายวิชา', 'text' => 'ภาคการศึกษา และรายวิชาที่เปิดสอนในแต่ละภาค'];
+$banner['actions'] = $catalogActions ?? '';
+require __DIR__ . '/page-banner.php';
+unset($catalogActions); ?>
 <?php endif; ?>
 
 <?php if ($catalogPart !== 'head'): ?>

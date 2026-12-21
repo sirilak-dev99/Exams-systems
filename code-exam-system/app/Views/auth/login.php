@@ -43,9 +43,6 @@ require dirname(__DIR__) . '/includes/header.php';
                 <p><b>อาจารย์และบุคลากร</b> ใช้อีเมล @nurse.buu.ac.th</p>
             </div>
 
-            <div class="auth__or" aria-hidden="true"><span>หรือ</span></div>
-            <button class="btn btn--ghost btn--block" type="button" disabled>เข้าสู่ระบบด้วย Google <small>เร็วๆ นี้</small></button>
-
             <p class="auth__help">เข้าไม่ได้? ติดต่อผู้ดูแลระบบของคณะ</p>
             </div>
 

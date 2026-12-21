@@ -204,6 +204,7 @@
         primary.hidden = x.status !== 'draft' && x.status !== 'published';
         primary.dataset.act = x.status === 'published' ? 'close' : 'publish';
         primary.textContent = x.status === 'draft' ? '▷ เผยแพร่ชุดสอบ' : 'ปิดการสอบ';
+        $('edAnnounce').hidden = !(status === 'ended' && x.show_answer === 'after_announce');
 
         var eligible = eligibilities.filter(function (e) { return e.status === 'eligible'; });
         var total = Number(detail.total_score);
@@ -1132,7 +1133,10 @@
         var btn = this;
         var x = detail.exam;
         var act = btn.dataset.act;
-        (act === 'close' ? UI.ask('ปิดการสอบ "' + x.title + '"?\nนิสิตจะเข้าสอบชุดนี้ไม่ได้อีก · ชุดที่ปิดแล้วเปิดสอบอีกครั้งไม่ได้') : Promise.resolve(true)).then(function (yes) {
+        var reveal = x.show_answer === 'after_announce' || x.show_answer === 'after_close'
+            ? '\nนิสิตจะเห็นคะแนนและเฉลยทันทีที่ปิด ตามที่ตั้งไว้ "' + (showLabels[x.show_answer] || x.show_answer) + '"'
+            : '';
+        (act === 'close' ? UI.ask('ปิดการสอบ "' + x.title + '"?\nนิสิตจะเข้าสอบชุดนี้ไม่ได้อีก · ชุดที่ปิดแล้วเปิดสอบอีกครั้งไม่ได้' + reveal) : Promise.resolve(true)).then(function (yes) {
             if (!yes) {
                 return;
             }
@@ -1233,6 +1237,8 @@
     var muCurrent = null;
     var muDecision = 'approved';
 
+    var muJumped = false;
+
     function loadMakeUps() {
         if (!Api.can('exam.manage')) {
             return Promise.resolve();
@@ -1245,6 +1251,13 @@
                 return pa - pb || String(b.created_at).localeCompare(String(a.created_at));
             });
             renderMakeUps();
+            var panel = $('edMuPanel');
+            if (!muJumped && window.location.hash === '#edMuPanel' && !panel.hidden) {
+                muJumped = true;
+                panel.setAttribute('tabindex', '-1');
+                panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                panel.focus({ preventScroll: true });
+            }
         });
     }
 

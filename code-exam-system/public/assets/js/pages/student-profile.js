@@ -26,20 +26,25 @@
                 return;
             }
             box.textContent = '';
-            var dl = el('dl', 'info-list');
+            var dl = el('dl', 'sp-facts');
             [
-                ['หลักสูตร', [e.program_code, e.program_name].filter(Boolean).join(' · ') + (e.version_no ? ' (ฉบับที่ ' + e.version_no + ')' : '')],
-                ['ชั้นปี', e.current_year_level ? 'ปี ' + e.current_year_level : '—'],
-                ['ปีที่เข้าศึกษา', e.admission_year ? String(e.admission_year) : '—'],
-                ['สถานะ', statusLabels[e.status] || e.status || '—']
+                ['หลักสูตร', [e.program_code, e.program_name].filter(Boolean).join(' · ') || '—', e.version_no ? 'หลักสูตรฉบับ ' + e.version_no : '', 'sp-facts__wide'],
+                ['ชั้นปี', e.current_year_level ? 'ปี ' + e.current_year_level : '—', '', ''],
+                ['ปีที่เข้าศึกษา', e.admission_year ? String(e.admission_year) : '—', '', ''],
+                ['สถานะ', statusLabels[e.status] || e.status || '—', '', '']
             ].forEach(function (f) {
-                dl.appendChild(el('dt', '', f[0]));
+                var item = el('div', f[3]);
+                item.appendChild(el('dt', '', f[0]));
                 var dd = el('dd', '', f[1]);
                 if (f[0] === 'สถานะ') {
                     dd.textContent = '';
                     dd.appendChild(el('span', 'stu-pill stu-pill--' + (e.status === 'studying' ? 'done' : e.status === 'graduated' ? 'open' : 'missed'), f[1]));
                 }
-                dl.appendChild(dd);
+                item.appendChild(dd);
+                if (f[2]) {
+                    item.appendChild(el('small', '', f[2]));
+                }
+                dl.appendChild(item);
             });
             box.appendChild(dl);
         });

@@ -173,7 +173,13 @@
         sc.textContent = ctx.scenario && ctx.scenario.content ? ctx.scenario.content : '';
         sc.hidden = !sc.textContent;
         $('qvStem').textContent = q.text;
-        $('qvMedia').hidden = !!q.image;
+        var media = Api.mediaUrl(q.image);
+        $('qvMedia').hidden = !media;
+        if (media) {
+            $('qvMediaImg').src = media;
+        } else {
+            $('qvMediaImg').removeAttribute('src');
+        }
         var list = $('qvOptions');
         list.textContent = '';
         var correct = [];

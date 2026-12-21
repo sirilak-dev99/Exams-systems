@@ -51,16 +51,122 @@
                 });
                 return;
             }
-            var visible = results.filter(function (x) { return x.score_visible && x.percent !== null && x.percent !== undefined; });
-            $('srStats').hidden = false;
-            $('srCount').textContent = results.length;
-            $('srAvg').textContent = visible.length
-                ? S.num(visible.reduce(function (s, x) { return s + Number(x.percent); }, 0) / visible.length) + '%'
-                : '—';
-            list.textContent = '';
-            results.forEach(function (x) { list.appendChild(resultCard(x)); });
+            rows = results;
+            renderStats();
+            fillCourses();
+            $('srFilter').hidden = false;
+            renderTabs();
+            renderList();
         });
     }
+
+    // ---------- สรุปและตัวกรอง ----------
+    var rows = [];
+    var tab = 'all';
+    var tabs = [['all', 'ทั้งหมด'], ['pass', 'ผ่านเกณฑ์'], ['fail', 'ยังไม่ผ่าน'], ['wait', 'รอผล']];
+
+    function shownScore(x) {
+        return !!(x.score_visible && x.total_score !== null && x.total_score !== undefined);
+    }
+
+    function pctOf(x) {
+        return x.percent !== null && x.percent !== undefined ? Number(x.percent) : (Number(x.max_score) ? Number(x.total_score) / Number(x.max_score) * 100 : 0);
+    }
+
+    function stateOf(x) {
+        if (!shownScore(x)) {
+            return 'wait';
+        }
+        if (x.pass_percent === null || x.pass_percent === undefined) {
+            return 'none';
+        }
+        return pctOf(x) >= Number(x.pass_percent) ? 'pass' : 'fail';
+    }
+
+    function renderStats() {
+        var sent = {};
+        rows.forEach(function (x) { sent[x.exams_id] = true; });
+        var vis = rows.filter(shownScore);
+        var st = { pass: 0, fail: 0, wait: 0, none: 0 };
+        rows.forEach(function (x) { st[stateOf(x)]++; });
+        var pending = rows.filter(function (x) { return !shownScore(x) && x.score_pending; }).length;
+        $('srCount').textContent = Object.keys(sent).length + ' ชุด';
+        $('srCountSub').textContent = 'ส่งรวม ' + rows.length + ' ครั้ง';
+        $('srAvg').textContent = vis.length ? S.num(vis.reduce(function (n, x) { return n + pctOf(x); }, 0) / vis.length) + '%' : '—';
+        $('srAvgSub').textContent = vis.length ? 'จาก ' + vis.length + ' ครั้งที่ประกาศคะแนน' : 'ยังไม่มีคะแนนที่ประกาศ';
+        $('srPass').textContent = st.pass + ' ครั้ง';
+        $('srPassSub').textContent = st.fail ? 'ยังไม่ผ่าน ' + st.fail + ' ครั้ง' : st.pass ? 'ผ่านเกณฑ์ทุกครั้ง' : 'ยังไม่มีผลที่เทียบเกณฑ์';
+        $('srWait').textContent = st.wait + ' ครั้ง';
+        $('srWaitSub').textContent = !st.wait ? 'ประกาศผลครบแล้ว' : pending ? 'รอตรวจข้อเขียน ' + pending + ' ครั้ง' : 'รออาจารย์ประกาศผล';
+        $('srStats').hidden = false;
+    }
+
+    function fillCourses() {
+        var sel = $('srCourse');
+        var seen = {};
+        rows.forEach(function (x) {
+            if (x.courses_id && !seen[x.courses_id]) {
+                seen[x.courses_id] = true;
+                var o = el('option', '', [x.course_code, x.course_name].filter(Boolean).join(' '));
+                o.value = x.courses_id;
+                sel.appendChild(o);
+            }
+        });
+    }
+
+    function filtered(ignoreTab) {
+        var course = $('srCourse').value;
+        var q = $('srSearch').value.trim().toLowerCase();
+        return rows.filter(function (x) {
+            var st = stateOf(x);
+            return (!course || String(x.courses_id) === course)
+                && (!q || [x.exam_title, x.course_code, x.course_name].join(' ').toLowerCase().indexOf(q) !== -1)
+                && (ignoreTab || tab === 'all' || st === tab);
+        });
+    }
+
+    function renderTabs() {
+        var box = $('srTabs');
+        var base = filtered(true);
+        box.textContent = '';
+        tabs.forEach(function (t) {
+            var n = t[0] === 'all' ? base.length : base.filter(function (x) { return stateOf(x) === t[0]; }).length;
+            var b = el('button', 'stu-tab' + (t[0] === tab ? ' is-on' : ''));
+            b.type = 'button';
+            b.dataset.tab = t[0];
+            b.setAttribute('aria-pressed', String(t[0] === tab));
+            b.appendChild(el('span', '', t[1]));
+            b.appendChild(el('span', 'stu-tab__n', String(n)));
+            box.appendChild(b);
+        });
+    }
+
+    function renderList() {
+        var shown = filtered(false);
+        list.textContent = '';
+        if (!shown.length) {
+            S.empty(list, { small: true, icon: 'search', title: 'ไม่พบผลสอบที่ตรงกับตัวกรอง', text: 'ลองเปลี่ยนรายวิชา คำค้น หรือสถานะ' });
+            return;
+        }
+        shown.forEach(function (x) { list.appendChild(resultCard(x)); });
+    }
+
+    $('srTabs').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-tab]');
+        if (b) {
+            tab = b.dataset.tab;
+            renderTabs();
+            renderList();
+        }
+    });
+    $('srCourse').addEventListener('change', function () {
+        renderTabs();
+        renderList();
+    });
+    $('srSearch').addEventListener('input', function () {
+        renderTabs();
+        renderList();
+    });
 
     function resultCard(x) {
         var card = el('article', 'stu-result');
@@ -124,7 +230,6 @@
     // ---------- ผลรายข้อ ----------
     function loadDetail(id) {
         $('srMain').hidden = true;
-        $('srHero').hidden = true;
         $('srDetail').hidden = false;
         var box = $('srItems');
         S.loading(box, 3);
@@ -139,37 +244,40 @@
                 return;
             }
             renderHead(r.data.result || {});
+            renderDetailStats(r.data.result || {}, r.data.items);
             box.textContent = '';
             r.data.items.forEach(function (it, i) { box.appendChild(itemCard(it, i)); });
         });
     }
 
+    function itemState(it) {
+        return it.earned === null || it.earned === undefined ? 'wait' : Number(it.is_correct) === 1 || Number(it.earned) >= Number(it.score) ? 'ok' : Number(it.earned) > 0 ? 'part' : 'no';
+    }
+
     function renderHead(x) {
-        var head = $('srDetailHead');
-        head.textContent = '';
-        var t = el('div', 'grow');
-        t.appendChild(el('span', 'stu-eyebrow', [x.course_code, x.course_name].filter(Boolean).join(' ')));
-        var h = el('h2', '', x.exam_title || 'ผลรายข้อ');
-        h.id = 'srDetailTitle';
-        t.appendChild(h);
-        t.appendChild(el('p', 'muted', 'ส่งเมื่อ ' + S.dateText(x.submitted_at, { day: true, time: true })));
-        head.appendChild(t);
-        if (x.score_pending) {
-            var p = el('div', 'stu-detail__score');
-            p.appendChild(el('b', '', 'รอตรวจ'));
-            p.appendChild(el('span', '', 'ข้อเขียน ' + x.pending_manual + ' ข้อ'));
-            head.appendChild(p);
-        } else if (x.total_score !== null && x.total_score !== undefined) {
-            var s = el('div', 'stu-detail__score');
-            s.appendChild(el('b', '', S.num(x.total_score) + ' / ' + S.num(x.max_score)));
-            s.appendChild(el('span', '', 'คะแนนรวม'));
-            head.appendChild(s);
-        }
+        $('srDetailCode').textContent = [x.course_code, x.course_name].filter(Boolean).join(' ');
+        $('srDetailTitle').textContent = x.exam_title || 'ผลรายข้อ';
+        $('srDetailWhen').textContent = 'ส่งเมื่อ ' + S.dateText(x.submitted_at, { day: true, time: true }) + (Number(x.attempt_no) > 1 ? ' · ครั้งที่ ' + x.attempt_no : '');
         document.title = (x.exam_title || 'ผลรายข้อ') + ' · ' + document.title.split('·').slice(1).join('·').trim();
     }
 
+    function renderDetailStats(x, items) {
+        var c = { ok: 0, part: 0, no: 0, wait: 0 };
+        items.forEach(function (it) { c[itemState(it)]++; });
+        var has = x.total_score !== null && x.total_score !== undefined;
+        $('srdScore').textContent = x.score_pending ? 'รอตรวจ' : has ? S.num(x.total_score) + ' / ' + S.num(x.max_score) : '—';
+        $('srdScoreSub').textContent = has && Number(x.max_score) ? 'คิดเป็น ' + S.num(Number(x.total_score) / Number(x.max_score) * 100) + '%' : 'คะแนนจะแสดงเมื่อตรวจครบ';
+        $('srdOk').textContent = c.ok + ' ข้อ';
+        $('srdOkSub').textContent = 'จากทั้งหมด ' + items.length + ' ข้อ';
+        $('srdNo').textContent = (c.no + c.part) + ' ข้อ';
+        $('srdNoSub').textContent = c.part ? 'ได้คะแนนบางส่วน ' + c.part + ' ข้อ' : c.no ? 'ดูคำอธิบายใต้แต่ละข้อ' : 'ไม่มีข้อที่ผิด';
+        $('srdWait').textContent = c.wait + ' ข้อ';
+        $('srdWaitSub').textContent = c.wait ? 'อาจารย์ยังตรวจไม่ครบ' : 'ตรวจครบทุกข้อแล้ว';
+        $('srDetailStats').hidden = false;
+    }
+
     function itemCard(it, i) {
-        var state = it.earned === null || it.earned === undefined ? 'wait' : Number(it.is_correct) === 1 || Number(it.earned) >= Number(it.score) ? 'ok' : Number(it.earned) > 0 ? 'part' : 'no';
+        var state = itemState(it);
         var card = el('article', 'card stu-item stu-item--' + state);
         var head = el('div', 'stu-item__head');
         head.appendChild(el('b', 'stu-item__no', 'ข้อ ' + (it.sort_order || i + 1)));

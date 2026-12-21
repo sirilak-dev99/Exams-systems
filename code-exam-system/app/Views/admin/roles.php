@@ -1,20 +1,20 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'ผู้ใช้และสิทธิ์';
-$pageScripts = ['/js/pages/admin-roles.js'];
+$pageScripts = ['/js/user-summary.js', '/js/pages/admin-roles.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- บทบาทและสิทธิ์ ----------
 $roles = [
     'student'        => ['นิสิต', 'นิสิตผู้เข้าสอบ'],
     'teacher'        => ['อาจารย์ผู้สอน', 'ผู้สอน ผู้ออกข้อสอบ และผู้ตรวจข้อสอบ'],
-    'instructor'     => ['อาจารย์ผู้สอน (เดิม)', 'บทบาทเดิม สิทธิ์เหมือนอาจารย์ผู้สอน'],
-    'academic_staff' => ['เจ้าหน้าที่ฝ่ายวิชาการ', 'จัดการหลักสูตร รายวิชา และการเปิดสอน'],
-    'admin'          => ['ผู้ดูแลระบบ', 'จัดการผู้ใช้ สิทธิ์ ข่าว และตั้งค่าระบบ ใช้สิทธิ์ตามที่ติ๊กไว้ด้านล่างเท่านั้น'],
+    'academic_staff' => ['เจ้าหน้าที่วิชาการ', 'จัดการหลักสูตร รายวิชา และการเปิดสอน'],
+    'admin'          => ['ผู้ดูแลระบบ', 'จัดการผู้ใช้ สิทธิ์ ข่าว และตั้งค่าระบบ'],
 ];
 $permissionGroups = [
     'การจัดการระบบและผู้ใช้' => [
         'user.manage'     => 'จัดการบัญชีผู้ใช้และบทบาท',
+        'user.view'       => 'ดูรายชื่อผู้ใช้ (อ่านอย่างเดียว)',
         'system.settings' => 'ตั้งค่าระบบ',
     ],
     'ข้อมูลหลักการศึกษา' => [
@@ -32,40 +32,61 @@ $permissionGroups = [
         'attempt.view_own' => 'ดูผลสอบของตัวเอง',
     ],
     'รายงานและสถิติ' => [
-        'report.view' => 'ดูรายงานคะแนน สถิติข้อสอบ และส่งออกไฟล์',
+        'report.view'   => 'ดูรายงานคะแนน สถิติข้อสอบ และส่งออกไฟล์',
+        'student.track' => 'ติดตามนิสิตที่ผลสอบต่ำกว่าเกณฑ์',
     ],
 ];
+$groupIcons = [
+    'การจัดการระบบและผู้ใช้' => 'shield',
+    'ข้อมูลหลักการศึกษา'   => 'school',
+    'คลังข้อสอบและชุดสอบ'  => 'bank',
+    'การเข้าสอบของนิสิต'    => 'pencil',
+    'รายงานและสถิติ'       => 'chart',
+    'อื่น ๆ'               => 'more',
+];
 ?>
-<div id="adminRoles" data-roles='<?= Security::escape(json_encode($roles, JSON_UNESCAPED_UNICODE)) ?>' data-groups='<?= Security::escape(json_encode($permissionGroups, JSON_UNESCAPED_UNICODE)) ?>'>
+<div class="at-page" id="adminRoles" data-roles='<?= Security::escape(json_encode($roles, JSON_UNESCAPED_UNICODE)) ?>' data-groups='<?= Security::escape(json_encode($permissionGroups, JSON_UNESCAPED_UNICODE)) ?>'>
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
-    <section class="greet hub-hero stu-hero" aria-labelledby="arTitle">
-        <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
-        <span class="stu-hero__icon" aria-hidden="true"><?= ui_icon('shield', 34) ?></span>
-        <div class="greet__text">
-            <h1 id="arTitle">ผู้ใช้และสิทธิ์</h1>
-            <p>กำหนดว่าแต่ละบทบาททำอะไรในระบบได้บ้าง การเปลี่ยนสิทธิ์มีผลกับผู้ใช้ทุกคนในบทบาทนั้น</p>
-        </div>
-    </section>
+    <?php $banner = [
+        'id'    => 'arTitle',
+        'icon'  => 'shield',
+        'title' => 'ผู้ใช้และสิทธิ์',
+        'text'  => 'กำหนดว่าแต่ละบทบาททำอะไรในระบบได้บ้าง การเปลี่ยนสิทธิ์มีผลกับผู้ใช้ทุกคนในบทบาทนั้น',
+    ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
+
+    <?php require dirname(__DIR__) . '/includes/user-summary.php'; ?>
 
     <?php /* ---------- แท็บ ---------- */ ?>
-    <nav class="tabs" aria-label="ผู้ใช้และสิทธิ์">
-        <a href="<?= Security::escape($appUrl) ?>/admin/users">ผู้ใช้</a>
-        <a href="<?= Security::escape($appUrl) ?>/admin/roles" aria-current="page">บทบาทและสิทธิ์</a>
-    </nav>
+    <div class="cat-card as-card">
+        <nav class="cv-tabbar cat-tabbar cat-tabbar--formal" aria-label="ผู้ใช้และสิทธิ์">
+            <div class="cv-tabs cat-tabs">
+                <a href="<?= Security::escape($appUrl) ?>/admin/users"><?= ui_icon('users', 18) ?><span>ผู้ใช้</span></a>
+                <a href="<?= Security::escape($appUrl) ?>/admin/roles" aria-current="page"><?= ui_icon('shield', 18) ?><span>บทบาทและสิทธิ์</span></a>
+            </div>
+        </nav>
+    </div>
 
     <div class="alert alert--danger" id="arError" role="alert" hidden><b></b></div>
 
-    <?php /* ---------- บทบาท ---------- */ ?>
-    <section class="ar-roles" id="arRoles" aria-label="บทบาทในระบบ"></section>
-
     <?php /* ---------- สิทธิ์ ---------- */ ?>
     <section class="card card--flush" aria-labelledby="arMatrixTitle">
-        <div class="card__head">
+        <div class="card__head ex-head ar-head">
             <div>
-                <h2 id="arMatrixTitle">สิทธิ์ของแต่ละบทบาท</h2>
-                <p>ติ๊กเพื่อให้สิทธิ์ ระบบตรวจสิทธิ์จากรหัสเหล่านี้ทุกครั้งที่เข้าถึงข้อมูล</p>
+                <h2 id="arMatrixTitle"><?= ui_icon('lock', 24) ?> สิทธิ์ของแต่ละบทบาท</h2>
+                <p>ติ๊กช่องเพื่อให้สิทธิ์ แล้วกดบันทึก มีผลกับผู้ใช้ทุกคนในบทบาทนั้นตั้งแต่การใช้งานครั้งถัดไป</p>
             </div>
+            <ul class="ar-legend" aria-label="คำอธิบายสัญลักษณ์">
+                <li><span class="ar-legend__box is-on" aria-hidden="true"><?= ui_icon('check', 14) ?></span>มีสิทธิ์</li>
+                <li><span class="ar-legend__box" aria-hidden="true"></span>ไม่มีสิทธิ์</li>
+                <li><span class="ar-legend__box is-lock" aria-hidden="true"><?= ui_icon('lock', 14) ?></span>สิทธิ์จำเป็น แก้ไม่ได้</li>
+            </ul>
         </div>
+        <template id="arIcons">
+            <?php foreach ($groupIcons as $group => $icon): ?>
+                <span data-group="<?= Security::escape($group) ?>"><?= ui_icon($icon, 20) ?></span>
+            <?php endforeach; ?>
+            <span data-group="lock"><?= ui_icon('lock', 16) ?></span>
+        </template>
         <div class="table-wrap">
             <table class="table ar-matrix" id="arMatrix" aria-describedby="arMatrixTitle"></table>
         </div>

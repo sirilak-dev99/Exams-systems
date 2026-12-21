@@ -16,7 +16,7 @@
         ['all', 'ทั้งหมด', null],
         ['now', 'สอบได้ตอนนี้', ['in_progress', 'open']],
         ['upcoming', 'กำลังจะเปิด', ['upcoming']],
-        ['past', 'สอบแล้ว', ['done', 'missed']]
+        ['past', 'ปิดแล้ว', ['done', 'missed']]
     ];
     var order = { in_progress: 0, open: 1, upcoming: 2, done: 3, missed: 4 };
     var grantLabels = { make_up: 'สอบซ่อม', late: 'สอบช้า', legacy: 'สอบย้อนหลัง' };
@@ -267,7 +267,7 @@
             $('seReqReason').focus();
             return;
         }
-        if (file && !/^https?://S+$/i.test(file)) {
+        if (file && !/^https?:\/\/\S+$/i.test(file)) {
             reqError('seReqFile', 'ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://');
             $('seReqFile').focus();
             return;

@@ -21,6 +21,7 @@ $bloomLevels = [
     <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams">← จัดการชุดสอบ</a> › <span id="edCrumb">รายละเอียดชุดสอบ</span></nav>
 
     <div class="alert alert--danger" id="edError" role="alert" hidden><b></b></div>
+    <div class="alert alert--warning" id="edAnnounce" role="status" hidden><?= ui_icon('bell', 22) ?><div><b>หมดเวลาสอบแล้ว แต่นิสิตยังไม่เห็นผลสอบ</b><span>ชุดสอบนี้ตั้งให้แสดงผลเมื่ออาจารย์ประกาศผล กด "ปิดการสอบ" เมื่อพร้อมประกาศผล นิสิตจะเห็นคะแนนทันทีที่ปิด</span></div></div>
 
     <div id="edBody" hidden>
         <?php /* ---------- หัวชุดสอบ ---------- */ ?>

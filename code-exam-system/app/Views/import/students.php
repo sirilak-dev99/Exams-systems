@@ -3,6 +3,7 @@
 $crumbTitle  = 'นำเข้าข้อมูล';
 $pageScripts = ['/js/pages/import-students.js'];
 require dirname(__DIR__) . '/includes/header.php';
+$maxImportMb = class_exists('SystemSettingModel') ? SystemSettingModel::getInt('max_import_file_mb', 10) : 10;
 
 $canManage = Security::hasPermission('user.manage');
 
@@ -19,13 +20,17 @@ $importColumns = [
 ];
 $thisYear = (int)date('Y') + 543;
 ?>
-<div class="iq" id="importStudents">
+<div class="iq" id="importStudents" data-max-mb="<?= (int)$maxImportMb ?>">
     <?php /* ---------- หัวข้อ ---------- */ ?>
-    <div class="qf-head">
-        <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/admin/students">จัดการนิสิต</a> › นำเข้ารายชื่อนิสิต</nav>
-        <h1>นำเข้ารายชื่อนิสิตจาก Excel</h1>
-        <p class="iq-sub">สร้างบัญชีนิสิตและลงทะเบียนเข้าหลักสูตรครั้งละหลายคน · ระบบตรวจไฟล์ก่อนบันทึก · อีเมลหรือรหัสนิสิตที่มีอยู่แล้วหรือซ้ำในไฟล์จะถูกข้าม ไม่ทับข้อมูลเดิม</p>
-    </div>
+    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/admin/students">← จัดการนิสิต</a> › นำเข้ารายชื่อนิสิต</nav>
+    <section class="ed-panel task-head">
+        <div class="ed-hero__top">
+            <div class="ed-hero__text">
+                <h1>นำเข้ารายชื่อนิสิตจาก Excel</h1>
+                <p class="iq-sub">สร้างบัญชีนิสิตและลงทะเบียนเข้าหลักสูตรครั้งละหลายคน · ระบบตรวจไฟล์ก่อนบันทึก · อีเมลหรือรหัสนิสิตที่มีอยู่แล้วหรือซ้ำในไฟล์จะถูกข้าม ไม่ทับข้อมูลเดิม</p>
+            </div>
+        </div>
+    </section>
 
     <?php if (!$canManage): ?>
         <div class="alert" role="note"><?= ui_icon('lock', 22) ?><div><b>บัญชีนี้ไม่มีสิทธิ์จัดการผู้ใช้</b><span>การนำเข้านิสิตต้องใช้สิทธิ์ "จัดการผู้ใช้" กรุณาติดต่อผู้ดูแลระบบ</span></div></div>
@@ -61,7 +66,7 @@ $thisYear = (int)date('Y') + 543;
                 <b>ลากไฟล์มาวางตรงนี้</b>
                 <span class="muted">หรือ</span>
                 <span class="btn btn--primary">เลือกไฟล์จากเครื่อง</span>
-                <span class="qf-hint">Excel (.xlsx) หรือ .csv · ใช้ชีตแรก · ไม่เกิน 5 MB</span>
+                <span class="qf-hint">Excel (.xlsx) หรือ .csv · ใช้ชีตแรก · ไม่เกิน <?= (int)$maxImportMb ?> MB</span>
                 <input type="file" id="isFile" accept=".xlsx,.csv" class="sr-only">
             </label>
             <p class="iq-progress" id="isProgress" aria-live="polite"></p>
@@ -70,19 +75,14 @@ $thisYear = (int)date('Y') + 543;
         <aside class="ed-panel iq-example" aria-labelledby="isExTitle">
             <h2 id="isExTitle">รูปแบบคอลัมน์ในไฟล์</h2>
             <p class="muted">แถวแรกเป็นหัวคอลัมน์ ใช้ชื่อภาษาอังกฤษตามนี้</p>
-            <div class="table-wrap">
-                <table class="table is-cols">
-                    <thead><tr><th scope="col">หัวคอลัมน์</th><th scope="col">ความหมาย</th></tr></thead>
-                    <tbody>
-                        <?php foreach ($importColumns as [$col, $th, $label, $required]): ?>
-                            <tr>
-                                <td class="nowrap"><b class="code"><?= Security::escape($col) ?></b><?= $required ? '<span class="req">*</span>' : '' ?><small class="block muted"><?= Security::escape($th) ?></small></td>
-                                <td><?= Security::escape($label) ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
+            <dl class="iq-cols">
+                <?php foreach ($importColumns as [$col, $th, $label, $required]): ?>
+                    <div>
+                        <dt><code><?= Security::escape($col) ?></code><?= $required ? '<span class="iq-cols__req">จำเป็น</span>' : '' ?><span class="iq-cols__th"><?= Security::escape($th) ?></span></dt>
+                        <dd><?= Security::escape($label) ?></dd>
+                    </div>
+                <?php endforeach; ?>
+            </dl>
             <h3 class="is-pv-title">รหัสฉบับหลักสูตร (program_versions_id)</h3>
             <ul class="is-pv-list" id="isPvList" aria-live="polite"><li class="muted">กำลังโหลด…</li></ul>
             <a class="btn btn--secondary btn--block" id="isTemplate" href="#"><?= ui_icon('file', 18) ?> ดาวน์โหลดไฟล์ตัวอย่าง (.csv)</a>

@@ -1,7 +1,7 @@
 <?php
 // ---------- บทบาท ----------
 $roles     = (array)($authUser['roles'] ?? []);
-$isTeacher = (bool)array_intersect($roles, ['instructor', 'teacher']);
+$isTeacher = (bool)array_intersect($roles, ['teacher']);
 $isAdmin   = in_array('admin', $roles, true);
 $isStaff   = $isAdmin || in_array('academic_staff', $roles, true);
 
