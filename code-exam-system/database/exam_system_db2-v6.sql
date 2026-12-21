@@ -1,6 +1,13 @@
 -- MySQL Workbench Forward Engineering v15
--- exam_system_db2-v5.2 (Updated)
--- การเปลี่ยนแปลงล่าสุดใน v5.2:
+-- exam_system_db2-v6 (Updated)
+-- การเปลี่ยนแปลงใน v6 (ชั้นปีอัตโนมัติ + การลงเรียนซ้ำ + สรุปผลรายวิชา):
+--   1) program_version_courses.is_required (1 = วิชาบังคับใช้เช็กจบ, 0 = วิชาเลือก)
+--   2) student_year_level_histories.source (manual/auto) + auto_term_key + UNIQUE uq_sylh_auto_enroll_term
+--      กัน Job เลื่อนชั้นอัตโนมัติรันซ้ำในเทอมเดียวกัน (manual ยังแก้ได้หลายครั้ง)
+--   3) course_members.result (pending/passed/failed), result_calculated_at, INDEX idx_cm_enrollment_result
+--   อัปเกรดจาก v5.2: database/migrations/v5.2_to_v6.sql
+--   หมายเหตุ: ไฟล์นี้สร้างและ USE สคีมา exam_system หากต้องการสร้าง exam_system_test ให้แก้ชื่อสคีมาก่อนรัน
+-- การเปลี่ยนแปลงใน v5.2:
 --   1) เพิ่มคอลัมน์ users.avatar_url (VARCHAR(255) NULL DEFAULT NULL) สำหรับเก็บรูปโปรไฟล์ผู้ใช้
 --   2) เพิ่มตาราง attempt_proctor_events สำหรับบันทึกเหตุการณ์คุมสอบรายบุคคล (เช่น การสลับหน้าจอ)
 --   3) อัปเดต chk_announcements_role ในตาราง announcements ให้รองรับ 'academic_staff' โดยตรง
@@ -213,6 +220,7 @@ CREATE TABLE IF NOT EXISTS `program_version_courses` (
     `courses_id` INT UNSIGNED NOT NULL,
     `semester_no` INT NULL,
     `year_level` INT NULL,
+    `is_required` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 = วิชาบังคับใช้เช็กจบ, 0 = วิชาเลือก',
     PRIMARY KEY (`id_program_version_courses`),
     UNIQUE INDEX `uq_pvc_course` (
         `program_versions_id` ASC,
@@ -235,7 +243,8 @@ CREATE TABLE IF NOT EXISTS `program_version_courses` (
     CONSTRAINT `chk_pvc_year` CHECK (
         `year_level` IS NULL
         OR `year_level` >= 1
-    )
+    ),
+    CONSTRAINT `chk_pvc_is_required` CHECK (`is_required` IN (0, 1))
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
@@ -458,6 +467,10 @@ CREATE TABLE IF NOT EXISTS `student_year_level_histories` (
     `to_year_level` TINYINT UNSIGNED NOT NULL,
     `changed_by` INT UNSIGNED NOT NULL,
     `reason` VARCHAR(255) NULL DEFAULT NULL,
+    `source` ENUM('manual', 'auto') NOT NULL DEFAULT 'manual' COMMENT 'auto = Job เลื่อนอัตโนมัติ, manual = แอดมินแก้เอง',
+    `auto_term_key` TINYINT(1) GENERATED ALWAYS AS (
+        CASE WHEN `source` = 'auto' THEN 1 ELSE NULL END
+    ) STORED COMMENT 'ใช้กันประวัติอัตโนมัติซ้ำในเทอมเดียวกัน (NULL เมื่อเป็น manual)',
     `changed_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (
         `id_student_year_level_histories`
@@ -469,6 +482,11 @@ CREATE TABLE IF NOT EXISTS `student_year_level_histories` (
     INDEX `idx_sylh_batch` (`promotion_batch_id` ASC),
     INDEX `idx_sylh_term` (`academic_terms_id` ASC),
     INDEX `idx_sylh_changed_by` (`changed_by` ASC),
+    UNIQUE INDEX `uq_sylh_auto_enroll_term` (
+        `enrollments_id` ASC,
+        `academic_terms_id` ASC,
+        `auto_term_key` ASC
+    ),
     CONSTRAINT `fk_sylh_enrollment` FOREIGN KEY (`enrollments_id`) REFERENCES `student_program_enrollments` (`id_enrollments`) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT `fk_sylh_batch` FOREIGN KEY (`promotion_batch_id`) REFERENCES `student_promotion_batches` (
         `id_student_promotion_batches`
@@ -497,10 +515,13 @@ CREATE TABLE IF NOT EXISTS `course_members` (
         'dropped',
         'completed'
     ) NOT NULL DEFAULT 'enrolled',
+    `result` ENUM('pending', 'passed', 'failed') NOT NULL DEFAULT 'pending' COMMENT 'ผลรายวิชาหลังตรวจข้อสอบครบ',
+    `result_calculated_at` DATETIME NULL DEFAULT NULL COMMENT 'วันเวลาที่คำนวณผลรายวิชาล่าสุด',
     `enrolled_at` DATETIME NOT NULL,
     `dropped_at` DATETIME NULL,
     PRIMARY KEY (`id_course_members`),
     INDEX `fk_cm_users1_idx` (`user_id` ASC),
+    INDEX `idx_cm_enrollment_result` (`enrollments_id` ASC, `result` ASC),
     UNIQUE INDEX `uq_user_offering` (
         `user_id` ASC,
         `course_offerings_id` ASC

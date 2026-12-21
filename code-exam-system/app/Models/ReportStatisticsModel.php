@@ -1058,7 +1058,8 @@ final class ReportStatisticsModel
     public function getExamSummaryReport(
         ?int $academicTermId = null,
         ?int $courseId = null,
-        ?int $courseOfferingId = null
+        ?int $courseOfferingId = null,
+        string $attemptType = 'all'
     ): array {
         $sql = "
             SELECT
@@ -1105,6 +1106,31 @@ final class ReportStatisticsModel
             WHERE exams_id = :eid
         ");
 
+        $attemptTypeSql = '';
+        if ($attemptType === 'first') {
+            $attemptTypeSql = "
+                AND (
+                    SELECT COUNT(*)
+                    FROM course_members cm_r
+                    JOIN course_offerings co_r ON co_r.id_course_offerings = cm_r.course_offerings_id
+                    WHERE cm_r.user_id = ee.users_id
+                      AND co_r.courses_id = co.courses_id
+                      AND cm_r.course_offerings_id <= co.id_course_offerings
+                ) = 1
+            ";
+        } elseif ($attemptType === 'retake') {
+            $attemptTypeSql = "
+                AND (
+                    SELECT COUNT(*)
+                    FROM course_members cm_r
+                    JOIN course_offerings co_r ON co_r.id_course_offerings = cm_r.course_offerings_id
+                    WHERE cm_r.user_id = ee.users_id
+                      AND co_r.courses_id = co.courses_id
+                      AND cm_r.course_offerings_id <= co.id_course_offerings
+                ) > 1
+            ";
+        }
+
         $stmtStudents = $this->db->prepare("
             SELECT
                 ee.users_id,
@@ -1141,6 +1167,7 @@ final class ReportStatisticsModel
             )
             WHERE ee.exams_id = :eid
                 AND ee.status = 'eligible'
+                {$attemptTypeSql}
         ");
 
         $result = [];
@@ -1230,9 +1257,9 @@ final class ReportStatisticsModel
     public function getAtRiskStudentsReport(
         ?int $academicTermId = null,
         ?int $courseId = null,
-        ?int $courseOfferingId = null
-    ): array
-    {
+        ?int $courseOfferingId = null,
+        string $attemptType = 'all'
+    ): array {
         $sql = "
             SELECT
                 u.id_users,
@@ -1301,6 +1328,29 @@ final class ReportStatisticsModel
         if ($courseOfferingId !== null) {
             $sql .= " AND co.id_course_offerings = :offering_id";
             $params[':offering_id'] = $courseOfferingId;
+        }
+        if ($attemptType === 'first') {
+            $sql .= "
+                AND (
+                    SELECT COUNT(*)
+                    FROM course_members cm_r
+                    JOIN course_offerings co_r ON co_r.id_course_offerings = cm_r.course_offerings_id
+                    WHERE cm_r.user_id = ee.users_id
+                        AND co_r.courses_id = co.courses_id
+                        AND cm_r.course_offerings_id <= co.id_course_offerings
+                ) = 1
+            ";
+        } elseif ($attemptType === 'retake') {
+            $sql .= "
+                AND (
+                    SELECT COUNT(*)
+                    FROM course_members cm_r
+                    JOIN course_offerings co_r ON co_r.id_course_offerings = cm_r.course_offerings_id
+                    WHERE cm_r.user_id = ee.users_id
+                        AND co_r.courses_id = co.courses_id
+                        AND cm_r.course_offerings_id <= co.id_course_offerings
+                ) > 1
+            ";
         }
         $sql .= " ORDER BY u.student_code ASC, u.id_users ASC, c.code ASC";
 

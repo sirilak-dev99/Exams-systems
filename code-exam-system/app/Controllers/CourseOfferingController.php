@@ -157,7 +157,19 @@ final class CourseOfferingController extends Controller
             'status'       => $status,
         ]);
 
-        $this->json(200, ['course_offering' => $this->model->findOfferingById($offeringId)], null);
+        // เมื่อเปลี่ยนสถานะเป็น completed ให้คำนวณผลรายวิชา (passed/failed) ของ offering นี้ทันที
+        $resultSummary = null;
+        if ($status === 'completed' && ($existing['status'] ?? '') !== 'completed') {
+            $progressionService = new AcademicProgressionService();
+            $resultSummary = $progressionService->calculateOfferingResults($offeringId);
+        }
+
+        $payload = ['course_offering' => $this->model->findOfferingById($offeringId)];
+        if ($resultSummary !== null) {
+            $payload['result_calculation'] = $resultSummary;
+        }
+
+        $this->json(200, $payload, null);
     }
 
     // POST /course-offerings/{id}/delete

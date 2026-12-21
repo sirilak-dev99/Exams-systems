@@ -330,3 +330,7 @@ $router->post('/api/admin/settings', [AdminSettingController::class, 'update']);
 
 // health check endpoint สำหรับตรวจสอบสถานะของระบบ (FR-20)
 $router->get('/health', [HomeController::class, 'health']);
+
+//เส้นทางดูความคืบหน้าทางการเรียน/หลักสูตร
+$router->get('/api/admin/students/{id}/progress', [AdminStudentController::class, 'progress']);
+$router->get('/me/progress', [MeController::class, 'progress']);

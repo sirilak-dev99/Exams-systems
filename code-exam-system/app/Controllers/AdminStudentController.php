@@ -289,10 +289,12 @@ final class AdminStudentController extends Controller
         $this->json(200, $result['data'], null);
     }
 
-    // POST /api/admin/students/promote
+   // POST /api/admin/students/promote
     public function promoteBatch(): void
     {
-        $this->requireStudentAdminAccess();
+        if (!$this->requireAdminOnly()) {
+            return;
+        }
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -305,37 +307,59 @@ final class AdminStudentController extends Controller
         $termId   = $this->parsePositiveId($input['academic_terms_id'] ?? null);
         $fromYear = $this->parsePositiveId($input['from_year_level'] ?? null);
         $toYear   = $this->parsePositiveId($input['to_year_level'] ?? null);
-        $note     = isset($input['note']) && trim((string)$input['note']) !== ''
-            ? trim((string)$input['note'])
-            : null;
+
+        $note = trim((string)($input['note'] ?? ''));
+        if ($note === '') {
+            $this->json(422, null, [
+                'code'    => 'REASON_REQUIRED',
+                'message' => 'กรุณาระบุเหตุผล (note) สำหรับการเลื่อนชั้นปีแบบ Manual',
+            ]);
+            return;
+        }
 
         if ($pvId === null || $termId === null) {
-            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณาระบุ program_versions_id และ academic_terms_id']);
+            $this->json(422, null, [
+                'code'    => 'VALIDATION_ERROR',
+                'message' => 'กรุณาระบุ program_versions_id และ academic_terms_id',
+            ]);
             return;
         }
 
         if ($fromYear === null || $fromYear < 1 || $fromYear > 7) {
-            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'from_year_level ต้องอยู่ระหว่าง 1 ถึง 7']);
+            $this->json(422, null, [
+                'code'    => 'VALIDATION_ERROR',
+                'message' => 'from_year_level ต้องอยู่ระหว่าง 1 ถึง 7',
+            ]);
             return;
         }
 
         if ($toYear === null || $toYear < 2 || $toYear > 8 || $toYear <= $fromYear) {
-            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'to_year_level ต้องอยู่ระหว่าง 2 ถึง 8 และมากกว่า from_year_level']);
+            $this->json(422, null, [
+                'code'    => 'VALIDATION_ERROR',
+                'message' => 'to_year_level ต้องอยู่ระหว่าง 2 ถึง 8 และมากกว่า from_year_level',
+            ]);
             return;
         }
 
-        if ($note !== null && mb_strlen($note) > 255) {
-            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'note ต้องไม่เกิน 255 ตัวอักษร']);
+        if (mb_strlen($note) > 255) {
+            $this->json(422, null, [
+                'code'    => 'VALIDATION_ERROR',
+                'message' => 'note ต้องไม่เกิน 255 ตัวอักษร',
+            ]);
             return;
         }
 
         $enrollmentIds = null;
         if (array_key_exists('enrollment_ids', $input) && $input['enrollment_ids'] !== null) {
-            $enrollmentIds = $this->parseIdArray($input['enrollment_ids']);
-            if ($enrollmentIds === null || $enrollmentIds === []) {
-                $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'enrollment_ids ต้องเป็นอาร์เรย์ของจำนวนเต็มบวกที่ไม่ว่าง']);
+            $parsedIds = $this->parseIdArray($input['enrollment_ids']);
+            if ($parsedIds === null || $parsedIds === []) {
+                $this->json(422, null, [
+                    'code'    => 'VALIDATION_ERROR',
+                    'message' => 'enrollment_ids ต้องเป็นอาร์เรย์ของจำนวนเต็มบวกที่ไม่ว่าง',
+                ]);
                 return;
             }
+            $enrollmentIds = array_values(array_unique($parsedIds));
         }
 
         $result = $this->model->promoteBatch(
@@ -368,7 +392,7 @@ final class AdminStudentController extends Controller
         $this->json(200, ['promotion_batches' => $batches], null);
     }
 
-private function isValidDate(string $date): bool
+    private function isValidDate(string $date): bool
     {
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
             return false;
@@ -410,7 +434,9 @@ private function isValidDate(string $date): bool
     // POST /api/admin/students/graduate
     public function graduateBatch(): void
     {
-        $this->requireStudentAdminAccess();
+        if (!$this->requireAdminOnly()) {
+            return;
+        }
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -433,9 +459,14 @@ private function isValidDate(string $date): bool
             }
         }
 
-        $note = isset($input['note']) && trim((string)$input['note']) !== ''
-            ? trim((string)$input['note'])
-            : null;
+        $note = trim((string)($input['note'] ?? ''));
+        if ($note === '') {
+            $this->json(422, null, [
+                'code'    => 'REASON_REQUIRED',
+                'message' => 'กรุณาระบุเหตุผล (note) สำหรับการบันทึกจบการศึกษาแบบ Manual',
+            ]);
+            return;
+        }
 
         if ($termId === null) {
             $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณาระบุ academic_terms_id']);
@@ -447,18 +478,19 @@ private function isValidDate(string $date): bool
             return;
         }
 
-        if ($note !== null && mb_strlen($note) > 255) {
+        if (mb_strlen($note) > 255) {
             $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'note ต้องไม่เกิน 255 ตัวอักษร']);
             return;
         }
 
         $enrollmentIds = null;
         if (array_key_exists('enrollment_ids', $input) && $input['enrollment_ids'] !== null) {
-            $enrollmentIds = $this->parseIdArray($input['enrollment_ids']);
-            if ($enrollmentIds === null || $enrollmentIds === []) {
+            $parsedIds = $this->parseIdArray($input['enrollment_ids']);
+            if ($parsedIds === null || $parsedIds === []) {
                 $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'enrollment_ids ต้องเป็นอาร์เรย์ของจำนวนเต็มบวกที่ไม่ว่าง']);
                 return;
             }
+            $enrollmentIds = array_values(array_unique($parsedIds));
         }
 
         $result = $this->model->graduateBatch(
@@ -478,6 +510,7 @@ private function isValidDate(string $date): bool
 
         $batch = $result['data']['batch'] ?? [];
         $batchId = $batch['id_student_graduation_batches'] ?? null;
+        $graduatedIds = array_values(array_unique($result['data']['graduated_enrollment_ids'] ?? []));
 
         $this->auditModel->record(
             $actorId,
@@ -489,8 +522,9 @@ private function isValidDate(string $date): bool
                 'program_versions_id' => $pvId,
                 'academic_terms_id'   => $termId,
                 'graduated_date'      => $gradDate,
-                'affected_count'      => $batch['affected_count'] ?? 0,
-                'enrollment_ids'      => $result['data']['graduated_enrollment_ids'] ?? [],
+                'note'                => $note,
+                'affected_count'      => $batch['affected_count'] ?? count($graduatedIds),
+                'enrollment_ids'      => $graduatedIds,
             ],
             'บันทึกการจบการศึกษาของนิสิตแบบกลุ่ม',
             $this->clientIp(),
@@ -511,4 +545,38 @@ private function isValidDate(string $date): bool
         $this->json(200, ['graduation_batches' => $batches], null);
     }
 
+    private function requireAdminOnly(): bool
+    {
+        Security::requireLogin();
+        if (Security::hasAnyRole(['admin', 'super_admin'])) {
+            return true;
+        }
+        $this->json(403, null, [
+            'code'    => 'FORBIDDEN',
+            'message' => 'การปรับชั้นปีหรือบันทึกจบการศึกษาแบบ Manual สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น',
+        ]);
+        return false;
+    }
+
+    // GET /api/admin/students/{id}/progress
+    public function progress(int|string $id): void
+    {
+        $this->requireStudentAdminAccess();
+
+        $userId = $this->parsePositiveId($id);
+        if ($userId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสนิสิตต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $service = new AcademicProgressionService();
+        $data = $service->getStudentProgress($userId);
+
+        if ($data === null) {
+            $this->json(404, null, ['code' => 'ENROLLMENT_NOT_FOUND', 'message' => 'ไม่พบข้อมูลการลงทะเบียนหลักสูตรของนิสิต']);
+            return;
+        }
+
+        $this->json(200, $data, null);
+    }
 }
