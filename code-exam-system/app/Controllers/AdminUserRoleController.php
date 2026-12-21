@@ -22,6 +22,9 @@ final class AdminUserRoleController extends Controller
 
         $search   = isset($_GET['q']) ? trim((string)$_GET['q']) : null;
         $roleName = isset($_GET['role']) && trim((string)$_GET['role']) !== '' ? trim((string)$_GET['role']) : null;
+        $department = isset($_GET['department']) && trim((string)$_GET['department']) !== ''
+            ? trim((string)$_GET['department'])
+            : null;
 
         $active = null;
         if (isset($_GET['active']) && $_GET['active'] !== '') {
@@ -39,7 +42,7 @@ final class AdminUserRoleController extends Controller
         $limit  = isset($_GET['limit']) && is_numeric($_GET['limit']) ? max(1, min(200, (int)$_GET['limit'])) : 50;
         $offset = isset($_GET['offset']) && is_numeric($_GET['offset']) ? max(0, (int)$_GET['offset']) : 0;
 
-        $users = $this->model->listUsers($search, $roleName, $active, $limit, $offset);
+        $users = $this->model->listUsers($search, $roleName, $active, $limit, $offset, $department);
 
         $this->json(200, ['users' => $users], null);
     }
@@ -47,8 +50,11 @@ final class AdminUserRoleController extends Controller
     // POST /api/admin/users
     public function userStore(): void
     {
-        Security::requirePermission('user.manage');
-        if (!$this->requireAdminRole()) {
+        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
+        $isStaff = Security::hasAnyRole(['academic_staff']);
+        if (!$isAdmin && !$isStaff) {
+            Security::requirePermission('user.manage');
+            $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'อนุญาตเฉพาะผู้ดูแลระบบหรือฝ่ายวิชาการ']);
             return;
         }
         $this->verifyCsrfIfWeb();
@@ -66,9 +72,33 @@ final class AdminUserRoleController extends Controller
             ? trim((string)$input['student_code'])
             : null;
         $active      = array_key_exists('active', $input) ? (bool)$input['active'] : true;
+        $staffCode = isset($input['staff_code']) && trim((string)$input['staff_code']) !== ''
+            ? trim((string)$input['staff_code'])
+            : null;
+        $academicTitle = isset($input['academic_title']) && trim((string)$input['academic_title']) !== ''
+            ? trim((string)$input['academic_title'])
+            : null;
+        $department = isset($input['department']) && trim((string)$input['department']) !== ''
+            ? trim((string)$input['department'])
+            : null;
+
+        $tempPassword = null;
+        if ($password === '') {
+            $tempPassword = bin2hex(random_bytes(5)); // สุ่ม 10 ตัวอักษร
+            $password = $tempPassword;
+        }
 
         if ($email === '' || mb_strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รูปแบบอีเมลไม่ถูกต้อง']);
+            return;
+        }
+
+        $existingId = $this->model->findUserIdByEmail($email);
+        if ($existingId !== null) {
+            $this->json(409, ['existing_user_id' => $existingId], [
+                'code'    => 'DUPLICATE_EMAIL',
+                'message' => 'อีเมลนี้มีบัญชีอยู่ในระบบแล้ว',
+            ]);
             return;
         }
 
@@ -92,13 +122,32 @@ final class AdminUserRoleController extends Controller
             $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'role_ids ต้องเป็นอาร์เรย์ของจำนวนเต็มบวก']);
             return;
         }
+        if (!$isAdmin && $isStaff) {
+            $teacherRoleId = $this->model->getRoleIdByName('teacher');
+            if ($teacherRoleId === null) {
+                $this->json(500, null, ['code' => 'ROLE_NOT_FOUND', 'message' => 'ไม่พบบทบาท teacher ในระบบ']);
+                return;
+            }
+            if ($roleIds === []) {
+                $roleIds = [$teacherRoleId];
+            } elseif ($roleIds !== [$teacherRoleId]) {
+                $this->json(403, null, [
+                    'code'    => 'FORBIDDEN_ROLE',
+                    'message' => 'ฝ่ายวิชาการสามารถสร้างบัญชีได้เฉพาะบทบาท teacher เท่านั้น',
+                ]);
+                return;
+            }
+        }
 
         $result = $this->model->createUser([
-            'email'        => $email,
-            'student_code' => $studentCode,
-            'display_name' => $displayName,
-            'password'     => $password,
-            'active'       => $active,
+            'email'          => $email,
+            'student_code'   => $studentCode,
+            'staff_code'     => $staffCode,
+            'display_name'   => $displayName,
+            'academic_title' => $academicTitle,
+            'department'     => $department,
+            'password'       => $password,
+            'active'         => $active,
         ], $roleIds);
 
         if (isset($result['error'])) {
@@ -129,14 +178,24 @@ final class AdminUserRoleController extends Controller
             $this->clientUserAgent()
         );
 
-        $this->json(201, $result['data'], null);
+        $payload = $result['data'];
+        if ($tempPassword !== null) {
+            $payload['temporary_password'] = $tempPassword;
+        }
+        $this->json(201, $payload, null);
     }
 
     // POST /api/admin/users/{id}
     public function userUpdate(int|string $id): void
     {
-        Security::requirePermission('user.manage');
-        if (!$this->requireAdminRole()) { return; }$this->verifyCsrfIfWeb();
+        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
+        $isStaff = Security::hasAnyRole(['academic_staff']);
+        if (!$isAdmin && !$isStaff) {
+            Security::requirePermission('user.manage');
+            $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'อนุญาตเฉพาะผู้ดูแลระบบหรือฝ่ายวิชาการ']);
+            return;
+        }
+        $this->verifyCsrfIfWeb();
 
         $actorId =$this->requireAuthenticatedUserId();
         if ($actorId === null) {
@@ -153,6 +212,14 @@ final class AdminUserRoleController extends Controller
             return;
         }
 
+        if (!$isAdmin && $isStaff && !$this->isTeacherOnly($existing)) {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'ฝ่ายวิชาการสามารถแก้ไขหรือปิดใช้งานได้เฉพาะบัญชีอาจารย์เท่านั้น',
+            ]);
+            return;
+        }
+
         $input       = $this->readInput();
         $email       = array_key_exists('email', $input) ? strtolower(trim((string)$input['email'])) : $existing['email'];
         $displayName = array_key_exists('display_name', $input) ? trim((string)$input['display_name']) : $existing['display_name'];
@@ -163,6 +230,15 @@ final class AdminUserRoleController extends Controller
         $password    = array_key_exists('password', $input) && (string)$input['password'] !== ''
             ? (string)$input['password']
             : null;
+        $staffCode = array_key_exists('staff_code', $input)
+            ? (trim((string)$input['staff_code']) !== '' ? trim((string)$input['staff_code']) : null)
+            : ($existing['staff_code'] ?? null);
+        $academicTitle = array_key_exists('academic_title', $input)
+            ? (trim((string)$input['academic_title']) !== '' ? trim((string)$input['academic_title']) : null)
+            : ($existing['academic_title'] ?? null);
+        $department = array_key_exists('department', $input)
+            ? (trim((string)$input['department']) !== '' ? trim((string)$input['department']) : null)
+            : ($existing['department'] ?? null);
 
         if ($email === '' || mb_strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รูปแบบอีเมลไม่ถูกต้อง']);
@@ -190,12 +266,17 @@ final class AdminUserRoleController extends Controller
         ];
 
         $result = $this->model->updateUser($userId, [
-            'email'        => $email,
-            'student_code' => $studentCode,
-            'display_name' => $displayName,
-            'active'       => $active,
-            'password'     => $password,
+            'email'          => $email,
+            'student_code'   => $studentCode,
+            'staff_code'     => $staffCode,
+            'display_name'   => $displayName,
+            'academic_title' => $academicTitle,
+            'department'     => $department,
+            'active'         => $active,
+            'password'       => $password,
         ], $actorId);
+
+        
 
         if (isset($result['error'])) {
             [$status,$code, $message] =$result['error'];
@@ -224,8 +305,11 @@ final class AdminUserRoleController extends Controller
     // POST /api/admin/users/{id}/toggle-active
     public function userToggleActive(int|string $id): void
     {
-        Security::requirePermission('user.manage');
-        if (!$this->requireAdminRole()) {
+        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
+        $isStaff = Security::hasAnyRole(['academic_staff']);
+        if (!$isAdmin && !$isStaff) {
+            Security::requirePermission('user.manage');
+            $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'อนุญาตเฉพาะผู้ดูแลระบบหรือฝ่ายวิชาการ']);
             return;
         }
         $this->verifyCsrfIfWeb();
@@ -242,6 +326,17 @@ final class AdminUserRoleController extends Controller
         }
 
         $before = $this->model->findUserById($userId);
+        if (!$before) {
+            $this->json(404, null, ['code' => 'USER_NOT_FOUND', 'message' => 'ไม่พบข้อมูลผู้ใช้งาน']);
+            return;
+        }
+        if (!$isAdmin && $isStaff && !$this->isTeacherOnly($before)) {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'ฝ่ายวิชาการสามารถแก้ไขหรือปิดใช้งานได้เฉพาะบัญชีอาจารย์เท่านั้น',
+            ]);
+            return;
+        }
 
         $result = $this->model->toggleUserActive($userId, $actorId);
         if (isset($result['error'])) {
@@ -515,6 +610,16 @@ final class AdminUserRoleController extends Controller
             'message' => 'คุณไม่มีสิทธิ์ดูข้อมูลผู้ใช้งานและบทบาท',
         ]);
         return false;
+    }
+
+    private function isTeacherOnly(array $user): bool
+    {
+        $roles = $user['roles'] ?? [];
+        if ($roles === []) {
+            return false;
+        }
+        $names = array_map(static fn(array $r): string => (string)($r['name'] ?? ''), $roles);
+        return $names === ['teacher'];
     }
 
 }

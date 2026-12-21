@@ -323,4 +323,88 @@ final class SectionMemberModel
         $stmt =$this->db->prepare("DELETE FROM section_staff WHERE id_section_staff = :id");
         return $stmt->execute([':id' =>$id]);
     }
+
+    public function isSectionCoordinator(int $userId, int $sectionId): bool
+    {
+        $stmt = $this->db->prepare("
+            SELECT 1
+            FROM section_staff
+            WHERE user_id = :user_id
+              AND section_id = :section_id
+              AND staff_role = 'coordinator'
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':user_id'    => $userId,
+            ':section_id' => $sectionId,
+        ]);
+
+        return (bool)$stmt->fetchColumn();
+    }
+
+    public function countCoordinatorsInSection(int $sectionId): int
+    {
+        $stmt = $this->db->prepare("
+            SELECT COUNT(*)
+            FROM section_staff
+            WHERE section_id = :section_id
+              AND staff_role = 'coordinator'
+        ");
+        $stmt->execute([':section_id' => $sectionId]);
+
+        return (int)$stmt->fetchColumn();
+    }
+
+    public function getSectionIdsByOffering(int $courseOfferingId): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT id_sections
+            FROM sections
+            WHERE course_offerings_id = :offering_id
+            ORDER BY id_sections ASC
+        ");
+        $stmt->execute([':offering_id' => $courseOfferingId]);
+
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    public function searchTeachers(string $keyword, int $limit = 20): array
+    {
+        $like = '%' . $keyword . '%';
+        $stmt = $this->db->prepare("
+            SELECT DISTINCT
+                u.id_users,
+                u.display_name,
+                u.email
+            FROM users u
+            JOIN user_roles ur ON ur.users_id = u.id_users
+            JOIN roles r ON r.id_roles = ur.roles_id
+            WHERE u.deleted_at IS NULL
+              AND u.active = 1
+              AND r.name IN ('teacher', 'instructor', 'academic_staff', 'admin', 'super_admin')
+              AND (u.display_name LIKE :kw1 OR u.email LIKE :kw2)
+            ORDER BY u.display_name ASC
+            LIMIT :lim
+        ");
+        $stmt->bindValue(':kw1', $like, PDO::PARAM_STR);
+        $stmt->bindValue(':kw2', $like, PDO::PARAM_STR);
+        $stmt->bindValue(':lim', max(1, min(50, $limit)), PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll();
+    }
+
+    public function isAnyCoordinator(int $userId): bool
+    {
+        $stmt = $this->db->prepare("
+            SELECT 1
+            FROM section_staff
+            WHERE user_id = :uid
+                AND staff_role = 'coordinator'
+            LIMIT 1
+        ");
+        $stmt->execute([':uid' => $userId]);
+
+        return (bool)$stmt->fetchColumn();
+    }
 }

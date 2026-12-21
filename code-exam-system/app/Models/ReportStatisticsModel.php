@@ -1055,11 +1055,15 @@ final class ReportStatisticsModel
     /**
      * สรุปผลสอบต่อชุดสอบ (ไม่ส่งชื่อหรือคะแนนดิบรายคน)
      */
-    public function getExamSummaryReport(?int $academicTermId = null): array
-    {
+    public function getExamSummaryReport(
+        ?int $academicTermId = null,
+        ?int $courseId = null,
+        ?int $courseOfferingId = null
+    ): array {
         $sql = "
             SELECT
                 e.id_exams,
+                e.courses_id,
                 e.title,
                 e.status,
                 e.course_offerings_id,
@@ -1080,6 +1084,14 @@ final class ReportStatisticsModel
         if ($academicTermId !== null) {
             $sql .= " AND co.academic_terms_id = :term_id";
             $params[':term_id'] = $academicTermId;
+        }
+        if ($courseId !== null) {
+            $sql .= " AND e.courses_id = :course_id";
+            $params[':course_id'] = $courseId;
+        }
+        if ($courseOfferingId !== null) {
+            $sql .= " AND e.course_offerings_id = :offering_id";
+            $params[':offering_id'] = $courseOfferingId;
         }
         $sql .= " ORDER BY e.id_exams DESC";
 
@@ -1187,6 +1199,8 @@ final class ReportStatisticsModel
 
             $result[] = [
                 'id_exams'             => $examId,
+                'courses_id'           => (int)$ex['courses_id'],
+                'course_offerings_id'  => (int)$ex['course_offerings_id'],
                 'title'                => (string)$ex['title'],
                 'course_code'          => (string)$ex['course_code'],
                 'course_name'          => (string)$ex['course_name'],
@@ -1213,7 +1227,11 @@ final class ReportStatisticsModel
     /**
      * รายชื่อนิสิตที่ผลสอบต่ำกว่าเกณฑ์ (ไม่ส่งคะแนนดิบรายบุคคล)
      */
-    public function getAtRiskStudentsReport(?int $academicTermId = null): array
+    public function getAtRiskStudentsReport(
+        ?int $academicTermId = null,
+        ?int $courseId = null,
+        ?int $courseOfferingId = null
+    ): array
     {
         $sql = "
             SELECT
@@ -1275,6 +1293,14 @@ final class ReportStatisticsModel
         if ($academicTermId !== null) {
             $sql .= " AND co.academic_terms_id = :term_id";
             $params[':term_id'] = $academicTermId;
+        }
+        if ($courseId !== null) {
+            $sql .= " AND c.id_courses = :course_id";
+            $params[':course_id'] = $courseId;
+        }
+        if ($courseOfferingId !== null) {
+            $sql .= " AND co.id_course_offerings = :offering_id";
+            $params[':offering_id'] = $courseOfferingId;
         }
         $sql .= " ORDER BY u.student_code ASC, u.id_users ASC, c.code ASC";
 
@@ -1535,5 +1561,61 @@ final class ReportStatisticsModel
         } catch (Throwable) {
             return null;
         }
+    }
+
+    /**
+     * รายวิชาสำหรับ dropdown ในหน้าติดตามผลการสอบ (แยกตามสิทธิ์)
+     */
+    public function getTrackingCourses(?int $teacherUserId = null, ?int $academicTermId = null): array
+    {
+        $sql = "
+            SELECT DISTINCT
+                c.id_courses,
+                c.code,
+                c.name
+            FROM courses c
+            JOIN course_offerings co ON co.courses_id = c.id_courses
+        ";
+
+        $params = [];
+        $where  = ["c.deleted_at IS NULL"];
+
+        if ($teacherUserId !== null) {
+            $sql .= "
+                JOIN sections s ON s.course_offerings_id = co.id_course_offerings
+                JOIN section_staff ss ON ss.section_id = s.id_sections
+            ";
+            $where[] = "ss.user_id = :teacher_id";
+            $params[':teacher_id'] = $teacherUserId;
+        }
+
+        if ($academicTermId !== null) {
+            $where[] = "co.academic_terms_id = :term_id";
+            $params[':term_id'] = $academicTermId;
+        }
+
+        $sql .= " WHERE " . implode(" AND ", $where) . " ORDER BY c.code ASC, c.id_courses ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * ดึงรายวิชาที่อาจารย์สอนทั้งหมด (สำหรับกรอง exam-summary / at-risk-students)
+     */
+    public function getTeacherCourseIds(int $teacherUserId): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT DISTINCT co.courses_id
+            FROM section_staff ss
+            JOIN sections s ON s.id_sections = ss.section_id
+            JOIN course_offerings co ON co.id_course_offerings = s.course_offerings_id
+            WHERE ss.user_id = :uid
+        ");
+        $stmt->execute([':uid' => $teacherUserId]);
+
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 }

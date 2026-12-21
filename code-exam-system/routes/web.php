@@ -70,6 +70,7 @@ $router->get('/me/grading-summary', [GradingController::class, 'gradingSummary']
 
 $router->get('/sections/{id}/staff', [SectionMemberController::class, 'staffIndex']);
 $router->post('/sections/{id}/staff', [SectionMemberController::class, 'staffStore']);
+$router->get('/teachers/search', [SectionMemberController::class, 'searchTeachers']);
 $router->post('/section-staff/{id}', [SectionMemberController::class, 'staffUpdate']);
 $router->post('/section-staff/{id}/delete', [SectionMemberController::class, 'staffDestroy']);
 
@@ -198,6 +199,7 @@ $router->get('/reports/exams/{id}/subjective-export', [ReportStatisticsControlle
 // รายงานสรุปผลสอบและรายชื่อนิสิตต่ำกว่าเกณฑ์ (Admin & Academic Staff Reports)
 $router->get('/api/admin/reports/exam-summary', [ReportStatisticsController::class, 'examSummary']);
 $router->get('/api/admin/reports/at-risk-students', [ReportStatisticsController::class, 'atRiskStudents']);
+$router->get('/api/reports/tracking-courses', [ReportStatisticsController::class, 'trackingCourses']);
 $router->get('/api/admin/students/{id}/exam-results', [ReportStatisticsController::class, 'studentExamResults']);
 
 // ประวัติการทำงาน audit_logs (ลำดับ 50)
