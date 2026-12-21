@@ -15,6 +15,13 @@
         academic_staff: 'จัดการหลักสูตร รายวิชา และการเปิดสอน',
         admin: 'จัดการผู้ใช้ สิทธิ์ และตั้งค่าระบบ'
     };
+    var roleOrder = ['teacher', 'student', 'academic_staff', 'admin'];
+    var roleIcons = {
+        teacher: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+        student: '<path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>',
+        academic_staff: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+        admin: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>'
+    };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     var PAGE = 200;
     var icons = {
@@ -90,14 +97,18 @@
             });
             var box = $('fRoles');
             box.textContent = '';
-            roles.forEach(function (r) {
-                var lab = el('label', 'check au-role');
+            roles.slice().sort(function (a, b) { return roleOrder.indexOf(a.name) - roleOrder.indexOf(b.name); }).forEach(function (r) {
+                var lab = el('label', 'au-role');
                 var input = el('input');
                 input.type = 'checkbox';
                 input.name = 'role';
                 input.value = r.id_roles;
                 lab.appendChild(input);
-                var t = el('span');
+                var ic = el('span', 'au-role__icon au-role__icon--' + r.name);
+                ic.setAttribute('aria-hidden', 'true');
+                ic.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (roleIcons[r.name] || roleIcons.teacher) + '</svg>';
+                lab.appendChild(ic);
+                var t = el('span', 'au-role__text');
                 t.appendChild(el('b', '', roleLabels[r.name] || r.name));
                 t.appendChild(el('small', '', roleHints[r.name] || ''));
                 lab.appendChild(t);
@@ -146,10 +157,14 @@
             body.removeAttribute('aria-busy');
             $('auMore').disabled = false;
             if (!res.ok) {
-                setAlert('auError', res.error.message);
+                setAlert('auError', 'โหลดรายชื่อผู้ใช้ไม่สำเร็จ (' + res.error.message + ')');
+                $('auRetry').hidden = false;
+                users = more ? users : [];
+                renderRows(true);
                 return;
             }
             setAlert('auError', '');
+            $('auRetry').hidden = true;
             var list = res.data.users || [];
             users = more ? users.concat(list) : list;
             rememberDepts(list);
@@ -195,7 +210,7 @@
     }
 
     // ---------- ตาราง ----------
-    function renderRows() {
+    function renderRows(failed) {
         var body = $('auRows');
         body.textContent = '';
         var shown = users;
@@ -205,7 +220,8 @@
             td0.colSpan = 6;
             var e = el('div', 'empty empty--sm');
             var filtered = $('auSearch').value.trim() || $('auRole').value || $('auActive').value;
-            e.appendChild(el('b', '', filtered ? 'ไม่พบผู้ใช้ตามที่ค้นหา' : 'ยังไม่มีผู้ใช้'));
+            e.appendChild(el('b', '', failed ? 'ยังแสดงรายชื่อไม่ได้' : filtered ? 'ไม่พบผู้ใช้ตามที่ค้นหา' : 'ยังไม่มีผู้ใช้'));
+            e.appendChild(el('span', 'muted', failed ? 'กด "ลองอีกครั้ง" หรือแจ้งผู้ดูแลระบบถ้ายังไม่หาย' : filtered ? 'ลองเปลี่ยนคำค้นหรือตัวกรอง' : 'กด "+ เพิ่มผู้ใช้" เพื่อเริ่ม'));
             td0.appendChild(e);
             tr0.appendChild(td0);
             body.appendChild(tr0);
@@ -261,6 +277,7 @@
     $('auActive').addEventListener('change', function () { loadUsers(false); });
     $('auDept').addEventListener('change', function () { loadUsers(false); });
     $('auMore').addEventListener('click', function () { loadUsers(true); });
+    $('auRetry').addEventListener('click', function () { loadUsers(false); });
 
     $('auRows').addEventListener('click', function (e) {
         var t = e.target.closest('[data-toggle]');
@@ -334,11 +351,41 @@
         });
     }
 
+    function studentRoleOn() {
+        return Array.prototype.some.call(form.querySelectorAll('input[name="role"]:checked'), function (x) {
+            var role = roles.filter(function (r) { return String(r.id_roles) === x.value; })[0];
+            return role && role.name === 'student';
+        });
+    }
+
     function syncStaffBox() {
         $('fStaffBox').hidden = !staffRoleOn();
+        $('fCodeBox').hidden = !studentRoleOn() && !$('fCode').value;
+    }
+
+    function passMode() {
+        return form.querySelector('input[name="passMode"]:checked').value;
+    }
+
+    function syncPass() {
+        var set = passMode() === 'set';
+        $('fPassBox').hidden = !set;
+        $('fPassNote').hidden = set || !!editing;
+        if (!set) {
+            $('fPass').value = '';
+            fieldError('fPass', '');
+        }
     }
 
     $('fRoles').addEventListener('change', syncStaffBox);
+    form.querySelectorAll('input[name="passMode"]').forEach(function (x) {
+        x.addEventListener('change', function () {
+            syncPass();
+            if (passMode() === 'set') {
+                $('fPass').focus();
+            }
+        });
+    });
 
     function chosenRoles() {
         return Array.prototype.map.call(form.querySelectorAll('input[name="role"]:checked'), function (x) { return Number(x.value); });
@@ -356,7 +403,9 @@
         $('fEmail').value = u ? u.email : '';
         $('fCode').value = u && u.student_code ? u.student_code : '';
         $('fPass').value = '';
-        $('fPassHint').textContent = u ? 'เว้นว่างถ้าไม่เปลี่ยนรหัสผ่าน · ถ้าเปลี่ยนต้องมีอย่างน้อย 6 ตัวอักษร' : 'เว้นว่างเพื่อให้ระบบสุ่มรหัสผ่านชั่วคราว · ถ้ากรอกเองต้องมีอย่างน้อย 6 ตัวอักษร';
+        $('fPassAutoText').textContent = u ? 'ใช้รหัสผ่านเดิม' : 'ให้ระบบสุ่มรหัสผ่าน';
+        $('fPassSetText').textContent = u ? 'ตั้งรหัสผ่านใหม่' : 'ตั้งรหัสผ่านเอง';
+        form.querySelector('input[name="passMode"][value="auto"]').checked = true;
         $('fTitle').value = u && u.academic_title ? u.academic_title : '';
         $('fStaff').value = u && u.staff_code ? u.staff_code : '';
         $('fDept').value = u && u.department ? u.department : '';
@@ -374,8 +423,9 @@
             form.querySelectorAll('input[name="role"]').forEach(function (x) { x.checked = want && x.value === String(want.id_roles); });
         }
         syncStaffBox();
+        syncPass();
         $('auDelete').hidden = !u || !!mine;
-        dialog.open(trigger, $('fName'));
+        dialog.open(trigger, u ? $('fName') : form.querySelector('input[name="role"]:not(:disabled)'));
     }
 
     function validate() {
@@ -384,6 +434,9 @@
         var email = $('fEmail').value.trim();
         var code = $('fCode').value.trim();
         var pass = $('fPass').value;
+        if (!chosenRoles().length) {
+            errs.push(['fRoles', 'เลือกบทบาทอย่างน้อย 1 บทบาท']);
+        }
         if (!name) {
             errs.push(['fName', 'กรุณากรอกชื่อ–นามสกุล']);
         }
@@ -393,11 +446,8 @@
         if (code && !/^\d{8}$/.test(code)) {
             errs.push(['fCode', 'รหัสนิสิตต้องเป็นตัวเลข 8 หลัก']);
         }
-        if (pass && pass.length < 6) {
+        if (passMode() === 'set' && pass.length < 6) {
             errs.push(['fPass', 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร']);
-        }
-        if (!chosenRoles().length) {
-            errs.push(['fRoles', 'เลือกบทบาทอย่างน้อย 1 บทบาท']);
         }
         errs.forEach(function (e) { fieldError(e[0], e[1]); });
         if (errs.length) {
@@ -496,7 +546,7 @@
             student_code: $('fCode').value.trim() || null,
             active: $('fActive').checked ? 1 : 0
         };
-        if ($('fPass').value) {
+        if (passMode() === 'set' && $('fPass').value) {
             body.password = $('fPass').value;
         }
         if (staffRoleOn()) {

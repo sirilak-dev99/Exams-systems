@@ -45,7 +45,7 @@ require dirname(__DIR__) . '/includes/header.php';
         </section>
     </div>
 
-    <div class="alert alert--danger" id="auError" role="alert" hidden><b></b></div>
+    <div class="alert alert--danger au-alert" id="auError" role="alert" hidden><b></b><button class="btn btn--secondary btn--sm" type="button" id="auRetry" hidden>ลองอีกครั้ง</button></div>
 
     <?php /* ---------- รายการ ---------- */ ?>
     <section class="card card--flush" aria-labelledby="auListTitle">
@@ -85,34 +85,35 @@ require dirname(__DIR__) . '/includes/header.php';
             <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
         </div>
         <div class="alert alert--danger" id="auFormError" role="alert" hidden><b></b></div>
-        <div class="form-grid">
-            <div class="field span-2">
-                <label class="field__label" for="fName">ชื่อ–นามสกุล<span class="req">*</span></label>
-                <input class="input" id="fName" maxlength="100" autocomplete="off" aria-describedby="fNameError">
-                <span class="field__error" id="fNameError" hidden></span>
-            </div>
-            <div class="field">
-                <label class="field__label" for="fEmail">อีเมล<span class="req">*</span></label>
-                <input class="input" id="fEmail" type="email" maxlength="254" autocomplete="off" placeholder="name@go.buu.ac.th" aria-describedby="fEmailError">
-                <span class="field__error" id="fEmailError" hidden></span>
-            </div>
-            <div class="field">
-                <label class="field__label" for="fCode">รหัสนิสิต</label>
-                <input class="input" id="fCode" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="ตัวเลข 8 หลัก" aria-describedby="fCodeHint fCodeError">
-                <small class="field__hint" id="fCodeHint">เว้นว่างสำหรับอาจารย์และเจ้าหน้าที่</small>
-                <span class="field__error" id="fCodeError" hidden></span>
-            </div>
-            <div class="field span-2">
-                <label class="field__label" for="fPass">รหัสผ่าน</label>
-                <input class="input" id="fPass" type="password" autocomplete="new-password" aria-describedby="fPassHint fPassError">
-                <small class="field__hint" id="fPassHint">เว้นว่างเพื่อให้ระบบสุ่มรหัสผ่านชั่วคราว · ถ้ากรอกเองต้องมีอย่างน้อย 6 ตัวอักษร</small>
-                <span class="field__error" id="fPassError" hidden></span>
-            </div>
-        </div>
-        <?php /* ---------- ข้อมูลบุคลากร ---------- */ ?>
-        <fieldset class="au-staff" id="fStaffBox" hidden>
-            <legend class="field__label">ข้อมูลบุคลากร</legend>
+        <?php /* ---------- บทบาท ---------- */ ?>
+        <fieldset class="au-sec" aria-describedby="fRolesError">
+            <legend class="au-sec__title"><span class="au-sec__no" aria-hidden="true">1</span>บทบาท<span class="req">*</span></legend>
+            <p class="au-sec__hint">เลือกได้มากกว่า 1 บทบาท · ช่องที่ต้องกรอกจะเปลี่ยนตามบทบาท</p>
+            <div class="au-roles__list" id="fRoles"></div>
+            <span class="field__error" id="fRolesError" hidden></span>
+        </fieldset>
+        <?php /* ---------- ข้อมูลบัญชี ---------- */ ?>
+        <fieldset class="au-sec">
+            <legend class="au-sec__title"><span class="au-sec__no" aria-hidden="true">2</span>ข้อมูลบัญชี</legend>
             <div class="form-grid">
+                <div class="field span-2">
+                    <label class="field__label" for="fName">ชื่อ–นามสกุล<span class="req">*</span></label>
+                    <input class="input" id="fName" maxlength="100" autocomplete="off" aria-describedby="fNameError">
+                    <span class="field__error" id="fNameError" hidden></span>
+                </div>
+                <div class="field span-2">
+                    <label class="field__label" for="fEmail">อีเมล<span class="req">*</span></label>
+                    <input class="input" id="fEmail" type="email" maxlength="254" autocomplete="off" placeholder="name@go.buu.ac.th" aria-describedby="fEmailHint fEmailError">
+                    <small class="field__hint" id="fEmailHint">ใช้อีเมลนี้เข้าสู่ระบบ</small>
+                    <span class="field__error" id="fEmailError" hidden></span>
+                </div>
+                <div class="field span-2" id="fCodeBox" hidden>
+                    <label class="field__label" for="fCode">รหัสนิสิต</label>
+                    <input class="input" id="fCode" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="ตัวเลข 8 หลัก" aria-describedby="fCodeError">
+                    <span class="field__error" id="fCodeError" hidden></span>
+                </div>
+            </div>
+            <div class="form-grid au-staff" id="fStaffBox" hidden>
                 <div class="field">
                     <label class="field__label" for="fTitle">ตำแหน่งวิชาการ</label>
                     <input class="input" id="fTitle" maxlength="50" list="fTitleList" autocomplete="off" placeholder="เช่น ผู้ช่วยศาสตราจารย์">
@@ -124,20 +125,31 @@ require dirname(__DIR__) . '/includes/header.php';
                 </div>
                 <div class="field span-2">
                     <label class="field__label" for="fDept">สาขาวิชาที่สังกัด</label>
-                    <input class="input" id="fDept" maxlength="120" list="fDeptList" autocomplete="off">
+                    <input class="input" id="fDept" maxlength="120" list="fDeptList" autocomplete="off" placeholder="พิมพ์หรือเลือกจากรายการ">
                     <datalist id="fDeptList"></datalist>
                 </div>
             </div>
         </fieldset>
-        <fieldset class="au-roles" aria-describedby="fRolesError">
-            <legend class="field__label">บทบาท<span class="req">*</span></legend>
-            <div class="au-roles__list" id="fRoles"></div>
-            <span class="field__error" id="fRolesError" hidden></span>
+        <?php /* ---------- การเข้าสู่ระบบ ---------- */ ?>
+        <fieldset class="au-sec">
+            <legend class="au-sec__title"><span class="au-sec__no" aria-hidden="true">3</span>การเข้าสู่ระบบ</legend>
+            <div class="au-seg" role="radiogroup" aria-label="รหัสผ่าน">
+                <label class="au-seg__opt"><input type="radio" name="passMode" value="auto" checked><span id="fPassAutoText">ให้ระบบสุ่มรหัสผ่าน</span></label>
+                <label class="au-seg__opt"><input type="radio" name="passMode" value="set"><span id="fPassSetText">ตั้งรหัสผ่านเอง</span></label>
+            </div>
+            <div class="field" id="fPassBox" hidden>
+                <label class="field__label" for="fPass">รหัสผ่าน</label>
+                <input class="input" id="fPass" type="password" autocomplete="new-password" aria-describedby="fPassHint fPassError">
+                <small class="field__hint" id="fPassHint">อย่างน้อย 6 ตัวอักษร</small>
+                <span class="field__error" id="fPassError" hidden></span>
+            </div>
+            <p class="au-sec__hint" id="fPassNote">ระบบจะแสดงรหัสผ่านชั่วคราวให้คัดลอกหลังบันทึก</p>
+            <label class="au-switch">
+                <input type="checkbox" id="fActive" checked>
+                <span class="au-switch__track" aria-hidden="true"></span>
+                <span><b>เปิดใช้งานบัญชี</b><small>ปิดไว้ ผู้ใช้จะเข้าสู่ระบบไม่ได้ แต่ข้อมูลเดิมยังอยู่</small></span>
+            </label>
         </fieldset>
-        <label class="check au-active">
-            <input type="checkbox" id="fActive" checked>
-            <span><b>เปิดใช้งานบัญชี</b><small>ปิดไว้ ผู้ใช้จะเข้าสู่ระบบไม่ได้ แต่ข้อมูลเดิมยังอยู่</small></span>
-        </label>
         <div class="modal__foot au-foot">
             <button class="btn btn--danger-outline" type="button" id="auDelete" hidden>ลบผู้ใช้</button>
             <span class="grow"></span>
