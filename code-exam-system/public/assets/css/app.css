@@ -14540,6 +14540,66 @@ button {
   color: var(--c-muted);
 }
 
+.au-staff {
+  margin: 0;
+  padding: 14px 16px 4px;
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+  background: #F7FAFD;
+}
+
+.au-staff[hidden] {
+  display: none;
+}
+
+.au-staff > legend {
+  padding: 0 6px;
+}
+
+.au-linkbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-primary);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.au-pass__label {
+  margin: 4px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.au-pass {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px dashed var(--c-primary-line);
+  border-radius: 12px;
+  background: var(--c-primary-soft);
+}
+
+.au-pass code {
+  flex: 1;
+  min-width: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: var(--c-ink);
+  overflow-wrap: anywhere;
+}
+
+.au-pass__note {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
 .au-roles {
   border: 0;
   margin: 0;

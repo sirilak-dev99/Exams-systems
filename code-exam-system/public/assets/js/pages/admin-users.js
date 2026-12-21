@@ -71,6 +71,7 @@
     var editing = null;
     var searchTimer = null;
     var loadSeq = 0;
+    var depts = {};
 
     // ---------- โหลดข้อมูล ----------
     function loadRoles() {
@@ -119,6 +120,9 @@
         if ($('auActive').value) {
             p.set('active', $('auActive').value);
         }
+        if ($('auDept').value) {
+            p.set('department', $('auDept').value);
+        }
         if ($('auSearch').value.trim()) {
             p.set('q', $('auSearch').value.trim());
         }
@@ -148,10 +152,46 @@
             setAlert('auError', '');
             var list = res.data.users || [];
             users = more ? users.concat(list) : list;
+            rememberDepts(list);
             offset = users.length;
             $('auMore').hidden = list.length < PAGE;
             renderRows();
         });
+    }
+
+    // ---------- สาขาวิชา ----------
+    function rememberDepts(list) {
+        var added = false;
+        list.forEach(function (u) {
+            if (u.department && !depts[u.department]) {
+                depts[u.department] = true;
+                added = true;
+            }
+        });
+        if (!added) {
+            return;
+        }
+        var names = Object.keys(depts).sort(function (a, b) { return a.localeCompare(b, 'th'); });
+        var sel = $('auDept');
+        var keep = sel.value;
+        sel.length = 1;
+        var dl = $('fDeptList');
+        dl.textContent = '';
+        names.forEach(function (n) {
+            var o = el('option', '', n);
+            o.value = n;
+            sel.appendChild(o);
+            var d = el('option');
+            d.value = n;
+            dl.appendChild(d);
+        });
+        sel.value = keep;
+        $('auDeptBox').hidden = false;
+    }
+
+    function fullName(u) {
+        var t = (u.academic_title || '').trim();
+        return t && String(u.display_name || '').indexOf(t) !== 0 ? t + ' ' + u.display_name : u.display_name;
     }
 
     // ---------- ตาราง ----------
@@ -176,12 +216,12 @@
             var wrap = el('div', 'au-user');
             wrap.appendChild(el('span', 'au-avatar', initials(u.display_name)));
             var t = el('div');
-            t.appendChild(el('b', 'block', u.display_name));
-            t.appendChild(el('small', 'muted', u.email));
+            t.appendChild(el('b', 'block', fullName(u)));
+            t.appendChild(el('small', 'muted', u.email + (u.department ? ' · ' + u.department : '')));
             wrap.appendChild(t);
             who.appendChild(wrap);
             tr.appendChild(who);
-            tr.appendChild(el('td', 'code nowrap', u.student_code || '—'));
+            tr.appendChild(el('td', 'code nowrap', u.student_code || u.staff_code || '—'));
             var rc = el('td');
             var pills = el('div', 'au-pills');
             (u.roles || []).forEach(function (r) {
@@ -219,6 +259,7 @@
     });
     $('auRole').addEventListener('change', function () { loadUsers(false); });
     $('auActive').addEventListener('change', function () { loadUsers(false); });
+    $('auDept').addEventListener('change', function () { loadUsers(false); });
     $('auMore').addEventListener('click', function () { loadUsers(true); });
 
     $('auRows').addEventListener('click', function (e) {
@@ -286,6 +327,19 @@
         setAlert('auFormError', '');
     }
 
+    function staffRoleOn() {
+        return Array.prototype.some.call(form.querySelectorAll('input[name="role"]:checked'), function (x) {
+            var role = roles.filter(function (r) { return String(r.id_roles) === x.value; })[0];
+            return role && (role.name === 'teacher' || role.name === 'academic_staff');
+        });
+    }
+
+    function syncStaffBox() {
+        $('fStaffBox').hidden = !staffRoleOn();
+    }
+
+    $('fRoles').addEventListener('change', syncStaffBox);
+
     function chosenRoles() {
         return Array.prototype.map.call(form.querySelectorAll('input[name="role"]:checked'), function (x) { return Number(x.value); });
     }
@@ -302,8 +356,10 @@
         $('fEmail').value = u ? u.email : '';
         $('fCode').value = u && u.student_code ? u.student_code : '';
         $('fPass').value = '';
-        $('fPassReq').hidden = !!u;
-        $('fPassHint').textContent = u ? 'เว้นว่างถ้าไม่เปลี่ยนรหัสผ่าน · ถ้าเปลี่ยนต้องมีอย่างน้อย 6 ตัวอักษร' : 'อย่างน้อย 6 ตัวอักษร';
+        $('fPassHint').textContent = u ? 'เว้นว่างถ้าไม่เปลี่ยนรหัสผ่าน · ถ้าเปลี่ยนต้องมีอย่างน้อย 6 ตัวอักษร' : 'เว้นว่างเพื่อให้ระบบสุ่มรหัสผ่านชั่วคราว · ถ้ากรอกเองต้องมีอย่างน้อย 6 ตัวอักษร';
+        $('fTitle').value = u && u.academic_title ? u.academic_title : '';
+        $('fStaff').value = u && u.staff_code ? u.staff_code : '';
+        $('fDept').value = u && u.department ? u.department : '';
         var mine = u && String(u.id_users) === String(me);
         $('fActive').checked = u ? !!u.active : true;
         $('fActive').disabled = !!mine;
@@ -313,6 +369,11 @@
             var role = roles.filter(function (r) { return String(r.id_roles) === x.value; })[0];
             x.disabled = !!(mine && role && role.name === 'admin');
         });
+        if (!u && $('auRole').value) {
+            var want = roles.filter(function (r) { return r.name === $('auRole').value; })[0];
+            form.querySelectorAll('input[name="role"]').forEach(function (x) { x.checked = want && x.value === String(want.id_roles); });
+        }
+        syncStaffBox();
         $('auDelete').hidden = !u || !!mine;
         dialog.open(trigger, $('fName'));
     }
@@ -332,7 +393,7 @@
         if (code && !/^\d{8}$/.test(code)) {
             errs.push(['fCode', 'รหัสนิสิตต้องเป็นตัวเลข 8 หลัก']);
         }
-        if ((!editing && pass.length < 6) || (editing && pass && pass.length < 6)) {
+        if (pass && pass.length < 6) {
             errs.push(['fPass', 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร']);
         }
         if (!chosenRoles().length) {
@@ -356,7 +417,21 @@
         }
     }
 
-    function showServerError(err) {
+    function showServerError(err, data) {
+        if (err.code === 'DUPLICATE_EMAIL') {
+            fieldError('fEmail', 'อีเมลนี้มีบัญชีอยู่ในระบบแล้ว');
+            var id = data && data.existing_user_id;
+            if (id) {
+                var box = $('fEmailError');
+                box.appendChild(document.createTextNode(' · '));
+                var a = el('button', 'au-linkbtn', 'เปิดบัญชีเดิม');
+                a.type = 'button';
+                a.addEventListener('click', function () { openExisting(id); });
+                box.appendChild(a);
+            }
+            $('fEmail').focus();
+            return;
+        }
         if (err.code === 'DUPLICATE_USER') {
             fieldError('fEmail', 'อีเมลหรือรหัสนิสิตนี้มีในระบบแล้ว');
             $('fEmail').focus();
@@ -378,6 +453,37 @@
         }
     }
 
+    function openExisting(id) {
+        var found = users.filter(function (u) { return String(u.id_users) === String(id); })[0];
+        if (found) {
+            dialog.close();
+            openForm(found, $('auNew'));
+            return;
+        }
+        Api.get('/api/admin/users?limit=5&q=' + encodeURIComponent($('fEmail').value.trim())).then(function (res) {
+            var u = res.ok ? (res.data.users || []).filter(function (x) { return String(x.id_users) === String(id); })[0] : null;
+            if (!u) {
+                setAlert('auFormError', 'ไม่พบบัญชีเดิมในรายการ');
+                return;
+            }
+            users.push(u);
+            dialog.close();
+            openForm(u, $('auNew'));
+        });
+    }
+
+    var passDialog = UI.modal($('auPassModal'));
+
+    function showTempPassword(name, email, pass) {
+        $('auPassWho').textContent = name + ' · ' + email;
+        $('auPassCode').textContent = pass;
+        passDialog.open($('auNew'), $('auPassCopy'));
+    }
+
+    $('auPassCopy').addEventListener('click', function () {
+        UI.copy($('auPassCode').textContent, 'คัดลอกรหัสผ่านแล้ว');
+    });
+
     form.addEventListener('submit', function (e) {
         e.preventDefault();
         clearErrors();
@@ -392,6 +498,11 @@
         };
         if ($('fPass').value) {
             body.password = $('fPass').value;
+        }
+        if (staffRoleOn()) {
+            body.academic_title = $('fTitle').value.trim();
+            body.staff_code = $('fStaff').value.trim();
+            body.department = $('fDept').value.trim();
         }
         var roleIds = chosenRoles();
         busy(true);
@@ -415,12 +526,17 @@
         job.then(function (res) {
             busy(false);
             if (!res.ok) {
-                showServerError(res.error);
+                showServerError(res.error, res.data);
                 return;
             }
             var name = body.display_name;
+            var temp = !editing && res.data && res.data.temporary_password;
             dialog.close();
-            UI.toast(editing ? 'บันทึกข้อมูล ' + name + ' แล้ว' : 'เพิ่มผู้ใช้ ' + name + ' แล้ว');
+            if (temp) {
+                showTempPassword(name, body.email, temp);
+            } else {
+                UI.toast(editing ? 'บันทึกข้อมูล ' + name + ' แล้ว' : 'เพิ่มผู้ใช้ ' + name + ' แล้ว');
+            }
             loadUsers(false);
             loadRoles().then(loadStats);
         });

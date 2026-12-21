@@ -37,7 +37,11 @@ require dirname(__DIR__) . '/includes/header.php';
                     <option value="0">ปิดใช้งาน</option>
                 </select></span>
             </label>
-            <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาผู้ใช้</span><input type="search" id="auSearch" placeholder="ชื่อ อีเมล หรือรหัสนิสิต" autocomplete="off"></label>
+            <label class="qb-filter" for="auDept" id="auDeptBox" hidden>
+                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('book', 22) ?></span>
+                <span class="qb-filter__text"><b>สาขาวิชา</b><select id="auDept"><option value="">ทุกสาขา</option></select></span>
+            </label>
+            <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาผู้ใช้</span><input type="search" id="auSearch" placeholder="ชื่อ อีเมล หรือรหัส" autocomplete="off"></label>
         </section>
     </div>
 
@@ -53,7 +57,7 @@ require dirname(__DIR__) . '/includes/header.php';
                 <thead>
                     <tr>
                         <th scope="col">ผู้ใช้</th>
-                        <th scope="col">รหัสนิสิต</th>
+                        <th scope="col">รหัส</th>
                         <th scope="col">บทบาท</th>
                         <th scope="col">สถานะ</th>
                         <th scope="col">สร้างเมื่อ</th>
@@ -99,12 +103,32 @@ require dirname(__DIR__) . '/includes/header.php';
                 <span class="field__error" id="fCodeError" hidden></span>
             </div>
             <div class="field span-2">
-                <label class="field__label" for="fPass">รหัสผ่าน<span class="req" id="fPassReq">*</span></label>
+                <label class="field__label" for="fPass">รหัสผ่าน</label>
                 <input class="input" id="fPass" type="password" autocomplete="new-password" aria-describedby="fPassHint fPassError">
-                <small class="field__hint" id="fPassHint">อย่างน้อย 6 ตัวอักษร</small>
+                <small class="field__hint" id="fPassHint">เว้นว่างเพื่อให้ระบบสุ่มรหัสผ่านชั่วคราว · ถ้ากรอกเองต้องมีอย่างน้อย 6 ตัวอักษร</small>
                 <span class="field__error" id="fPassError" hidden></span>
             </div>
         </div>
+        <?php /* ---------- ข้อมูลบุคลากร ---------- */ ?>
+        <fieldset class="au-staff" id="fStaffBox" hidden>
+            <legend class="field__label">ข้อมูลบุคลากร</legend>
+            <div class="form-grid">
+                <div class="field">
+                    <label class="field__label" for="fTitle">ตำแหน่งวิชาการ</label>
+                    <input class="input" id="fTitle" maxlength="50" list="fTitleList" autocomplete="off" placeholder="เช่น ผู้ช่วยศาสตราจารย์">
+                    <datalist id="fTitleList"><option value="อาจารย์"><option value="ผู้ช่วยศาสตราจารย์"><option value="รองศาสตราจารย์"><option value="ศาสตราจารย์"></datalist>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="fStaff">รหัสบุคลากร</label>
+                    <input class="input" id="fStaff" maxlength="30" autocomplete="off">
+                </div>
+                <div class="field span-2">
+                    <label class="field__label" for="fDept">สาขาวิชาที่สังกัด</label>
+                    <input class="input" id="fDept" maxlength="120" list="fDeptList" autocomplete="off">
+                    <datalist id="fDeptList"></datalist>
+                </div>
+            </div>
+        </fieldset>
         <fieldset class="au-roles" aria-describedby="fRolesError">
             <legend class="field__label">บทบาท<span class="req">*</span></legend>
             <div class="au-roles__list" id="fRoles"></div>
@@ -121,5 +145,26 @@ require dirname(__DIR__) . '/includes/header.php';
             <button class="btn btn--primary" type="submit" id="auSave">บันทึก</button>
         </div>
     </form>
+</div>
+<?php /* ---------- รหัสผ่านชั่วคราว ---------- */ ?>
+<div class="modal" id="auPassModal" role="dialog" aria-modal="true" aria-labelledby="auPassTitle">
+    <div class="modal__box modal__box--sm">
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="auPassTitle">สร้างบัญชีแล้ว</h2>
+                <p class="muted" id="auPassWho"></p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <p class="au-pass__label">รหัสผ่านชั่วคราว</p>
+        <div class="au-pass">
+            <code id="auPassCode"></code>
+            <button class="btn btn--secondary btn--sm" type="button" id="auPassCopy">คัดลอก</button>
+        </div>
+        <p class="au-pass__note">ระบบแสดงรหัสนี้ครั้งเดียว ส่งให้เจ้าของบัญชีแล้วแนะนำให้เปลี่ยนรหัสผ่านหลังเข้าสู่ระบบ</p>
+        <div class="modal__foot">
+            <button class="btn btn--primary" type="button" data-modal-close>เสร็จแล้ว</button>
+        </div>
+    </div>
 </div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>
