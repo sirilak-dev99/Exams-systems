@@ -121,6 +121,12 @@ final class ExamVersionReleaseController extends Controller
             $this->currentUserId()
         );
 
+        if (isset($result['error'])) {
+            [$status, $code, $message] = $result['error'];
+            $this->json($status, null, ['code' => $code, 'message' => $message]);
+            return;
+        }
+
         $this->json(201, $result, null);
     }
 

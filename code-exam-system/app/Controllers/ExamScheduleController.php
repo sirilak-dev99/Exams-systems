@@ -168,7 +168,7 @@ final class ExamScheduleController extends Controller
             ]);
             return;
         }
-        
+
 
         $checklist = $this->model->getPublishChecklist($examId);
         if (!$checklist['ready']) {
@@ -181,6 +181,7 @@ final class ExamScheduleController extends Controller
         }
 
         $this->model->publishExam($examId);
+        (new NotificationModel())->notifyNewExamPublished($examId);
         $this->json(200, [
             'exam'      => $this->model->findExamById($examId),
             'checklist' => $checklist,
@@ -219,6 +220,10 @@ final class ExamScheduleController extends Controller
         $actorId = (int)($_SESSION['user']['id_users'] ?? $_SESSION['user_id'] ?? $_SESSION['id_users'] ?? 0);
 
         $closeResult = $this->model->closeExam($examId, $actorId > 0 ? $actorId : null);
+        $notif = new NotificationModel();
+        $notif->resolveNotificationsByReference('exams', $examId, 'exam_upcoming');
+        $notif->resolveNotificationsByReference('exams', $examId, 'exam_closing_soon');
+        $notif->notifyResultsAnnouncedForExam($examId);
         if (isset($closeResult['error'])) {
             [$status, $code, $message] = $closeResult['error'];
             $this->json($status, null, ['code' => $code, 'message' => $message]);

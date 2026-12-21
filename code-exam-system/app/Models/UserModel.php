@@ -157,18 +157,19 @@ class UserModel
     //นับครั้งการล็อกอิน
     public function countRecentFailedAttempts(string $identifier, ?string $ipAddress, int $minutes = 5): int
     {
-        $safeMinutes = max(1, $minutes);
+        $safeMinutes    = max(1, $minutes);
+        $normIdentifier = mb_strtolower(trim($identifier));
 
         $sql = "
             SELECT COUNT(*)
             FROM login_attempt_logs
             WHERE is_success = 0
                 AND attempted_at >= DATE_SUB(NOW(), INTERVAL {$safeMinutes} MINUTE)
-                AND identifier = :identifier
+                AND LOWER(TRIM(identifier)) = :identifier
         ";
 
         $params = [
-            ':identifier' => substr($identifier, 0, 254),
+            ':identifier' => substr($normIdentifier, 0, 254),
         ];
 
         if ($ipAddress !== null && $ipAddress !== '') {
@@ -178,6 +179,25 @@ class UserModel
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
+
+        return (int)$stmt->fetchColumn();
+    }
+
+    public function countRecentFailedAttemptsByIp(?string $ipAddress, int $minutes = 5): int
+    {
+        if ($ipAddress === null || trim($ipAddress) === '') {
+            return 0;
+        }
+
+        $safeMinutes = max(1, $minutes);
+        $stmt = $this->db->prepare("
+            SELECT COUNT(*)
+            FROM login_attempt_logs
+            WHERE is_success = 0
+                AND attempted_at >= DATE_SUB(NOW(), INTERVAL {$safeMinutes} MINUTE)
+                AND ip_address = :ip
+        ");
+        $stmt->execute([':ip' => substr(trim($ipAddress), 0, 45)]);
 
         return (int)$stmt->fetchColumn();
     }

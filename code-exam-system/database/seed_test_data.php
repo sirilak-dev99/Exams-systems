@@ -21,7 +21,6 @@ try {
         INSERT IGNORE INTO roles (name) VALUES
         ('admin'),
         ('teacher'),
-        ('instructor'),
         ('academic_staff'),
         ('student')
     ");
@@ -32,6 +31,7 @@ try {
     $pdo->exec("
         INSERT IGNORE INTO permissions (code, description) VALUES
         ('user.manage', 'จัดการบัญชีผู้ใช้และบทบาท'),
+        ('user.view', 'ดูรายชื่อผู้ใช้และทะเบียนนิสิตแบบอ่านอย่างเดียว'),
         ('system.settings', 'ตั้งค่าระบบและดูบันทึกการทำงาน'),
         ('program.manage', 'จัดการหลักสูตรและรุ่นหลักสูตร'),
         ('course.manage', 'จัดการรายวิชาและรายวิชาที่เปิดสอน'),
@@ -41,7 +41,8 @@ try {
         ('exam.grade', 'ตรวจให้คะแนนและประกาศผลสอบ'),
         ('attempt.take', 'เข้าทำข้อสอบและบันทึกคำตอบ'),
         ('attempt.view_own', 'ดูประวัติและผลสอบของตนเอง'),
-        ('report.view', 'ดูรายงานสรุปผลสอบและสถิติ')
+        ('report.view', 'ดูรายงานสรุปผลสอบและสถิติ'),
+        ('student.track', 'ติดตามรายชื่อนิสิตที่มีผลการเรียน/ผลสอบต่ำกว่าเกณฑ์')
     ");
 
     // ลบสิทธิ์ส่วนเกินของ admin ออก (กรณีเคยรัน seed เวอร์ชันเก่าที่แจกครบทุกสิทธิ์)
@@ -51,22 +52,32 @@ try {
         JOIN roles r ON r.id_roles = rp.roles_id
         JOIN permissions p ON p.id_permissions = rp.permissions_id
         WHERE r.name = 'admin'
-        AND p.code NOT IN ('user.manage', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view')
+        AND p.code NOT IN ('user.manage', 'user.view', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track')
     ");
 
     $pdo->exec("
         INSERT IGNORE INTO role_permissions (roles_id, permissions_id)
         SELECT r.id_roles, p.id_permissions
         FROM roles r
-        JOIN permissions p ON p.code IN ('user.manage', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view')
+        JOIN permissions p ON p.code IN ('user.manage', 'user.view', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track')
         WHERE r.name = 'admin'
     ");
 
+    // กันกรณีเคยรัน seed เก่าที่ให้ user.manage กับ academic_staff
+    $pdo->exec("
+        DELETE rp
+        FROM role_permissions rp
+        JOIN roles r ON r.id_roles = rp.roles_id
+        JOIN permissions p ON p.id_permissions = rp.permissions_id
+        WHERE r.name = 'academic_staff'
+        AND p.code = 'user.manage'
+    ");
+
     $pdo->exec("
         INSERT IGNORE INTO role_permissions (roles_id, permissions_id)
         SELECT r.id_roles, p.id_permissions
         FROM roles r
-        JOIN permissions p ON p.code IN ('user.manage', 'program.manage', 'course.manage', 'course.view', 'report.view')
+        JOIN permissions p ON p.code IN ('user.view', 'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track')
         WHERE r.name = 'academic_staff'
     ");
 
@@ -75,7 +86,7 @@ try {
         SELECT r.id_roles, p.id_permissions
         FROM roles r
         JOIN permissions p ON p.code IN ('course.view', 'question.manage', 'exam.manage', 'exam.grade', 'report.view')
-        WHERE r.name IN ('teacher', 'instructor')
+        WHERE r.name = 'teacher'
     ");
 
     $pdo->exec("
@@ -102,7 +113,7 @@ try {
     $pdo->exec("
         INSERT IGNORE INTO system_settings (setting_key, setting_value, description) VALUES
         ('login_rate_window_min', '15', 'ช่วงเวลา (นาที) ที่ใช้นับการล็อกอินผิดพลาด'),
-        ('login_rate_threshold', '5', 'จำนวนครั้งที่ล็อกอินผิดพลาดก่อนถูกแจ้งเตือน')
+        ('login_rate_threshold', '5', 'จำนวนครั้งที่ล็อกอินผิดพลาดสูงสุดก่อนระงับการเข้าสู่ระบบชั่วคราว')
     ");
 
     // =====================================================
@@ -122,6 +133,13 @@ try {
             'display_name' => 'อาจารย์ทดสอบ',
             'password'     => '123456',
             'role'         => 'teacher',
+        ],
+        [
+            'email'        => 'staff.test@buu.ac.th',
+            'student_code' => null,
+            'display_name' => 'เจ้าหน้าที่งานวิชาการทดสอบ',
+            'password'     => '123456',
+            'role'         => 'academic_staff',
         ],
         [
             'email'        => 'student02@buu.ac.th',
@@ -169,6 +187,7 @@ try {
     // ดึง ID ผู้ใช้หลัก
     $adminId   = (int)$pdo->query("SELECT id_users FROM users WHERE email = 'admin@buu.ac.th' LIMIT 1")->fetchColumn();
     $teacherId = (int)$pdo->query("SELECT id_users FROM users WHERE email = 'prof.test@buu.ac.th' LIMIT 1")->fetchColumn();
+    $staffId   = (int)$pdo->query("SELECT id_users FROM users WHERE email = 'staff.test@buu.ac.th' LIMIT 1")->fetchColumn();
     $stu02Id   = (int)$pdo->query("SELECT id_users FROM users WHERE email = 'student02@buu.ac.th' LIMIT 1")->fetchColumn();
     $stu99Id   = (int)$pdo->query("SELECT id_users FROM users WHERE email = 'stu.test@buu.ac.th' LIMIT 1")->fetchColumn();
 
@@ -594,7 +613,7 @@ try {
         $examId = (int)$examId;
     }
 
-   // ผูกข้อสอบเข้ากับชุดข้อสอบ
+    // ผูกข้อสอบเข้ากับชุดข้อสอบ
     $stmtFindEq = $pdo->prepare("
         SELECT id_exam_questions FROM exam_questions
         WHERE exams_id = :eid AND question_version_id = :qvid LIMIT 1

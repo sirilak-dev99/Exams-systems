@@ -1,8 +1,10 @@
 -- MySQL Workbench Forward Engineering v15
--- exam_system_db2-v5
--- การเปลี่ยนแปลงจาก v4:
---   1) เพิ่มคอลัมน์ programs.duration_years (TINYINT UNSIGNED NOT NULL DEFAULT 4, CHECK 1..8)
---   2) เพิ่มตาราง student_graduation_batches และคอลัมน์ student_program_enrollments.graduation_batch_id
+-- exam_system_db2-v5.2 (Updated)
+-- การเปลี่ยนแปลงล่าสุดใน v5.2:
+--   1) เพิ่มคอลัมน์ users.avatar_url (VARCHAR(255) NULL DEFAULT NULL) สำหรับเก็บรูปโปรไฟล์ผู้ใช้
+--   2) เพิ่มตาราง attempt_proctor_events สำหรับบันทึกเหตุการณ์คุมสอบรายบุคคล (เช่น การสลับหน้าจอ)
+--   3) อัปเดต chk_announcements_role ในตาราง announcements ให้รองรับ 'academic_staff' โดยตรง
+--   4) ยกเลิกบทบาท 'instructor' และเพิ่มสิทธิ์ 'user.view' + 'student.track' ให้ 'admin' และ 'academic_staff'
 --   3) เพิ่มตาราง notifications สำหรับระบบแจ้งเตือนภายในระบบ
 -- การเปลี่ยนแปลงจาก v3:
 --   1) เพิ่มตาราง idempotency_keys สำหรับป้องกันการบันทึกคำตอบและส่งข้อสอบซ้ำ (Idempotency-Key)
@@ -45,6 +47,7 @@ CREATE TABLE IF NOT EXISTS `users` (
     `active` TINYINT(1) NOT NULL DEFAULT 1,
     `password_hash` VARCHAR(255) NULL,
     `google_id` VARCHAR(255) NULL,
+    `avatar_url` VARCHAR(255) NULL DEFAULT NULL,
     `created_at` DATETIME NOT NULL,
     `updated_at` DATETIME NOT NULL,
     `deleted_at` DATETIME NULL,
@@ -100,7 +103,6 @@ CREATE TABLE IF NOT EXISTS `password_reset_tokens` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
--- -----------------------------------------------------
 -- Table `system_settings` (ค่าตั้งระบบระดับส่วนกลาง)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `system_settings` (
@@ -116,6 +118,7 @@ CREATE TABLE IF NOT EXISTS `system_settings` (
     CONSTRAINT `fk_system_settings_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id_users`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
+-- -----------------------------------------------------
 -- Table `programs` (หลักสูตร)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `programs` (
@@ -657,7 +660,7 @@ CREATE TABLE IF NOT EXISTS `sub_concepts` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
--- Table 'question_scenarios` (สถานการณ์ของข้อสอบ)
+-- Table `question_scenarios` (สถานการณ์ของข้อสอบ)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `question_scenarios` (
     `id_question_scenarios` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -746,7 +749,7 @@ CREATE TABLE IF NOT EXISTS `questions` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
--- Table question_course_mappings (เชื่อมโยงข้อสอบกับวิชา)
+-- Table `question_course_mappings` (เชื่อมโยงข้อสอบกับวิชา)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `question_course_mappings` (
     `id_question_course_mappings` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -769,7 +772,7 @@ CREATE TABLE IF NOT EXISTS `question_course_mappings` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
---  `question_versions`
+-- `question_versions`
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `question_versions` (
     `id_question_versions` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -809,7 +812,7 @@ CREATE TABLE IF NOT EXISTS `question_versions` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
---  `question_learning_outcomes` (เชื่อมโยงข้อสอบกับผลการเรียนรู้)
+-- `question_learning_outcomes` (เชื่อมโยงข้อสอบกับผลการเรียนรู้)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `question_learning_outcomes` (
     `question_version_id` INT UNSIGNED NOT NULL,
@@ -837,7 +840,7 @@ CREATE TABLE IF NOT EXISTS `question_learning_outcomes` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
---  `question_options` (ตัวเลือกของข้อสอบ)
+-- `question_options` (ตัวเลือกของข้อสอบ)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `question_options` (
     `id_question_options` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -952,7 +955,7 @@ CREATE TABLE IF NOT EXISTS `exams` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
---  `exam_sections` (เชื่อมโยงชุดข้อสอบกับกลุ่มเรียน)
+-- `exam_sections` (เชื่อมโยงชุดข้อสอบกับกลุ่มเรียน)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `exam_sections` (
     `exams_id` INT UNSIGNED NOT NULL,
@@ -1157,7 +1160,7 @@ CREATE TABLE IF NOT EXISTS `exam_blueprint_rules` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
--- Table exam_question_version_releases (บันทึกการเปลี่ยนเวอร์ชันข้อสอบ)
+-- Table `exam_question_version_releases` (บันทึกการเปลี่ยนเวอร์ชันข้อสอบ)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `exam_question_version_releases` (
     `id_exam_question_version_releases` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -1507,7 +1510,34 @@ CREATE TABLE IF NOT EXISTS `attempt_access_logs` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
---  `login_attempt_logs` (บันทึกการเข้าสู่ระบบ)
+-- Table `attempt_proctor_events` (บันทึกเหตุการณ์คุมสอบรายบุคคล เช่น การสลับหน้าจอ)
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS `attempt_proctor_events` (
+    `id_attempt_proctor_events` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `attempts_id` INT UNSIGNED NOT NULL,
+    `exams_id` INT UNSIGNED NOT NULL,
+    `users_id` INT UNSIGNED NOT NULL,
+    `event_type` VARCHAR(40) NOT NULL,
+    `occurred_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `meta_json` TEXT NULL,
+    `ip_address` VARCHAR(45) NULL,
+    `user_agent` VARCHAR(255) NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id_attempt_proctor_events`),
+    INDEX `idx_proctor_attempt` (
+        `attempts_id` ASC,
+        `occurred_at` ASC
+    ),
+    INDEX `idx_proctor_exam` (
+        `exams_id` ASC,
+        `event_type` ASC
+    ),
+    INDEX `idx_proctor_user` (`users_id` ASC),
+    CONSTRAINT `fk_proctor_attempt` FOREIGN KEY (`attempts_id`) REFERENCES `attempts` (`id_attempts`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
+
+-- -----------------------------------------------------
+-- `login_attempt_logs` (บันทึกการเข้าสู่ระบบ)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `login_attempt_logs` (
     `id_login_attempt_logs` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -1551,7 +1581,7 @@ CREATE TABLE IF NOT EXISTS `login_attempt_logs` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
---  `exam_location_consents` (บันทึกความยินยอมเกี่ยวกับตำแหน่งสอบ)
+-- `exam_location_consents` (บันทึกความยินยอมเกี่ยวกับตำแหน่งสอบ)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `exam_location_consents` (
     `id_exam_location_consents` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -1653,7 +1683,7 @@ CREATE TABLE IF NOT EXISTS `exam_location_logs` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
---  `attempt_answers` (คำตอบของนิสิตต่อข้อสอบ)
+-- `attempt_answers` (คำตอบของนิสิตต่อข้อสอบ)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `attempt_answers` (
     `id_attempt_answers` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -1717,7 +1747,7 @@ CREATE TABLE IF NOT EXISTS `attempt_answers` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
---  table `attempt_answer_drafts` (บันทึกคำตอบร่างของนิสิต)
+-- table `attempt_answer_drafts` (บันทึกคำตอบร่างของนิสิต)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `attempt_answer_drafts` (
     `id_attempt_answer_drafts` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -1790,7 +1820,7 @@ CREATE TABLE IF NOT EXISTS `attempt_answer_events` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
---  `attempt_answer_options` (คำตอบของนิสิตต่อข้อสอบแบบหลายตัวเลือก)
+-- `attempt_answer_options` (คำตอบของนิสิตต่อข้อสอบแบบหลายตัวเลือก)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `attempt_answer_options` (
     `id_attempt_answer_options` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -1828,16 +1858,16 @@ CREATE TABLE IF NOT EXISTS `idempotency_keys` (
     `action_type` ENUM(
         'save_answer',
         'submit_attempt'
-    ) COLLATE utf8mb4_unicode_ci NOT NULL,
-    `idempotency_key` VARCHAR(128) COLLATE utf8mb4_unicode_ci NOT NULL,
-    `request_hash` CHAR(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+    ) NOT NULL,
+    `idempotency_key` VARCHAR(128) NOT NULL,
+    `request_hash` CHAR(64) NOT NULL,
     `status` ENUM(
         'processing',
         'completed',
         'failed'
-    ) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'processing',
+    ) NOT NULL DEFAULT 'processing',
     `http_status` SMALLINT UNSIGNED DEFAULT NULL,
-    `response_body` LONGTEXT COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+    `response_body` LONGTEXT DEFAULT NULL,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     `expires_at` DATETIME NOT NULL,
@@ -1851,7 +1881,7 @@ CREATE TABLE IF NOT EXISTS `idempotency_keys` (
     KEY `idx_idempotency_expires_at` (`expires_at`),
     CONSTRAINT `fk_idempotency_users` FOREIGN KEY (`users_id`) REFERENCES `users` (`id_users`) ON DELETE CASCADE,
     CONSTRAINT `fk_idempotency_attempts` FOREIGN KEY (`attempts_id`) REFERENCES `attempts` (`id_attempts`) ON DELETE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
 -- Table `score_versions` (เก็บประวัติการแก้ไขคะแนน)
@@ -1933,7 +1963,7 @@ CREATE TABLE IF NOT EXISTS `exam_make_up_requests` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
---  `grading_assignments` (ตารางมอบหมายงานตรวจข้อสอบ)
+-- `grading_assignments` (ตารางมอบหมายงานตรวจข้อสอบ)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `grading_assignments` (
     `id_grading_assignments` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -1992,7 +2022,7 @@ CREATE TABLE IF NOT EXISTS `grading_assignments` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
---  `grading_details` (เก็บรายละเอียดการให้คะแนนต่อเกณฑ์)
+-- `grading_details` (เก็บรายละเอียดการให้คะแนนต่อเกณฑ์)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `grading_details` (
     `id_grading_details` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -2048,6 +2078,7 @@ CREATE TABLE IF NOT EXISTS `announcements` (
         `target_role` IN (
             'student',
             'teacher',
+            'academic_staff',
             'all',
             'admin'
         )
@@ -2056,7 +2087,7 @@ CREATE TABLE IF NOT EXISTS `announcements` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
---  `announcement_attachments` (ไฟล์แนบประกาศ)
+-- `announcement_attachments` (ไฟล์แนบประกาศ)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `announcement_attachments` (
     `id_announcement_attachments` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -2113,7 +2144,7 @@ CREATE TABLE IF NOT EXISTS `audit_logs` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
---  `permissions` (สิทธิ์การเข้าถึงระบบ)
+-- `permissions` (สิทธิ์การเข้าถึงระบบ)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `permissions` (
     `id_permissions` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -2124,7 +2155,7 @@ CREATE TABLE IF NOT EXISTS `permissions` (
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------
---  `role_permissions` (เชื่อมโยงสิทธิ์กับบทบาท)
+-- `role_permissions` (เชื่อมโยงสิทธิ์กับบทบาท)
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `role_permissions` (
     `roles_id` INT UNSIGNED NOT NULL,
@@ -2862,7 +2893,7 @@ BEGIN
 END$$
 
 -- ---------------------------------------------------------
--- Trigger 1.5 : ตั้งค่า section_scope_key สำหรับ exam_access_codes
+-- Trigger 1.5 : ตั้งค่า section_scope_key สำหรับ exam_access_codes และ exam_statistics
 -- ---------------------------------------------------------
 DROP TRIGGER IF EXISTS `trg_eac_set_scope_bi` $$
 
@@ -3081,7 +3112,7 @@ BEGIN
         SELECT 1
         FROM `attempts`
         WHERE `exams_id` = OLD.`exams_id`
-          AND `status` = 'in_progress'
+            AND `status` = 'in_progress'
     ) THEN
         SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'Cannot delete exam question while an exam attempt is in progress';
@@ -3144,8 +3175,8 @@ BEGIN
     INTO v_consent_given, v_revoked_at, v_consent_attempt_id
     FROM `exam_location_consents`
     WHERE `id_exam_location_consents` = NEW.`consent_id`
-      AND `users_id` = NEW.`users_id`
-      AND `exams_id` = NEW.`exams_id`;
+        AND `users_id` = NEW.`users_id`
+        AND `exams_id` = NEW.`exams_id`;
 
     IF v_consent_given IS NULL OR v_consent_given <> 1 OR v_revoked_at IS NOT NULL THEN
         SIGNAL SQLSTATE '45000'
@@ -3203,6 +3234,10 @@ VALUES (
         'จัดการผู้ใช้ บทบาท และสิทธิ์'
     ),
     (
+        'user.view',
+        'ดูรายชื่อผู้ใช้และทะเบียนนิสิตแบบอ่านอย่างเดียว'
+    ),
+    (
         'system.settings',
         'จัดการการตั้งค่าระบบ ข่าวประกาศ และประวัติการล็อกอิน'
     ),
@@ -3241,6 +3276,10 @@ VALUES (
     (
         'report.view',
         'ดูรายงานและสถิติข้อสอบ'
+    ),
+    (
+        'student.track',
+        'ติดตามรายชื่อนิสิตที่ผลสอบต่ำกว่าเกณฑ์'
     );
 
 INSERT IGNORE INTO
@@ -3248,7 +3287,7 @@ INSERT IGNORE INTO
 SELECT r.`id_roles`, p.`id_permissions`
 FROM `roles` r
     JOIN `permissions` p ON p.`code` IN (
-        'user.manage', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view'
+        'user.manage', 'user.view', 'system.settings', 'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track'
     )
 WHERE
     r.`name` = 'admin';
@@ -3258,7 +3297,7 @@ INSERT IGNORE INTO
 SELECT r.`id_roles`, p.`id_permissions`
 FROM `roles` r
     JOIN `permissions` p ON p.`code` IN (
-        'user.manage', 'program.manage', 'course.manage', 'course.view', 'report.view'
+        'user.view', 'program.manage', 'course.manage', 'course.view', 'report.view', 'student.track'
     )
 WHERE
     r.`name` = 'academic_staff';
@@ -3341,7 +3380,37 @@ VALUES (
     (
         'login_rate_threshold',
         '5',
-        'จำนวนครั้งที่ล็อกอินผิดพลาดก่อนถูกแจ้งเตือน'
+        'จำนวนครั้งที่ล็อกอินผิดพลาดสูงสุดก่อนระงับการเข้าสู่ระบบชั่วคราว'
+    ),
+    (
+        'idle_timeout_min',
+        '30',
+        'ระยะเวลา (นาที) ที่ระบบจะออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งาน'
+    ),
+    (
+        'password_reset_ttl_min',
+        '30',
+        'อายุการใช้งานลิงก์รีเซ็ตรหัสผ่าน (นาที)'
+    ),
+    (
+        'default_pass_percent',
+        '50',
+        'เกณฑ์คะแนนผ่านเริ่มต้นของชุดข้อสอบ (%)'
+    ),
+    (
+        'default_max_attempts',
+        '1',
+        'จำนวนครั้งที่อนุญาตให้เข้าสอบได้เริ่มต้น'
+    ),
+    (
+        'default_grace_period_min',
+        '5',
+        'ระยะเวลาผ่อนผันหลังหมดเวลาสอบเริ่มต้น (นาที)'
+    ),
+    (
+        'max_import_file_mb',
+        '10',
+        'ขนาดไฟล์นำเข้าข้อมูล/ข้อสอบสูงสุด (MB)'
     );
 
 SET SQL_MODE = @OLD_SQL_MODE;

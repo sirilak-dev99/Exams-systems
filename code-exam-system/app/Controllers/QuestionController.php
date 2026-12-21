@@ -43,7 +43,12 @@ final class QuestionController extends Controller
             ));
         }
 
-        $this->json(200, ['questions' => $questions], null);
+        if (Security::wantsJson()) {
+            $this->json(200, ['questions' => $questions], null);
+            return;
+        }
+
+        $this->view('questions/index', ['pageTitle' => 'คลังข้อสอบ']);
     }
 
     // GET /questions/create
@@ -242,6 +247,137 @@ final class QuestionController extends Controller
         $created = $this->model->createQuestionWithInitialVersion($qData, $options, $userId);
 
         $this->json(201, $created, null);
+    }
+
+    // POST /questions/import (แนบไฟล์ = ตรวจอย่างเดียว · ส่ง rows = บันทึกทั้งหมดใน Transaction เดียว)
+    public function import(): void
+    {
+        Security::requirePermission('question.manage');
+        $this->verifyCsrfIfWeb();
+
+        $isUpload = isset($_FILES['file']);
+        $input = $isUpload ? $_POST : $this->readInput();
+
+        $courseId = $this->parsePositiveId($input['courses_id'] ?? '');
+        if ($courseId === null || !$this->model->courseExists($courseId)) {
+            $this->json(422, null, ['code' => 'COURSE_REQUIRED', 'message' => 'กรุณาเลือกรายวิชาที่มีอยู่ในระบบ']);
+            return;
+        }
+
+        if (!$this->canAccessCourse($courseId)) {
+            return;
+        }
+
+        $chapterId = isset($input['chapters_id']) && $input['chapters_id'] !== '' && $input['chapters_id'] !== null
+            ? $this->parsePositiveId($input['chapters_id'])
+            : null;
+        if ($chapterId !== null && !$this->model->chapterBelongsToCourse($chapterId, $courseId)) {
+            $this->json(422, null, ['code' => 'CHAPTER_COURSE_MISMATCH', 'message' => 'บทเรียนไม่อยู่ในรายวิชาที่เลือก']);
+            return;
+        }
+
+        $parser = new QuestionImportParser();
+        $concepts = $this->model->findConceptCodesByCourse($courseId);
+
+        if ($isUpload) {
+            $file = $_FILES['file'];
+            if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$file['tmp_name'])) {
+                $this->json(422, null, ['code' => 'UPLOAD_FAILED', 'message' => 'อัปโหลดไฟล์ไม่สำเร็จ กรุณาลองใหม่']);
+                return;
+            }
+            $maxMb = class_exists('SystemSettingModel')
+                ? max(1, SystemSettingModel::getInt('max_import_file_mb', 10))
+                : 10;
+
+            if ((int)$file['size'] > $maxMb * 1024 * 1024) {
+                $this->json(422, null, [
+                    'code'    => 'FILE_TOO_LARGE',
+                    'message' => "ไฟล์ต้องมีขนาดไม่เกิน {$maxMb} MB",
+                ]);
+                return;
+            }
+            $parsed = $parser->parseFile((string)$file['tmp_name'], (string)$file['name']);
+            if ($parsed['error'] !== null) {
+                $this->json(422, null, ['code' => 'INVALID_FILE', 'message' => $parsed['error']]);
+                return;
+            }
+            $rows = array_map(static fn(array $r) => $parser->normalize($r, $concepts), $parsed['rows']);
+            $this->json(200, [
+                'file_name' => (string)$file['name'],
+                'rows'      => $rows,
+                'valid'     => count(array_filter($rows, static fn($r) => $r['errors'] === [])),
+                'invalid'   => count(array_filter($rows, static fn($r) => $r['errors'] !== [])),
+            ], null);
+            return;
+        }
+
+        $status = trim((string)($input['status'] ?? 'draft'));
+        if (!in_array($status, ['draft', 'published'], true)) {
+            $this->json(422, null, ['code' => 'INVALID_STATUS', 'message' => 'status ต้องเป็น draft หรือ published']);
+            return;
+        }
+        $rawRows = is_array($input['rows'] ?? null) ? $input['rows'] : [];
+        if ($rawRows === [] || count($rawRows) > QuestionImportParser::MAX_ROWS) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'ต้องมีข้อสอบ 1–' . QuestionImportParser::MAX_ROWS . ' ข้อ']);
+            return;
+        }
+
+        $items = [];
+        $problems = [];
+        foreach ($rawRows as $raw) {
+            if (!is_array($raw)) {
+                continue;
+            }
+            $level = (string)($raw['bloom_levels_code'] ?? '');
+            $row = $parser->normalize([
+                'no'          => $raw['no'] ?? 0,
+                'type'        => $raw['type'] ?? '',
+                'text'        => $raw['text'] ?? '',
+                'options'     => is_array($raw['options'] ?? null) ? $raw['options'] : [],
+                'answer'      => '',
+                'explanation' => $raw['explanation'] ?? '',
+                'level'       => $level,
+                'topic'       => $raw['topic'] ?? '',
+                'score'       => $raw['manual_max_score'] ?? '',
+            ], $concepts);
+            if ($row['errors'] !== [] || !$this->model->bloomCodeExists($row['bloom_levels_code'])) {
+                $problems[] = ['no' => $row['no'], 'errors' => $row['errors'] ?: ['ระดับ Bloom ไม่ถูกต้อง']];
+                continue;
+            }
+            $items[] = [
+                'q' => [
+                    'chapters_id'         => $chapterId,
+                    'courses_id'          => $courseId,
+                    'scenario_id'         => null,
+                    'scenario_sort_order' => null,
+                    'bloom_levels_code'   => $row['bloom_levels_code'],
+                    'type'                => $row['type'],
+                    'text'                => $row['text'],
+                    'image'               => null,
+                    'explanation'         => $row['explanation'] !== '' ? $row['explanation'] : null,
+                    'manual_max_score'    => $row['manual_max_score'],
+                    'shuffle_options'     => $row['type'] === 'multiple_choice' || $row['type'] === 'matching' ? 1 : 0,
+                    'student_visible'     => 1,
+                    'status'              => $status,
+                    'scoring_logic'       => $row['scoring_logic'],
+                ],
+                'options'         => $row['options'],
+                'main_concept_id' => $row['main_concept_id'],
+                'sub_concept_id'  => $row['sub_concept_id'],
+            ];
+        }
+
+        if ($problems !== []) {
+            $this->json(422, null, [
+                'code'    => 'IMPORT_ROWS_INVALID',
+                'message' => 'มีข้อสอบที่ยังไม่ถูกต้อง ' . count($problems) . ' ข้อ จึงยังไม่บันทึก',
+                'details' => $problems,
+            ]);
+            return;
+        }
+
+        $ids = $this->model->importQuestions($items, $this->currentUserId());
+        $this->json(201, ['created' => count($ids), 'question_ids' => $ids, 'status' => $status], null);
     }
 
     // POST /questions/{id} (แก้ไขโจทย์ สร้างเวอร์ชันใหม่เสมอ ไม่ทับของเดิม + รองรับ _method=DELETE)
@@ -459,8 +595,16 @@ final class QuestionController extends Controller
             return;
         }
 
+        if ($this->model->isLatestVersion($qid, $vid)) {
+            $this->json(409, null, [
+                'code'    => 'VERSION_IS_LATEST',
+                'message' => 'ลบฉบับล่าสุดไม่ได้ เพราะเป็นฉบับที่ข้อสอบใช้อยู่ตอนนี้',
+            ]);
+            return;
+        }
+
         try {
-            $this->model->deleteUnusedVersion($qid, $vid);
+            $deleted = $this->model->deleteUnusedVersion($qid, $vid);
         } catch (PDOException $e) {
             if ($e->getCode() === '23000') {
                 $this->json(409, null, [
@@ -470,6 +614,14 @@ final class QuestionController extends Controller
                 return;
             }
             throw $e;
+        }
+
+        if (!$deleted) {
+            $this->json(409, null, [
+                'code'    => 'VERSION_IN_USE',
+                'message' => 'ลบฉบับนี้ไม่สำเร็จ เนื่องจากถูกใช้งานในชุดสอบหรือเป็นฉบับล่าสุด',
+            ]);
+            return;
         }
 
         $this->json(200, ['deleted_version_id' => $vid], null);
@@ -615,6 +767,194 @@ final class QuestionController extends Controller
         return [
             'ok' => true,
             'question' => $existingQ,
+        ];
+    }
+
+    // GET /uploads/questions/{filename}
+    public function serveImage(string $filename): void
+    {
+        Security::requireLogin();
+
+        $safeName = basename($filename);
+        if ($safeName === '' || $safeName !== $filename || str_contains($safeName, '..')) {
+            http_response_code(400);
+            echo 'Invalid filename';
+            return;
+        }
+
+        $filePath = dirname(__DIR__, 2) . '/storage/uploads/questions/' . $safeName;
+        if (!is_file($filePath) || !is_readable($filePath)) {
+            http_response_code(404);
+            echo 'Image not found';
+            return;
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = $finfo ? (finfo_file($finfo, $filePath) ?: 'application/octet-stream') : 'application/octet-stream';
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+
+        header('Content-Type: ' . $mime);
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Length: ' . (string)filesize($filePath));
+        header('Content-Disposition: inline; filename="' . rawurlencode($safeName) . '"');
+        header('Cache-Control: private, max-age=3600');
+        readfile($filePath);
+    }
+
+    // POST /questions/upload-image (อัปโหลดรูปก่อนสร้างข้อสอบ หรือแนบให้ตัวเลือก)
+    public function uploadImage(): void
+    {
+        Security::requirePermission('question.manage');
+        $this->verifyCsrfIfWeb();
+
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return;
+        }
+
+        $uploaded = $this->processImageUpload('q_tmp_' . $userId);
+        if ($uploaded === null) {
+            return;
+        }
+
+        $this->json(201, $uploaded, null);
+    }
+
+    // POST /questions/{id}/image (อัปโหลดและอัปเดตรูปให้ข้อสอบพร้อมสร้างเวอร์ชันใหม่)
+    public function uploadQuestionImage(int|string $id): void
+    {
+        Security::requirePermission('question.manage');
+        $this->verifyCsrfIfWeb();
+
+        $questionId = $this->parsePositiveId($id);
+        if ($questionId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสข้อสอบต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $existingDetail = $this->model->findQuestionWithLatestVersion($questionId);
+        $check = $this->validateExistingQuestionDetail($existingDetail);
+        if (!$check['ok']) {
+            [$statusCode, $errCode, $errMessage] = $check['error'];
+            $this->json($statusCode, null, ['code' => $errCode, 'message' => $errMessage]);
+            return;
+        }
+
+        $existingQ = $check['question'];
+        $courseId = $existingQ['courses_id'] !== null ? (int)$existingQ['courses_id'] : null;
+        if (!$this->canAccessCourse($courseId)) {
+            return;
+        }
+
+        $uploaded = $this->processImageUpload('q_' . $questionId);
+        if ($uploaded === null) {
+            return;
+        }
+
+        $qData = [
+            'chapters_id'         => $existingQ['chapters_id'] !== null ? (int)$existingQ['chapters_id'] : null,
+            'courses_id'          => $courseId,
+            'scenario_id'         => $existingQ['scenario_id'] !== null ? (int)$existingQ['scenario_id'] : null,
+            'scenario_sort_order' => $existingQ['scenario_sort_order'] !== null ? (int)$existingQ['scenario_sort_order'] : null,
+            'bloom_levels_code'   => (string)$existingQ['bloom_levels_code'],
+            'type'                => (string)$existingQ['type'],
+            'text'                => (string)$existingQ['text'],
+            'image'               => $uploaded['image_url'],
+            'explanation'         => $existingQ['explanation'],
+            'manual_max_score'    => $existingQ['manual_max_score'] !== null ? (float)$existingQ['manual_max_score'] : null,
+            'shuffle_options'     => (int)$existingQ['shuffle_options'],
+            'student_visible'     => (int)$existingQ['student_visible'],
+            'status'              => (string)$existingQ['status'],
+            'scoring_logic'       => (string)($existingQ['scoring_logic'] ?? 'all_or_nothing'),
+        ];
+
+        $userId = (int)$this->currentUserId();
+        $updated = $this->model->updateQuestionCreatingVersion($questionId, $qData, null, $userId);
+
+        $this->json(201, [
+            'image_url' => $uploaded['image_url'],
+            'file_name' => $uploaded['file_name'],
+            'question'  => $updated['question'],
+            'version'   => $updated['version'],
+        ], null);
+    }
+
+    private function processImageUpload(string $prefix): ?array
+    {
+        $fileKey = isset($_FILES['image']) ? 'image' : (isset($_FILES['file']) ? 'file' : null);
+        if ($fileKey === null || !is_array($_FILES[$fileKey])) {
+            $this->json(422, null, ['code' => 'FILE_REQUIRED', 'message' => 'กรุณาแนบไฟล์รูปภาพในฟิลด์ image หรือ file']);
+            return null;
+        }
+
+        $file = $_FILES[$fileKey];
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $this->json(422, null, ['code' => 'UPLOAD_ERROR', 'message' => 'อัปโหลดรูปภาพไม่สำเร็จ']);
+            return null;
+        }
+
+        $tmpName = (string)($file['tmp_name'] ?? '');
+        if ($tmpName === '' || !is_file($tmpName) || !is_uploaded_file($tmpName)) {
+            $this->json(422, null, ['code' => 'INVALID_UPLOAD_SOURCE', 'message' => 'ไม่พบไฟล์อัปโหลดชั่วคราวที่ถูกต้อง']);
+            return null;
+        }
+
+        $maxBytes = 5 * 1024 * 1024; // 5 MB
+        $size = (int)($file['size'] ?? 0);
+        if ($size <= 0 || $size > $maxBytes) {
+            $this->json(422, null, ['code' => 'INVALID_FILE_SIZE', 'message' => 'ขนาดรูปภาพต้องไม่เกิน 5 MB']);
+            return null;
+        }
+
+        $originalName = basename((string)($file['name'] ?? 'image'));
+        $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+        $allowedExt = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+        if ($ext === '' || !in_array($ext, $allowedExt, true)) {
+            $this->json(422, null, ['code' => 'INVALID_FILE_TYPE', 'message' => 'รองรับเฉพาะไฟล์รูปภาพ jpg, jpeg, png, webp, gif']);
+            return null;
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $detectedMime = $finfo ? (string)finfo_file($finfo, $tmpName) : '';
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+
+        $allowedMimes = [
+            'jpg'  => ['image/jpeg'],
+            'jpeg' => ['image/jpeg'],
+            'png'  => ['image/png'],
+            'webp' => ['image/webp'],
+            'gif'  => ['image/gif'],
+        ];
+        if ($detectedMime === '' || !in_array($detectedMime, $allowedMimes[$ext] ?? [], true)) {
+            $this->json(422, null, ['code' => 'MIME_MISMATCH', 'message' => 'เนื้อหาไฟล์ไม่ตรงกับชนิดรูปภาพที่ระบุ']);
+            return null;
+        }
+
+        $uploadDir = dirname(__DIR__, 2) . '/storage/uploads/questions';
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0775, true) && !is_dir($uploadDir)) {
+            $this->json(500, null, ['code' => 'UPLOAD_DIR_ERROR', 'message' => 'ไม่สามารถสร้างโฟลเดอร์เก็บรูปภาพได้']);
+            return null;
+        }
+
+        $storedName = $prefix . '_' . date('YmdHis') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        $targetPath = $uploadDir . '/' . $storedName;
+
+        if (!move_uploaded_file($tmpName, $targetPath)) {
+            $this->json(500, null, ['code' => 'MOVE_FILE_FAILED', 'message' => 'บันทึกรูปภาพลงเซิร์ฟเวอร์ไม่สำเร็จ']);
+            return null;
+        }
+
+        $imageUrl = '/uploads/questions/' . $storedName;
+        return [
+            'file_name' => $originalName,
+            'image_url' => $imageUrl,
+            'file_type' => $ext,
+            'size'      => $size,
         ];
     }
 }

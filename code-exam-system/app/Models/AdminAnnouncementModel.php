@@ -6,7 +6,7 @@ final class AdminAnnouncementModel
 {
     private PDO $db;
 
-    public const ALLOWED_TARGET_ROLES = ['student', 'teacher', 'all', 'admin'];
+    public const ALLOWED_TARGET_ROLES = ['student', 'teacher', 'academic_staff', 'all', 'admin'];
 
     public function __construct()
     {

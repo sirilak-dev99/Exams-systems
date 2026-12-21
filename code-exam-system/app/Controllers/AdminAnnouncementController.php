@@ -22,7 +22,7 @@ final class AdminAnnouncementController extends Controller
             if (!in_array($targetRole, AdminAnnouncementModel::ALLOWED_TARGET_ROLES, true)) {
                 $this->json(422, null, [
                     'code'    => 'INVALID_TARGET_ROLE',
-                    'message' => 'target_role ต้องเป็น student, teacher, all หรือ admin',
+                    'message' => 'target_role ต้องเป็น student, teacher, academic_staff, all หรือ admin',
                 ]);
                 return;
             }
@@ -86,7 +86,7 @@ final class AdminAnnouncementController extends Controller
         }
 
         if (!in_array($targetRole, AdminAnnouncementModel::ALLOWED_TARGET_ROLES, true)) {
-            $this->json(422, null, ['code' => 'INVALID_TARGET_ROLE', 'message' => 'target_role ต้องเป็น student, teacher, all หรือ admin']);
+            $this->json(422, null, ['code' => 'INVALID_TARGET_ROLE', 'message' => 'target_role ต้องเป็น student, teacher, academic_staff, all หรือ admin']);
             return;
         }
 
@@ -103,6 +103,7 @@ final class AdminAnnouncementController extends Controller
             'target_role' => $targetRole,
             'created_by'  => $actorId,
         ], $parsedAttachments['items']);
+        (new NotificationModel())->notifyNewAnnouncement($newId, $title, $targetRole, $actorId);
 
         $this->json(201, ['announcement' => $this->model->findById($newId)], null);
     }
@@ -154,7 +155,7 @@ final class AdminAnnouncementController extends Controller
         }
 
         if (!in_array($targetRole, AdminAnnouncementModel::ALLOWED_TARGET_ROLES, true)) {
-            $this->json(422, null, ['code' => 'INVALID_TARGET_ROLE', 'message' => 'target_role ต้องเป็น student, teacher, all หรือ admin']);
+            $this->json(422, null, ['code' => 'INVALID_TARGET_ROLE', 'message' => 'target_role ต้องเป็น student, teacher, academic_staff, all หรือ admin']);
             return;
         }
 

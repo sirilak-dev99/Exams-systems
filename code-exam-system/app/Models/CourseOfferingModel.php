@@ -6,7 +6,7 @@ final class CourseOfferingModel
 {
     private PDO $db;
 
-    public const ALLOWED_STATUSES = ['open', 'closed', 'archived'];
+    public const ALLOWED_STATUSES = ['open', 'closed', 'completed'];
 
     public function __construct()
     {

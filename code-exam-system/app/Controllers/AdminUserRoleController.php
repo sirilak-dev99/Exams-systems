@@ -16,7 +16,9 @@ final class AdminUserRoleController extends Controller
     // GET /api/admin/users
     public function userIndex(): void
     {
-        Security::requirePermission('user.manage');
+        if (!$this->requireUserReadAccess()) {
+            return;
+        }
 
         $search   = isset($_GET['q']) ? trim((string)$_GET['q']) : null;
         $roleName = isset($_GET['role']) && trim((string)$_GET['role']) !== '' ? trim((string)$_GET['role']) : null;
@@ -46,6 +48,9 @@ final class AdminUserRoleController extends Controller
     public function userStore(): void
     {
         Security::requirePermission('user.manage');
+        if (!$this->requireAdminRole()) {
+            return;
+        }
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -131,22 +136,20 @@ final class AdminUserRoleController extends Controller
     public function userUpdate(int|string $id): void
     {
         Security::requirePermission('user.manage');
-        $this->verifyCsrfIfWeb();
+        if (!$this->requireAdminRole()) { return; }$this->verifyCsrfIfWeb();
 
-        $actorId = $this->requireAuthenticatedUserId();
+        $actorId =$this->requireAuthenticatedUserId();
         if ($actorId === null) {
             return;
         }
 
         $userId = $this->parsePositiveId($id);
-        if ($userId === null) {
-            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสผู้ใช้ต้องเป็นจำนวนเต็มบวก']);
+        if ($userId === null) {$this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสผู้ใช้ต้องเป็นจำนวนเต็มบวก']);
             return;
         }
 
         $existing = $this->model->findUserById($userId);
-        if (!$existing) {
-            $this->json(404, null, ['code' => 'USER_NOT_FOUND', 'message' => 'ไม่พบข้อมูลผู้ใช้งาน']);
+        if (!$existing) {$this->json(404, null, ['code' => 'USER_NOT_FOUND', 'message' => 'ไม่พบข้อมูลผู้ใช้งาน']);
             return;
         }
 
@@ -156,7 +159,7 @@ final class AdminUserRoleController extends Controller
         $studentCode = array_key_exists('student_code', $input)
             ? (trim((string)$input['student_code']) !== '' ? trim((string)$input['student_code']) : null)
             : $existing['student_code'];
-        $active      = array_key_exists('active', $input) ? (bool)$input['active'] : $existing['active'];
+        $active      = array_key_exists('active', $input) ? (bool)$input['active'] : (bool)$existing['active'];
         $password    = array_key_exists('password', $input) && (string)$input['password'] !== ''
             ? (string)$input['password']
             : null;
@@ -171,15 +174,20 @@ final class AdminUserRoleController extends Controller
             return;
         }
 
-        if ($studentCode !== null && !preg_match('/^[0-9]{8}$/', $studentCode)) {
-            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รหัสนิสิตต้องเป็นตัวเลข 8 หลัก']);
+        if ($studentCode !== null && !preg_match('/^[0-9]{8}$/', $studentCode)) {$this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รหัสนิสิตต้องเป็นตัวเลข 8 หลัก']);
             return;
         }
 
-        if ($password !== null && strlen($password) < 6) {
-            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร']);
+        if ($password !== null && strlen($password) < 6) {$this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร']);
             return;
         }
+
+        $oldValues = [
+            'email'        => $existing['email'] ?? null,
+            'student_code' => $existing['student_code'] ?? null,
+            'display_name' => $existing['display_name'] ?? null,
+            'active'       => isset($existing['active']) ? (int)(bool)$existing['active'] : null,
+        ];
 
         $result = $this->model->updateUser($userId, [
             'email'        => $email,
@@ -190,18 +198,36 @@ final class AdminUserRoleController extends Controller
         ], $actorId);
 
         if (isset($result['error'])) {
-            [$status, $code, $message] = $result['error'];
-            $this->json($status, null, ['code' => $code, 'message' => $message]);
+            [$status,$code, $message] =$result['error'];
+            $this->json($status, null, ['code' => $code, 'message' =>$message]);
             return;
         }
 
-        $this->json(200, $result['data'], null);
+        $this->auditModel->record($actorId,
+            'UPDATE_USER',
+            'users',
+            $userId,$oldValues,
+            [
+                'email'            => $email,
+                'student_code'     => $studentCode,
+                'display_name'     => $displayName,
+                'active'           => $active ? 1 : 0,
+                'password_changed' => $password !== null,
+            ],
+            'แก้ไขข้อมูลผู้ใช้งาน',
+            $this->clientIp(),$this->clientUserAgent()
+        );
+
+        $this->json(200,$result['data'], null);
     }
 
     // POST /api/admin/users/{id}/toggle-active
     public function userToggleActive(int|string $id): void
     {
         Security::requirePermission('user.manage');
+        if (!$this->requireAdminRole()) {
+            return;
+        }
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -214,6 +240,8 @@ final class AdminUserRoleController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสผู้ใช้ต้องเป็นจำนวนเต็มบวก']);
             return;
         }
+
+        $before = $this->model->findUserById($userId);
 
         $result = $this->model->toggleUserActive($userId, $actorId);
         if (isset($result['error'])) {
@@ -222,6 +250,26 @@ final class AdminUserRoleController extends Controller
             return;
         }
 
+        $after = $this->model->findUserById($userId);
+
+        $this->auditModel->record(
+            $actorId,
+            'TOGGLE_USER_ACTIVE',
+            'users',
+            $userId,
+            [
+                'email'  => $before['email'] ?? null,
+                'active' => isset($before['active']) ? (int)(bool)$before['active'] : null,
+            ],
+            [
+                'email'  => $after['email'] ?? ($before['email'] ?? null),
+                'active' => isset($after['active']) ? (int)(bool)$after['active'] : null,
+            ],
+            'เปลี่ยนสถานะเปิด/ปิดบัญชีผู้ใช้งาน',
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
+
         $this->json(200, $result['data'], null);
     }
 
@@ -229,6 +277,9 @@ final class AdminUserRoleController extends Controller
     public function userDestroy(int|string $id): void
     {
         Security::requirePermission('user.manage');
+        if (!$this->requireAdminRole()) {
+            return;
+        }
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -242,12 +293,34 @@ final class AdminUserRoleController extends Controller
             return;
         }
 
+        $before = $this->model->findUserById($userId);
+
         $result = $this->model->softDeleteUser($userId, $actorId);
         if (isset($result['error'])) {
             [$status, $code, $message] = $result['error'];
             $this->json($status, null, ['code' => $code, 'message' => $message]);
             return;
         }
+
+        $this->auditModel->record(
+            $actorId,
+            'DELETE_USER',
+            'users',
+            $userId,
+            $before ? [
+                'email'        => $before['email'] ?? null,
+                'student_code' => $before['student_code'] ?? null,
+                'display_name' => $before['display_name'] ?? null,
+                'active'       => isset($before['active']) ? (int)(bool)$before['active'] : null,
+            ] : null,
+            [
+                'deleted'    => true,
+                'deleted_at' => date('Y-m-d H:i:s'),
+            ],
+            'ลบผู้ใช้งานออกจากระบบ (Soft Delete)',
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
 
         $this->json(200, $result['data'], null);
     }
@@ -256,6 +329,9 @@ final class AdminUserRoleController extends Controller
     public function syncUserRoles(int|string $id): void
     {
         Security::requirePermission('user.manage');
+        if (!$this->requireAdminRole()) {
+            return;
+        }
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();
@@ -284,6 +360,8 @@ final class AdminUserRoleController extends Controller
             return;
         }
 
+        $before = $this->model->findUserById($userId);
+
         $result = $this->model->syncUserRoles($userId, $roleIds, $actorId);
         if (isset($result['error'])) {
             [$status, $code, $message] = $result['error'];
@@ -291,23 +369,49 @@ final class AdminUserRoleController extends Controller
             return;
         }
 
+        $after = $this->model->findUserById($userId);
+
+        $this->auditModel->record(
+            $actorId,
+            'SYNC_USER_ROLES',
+            'users',
+            $userId,
+            [
+                'email'    => $before['email'] ?? null,
+                'roles'    => $before['roles'] ?? null,
+                'role_ids' => $before['role_ids'] ?? null,
+            ],
+            [
+                'email'    => $after['email'] ?? ($before['email'] ?? null),
+                'roles'    => $after['roles'] ?? ($result['data']['roles'] ?? null),
+                'role_ids' => $roleIds,
+            ],
+            'ปรับปรุงบทบาทของผู้ใช้งาน',
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
+
         $this->json(200, $result['data'], null);
     }
 
     // GET /api/admin/roles
     public function roleIndex(): void
     {
-        Security::requirePermission('user.manage');
+        if (!$this->requireUserReadAccess()) {
+            return;
+        }
 
         $this->json(200, [
             'roles' => $this->model->listRolesWithPermissions(),
         ], null);
     }
 
-    // GET /api/admin/permissions
+    /// GET /api/admin/permissions
     public function permissionIndex(): void
     {
-        Security::requirePermission('user.manage');
+        if (!$this->requireUserReadAccess()) {
+            return;
+        }
 
         $this->json(200, [
             'permissions' => $this->model->listPermissions(),
@@ -318,6 +422,9 @@ final class AdminUserRoleController extends Controller
     public function syncRolePermissions(int|string $id): void
     {
         Security::requirePermission('user.manage');
+        if (!$this->requireAdminRole()) {
+            return;
+        }
         $this->verifyCsrfIfWeb();
 
         $roleId = $this->parsePositiveId($id);
@@ -379,6 +486,35 @@ final class AdminUserRoleController extends Controller
         }
 
         return (int)$uid;
+    }
+
+    private function requireAdminRole(): bool
+    {
+        if (!Security::hasAnyRole(['admin', 'super_admin'])) {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'การดำเนินการนี้สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น',
+            ]);
+            return false;
+        }
+        return true;
+    }
+
+    private function requireUserReadAccess(): bool
+    {
+        if ($this->requireAuthenticatedUserId() === null) {
+            return false;
+        }
+
+        if (Security::hasAnyRole(['admin', 'super_admin', 'academic_staff'])) {
+            return true;
+        }
+
+        $this->json(403, null, [
+            'code'    => 'FORBIDDEN',
+            'message' => 'คุณไม่มีสิทธิ์ดูข้อมูลผู้ใช้งานและบทบาท',
+        ]);
+        return false;
     }
 
 }

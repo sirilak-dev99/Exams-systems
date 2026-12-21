@@ -161,7 +161,8 @@ final class ReportStatisticsController extends Controller
             return;
         }
 
-        if (!$this->model->findExamById($examId)) {
+        $examMeta = $this->model->findExamAccessMeta($examId);
+        if (!$examMeta) {
             $this->json(404, null, ['code' => 'EXAM_NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
         }
@@ -170,7 +171,49 @@ final class ReportStatisticsController extends Controller
             ? $this->parsePositiveId($_GET['statistics_id'])
             : null;
 
-        $this->json(200, $this->model->getStatisticsBundle($examId, $statId), null);
+        $bundle = $this->model->getStatisticsBundle($examId, $statId);
+
+        $actorId   = $this->requireAuthenticatedUserId();
+        $courseId  = isset($examMeta['courses_id']) ? (int)$examMeta['courses_id'] : 0;
+        $createdBy = isset($examMeta['created_by']) ? (int)$examMeta['created_by'] : 0;
+
+        $isCourseOwnerOrStaff = $actorId !== null && (
+            ($courseId > 0 && $this->model->userTeachesCourse($actorId, $courseId))
+            || ($createdBy > 0 && $createdBy === $actorId)
+        );
+
+        if (!$isCourseOwnerOrStaff && is_array($bundle)) {
+            $bundle = $this->stripQuestionContentFromStats($bundle);
+        }
+
+        $this->json(200, $bundle, null);
+    }
+
+    private function stripQuestionContentFromStats(array $bundle): array
+    {
+        $stripItems = static function (array $items): array {
+            foreach ($items as &$item) {
+                if (is_array($item)) {
+                    unset(
+                        $item['question_text'],
+                        $item['text'],
+                        $item['explanation'],
+                        $item['options']
+                    );
+                }
+            }
+            unset($item);
+            return $items;
+        };
+
+        if (isset($bundle['item_statistics']) && is_array($bundle['item_statistics'])) {
+            $bundle['item_statistics'] = $stripItems($bundle['item_statistics']);
+        }
+        if (isset($bundle['current']['item_statistics']) && is_array($bundle['current']['item_statistics'])) {
+            $bundle['current']['item_statistics'] = $stripItems($bundle['current']['item_statistics']);
+        }
+
+        return $bundle;
     }
 
     // POST /exam-statistics/{id}/set-current (Task 47 + Audit Log Task 50)
@@ -564,12 +607,59 @@ final class ReportStatisticsController extends Controller
         $action = isset($_GET['action']) && trim((string)$_GET['action']) !== ''
             ? trim((string)$_GET['action'])
             : null;
+        $dateFrom = isset($_GET['date_from']) && trim((string)$_GET['date_from']) !== ''
+            ? trim((string)$_GET['date_from'])
+            : null;
+        $dateTo = isset($_GET['date_to']) && trim((string)$_GET['date_to']) !== ''
+            ? trim((string)$_GET['date_to'])
+            : null;
+        $search = isset($_GET['q']) && trim((string)$_GET['q']) !== ''
+            ? trim((string)$_GET['q'])
+            : null;
+
+        $datePattern = '/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}:\d{2})?$/';
+        if ($dateFrom !== null && !preg_match($datePattern, $dateFrom)) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รูปแบบ date_from ไม่ถูกต้อง (ต้องเป็น YYYY-MM-DD)']);
+            return;
+        }
+        if ($dateTo !== null && !preg_match($datePattern, $dateTo)) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รูปแบบ date_to ไม่ถูกต้อง (ต้องเป็น YYYY-MM-DD)']);
+            return;
+        }
+
         $limit = isset($_GET['limit']) && is_numeric($_GET['limit'])
             ? max(1, min(200, (int)$_GET['limit']))
             : 50;
+        $offset = isset($_GET['offset']) && is_numeric($_GET['offset'])
+            ? max(0, (int)$_GET['offset'])
+            : 0;
+
+        $logs = $this->auditModel->listLogs(
+            $entityTable,
+            $userId,
+            $action,
+            $limit,
+            null,
+            $offset,
+            $dateFrom,
+            $dateTo,
+            $search
+        );
+        $total = $this->auditModel->countLogs(
+            $entityTable,
+            $userId,
+            $action,
+            null,
+            $dateFrom,
+            $dateTo,
+            $search
+        );
 
         $this->json(200, [
-            'logs' => $this->auditModel->listLogs($entityTable, $userId, $action, $limit),
+            'logs'   => $logs,
+            'total'  => $total,
+            'limit'  => $limit,
+            'offset' => $offset,
         ], null);
     }
 
@@ -690,5 +780,112 @@ final class ReportStatisticsController extends Controller
             'message' => 'อนุญาตเฉพาะอาจารย์ประจำวิชาหรือเจ้าของชุดข้อสอบในการส่งออกคำตอบอัตนัย',
         ]);
         return false;
+    }
+
+    public function examSummary(): void
+    {
+        Security::requireRole(['admin', 'academic_staff']);
+
+        $termId = isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== ''
+            ? $this->parsePositiveId($_GET['academic_terms_id'])
+            : null;
+
+        if (isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== '' && $termId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'academic_terms_id ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $items = $this->model->getExamSummaryReport($termId);
+        $this->json(200, [
+            'academic_terms_id' => $termId,
+            'exams'             => $items,
+        ], null);
+    }
+
+    public function atRiskStudents(): void
+    {
+        Security::requirePermission('student.track');
+
+        $termId = isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== ''
+            ? $this->parsePositiveId($_GET['academic_terms_id'])
+            : null;
+
+        if (isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== '' && $termId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'academic_terms_id ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $students = $this->model->getAtRiskStudentsReport($termId);
+        $this->json(200, [
+            'academic_terms_id' => $termId,
+            'students'          => $students,
+        ], null);
+    }
+
+    // GET /api/admin/students/{id}/exam-results?academic_terms_id=
+    public function studentExamResults(int|string $id): void
+    {
+        Security::requireLogin();
+
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
+
+        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
+        if (!$isAdmin && !Security::hasPermission('student.track')) {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'ไม่มีสิทธิ์เข้าถึงผลสอบรายบุคคล',
+            ]);
+            return;
+        }
+
+        $studentId = $this->parsePositiveId($id);
+        if ($studentId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสนิสิตต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $hasTermParam = isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== '';
+        $termId = $hasTermParam
+            ? $this->parsePositiveId($_GET['academic_terms_id'])
+            : null;
+
+        if ($hasTermParam && $termId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'academic_terms_id ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $data = $this->model->getStudentExamResultsReport($studentId, $termId);
+        if ($data === null) {
+            $this->json(404, null, ['code' => 'STUDENT_NOT_FOUND', 'message' => 'ไม่พบข้อมูลนิสิต']);
+            return;
+        }
+
+        $accessMode = $isAdmin ? 'emergency_read_only' : 'read_only';
+
+        // บันทึก Audit Log ทุกครั้งที่เปิดดู (รวมกรณี Admin เปิดดูฉุกเฉิน)
+        $this->auditModel->record(
+            $actorId,
+            'VIEW_STUDENT_EXAM_RESULTS',
+            'users',
+            $studentId,
+            null,
+            [
+                'academic_terms_id' => $termId,
+                'result_count'      => count($data['results'] ?? []),
+                'access_mode'       => $accessMode,
+            ],
+            $isAdmin
+                ? 'เปิดดูผลสอบรายชุดของนิสิต (Admin Read-Only ฉุกเฉิน)'
+                : 'เปิดดูผลสอบรายชุดของนิสิตที่ต่ำกว่าเกณฑ์',
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
+
+        $data['read_only']   = true;
+        $data['access_mode'] = $accessMode;
+        $this->json(200, $data, null);
     }
 }

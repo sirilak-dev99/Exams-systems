@@ -16,11 +16,11 @@ class Database
         $cfg = file_exists($configFile) ? require $configFile : [];
 
         $host    = $cfg['host'] ?? '127.0.0.1';
-        $port    = $cfg['port'] ?? 3307;
-        $dbname  = $cfg['dbname'] ?? 'exam_system';
+        $port    = $cfg['port'] ?? 3306;
+        $dbname  = $cfg['dbname'] ?? $cfg['name'] ?? 'exam_system';
         $charset = $cfg['charset'] ?? 'utf8mb4';
-        $user    = $cfg['username'] ?? 'root';
-        $pass    = $cfg['password'] ?? '';
+        $user    = $cfg['username'] ?? $cfg['user'] ?? 'root';
+        $pass    = $cfg['password'] ?? $cfg['pass'] ?? '';
 
         $dsn = "mysql:host={$host};port={$port};dbname={$dbname};charset={$charset}";
         $options = [

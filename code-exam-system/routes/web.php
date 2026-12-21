@@ -65,6 +65,8 @@ $router->post('/course-members/{id}', [SectionMemberController::class, 'memberUp
 $router->post('/course-members/{id}/drop', [SectionMemberController::class, 'memberDrop']);
 $router->get('/me/notifications', [MeController::class, 'notifications']);
 $router->post('/me/notifications/{id}/read', [MeController::class, 'markNotificationRead']);
+$router->post('/me/notifications/read-all', [MeController::class, 'markAllNotificationsRead']);
+$router->get('/me/grading-summary', [GradingController::class, 'gradingSummary']);
 
 $router->get('/sections/{id}/staff', [SectionMemberController::class, 'staffIndex']);
 $router->post('/sections/{id}/staff', [SectionMemberController::class, 'staffStore']);
@@ -97,8 +99,12 @@ $router->post('/learning-contents/{id}/delete', [LearningContentController::clas
 // คลังข้อสอบและระบบเวอร์ชันข้อสอบ (Questions & Versions - ลำดับ 22-23)
 $router->get('/questions', [QuestionController::class, 'index']);
 $router->post('/questions', [QuestionController::class, 'store']);
+$router->post('/questions/import', [QuestionController::class, 'import']); // นำเข้าข้อสอบจากไฟล์ (ต้องอยู่ก่อน /questions/{id})
+$router->get('/uploads/questions/{filename}', [QuestionController::class, 'serveImage']);
+$router->post('/questions/upload-image', [QuestionController::class, 'uploadImage']);
 $router->get('/questions/{id}', [QuestionController::class, 'show']);
 $router->post('/questions/{id}', [QuestionController::class, 'update']);
+$router->post('/questions/{id}/image', [QuestionController::class, 'uploadQuestionImage']);
 $router->post('/questions/{id}/delete', [QuestionController::class, 'destroy']);
 $router->get('/questions/{id}/versions', [QuestionController::class, 'versions']);
 $router->post('/questions/{id}/versions/{versionId}', [QuestionController::class, 'deleteVersion']);
@@ -125,6 +131,7 @@ $router->get('/exams/{id}/blueprint', [ExamBlueprintController::class, 'show']);
 $router->post('/exams/{id}/blueprint', [ExamBlueprintController::class, 'store']);
 $router->post('/exams/{id}/blueprint/preview', [ExamBlueprintController::class, 'preview']);
 $router->post('/exams/{id}/blueprint/generate', [ExamBlueprintController::class, 'generate']);
+$router->post('/courses/{id}/blueprint/preview', [ExamBlueprintController::class, 'previewByCourse']);
 
 // ระบบเปลี่ยนเวอร์ชันข้อสอบระหว่างสอบ (ลำดับ 31)
 $router->get('/exams/{id}/version-releases', [ExamVersionReleaseController::class, 'index']);
@@ -159,6 +166,10 @@ $router->post('/attempts/{id}/submit', [AttemptController::class, 'submit']);
 // กู้คืนเมื่อหลุดการเชื่อมต่อ (ลำดับ 41)
 $router->get('/exams/{id}/attempts/active', [AttemptController::class, 'activeAttempt']);
 
+// เวลาที่เหลือและการสลับหน้าจอในหน้าคุมสอบ
+$router->post('/attempts/{id}/proctor-events', [AttemptController::class, 'logProctorEvent']);
+$router->get('/attempts/{id}/proctor-status', [AttemptController::class, 'proctorStatus']);
+
 // ตรวจปรนัย มอบหมายงานตรวจอัตนัย ให้คะแนน Rubric และประวัติแก้คะแนน (ลำดับ 42, 43, 45)
 $router->post('/attempts/{id}/grade-objective', [GradingController::class, 'gradeObjective']);
 $router->get('/exams/{id}/grading-assignments', [GradingController::class, 'indexAssignments']);
@@ -184,6 +195,11 @@ $router->get('/reports/exams/{id}/export', [ReportStatisticsController::class, '
 // ส่งออกคำตอบข้อสอบอัตนัยเป็นไฟล์ Word (FR-19)
 $router->get('/reports/exams/{id}/subjective-export', [ReportStatisticsController::class, 'exportSubjectiveAnswersWord']);
 
+// รายงานสรุปผลสอบและรายชื่อนิสิตต่ำกว่าเกณฑ์ (Admin & Academic Staff Reports)
+$router->get('/api/admin/reports/exam-summary', [ReportStatisticsController::class, 'examSummary']);
+$router->get('/api/admin/reports/at-risk-students', [ReportStatisticsController::class, 'atRiskStudents']);
+$router->get('/api/admin/students/{id}/exam-results', [ReportStatisticsController::class, 'studentExamResults']);
+
 // ประวัติการทำงาน audit_logs (ลำดับ 50)
 $router->get('/audit-logs', [ReportStatisticsController::class, 'indexAuditLogs']);
 
@@ -206,6 +222,7 @@ $router->get('/student/profile', [PageController::class, 'studentProfile']);
 $router->get('/import',          [PageController::class, 'importIndex']);
 $router->get('/import/courses',  [PageController::class, 'importCourses']);
 $router->get('/import/students', [PageController::class, 'importStudents']);
+$router->get('/import/questions', [PageController::class, 'importQuestions']);
 
 // ความยินยอมและบันทึกพิกัดระหว่างสอบ (FR-04)
 $router->post('/exams/{id}/location-consents', [LocationConsentController::class, 'store']);
@@ -222,7 +239,9 @@ $router->get('/announcements', [MeController::class, 'announcements']);
 $router->get('/me/profile', [MeController::class, 'profile']);
 $router->get('/me/teaching-sections', [MeController::class, 'teachingSections']);
 $router->post('/me/password', [MeController::class, 'changePassword']);
-
+$router->get('/uploads/avatars/{filename}', [MeController::class, 'serveAvatar']);
+$router->post('/me/avatar', [MeController::class, 'uploadAvatar']);
+$router->post('/me/avatar/delete', [MeController::class, 'deleteAvatar']);
 
 // กลุ่ม API จัดการผู้ใช้ บทบาท และสิทธิ์ฝั่งแอดมิน (Admin Users & Roles API)
 $router->get('/api/admin/users', [AdminUserRoleController::class, 'userIndex']);
@@ -287,6 +306,7 @@ $router->post('/questions/{id}/versions/{versionId}/learning-outcomes', [Learnin
 // กลุ่ม API รีเซ็ตรหัสผ่าน (Password Reset API)
 $router->post('/forgot-password', [PasswordResetController::class, 'forgotPassword']);
 $router->post('/reset-password', [PasswordResetController::class, 'resetPassword']);
+$router->get('/reset-password', [PasswordResetController::class, 'redirectResetPage']);
 
 // ลบชุดข้อสอบ (รองรับเรียกตรงผ่าน /exams/{id}/delete หรือส่ง _method=DELETE มาที่ /exams/{id})
 $router->post('/exams/{id}/delete', [ExamController::class, 'destroy']);
@@ -301,6 +321,10 @@ $router->post('/learning-contents/{id}/upload', [LearningContentController::clas
 // กลุ่ม API ภาพรวมระบบสำหรับหน้า Dashboard แอดมิน
 $router->get('/api/admin/dashboard/overview', [AdminDashboardController::class, 'overview']);
 $router->get('/api/admin/dashboard/question-bank-summary', [AdminDashboardController::class, 'questionBankSummary']);
+
+// กลุ่ม API ตั้งค่าระบบฝั่งแอดมิน (Admin System Settings API)
+$router->get('/api/admin/settings', [AdminSettingController::class, 'index']);
+$router->post('/api/admin/settings', [AdminSettingController::class, 'update']);
 
 // health check endpoint สำหรับตรวจสอบสถานะของระบบ (FR-20)
 $router->get('/health', [HomeController::class, 'health']);

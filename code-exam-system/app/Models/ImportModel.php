@@ -276,7 +276,7 @@ final class ImportModel
      * นำเข้านิสิต (POST /api/import/students)
      * คอลัมน์ที่รองรับ:
      *   - จำเป็น: student_code (8 หลัก), email, display_name
-     *   - ทางเลือก: password (ค่าเริ่มต้นใช้ student_code), program_versions_id, admission_year (>=2500), current_year_level (1-8), started_at (YYYY-MM-DD)
+     *   - ทางเลือก: password (ขั้นต่ำ 6 ตัวอักษร; หากไม่ระบุจะสุ่มรหัสผ่านชั่วคราวให้), program_versions_id, admission_year (>=2500), current_year_level (1-8), started_at (หลายรูปแบบวันที่และปี พ.ศ.)
      */
     public function importStudents(
         array $rows,
