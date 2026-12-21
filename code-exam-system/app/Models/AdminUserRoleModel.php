@@ -15,20 +15,20 @@ final class AdminUserRoleModel
      * 1. GET /api/admin/users
      * ดึงรายชื่อผู้ใช้ทั้งหมดที่ยังไม่ถูกลบ พร้อมค้นหา กรองตาม role / active
      */
-    public function listUsers(?string $search = null, ?string $roleName = null, ?int $active = null, int $limit = 50, int $offset = 0): array
+    public function listUsers(?string $search = null, ?string $roleName = null, ?int $active = null, int $limit = 50, int $offset = 0, ?string $department = null): array
     {
         $safeLimit  = max(1, min(200, $limit));
         $safeOffset = max(0, $offset);
 
         $sql = "
             SELECT DISTINCT
-                u.id_users,
                 u.email,
                 u.student_code,
+                u.staff_code,
                 u.display_name,
+                u.academic_title,
+                u.department,
                 u.active,
-                u.created_at,
-                u.updated_at
             FROM users u
             LEFT JOIN user_roles ur ON ur.users_id = u.id_users
             LEFT JOIN roles r ON r.id_roles = ur.roles_id
@@ -54,6 +54,10 @@ final class AdminUserRoleModel
             $sql .= " AND u.active = :active";
             $params[':active'] = $active;
         }
+        if ($department !== null && $department !== '') {
+            $sql .= " AND u.department = :department";
+            $params[':department'] = $department;
+        }
 
         $sql .= " ORDER BY u.id_users DESC LIMIT {$safeLimit} OFFSET {$safeOffset}";
 
@@ -72,14 +76,17 @@ final class AdminUserRoleModel
         foreach ($rows as $r) {
             $uid = (int)$r['id_users'];
             $result[] = [
-                'id_users'     => $uid,
-                'email'        => $r['email'],
-                'student_code' => $r['student_code'],
-                'display_name' => $r['display_name'],
-                'active'       => (int)$r['active'] === 1,
-                'roles'        => $rolesMap[$uid] ?? [],
-                'created_at'   => $r['created_at'],
-                'updated_at'   => $r['updated_at'],
+                'id_users'       => $uid,
+                'email'          => $r['email'],
+                'student_code'   => $r['student_code'],
+                'staff_code'     => $r['staff_code'] ?? null,
+                'display_name'   => $r['display_name'],
+                'academic_title' => $r['academic_title'] ?? null,
+                'department'     => $r['department'] ?? null,
+                'active'         => (int)$r['active'] === 1,
+                'roles'          => $rolesMap[$uid] ?? [],
+                'created_at'     => $r['created_at'],
+                'updated_at'     => $r['updated_at'],
             ];
         }
 
@@ -93,13 +100,16 @@ final class AdminUserRoleModel
                 id_users,
                 email,
                 student_code,
+                staff_code,
                 display_name,
+                academic_title,
+                department,
                 active,
                 created_at,
                 updated_at
             FROM users
             WHERE id_users = :id
-              AND deleted_at IS NULL
+                AND deleted_at IS NULL
             LIMIT 1
         ");
         $stmt->execute([':id' => $userId]);
@@ -114,8 +124,11 @@ final class AdminUserRoleModel
         return [
             'id_users'     => (int)$row['id_users'],
             'email'        => $row['email'],
-            'student_code' => $row['student_code'],
-            'display_name' => $row['display_name'],
+            'student_code'   => $row['student_code'],
+            'staff_code'     => $row['staff_code'] ?? null,
+            'display_name'   => $row['display_name'],
+            'academic_title' => $row['academic_title'] ?? null,
+            'department'     => $row['department'] ?? null,
             'active'       => (int)$row['active'] === 1,
             'roles'        => $rolesMap[$userId] ?? [],
             'created_at'   => $row['created_at'],
@@ -144,17 +157,20 @@ final class AdminUserRoleModel
 
             $stmt = $this->db->prepare("
                 INSERT INTO users (
-                    email, student_code, display_name, active, password_hash, created_at, updated_at
+                    email, student_code, staff_code, display_name, academic_title, department, active, password_hash, created_at, updated_at
                 ) VALUES (
-                    :email, :student_code, :display_name, :active, :password_hash, NOW(), NOW()
+                    :email, :student_code, :staff_code, :display_name, :academic_title, :department, :active, :password_hash, NOW(), NOW()
                 )
             ");
             $stmt->execute([
-                ':email'         => $data['email'],
-                ':student_code'  => $data['student_code'],
-                ':display_name'  => $data['display_name'],
-                ':active'        => $data['active'] ? 1 : 0,
-                ':password_hash' => password_hash($data['password'], PASSWORD_BCRYPT),
+                ':email'          => $data['email'],
+                ':student_code'   => $data['student_code'],
+                ':staff_code'     => $data['staff_code'] ?? null,
+                ':display_name'   => $data['display_name'],
+                ':academic_title' => $data['academic_title'] ?? null,
+                ':department'     => $data['department'] ?? null,
+                ':active'         => $data['active'] ? 1 : 0,
+                ':password_hash'  => password_hash($data['password'], PASSWORD_BCRYPT),
             ]);
 
             $newUserId = (int)$this->db->lastInsertId();
@@ -200,7 +216,7 @@ final class AdminUserRoleModel
                 SELECT id_users, email, student_code, display_name, active
                 FROM users
                 WHERE id_users = :id
-                  AND deleted_at IS NULL
+                    AND deleted_at IS NULL
                 LIMIT 1
                 FOR UPDATE
             ");
@@ -221,16 +237,22 @@ final class AdminUserRoleModel
                 UPDATE users
                 SET email = :email,
                     student_code = :student_code,
+                    staff_code = :staff_code,
                     display_name = :display_name,
+                    academic_title = :academic_title,
+                    department = :department,
                     active = :active,
                     updated_at = NOW()
             ";
             $params = [
-                ':id'           => $userId,
-                ':email'        => $data['email'],
-                ':student_code' => $data['student_code'],
-                ':display_name' => $data['display_name'],
-                ':active'       => $data['active'] ? 1 : 0,
+                ':id'             => $userId,
+                ':email'          => $data['email'],
+                ':student_code'   => $data['student_code'],
+                ':staff_code'     => $data['staff_code'] ?? null,
+                ':display_name'   => $data['display_name'],
+                ':academic_title' => $data['academic_title'] ?? null,
+                ':department'     => $data['department'] ?? null,
+                ':active'         => $data['active'] ? 1 : 0,
             ];
 
             if (!empty($data['password'])) {
@@ -656,5 +678,24 @@ final class AdminUserRoleModel
         $stmt->execute([':code' => $code]);
         $val = $stmt->fetchColumn();
         return $val !== false ? (int)$val : null;
+    }
+
+    public function findUserIdByEmail(string $email): ?int
+    {
+        $stmt = $this->db->prepare("
+            SELECT id_users
+            FROM users
+            WHERE email = :email
+                AND deleted_at IS NULL
+            LIMIT 1
+        ");
+        $stmt->execute([':email' => $email]);
+        $val = $stmt->fetchColumn();
+        return $val !== false ? (int)$val : null;
+    }
+
+    public function getRoleIdByName(string $name): ?int
+    {
+        return $this->findRoleIdByName($name);
     }
 }

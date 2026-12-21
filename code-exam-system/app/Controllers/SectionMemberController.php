@@ -5,10 +5,12 @@ declare(strict_types=1);
 final class SectionMemberController extends Controller
 {
     private SectionMemberModel $model;
+    private AuditLogModel $auditModel;
 
     public function __construct()
     {
         $this->model = new SectionMemberModel();
+        $this->auditModel = new AuditLogModel();
     }
 
     // --- สมาชิกนิสิตในกลุ่มเรียน (course_members) ---
@@ -226,7 +228,7 @@ final class SectionMemberController extends Controller
     // POST /sections/{id}/staff
     public function staffStore(int|string $id): void
     {
-        Security::requirePermission('course.manage');
+        Security::requireLogin();
         $this->verifyCsrfIfWeb();
 
         $sectionId = $this->parsePositiveId($id);
@@ -235,14 +237,20 @@ final class SectionMemberController extends Controller
             return;
         }
 
-        if (!$this->model->findSectionContext($sectionId)) {
+        $section = $this->model->findSectionContext($sectionId);
+        if (!$section) {
             $this->json(404, null, ['code' => 'SECTION_NOT_FOUND', 'message' => 'ไม่พบข้อมูลกลุ่มเรียน']);
             return;
         }
 
-        $input  = $this->readInput();
-        $userId = $this->parsePositiveId($input['user_id'] ?? '');
-        $role   = trim((string)($input['staff_role'] ?? 'teacher'));
+        if (!$this->assertCanManageSectionStaff($sectionId)) {
+            return;
+        }
+
+        $input        = $this->readInput();
+        $userId       = $this->parsePositiveId($input['user_id'] ?? '');
+        $role         = trim((string)($input['staff_role'] ?? 'teacher'));
+        $applyAll     = filter_var($input['apply_to_all_sections'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         if ($userId === null) {
             $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณาระบุ user_id ของผู้สอน/ผู้ช่วยสอน']);
@@ -263,19 +271,65 @@ final class SectionMemberController extends Controller
             return;
         }
 
+        // กรณีเลือก "ใช้กับทุกกลุ่มเรียนของรายวิชานี้"
+        if ($applyAll) {
+            $targetSectionIds = $this->model->getSectionIdsByOffering((int)$section['course_offerings_id']);
+            $added = [];
+            foreach ($targetSectionIds as $targetSecId) {
+                if (!$this->model->staffExists($userId, $targetSecId)) {
+                    $newId = $this->model->addStaff($userId, $targetSecId, $role);
+                    $added[] = $this->model->findStaffById($newId);
+                    $actorId = $this->currentActorId();
+                    if ($actorId !== null) {
+                        $this->auditModel->record(
+                            $actorId,
+                            'ADD_SECTION_STAFF',
+                            'section_staff',
+                            $newId,
+                            null,
+                            ['section_id' => $targetSecId, 'user_id' => $userId, 'staff_role' => $role],
+                            'เพิ่มผู้สอนประจำกลุ่มเรียน (ทุกกลุ่ม)',
+                            $this->clientIp(),
+                            $this->clientUserAgent()
+                        );
+                    }
+                }
+            }
+            $this->json(201, [
+                'staff'         => $added[0] ?? null,
+                'added_count'   => count($added),
+                'added_records' => $added,
+            ], null);
+            return;
+        }
+
         if ($this->model->staffExists($userId, $sectionId)) {
             $this->json(409, null, ['code' => 'DUPLICATE_STAFF', 'message' => 'ผู้ใช้นี้เป็นผู้รับผิดชอบในกลุ่มเรียนนี้อยู่แล้ว']);
             return;
         }
 
         $newId = $this->model->addStaff($userId, $sectionId, $role);
+        $actorId = $this->currentActorId();
+        if ($actorId !== null) {
+            $this->auditModel->record(
+                $actorId,
+                'ADD_SECTION_STAFF',
+                'section_staff',
+                $newId,
+                null,
+                ['section_id' => $sectionId, 'user_id' => $userId, 'staff_role' => $role],
+                'เพิ่มผู้สอนประจำกลุ่มเรียน',
+                $this->clientIp(),
+                $this->clientUserAgent()
+            );
+        }
         $this->json(201, ['staff' => $this->model->findStaffById($newId)], null);
     }
 
     // POST /section-staff/{id} (รองรับ _method=DELETE)
     public function staffUpdate(int|string $id): void
     {
-        Security::requirePermission('course.manage');
+        Security::requireLogin();
         $this->verifyCsrfIfWeb();
 
         $staffId = $this->parsePositiveId($id);
@@ -297,6 +351,11 @@ final class SectionMemberController extends Controller
             return;
         }
 
+        $sectionId = (int)$existing['section_id'];
+        if (!$this->assertCanManageSectionStaff($sectionId)) {
+            return;
+        }
+
         $role = trim((string)($input['staff_role'] ?? $existing['staff_role']));
         if (!in_array($role, SectionMemberModel::ALLOWED_STAFF_ROLES, true)) {
             $this->json(422, null, [
@@ -306,14 +365,39 @@ final class SectionMemberController extends Controller
             return;
         }
 
+        // กันลดตำแหน่งหัวหน้ารายวิชาคนสุดท้าย
+        if ($existing['staff_role'] === 'coordinator' && $role !== 'coordinator') {
+            if ($this->model->countCoordinatorsInSection($sectionId) <= 1) {
+                $this->json(409, null, [
+                    'code'    => 'LAST_COORDINATOR',
+                    'message' => 'ต้องมีหัวหน้ารายวิชา (coordinator) อย่างน้อย 1 คนเสมอ ไม่สามารถเปลี่ยนบทบาทคนสุดท้ายได้',
+                ]);
+                return;
+            }
+        }
+
         $this->model->updateStaffRole($staffId, $role);
+        $actorId = $this->currentActorId();
+        if ($actorId !== null) {
+            $this->auditModel->record(
+                $actorId,
+                'UPDATE_SECTION_STAFF_ROLE',
+                'section_staff',
+                $staffId,
+                ['section_id' => $sectionId, 'staff_role' => $existing['staff_role']],
+                ['section_id' => $sectionId, 'staff_role' => $role],
+                'เปลี่ยนบทบาทผู้สอนประจำกลุ่มเรียน',
+                $this->clientIp(),
+                $this->clientUserAgent()
+            );
+        }
         $this->json(200, ['staff' => $this->model->findStaffById($staffId)], null);
     }
 
     // POST /section-staff/{id}/delete
     public function staffDestroy(int|string $id): void
     {
-        Security::requirePermission('course.manage');
+        Security::requireLogin();
         $this->verifyCsrfIfWeb();
 
         $staffId = $this->parsePositiveId($id);
@@ -322,13 +406,68 @@ final class SectionMemberController extends Controller
             return;
         }
 
-        if (!$this->model->findStaffById($staffId)) {
+        $existing = $this->model->findStaffById($staffId);
+        if (!$existing) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลผู้รับผิดชอบในกลุ่มเรียน']);
             return;
         }
 
+        $sectionId = (int)$existing['section_id'];
+        if (!$this->assertCanManageSectionStaff($sectionId)) {
+            return;
+        }
+
+        // กันลบหัวหน้ารายวิชาคนสุดท้าย
+        if ($existing['staff_role'] === 'coordinator' && $this->model->countCoordinatorsInSection($sectionId) <= 1) {
+            $this->json(409, null, [
+                'code'    => 'LAST_COORDINATOR',
+                'message' => 'ต้องมีหัวหน้ารายวิชา (coordinator) อย่างน้อย 1 คนเสมอ ไม่สามารถลบหัวหน้ารายวิชาคนสุดท้ายได้',
+            ]);
+            return;
+        }
+
         $this->model->deleteStaff($staffId);
+        $actorId = $this->currentActorId();
+        if ($actorId !== null) {
+            $this->auditModel->record(
+                $actorId,
+                'DELETE_SECTION_STAFF',
+                'section_staff',
+                $staffId,
+                ['section_id' => $sectionId, 'user_id' => (int)$existing['user_id'], 'staff_role' => $existing['staff_role']],
+                null,
+                'ลบผู้สอนประจำกลุ่มเรียน',
+                $this->clientIp(),
+                $this->clientUserAgent()
+            );
+        }
         $this->json(200, ['deleted_id' => $staffId], null);
+    }
+
+    // GET /teachers/search?q=
+    public function searchTeachers(): void
+    {
+        Security::requireLogin();
+
+        $userId = $this->currentActorId();
+        if ($userId === null) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return;
+        }
+
+        if (!Security::hasPermission('course.manage') && !$this->model->isAnyCoordinator($userId)) {
+            $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'อนุญาตเฉพาะหัวหน้ารายวิชาหรือผู้ดูแลระบบ']);
+            return;
+        }
+
+        $q = trim((string)($_GET['q'] ?? ''));
+        if ($q === '') {
+            $this->json(200, ['teachers' => []], null);
+            return;
+        }
+
+        $teachers = $this->model->searchTeachers($q);
+        $this->json(200, ['teachers' => $teachers], null);
     }
 
     private function assertCanViewSection(int $sectionId): bool
@@ -389,4 +528,42 @@ final class SectionMemberController extends Controller
         return false;
     }
 
+    private function assertCanManageSectionStaff(int $sectionId): bool
+    {
+        // Admin หรือฝ่ายวิชาการที่มีสิทธิ์ course.manage จัดการได้ทั้งหมด
+        if (Security::hasPermission('course.manage')) {
+            return true;
+        }
+
+        Security::startSession();
+        $userId = $_SESSION['user']['id_users']
+            ?? $_SESSION['user_id']
+            ?? $_SESSION['id_users']
+            ?? null;
+
+        if ($userId === null || (int)$userId <= 0) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return false;
+        }
+
+        if ($this->model->isSectionCoordinator((int)$userId, $sectionId)) {
+            return true;
+        }
+
+        $this->json(403, null, [
+            'code'    => 'FORBIDDEN',
+            'message' => 'อนุญาตเฉพาะหัวหน้ารายวิชา ผู้ดูแลระบบ หรือฝ่ายวิชาการในการจัดการผู้สอนของกลุ่มเรียนนี้',
+        ]);
+        return false;
+    }
+
+    private function currentActorId(): ?int
+    {
+        Security::startSession();
+        $uid = $_SESSION['user']['id_users']
+            ?? $_SESSION['user_id']
+            ?? $_SESSION['id_users']
+            ?? null;
+        return ($uid !== null && (int)$uid > 0) ? (int)$uid : null;
+    }
 }

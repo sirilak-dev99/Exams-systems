@@ -784,21 +784,101 @@ final class ReportStatisticsController extends Controller
 
     public function examSummary(): void
     {
-        Security::requireRole(['admin', 'academic_staff']);
+        Security::requireRole(['admin', 'super_admin', 'academic_staff', 'teacher']);
+
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
+
+        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
+        $isAcademicStaff = Security::hasAnyRole(['academic_staff']);
+        $isTeacher = Security::hasAnyRole(['teacher']);
 
         $termId = isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== ''
             ? $this->parsePositiveId($_GET['academic_terms_id'])
             : null;
-
         if (isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== '' && $termId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'academic_terms_id ต้องเป็นจำนวนเต็มบวก']);
             return;
         }
 
-        $items = $this->model->getExamSummaryReport($termId);
+        $courseId = isset($_GET['courses_id']) && $_GET['courses_id'] !== ''
+            ? $this->parsePositiveId($_GET['courses_id'])
+            : null;
+        if (isset($_GET['courses_id']) && $_GET['courses_id'] !== '' && $courseId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'courses_id ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $courseOfferingId = isset($_GET['course_offerings_id']) && $_GET['course_offerings_id'] !== ''
+            ? $this->parsePositiveId($_GET['course_offerings_id'])
+            : null;
+        if (isset($_GET['course_offerings_id']) && $_GET['course_offerings_id'] !== '' && $courseOfferingId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'course_offerings_id ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        // ถ้าเป็นอาจารย์อย่างเดียว (ไม่ใช่ admin / academic_staff) ต้องกรองเฉพาะวิชาที่สอน
+        $teacherCourseIds = null;
+        if ($isTeacher && !$isAdmin && !$isAcademicStaff) {
+            $teacherCourseIds = $this->model->getTeacherCourseIds($actorId);
+            if ($courseId !== null && !in_array($courseId, $teacherCourseIds, true)) {
+                $this->json(403, null, [
+                    'code'    => 'FORBIDDEN',
+                    'message' => 'คุณไม่มีสิทธิ์ดูสรุปผลสอบของรายวิชาที่ไม่ได้สอน',
+                ]);
+                return;
+            }
+        }
+
+        $items = $this->model->getExamSummaryReport($termId, $courseId, $courseOfferingId);
+        if ($teacherCourseIds !== null) {
+            $items = array_values(array_filter(
+                $items,
+                static fn(array $row): bool => in_array((int)($row['courses_id'] ?? 0), $teacherCourseIds, true)
+            ));
+        }
+
+        // สิทธิ์ดูคะแนนรายคน: academic_staff และ teacher ดูได้ / admin ดูได้แค่ภาพรวม
+        $canViewIndividualScores = ($isAcademicStaff || $isTeacher) && !($isAdmin && !$isAcademicStaff && !$isTeacher);
+
+        $this->json(200, [
+            'academic_terms_id'         => $termId,
+            'courses_id'                => $courseId,
+            'course_offerings_id'       => $courseOfferingId,
+            'can_view_student_scores'   => $canViewIndividualScores,
+            'exams'                     => $items,
+        ], null);
+    }
+    
+    // GET /api/reports/tracking-courses?academic_terms_id=
+    public function trackingCourses(): void
+    {
+        Security::requireRole(['admin', 'super_admin', 'academic_staff', 'teacher']);
+
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
+
+        $termId = isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== ''
+            ? $this->parsePositiveId($_GET['academic_terms_id'])
+            : null;
+        if (isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== '' && $termId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'academic_terms_id ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $isAdminOrStaff = Security::hasAnyRole(['admin', 'super_admin', 'academic_staff']);
+        $courses = $this->model->getTrackingCourses(
+            $isAdminOrStaff ? null : $actorId,
+            $termId
+        );
+
         $this->json(200, [
             'academic_terms_id' => $termId,
-            'exams'             => $items,
+            'courses'           => $courses,
         ], null);
     }
 
@@ -809,16 +889,33 @@ final class ReportStatisticsController extends Controller
         $termId = isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== ''
             ? $this->parsePositiveId($_GET['academic_terms_id'])
             : null;
-
         if (isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== '' && $termId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'academic_terms_id ต้องเป็นจำนวนเต็มบวก']);
             return;
         }
 
-        $students = $this->model->getAtRiskStudentsReport($termId);
+        $courseId = isset($_GET['courses_id']) && $_GET['courses_id'] !== ''
+            ? $this->parsePositiveId($_GET['courses_id'])
+            : null;
+        if (isset($_GET['courses_id']) && $_GET['courses_id'] !== '' && $courseId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'courses_id ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $courseOfferingId = isset($_GET['course_offerings_id']) && $_GET['course_offerings_id'] !== ''
+            ? $this->parsePositiveId($_GET['course_offerings_id'])
+            : null;
+        if (isset($_GET['course_offerings_id']) && $_GET['course_offerings_id'] !== '' && $courseOfferingId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'course_offerings_id ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $students = $this->model->getAtRiskStudentsReport($termId, $courseId, $courseOfferingId);
         $this->json(200, [
-            'academic_terms_id' => $termId,
-            'students'          => $students,
+            'academic_terms_id'   => $termId,
+            'courses_id'          => $courseId,
+            'course_offerings_id' => $courseOfferingId,
+            'students'            => $students,
         ], null);
     }
 
