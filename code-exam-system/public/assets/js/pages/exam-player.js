@@ -834,14 +834,14 @@
         if (type === 'window_blur' && ms < 1500) {
             return;
         }
-        logEvent(type, { away_ms: ms });
+        logEvent(type, { away_ms: ms, away_seconds: Math.round(ms / 1000) });
     }
 
     function recoverAway() {
         var a = store(key('away'));
         store(key('away'), null);
         if (a && a.type) {
-            logEvent(a.type, { away_ms: null, recovered: true });
+            logEvent(a.type, { away_ms: null, away_seconds: null, recovered: true });
         }
     }
 

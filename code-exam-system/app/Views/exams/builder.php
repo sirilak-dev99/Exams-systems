@@ -34,8 +34,14 @@ $bloomLevels = [
     'evaluate'   => 'ประเมินค่า',
     'create'     => 'สร้างสรรค์',
 ];
-$editIcon = static fn (string $key, string $label): string =>
-    '<button class="btn btn--secondary btn--sm eb-card__toggle" type="button" data-toggle="' . $key . '" aria-expanded="false" aria-controls="eb' . ucfirst($key) . 'Body">แก้<span class="sr-only"> ' . Security::escape($label) . '</span></button>';
+$steps = [
+    1 => ['รายวิชาและกลุ่มเรียน', 'เลือกวิชา กลุ่มเรียนที่สอบ และประเภทการสอบ'],
+    2 => ['วันและเวลาสอบ', 'กำหนดวันสอบ เวลาเริ่ม เวลาทำข้อสอบ และเวลาปิดรับคำตอบ'],
+    3 => ['ผู้มีสิทธิ์สอบ', 'ให้ทุกคนในกลุ่มที่เลือกสอบ หรือเลือกรายคน'],
+    4 => ['กติกาการสอบ', 'จำนวนครั้งที่สอบได้ รหัสเข้าสอบ การสลับข้อ และการแสดงเฉลย'],
+    5 => ['ชุดสอบและข้อสอบ', 'ตั้งชื่อชุดสอบ แล้วให้ระบบสุ่มหรือเลือกข้อสอบเอง'],
+    6 => ['ตรวจและยืนยัน', 'ทบทวนทุกอย่างก่อนบันทึก กด "แก้" เพื่อกลับไปแก้ขั้นนั้น'],
+];
 ?>
 <div class="eb" id="examBuilder" data-bloom='<?= Security::escape(json_encode($bloomLevels, JSON_UNESCAPED_UNICODE)) ?>'>
     <?php /* ---------- หัวข้อ ---------- */ ?>
@@ -46,7 +52,7 @@ $editIcon = static fn (string $key, string $label): string =>
             <div class="ed-hero__top">
                 <div class="ed-hero__text">
                     <h1 id="ebHeading">จัดชุดสอบ</h1>
-                    <p id="ebIntro">ระบบเตรียมทุกอย่างให้จากค่าของวิชาแล้ว · ตรวจด้านล่าง ถ้าถูกต้องกด <b>เปิดสอบ</b> ได้เลย</p>
+                    <p id="ebIntro">ระบบเตรียมค่าเริ่มต้นจากรายวิชาให้แล้ว · ตรวจทีละขั้นแล้วกด <b>ถัดไป</b> จนถึงหน้าสรุป</p>
                 </div>
             </div>
         </section>
@@ -59,10 +65,33 @@ $editIcon = static fn (string $key, string $label): string =>
             </div>
         </div>
 
+        <?php /* ---------- ขั้นตอน ---------- */ ?>
+        <nav class="eb-steps" id="ebStepsNav" aria-label="ขั้นตอนการจัดชุดสอบ">
+            <ol class="eb-steps__list">
+                <?php foreach ($steps as $no => [$stepTitle, $stepDesc]): ?>
+                    <li class="eb-steps__item" data-state="<?= $no === 1 ? 'current' : 'todo' ?>" data-desc="<?= Security::escape($stepDesc) ?>">
+                        <button class="eb-steps__btn" type="button" data-goto="<?= $no ?>"<?= $no === 1 ? ' aria-current="step"' : ' disabled' ?>>
+                            <span class="eb-steps__num" aria-hidden="true"><?= $no ?></span>
+                            <span class="eb-steps__text">
+                                <b class="eb-steps__name"><?= Security::escape($stepTitle) ?></b>
+                                <small class="eb-steps__state"><?= $no === 1 ? 'กำลังทำ' : 'ยังไม่ถึง' ?></small>
+                            </span>
+                        </button>
+                    </li>
+                <?php endforeach; ?>
+            </ol>
+            <div class="eb-steps__bar" aria-hidden="true"><span id="ebStepBar"></span></div>
+            <div class="eb-steps__now">
+                <h2 id="ebStepNow" tabindex="-1">ขั้นที่ 1 จาก <?= count($steps) ?> · <?= Security::escape($steps[1][0]) ?></h2>
+                <p id="ebStepDesc"><?= Security::escape($steps[1][1]) ?></p>
+            </div>
+        </nav>
+
         <div class="alert alert--danger" id="ebError" role="alert" hidden><b></b></div>
 
-        <?php /* ---------- รายวิชา กลุ่ม ประเภท ---------- */ ?>
-        <section class="eb-panel" aria-label="รายวิชา กลุ่มเรียน และประเภทการสอบ">
+        <?php /* ---------- 1. รายวิชา กลุ่ม ประเภท ---------- */ ?>
+        <div class="eb-stage" data-step="1">
+        <section class="eb-panel" aria-labelledby="ebStepNow">
             <div class="eb-top">
                 <div class="eb-field">
                     <label class="eb-label" for="ebOffering" id="ebOfferingLabel">รายวิชาที่จะสอบ (เปิดสอนในภาคนี้)</label>
@@ -81,21 +110,20 @@ $editIcon = static fn (string $key, string $label): string =>
                 </fieldset>
             </div>
         </section>
+        </div>
 
-        <h2 class="eb-subhead" id="ebSubhead">ระบบเตรียมให้แล้ว · กด "แก้" เฉพาะเรื่องที่ต้องการเปลี่ยน</h2>
-
-        <?php /* ---------- วันและเวลา ---------- */ ?>
+        <?php /* ---------- 2. วันและเวลา ---------- */ ?>
+        <div class="eb-stage" data-step="2" hidden>
         <section class="eb-card" id="ebTCard" aria-labelledby="ebTLabel">
             <div class="eb-card__row">
                 <span class="eb-card__icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
                 <div class="eb-card__text">
-                    <span id="ebTLabel">ขั้นที่ 1 · วันและเวลาสอบ</span>
+                    <span id="ebTLabel">วันและเวลาสอบ</span>
                     <b id="ebTValue">—</b>
                     <span>นิสิตเริ่มได้ระหว่างเวลาเปิด-ปิด · เวลาของแต่ละคนนับจากที่กดเริ่ม</span>
                 </div>
-                <?= $editIcon('t', 'วันและเวลาสอบ') ?>
             </div>
-            <div class="eb-card__body" id="ebTBody" hidden>
+            <div class="eb-card__body" id="ebTBody">
                 <div class="eb-row3">
                     <div class="field"><label class="field__label" for="ebDate">วันที่</label><input class="input" type="date" id="ebDate" aria-describedby="ebDateError"><span class="field__error" id="ebDateError" hidden></span></div>
                     <div class="field"><label class="field__label" for="ebStart">เวลาเริ่ม</label><input class="input" type="time" id="ebStart"></div>
@@ -114,18 +142,20 @@ $editIcon = static fn (string $key, string $label): string =>
             </div>
         </section>
 
-        <?php /* ---------- ผู้มีสิทธิ์สอบ ---------- */ ?>
+        </div>
+
+        <?php /* ---------- 3. ผู้มีสิทธิ์สอบ ---------- */ ?>
+        <div class="eb-stage" data-step="3" hidden>
         <section class="eb-card" id="ebWCard" aria-labelledby="ebWLabel">
             <div class="eb-card__row">
                 <span class="eb-card__icon" aria-hidden="true"><?= ui_icon('users', 22) ?></span>
                 <div class="eb-card__text">
-                    <span id="ebWLabel">ขั้นที่ 2 · ผู้มีสิทธิ์สอบ</span>
+                    <span id="ebWLabel">ผู้มีสิทธิ์สอบ</span>
                     <b id="ebWValue">—</b>
                     <span>ตัดสิทธิ์รายคนได้ภายหลัง (เช่น ลาป่วย)</span>
                 </div>
-                <?= $editIcon('w', 'ผู้มีสิทธิ์สอบ') ?>
             </div>
-            <div class="eb-card__body" id="ebWBody" hidden>
+            <div class="eb-card__body" id="ebWBody">
                 <div class="qf-chips" role="radiogroup" aria-label="ผู้มีสิทธิ์สอบ">
                     <label class="qf-chip"><input type="radio" name="who" value="all" checked><span>ทุกคนในกลุ่มที่เลือก</span></label>
                     <label class="qf-chip"><input type="radio" name="who" value="some"><span>เลือกรายคน</span></label>
@@ -134,18 +164,20 @@ $editIcon = static fn (string $key, string $label): string =>
             </div>
         </section>
 
-        <?php /* ---------- กติกาการสอบ ---------- */ ?>
+        </div>
+
+        <?php /* ---------- 4. กติกาการสอบ ---------- */ ?>
+        <div class="eb-stage" data-step="4" hidden>
         <section class="eb-card" aria-labelledby="ebALabel">
             <div class="eb-card__row">
                 <span class="eb-card__icon" aria-hidden="true">✓</span>
                 <div class="eb-card__text">
-                    <span id="ebALabel">ขั้นที่ 3 · กติกาการสอบและการแสดงเฉลย</span>
+                    <span id="ebALabel">กติกาการสอบและการแสดงเฉลย</span>
                     <b id="ebAValue">—</b>
                     <span id="ebANote"></span>
                 </div>
-                <?= $editIcon('a', 'กติกาการสอบและการแสดงเฉลย') ?>
             </div>
-            <div class="eb-card__body" id="ebABody" hidden>
+            <div class="eb-card__body" id="ebABody">
                 <fieldset class="eb-field">
                     <legend class="eb-label">แสดงเฉลยให้นิสิต</legend>
                     <div class="qf-chips">
@@ -195,32 +227,61 @@ $editIcon = static fn (string $key, string $label): string =>
             </div>
         </section>
 
-        <?php /* ---------- ชุดสอบและข้อสอบ ---------- */ ?>
-        <section class="eb-card" aria-labelledby="ebQLabel">
-            <div class="eb-card__row">
-                <span class="eb-card__icon" aria-hidden="true">?</span>
-                <div class="eb-card__text">
-                    <span id="ebQLabel">ขั้นที่ 4 · ชุดสอบและข้อสอบ</span>
-                    <b id="ebQValue">—</b>
-                    <span id="ebQNote"></span>
-                    <button class="btn eb-fix" type="button" id="ebFix" hidden>แก้ให้อัตโนมัติ (จำนวนรวมเท่าเดิม)</button>
-                </div>
-                <?= $editIcon('q', 'ชุดสอบและข้อสอบ') ?>
-            </div>
-            <div class="eb-field eb-card__name">
-                <label class="eb-label" for="ebTitle" id="ebTitleLabel">ชื่อชุดสอบ (นิสิตเห็นชื่อนี้ · ระบบตั้งให้ แก้ได้)</label>
+        </div>
+
+        <?php /* ---------- 5. ชุดสอบและข้อสอบ ---------- */ ?>
+        <div class="eb-stage" data-step="5" hidden>
+        <section class="eb-panel eb-q" aria-label="ชุดสอบและข้อสอบ">
+            <div class="eb-q__part">
+                <label class="eb-q__h" for="ebTitle" id="ebTitleLabel">ชื่อชุดสอบ</label>
+                <p class="qf-hint">นิสิตเห็นชื่อนี้ · ระบบตั้งให้แล้ว แก้ได้</p>
                 <input class="input eb-title" id="ebTitle" maxlength="150" autocomplete="off" aria-describedby="ebTitleError">
                 <span class="field__error" id="ebTitleError" hidden></span>
             </div>
-            <div class="eb-card__body" id="ebQBody" hidden>
-                <div class="qf-chips" role="radiogroup" aria-label="วิธีเลือกข้อสอบ">
-                    <label class="qf-chip"><input type="radio" name="mode" value="blueprint" checked><span>ระบบสุ่มจากคลังตามตารางนี้</span></label>
-                    <label class="qf-chip"><input type="radio" name="mode" value="fixed"><span>เลือกข้อเอง</span></label>
+
+            <div class="eb-q__part" id="ebQBody">
+                <h3 class="eb-q__h" id="ebWayTitle">อยากได้ข้อสอบแบบไหน</h3>
+                <div class="eb-ways" role="radiogroup" aria-labelledby="ebWayTitle">
+                    <label class="eb-way">
+                        <input type="radio" name="mode" value="blueprint" checked>
+                        <span class="eb-way__body">
+                            <b>ให้ระบบสุ่มให้ <span class="eb-way__tag">แนะนำ</span></b>
+                            <span>บอกแค่จำนวนข้อ ระบบหยิบจากคลังให้ครบทุกบทเอง</span>
+                        </span>
+                    </label>
+                    <label class="eb-way">
+                        <input type="radio" name="mode" value="fixed">
+                        <span class="eb-way__body">
+                            <b>เลือกข้อเอง</b>
+                            <span>ติ๊กเลือกข้อจากคลังทีละข้อ จัดลำดับและคะแนนเองได้</span>
+                        </span>
+                    </label>
                 </div>
-                <p class="qf-hint">ทุกคนได้ชุดข้อสอบเดียวกัน</p>
-                <div id="ebGridBox">
-                    <p class="qf-hint">ตัวเลขใหญ่ = จำนวนข้อที่ต้องการ · ตัวเลขเล็ก = ข้อที่เผยแพร่แล้วในคลัง · ทุกข้อคิด 1 คะแนน</p>
+
+                <div id="ebGridBox" class="eb-q__sub">
+                    <label class="eb-q__h" for="ebQuickN">ต้องการกี่ข้อ</label>
+                    <div class="eb-quick__row">
+                        <button class="btn btn--secondary eb-quick__step" type="button" data-quick="-5" aria-label="ลด 5 ข้อ">−5</button>
+                        <input class="input eb-quick__n" type="number" id="ebQuickN" min="0" step="1" inputmode="numeric" aria-describedby="ebQuickHint">
+                        <button class="btn btn--secondary eb-quick__step" type="button" data-quick="5" aria-label="เพิ่ม 5 ข้อ">+5</button>
+                        <span class="eb-quick__hint" id="ebQuickHint"></span>
+                    </div>
+
+                    <div class="eb-split">
+                        <b class="eb-split__title">ระบบจะหยิบข้อจากแต่ละบทแบบนี้</b>
+                        <ul class="eb-split__list" id="ebSplit"></ul>
+                    </div>
+
+                    <ol class="eb-how" aria-label="ระบบสุ่มอย่างไร">
+                        <li>แบ่งจำนวนข้อให้แต่ละบทและแต่ละระดับ ตามสัดส่วนข้อที่มีในคลัง</li>
+                        <li>หยิบข้อจริงจากคลังตอนกด <b>บันทึกเป็นร่าง</b> หรือ <b>เปิดสอบ</b></li>
+                        <li>นิสิตทุกคนได้ข้อชุดเดียวกัน ทุกข้อคิด 1 คะแนน</li>
+                    </ol>
                     <p class="eb-warn small" id="ebEssayNote" hidden></p>
+
+                    <button class="eb-link eb-quick__more" type="button" id="ebGridToggle" aria-expanded="false" aria-controls="ebGridAdv">ปรับจำนวนรายบทและระดับเอง</button>
+                    <div id="ebGridAdv" hidden>
+                    <p class="qf-hint">ตัวเลขใหญ่ = จำนวนข้อที่ต้องการ · ตัวเลขเล็ก = ข้อที่มีในคลัง · ถ้าเปลี่ยนจำนวนข้อด้านบน ระบบจะแบ่งใหม่ทั้งตาราง</p>
                     <div class="table-wrap">
                         <table class="eb-grid">
                             <thead><tr><th scope="col">บท</th><?php foreach ($bloomLevels as $label): ?><th scope="col"><?= Security::escape($label) ?></th><?php endforeach; ?><th scope="col">รวม</th></tr></thead>
@@ -231,8 +292,10 @@ $editIcon = static fn (string $key, string $label): string =>
                         <button class="btn btn--secondary btn--sm" type="button" id="ebTryBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>ลองสุ่มดูตัวอย่าง</button>
                         <span class="qf-hint" id="ebTryHint">ตรวจกับคลังจริงว่าสุ่มได้ครบ และดูว่าจะได้ข้อไหนบ้าง · ยังไม่บันทึก</span>
                     </div>
+                    </div>
                 </div>
-                <div id="ebPickBox" hidden>
+                <div id="ebPickBox" class="eb-q__sub" hidden>
+                    <h3 class="eb-q__h">เลือกข้อจากคลัง</h3>
                     <div class="eb-pick__tools">
                         <label class="qb-search eb-pick__search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาข้อสอบ</span><input type="search" id="ebPickSearch" placeholder="ค้นหาด้วยข้อความหรือรหัส" autocomplete="off"></label>
                         <span class="qf-hint" id="ebPickCount"></span>
@@ -249,13 +312,41 @@ $editIcon = static fn (string $key, string $label): string =>
                     </div>
                 </div>
             </div>
+
+            <div class="eb-q__part eb-q__note" id="ebQNoteBox" role="status" hidden>
+                <span id="ebQNote"></span>
+                <button class="btn eb-fix" type="button" id="ebFix" hidden>แก้ให้อัตโนมัติ (จำนวนรวมเท่าเดิม)</button>
+            </div>
+            <span id="ebQValue" hidden></span>
         </section>
+        </div>
+
+        <?php /* ---------- 6. ตรวจและยืนยัน ---------- */ ?>
+        <div class="eb-stage" data-step="6" hidden>
+        <section class="eb-panel eb-review" aria-labelledby="ebReviewTitle">
+            <h3 id="ebReviewTitle">สรุปชุดสอบ</h3>
+            <dl class="eb-review__list" id="ebReview"></dl>
+            <div class="alert eb-review__warn" id="ebReviewWarn" role="note" hidden>
+                <span class="eb-review__mark" aria-hidden="true">!</span>
+                <div>
+                    <b>ต้องแก้ก่อนเปิดสอบ</b>
+                    <ul id="ebReviewIssues"></ul>
+                </div>
+            </div>
+            <ul class="eb-review__help">
+                <li id="ebHelpDraft"><b>บันทึกเป็นร่าง</b> · นิสิตยังไม่เห็นชุดสอบนี้ กลับมาแก้ต่อได้ภายหลัง</li>
+                <li id="ebHelpPublish"><b>เปิดสอบ</b> · นิสิตที่มีสิทธิ์จะเห็นชุดสอบและเข้าสอบได้ตามเวลาที่ตั้งไว้</li>
+            </ul>
+        </section>
+        </div>
 
         <?php /* ---------- ปุ่ม ---------- */ ?>
         <section class="eb-panel eb-actions">
             <button class="eb-link" type="button" id="ebDraft">บันทึกเป็นร่าง</button>
             <span class="qf-hint grow" id="ebProgress" aria-live="polite"></span>
-            <button class="btn btn--primary btn--lg" type="button" id="ebPublish">เปิดสอบ</button>
+            <button class="btn btn--secondary btn--lg" type="button" id="ebPrev" hidden>ย้อนกลับ</button>
+            <button class="btn btn--primary btn--lg" type="button" id="ebNext">ถัดไป</button>
+            <button class="btn btn--primary btn--lg" type="button" id="ebPublish" hidden>เปิดสอบ</button>
         </section>
     </div>
 
