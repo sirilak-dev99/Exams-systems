@@ -35,11 +35,11 @@ $bloomLevels = [
     'create'     => 'สร้างสรรค์',
 ];
 $steps = [
-    1 => ['รายวิชาและกลุ่มเรียน', 'เลือกวิชา กลุ่มเรียนที่สอบ และประเภทการสอบ'],
+    1 => ['รายวิชาและกลุ่มเรียน', 'เลือกวิชา ประเภทการสอบ กลุ่มเรียนที่สอบ และตั้งชื่อชุดสอบ'],
     2 => ['วันและเวลาสอบ', 'กำหนดวันสอบ เวลาเริ่ม เวลาทำข้อสอบ และเวลาปิดรับคำตอบ'],
     3 => ['ผู้มีสิทธิ์สอบ', 'ให้ทุกคนในกลุ่มที่เลือกสอบ หรือเลือกรายคน'],
     4 => ['กติกาการสอบ', 'จำนวนครั้งที่สอบได้ รหัสเข้าสอบ การสลับข้อ และการแสดงเฉลย'],
-    5 => ['ชุดสอบและข้อสอบ', 'ตั้งชื่อชุดสอบ แล้วให้ระบบสุ่มหรือเลือกข้อสอบเอง'],
+    5 => ['ข้อสอบในชุด', 'ให้ระบบสุ่มจากคลัง หรือเลือกข้อสอบเอง'],
     6 => ['ตรวจและยืนยัน', 'ทบทวนทุกอย่างก่อนบันทึก กด "แก้" เพื่อกลับไปแก้ขั้นนั้น'],
 ];
 ?>
@@ -80,9 +80,8 @@ $steps = [
                     </li>
                 <?php endforeach; ?>
             </ol>
-            <div class="eb-steps__bar" aria-hidden="true"><span id="ebStepBar"></span></div>
-            <div class="eb-steps__now">
-                <h2 id="ebStepNow" tabindex="-1">ขั้นที่ 1 จาก <?= count($steps) ?> · <?= Security::escape($steps[1][0]) ?></h2>
+            <div class="eb-head">
+                <h2 id="ebStepNow" tabindex="-1"><span class="eb-head__pill">ขั้นที่ 1 จาก <?= count($steps) ?></span><span><?= Security::escape($steps[1][0]) ?></span></h2>
                 <p id="ebStepDesc"><?= Security::escape($steps[1][1]) ?></p>
             </div>
         </nav>
@@ -91,23 +90,48 @@ $steps = [
 
         <?php /* ---------- 1. รายวิชา กลุ่ม ประเภท ---------- */ ?>
         <div class="eb-stage" data-step="1">
-        <section class="eb-panel" aria-labelledby="ebStepNow">
-            <div class="eb-top">
-                <div class="eb-field">
-                    <label class="eb-label" for="ebOffering" id="ebOfferingLabel">รายวิชาที่จะสอบ (เปิดสอนในภาคนี้)</label>
+        <section class="eb-panel eb-form" aria-labelledby="ebStepNow">
+            <div class="eb-set">
+                <div class="eb-set__label">
+                    <label class="eb-set__name" for="ebOffering" id="ebOfferingLabel">รายวิชาที่จะสอบ</label>
+                    <span class="eb-set__hint">แสดงเฉพาะวิชาที่เปิดสอนในภาคนี้</span>
+                </div>
+                <div class="eb-set__ctl">
                     <select class="select" id="ebOffering" aria-describedby="ebOfferingError"><option value="">กำลังโหลด…</option></select>
                     <span class="field__error" id="ebOfferingError" hidden></span>
-                    <span class="eb-label" id="ebSectionsLabel" hidden>กลุ่มเรียนที่สอบ · กดเพื่อเลือกหรือเอาออก (เลือกได้หลายกลุ่ม)</span>
-                    <div class="qf-chips" id="ebSections" role="group" aria-labelledby="ebSectionsLabel"></div>
                 </div>
-                <fieldset class="eb-field">
-                    <legend class="eb-label">ประเภทการสอบ</legend>
-                    <div class="qf-chips">
+            </div>
+            <div class="eb-set">
+                <div class="eb-set__label">
+                    <span class="eb-set__name" id="ebKindName">ประเภทการสอบ</span>
+                    <span class="eb-set__hint">ระบบตั้งเวลาและจำนวนข้อเริ่มต้นให้ตามประเภทนี้</span>
+                </div>
+                <div class="eb-set__ctl">
+                    <div class="qf-chips" role="radiogroup" aria-labelledby="ebKindName">
                         <?php foreach ($kindLabels as $value => $label): ?>
-                            <label class="qf-chip"><input type="radio" name="kind" value="<?= $value ?>"<?= $value === 'midterm' ? ' checked' : '' ?>><span><?= Security::escape($label) ?></span></label>
+                            <label class="qf-chip"><input type="radio" name="kind" value="<?= $value ?>"<?= $value === 'quiz' ? ' checked' : '' ?>><span><?= Security::escape($label) ?></span></label>
                         <?php endforeach; ?>
                     </div>
-                </fieldset>
+                </div>
+            </div>
+            <div class="eb-set" id="ebSectionsLabel" hidden>
+                <div class="eb-set__label">
+                    <span class="eb-set__name" id="ebSectionsName">กลุ่มเรียนที่สอบ</span>
+                    <span class="eb-set__hint">กดเพื่อเลือกหรือเอาออก · เลือกได้หลายกลุ่ม</span>
+                </div>
+                <div class="eb-set__ctl">
+                    <div class="qf-chips" id="ebSections" role="group" aria-labelledby="ebSectionsName"></div>
+                </div>
+            </div>
+            <div class="eb-set">
+                <div class="eb-set__label">
+                    <label class="eb-set__name" for="ebTitle" id="ebTitleLabel">ชื่อชุดสอบ</label>
+                    <span class="eb-set__hint">ระบบตั้งให้จากวิชา ประเภท และกลุ่ม · แก้ได้ · นิสิตเห็นชื่อนี้</span>
+                </div>
+                <div class="eb-set__ctl">
+                    <input class="input eb-title" id="ebTitle" maxlength="150" autocomplete="off" aria-describedby="ebTitleError">
+                    <span class="field__error" id="ebTitleError" hidden></span>
+                </div>
             </div>
         </section>
         </div>
@@ -124,20 +148,46 @@ $steps = [
                 </div>
             </div>
             <div class="eb-card__body" id="ebTBody">
-                <div class="eb-row3">
-                    <div class="field"><label class="field__label" for="ebDate">วันที่</label><input class="input" type="date" id="ebDate" aria-describedby="ebDateError"><span class="field__error" id="ebDateError" hidden></span></div>
-                    <div class="field"><label class="field__label" for="ebStart">เวลาเริ่ม</label><input class="input" type="time" id="ebStart"></div>
-                    <div class="field"><label class="field__label" for="ebDuration">เวลาทำข้อสอบ</label>
+                <div class="eb-set">
+                    <div class="eb-set__label">
+                        <span class="eb-set__name">วันและเวลาเริ่ม</span>
+                        <span class="eb-set__hint">นิสิตกดเริ่มสอบได้ตั้งแต่เวลานี้</span>
+                    </div>
+                    <div class="eb-set__ctl">
+                        <div class="eb-set__pair">
+                            <div class="field"><label class="field__label" for="ebDate">วันที่</label><input class="input" type="date" id="ebDate" aria-describedby="ebDateError"><span class="field__error" id="ebDateError" hidden></span></div>
+                            <div class="field"><label class="field__label" for="ebStart">เวลาเริ่ม</label><input class="input" type="time" id="ebStart"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="eb-set">
+                    <div class="eb-set__label">
+                        <label class="eb-set__name" for="ebDuration">เวลาทำข้อสอบ</label>
+                        <span class="eb-set__hint">นับจากที่นิสิตแต่ละคนกดเริ่ม</span>
+                    </div>
+                    <div class="eb-set__ctl">
                         <select class="select" id="ebDuration"><?php foreach ([20, 30, 40, 60, 90, 120, 150, 180] as $m): ?><option value="<?= $m ?>"><?= $m ?> นาที</option><?php endforeach; ?></select>
                     </div>
                 </div>
-                <span class="qf-hint">เวลาของแต่ละคนนับจากที่กดเริ่ม แต่ระบบปิดรับคำตอบทุกคนเมื่อถึงเวลาปิด</span>
-                <div class="eb-examples" id="ebExamples"></div>
-                <div class="field eb-close">
-                    <label class="field__label" for="ebClose">ปิดรับคำตอบทุกคนเวลา</label>
-                    <input class="input" type="time" id="ebClose" aria-describedby="ebCloseHint ebCloseError">
-                    <span class="qf-hint" id="ebCloseHint">ค่าเริ่มต้น = เวลาเริ่ม + เวลาทำ + 30 นาที</span>
-                    <span class="field__error" id="ebCloseError" hidden></span>
+                <div class="eb-set">
+                    <div class="eb-set__label">
+                        <label class="eb-set__name" for="ebClose">ปิดรับคำตอบ</label>
+                        <span class="eb-set__hint">ทุกคนส่งได้ไม่เกินเวลานี้</span>
+                    </div>
+                    <div class="eb-set__ctl">
+                        <input class="input eb-set__time" type="time" id="ebClose" aria-describedby="ebCloseHint ebCloseError">
+                        <span class="qf-hint" id="ebCloseHint">ค่าเริ่มต้น = เวลาเริ่ม + เวลาทำ + 30 นาที</span>
+                        <span class="field__error" id="ebCloseError" hidden></span>
+                    </div>
+                </div>
+                <div class="eb-set">
+                    <div class="eb-set__label">
+                        <span class="eb-set__name">ตัวอย่างเวลาของนิสิต</span>
+                        <span class="eb-set__hint">ถ้าเข้าสอบช้า เวลาทำจะถูกตัดที่เวลาปิด</span>
+                    </div>
+                    <div class="eb-set__ctl">
+                        <div class="eb-examples" id="ebExamples"></div>
+                    </div>
                 </div>
             </div>
         </section>
@@ -152,15 +202,32 @@ $steps = [
                 <div class="eb-card__text">
                     <span id="ebWLabel">ผู้มีสิทธิ์สอบ</span>
                     <b id="ebWValue">—</b>
-                    <span>ตัดสิทธิ์รายคนได้ภายหลัง (เช่น ลาป่วย)</span>
+                    <span>นิสิตที่ไม่มีสิทธิ์จะไม่เห็นชุดสอบนี้</span>
                 </div>
             </div>
             <div class="eb-card__body" id="ebWBody">
-                <div class="qf-chips" role="radiogroup" aria-label="ผู้มีสิทธิ์สอบ">
-                    <label class="qf-chip"><input type="radio" name="who" value="all" checked><span>ทุกคนในกลุ่มที่เลือก</span></label>
-                    <label class="qf-chip"><input type="radio" name="who" value="some"><span>เลือกรายคน</span></label>
+                <div class="eb-set">
+                    <div class="eb-set__label">
+                        <span class="eb-set__name" id="ebWhoName">ใครสอบได้บ้าง</span>
+                        <span class="eb-set__hint">ตัดสิทธิ์รายคนได้ภายหลัง เช่น ลาป่วย</span>
+                    </div>
+                    <div class="eb-set__ctl">
+                        <div class="qf-chips" role="radiogroup" aria-labelledby="ebWhoName">
+                            <label class="qf-chip"><input type="radio" name="who" value="all" checked><span>ทุกคนในกลุ่มที่เลือก</span></label>
+                            <label class="qf-chip"><input type="radio" name="who" value="some"><span>เลือกรายคน</span></label>
+                        </div>
+                        <div class="eb-roster" id="ebPeopleBox" hidden>
+                            <div class="eb-roster__bar">
+                                <b class="eb-roster__count" id="ebPeopleCount" aria-live="polite"></b>
+                                <label class="qb-search eb-roster__search"><?= ui_icon('search', 18) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="ebPeopleSearch" placeholder="ค้นหาชื่อหรือรหัสนิสิต" autocomplete="off"></label>
+                                <button class="btn btn--secondary btn--sm" type="button" id="ebPeopleAll">เลือกทั้งหมด</button>
+                                <button class="btn btn--secondary btn--sm" type="button" id="ebPeopleNone">ไม่เลือกเลย</button>
+                            </div>
+                            <ul class="eb-roster__list" id="ebPeople" aria-label="รายชื่อนิสิต"></ul>
+                            <p class="eb-roster__empty" id="ebPeopleEmpty" hidden>ไม่พบนิสิตที่ค้นหา</p>
+                        </div>
+                    </div>
                 </div>
-                <ul class="eb-pick eb-people" id="ebPeople" hidden></ul>
             </div>
         </section>
 
@@ -178,52 +245,88 @@ $steps = [
                 </div>
             </div>
             <div class="eb-card__body" id="ebABody">
-                <fieldset class="eb-field">
-                    <legend class="eb-label">แสดงเฉลยให้นิสิต</legend>
-                    <div class="qf-chips">
-                        <?php foreach ($showAnswerLabels as $value => $label): ?>
-                            <label class="qf-chip"><input type="radio" name="show" value="<?= $value ?>"<?= $value === 'after_announce' ? ' checked' : '' ?>><span><?= Security::escape($label) ?></span></label>
-                        <?php endforeach; ?>
+                <h3 class="eb-group">การเข้าสอบ</h3>
+                <div class="eb-set">
+                    <div class="eb-set__label">
+                        <label class="eb-set__name" for="ebAttempts">สอบได้</label>
+                        <span class="eb-set__hint">จำนวนครั้งที่นิสิตแต่ละคนเริ่มสอบได้</span>
                     </div>
-                    <span class="qf-hint">นิสิตเห็นคะแนนเสมอหลังประกาศผล · ข้อที่ปิด "ให้นิสิตเห็น" จะไม่แสดงเฉลย</span>
-                </fieldset>
-                <div class="eb-row3">
-                    <div class="field"><label class="field__label" for="ebAttempts">สอบได้</label><select class="select" id="ebAttempts"><?php foreach ($attemptOpts as $n): ?><option value="<?= $n ?>"<?= $n === $defAttempts ? ' selected' : '' ?>><?= $n ?> ครั้ง</option><?php endforeach; ?></select></div>
-                    <div class="field"><label class="field__label" for="ebGrace">ผ่อนผันหลังหมดเวลา</label><select class="select" id="ebGrace"><?php foreach ($graceOpts as $n): ?><option value="<?= $n ?>"<?= $n === $defGrace ? ' selected' : '' ?>><?= $n ?> นาที</option><?php endforeach; ?></select></div>
+                    <div class="eb-set__ctl">
+                        <select class="select" id="ebAttempts"><?php foreach ($attemptOpts as $n): ?><option value="<?= $n ?>"<?= $n === $defAttempts ? ' selected' : '' ?>><?= $n ?> ครั้ง</option><?php endforeach; ?></select>
+                    </div>
                 </div>
-                <span class="qf-hint">ผ่อนผัน = ส่งคำตอบที่ค้างได้อีกช่วงสั้น ๆ หลังหมดเวลา (เช่น เน็ตช้าตอนกดส่ง)</span>
-                <fieldset class="eb-field">
-                    <legend class="eb-label">สลับลำดับ</legend>
-                    <div class="qf-chips">
-                        <label class="qf-chip"><input type="radio" name="shuffle" value="1" checked><span>สลับลำดับข้อ</span></label>
-                        <label class="qf-chip"><input type="radio" name="shuffle" value="0"><span>ไม่สลับ</span></label>
+                <div class="eb-set">
+                    <div class="eb-set__label">
+                        <span class="eb-set__name" id="ebPinName">รหัสเข้าสอบ</span>
+                        <span class="eb-set__hint">ผู้คุมสอบบอกรหัสในห้องตอนเริ่มสอบ</span>
                     </div>
-                    <span class="qf-hint" id="ebShuffleNote"></span>
-                </fieldset>
-                <fieldset class="eb-field">
-                    <legend class="eb-label">รหัสเข้าสอบ</legend>
-                    <div class="qf-chips">
-                        <label class="qf-chip"><input type="radio" name="pin" value="1" checked><span>ต้องใช้รหัส</span></label>
-                        <label class="qf-chip"><input type="radio" name="pin" value="0"><span>ไม่ใช้รหัส</span></label>
-                    </div>
-                    <div class="eb-pin" id="ebPinBox">
-                        <div class="field"><label class="field__label" for="ebTtl">รหัสหมดอายุใน</label><select class="select" id="ebTtl"><option value="5">5 นาที</option><option value="10" selected>10 นาที</option><option value="15">15 นาที</option><option value="30">30 นาที</option></select></div>
-                        <span class="eb-label">หลุดหรือออกจากหน้าสอบ</span>
-                        <div class="qf-chips">
-                            <label class="qf-chip"><input type="radio" name="resume" value="1" checked><span>ต้องขอรหัสใหม่</span></label>
-                            <label class="qf-chip"><input type="radio" name="resume" value="0"><span>เข้าต่อได้เลย</span></label>
+                    <div class="eb-set__ctl">
+                        <div class="qf-chips" role="radiogroup" aria-labelledby="ebPinName">
+                            <label class="qf-chip"><input type="radio" name="pin" value="1" checked><span>ต้องใช้รหัส</span></label>
+                            <label class="qf-chip"><input type="radio" name="pin" value="0"><span>ไม่ใช้รหัส</span></label>
+                        </div>
+                        <span class="qf-hint" id="ebPinNote"></span>
+                        <div class="eb-pin" id="ebPinBox">
+                            <div class="field"><label class="field__label" for="ebTtl">รหัสหมดอายุใน</label><select class="select" id="ebTtl"><option value="5">5 นาที</option><option value="10" selected>10 นาที</option><option value="15">15 นาที</option><option value="30">30 นาที</option></select></div>
+                            <span class="eb-label" id="ebResumeName">หลุดหรือออกจากหน้าสอบ</span>
+                            <div class="qf-chips" role="radiogroup" aria-labelledby="ebResumeName">
+                                <label class="qf-chip"><input type="radio" name="resume" value="1" checked><span>ต้องขอรหัสใหม่</span></label>
+                                <label class="qf-chip"><input type="radio" name="resume" value="0"><span>เข้าต่อได้เลย</span></label>
+                            </div>
                         </div>
                     </div>
-                    <span class="qf-hint" id="ebPinNote"></span>
-                </fieldset>
-                <fieldset class="eb-field">
-                    <legend class="eb-label">บันทึกพิกัดระหว่างสอบ</legend>
-                    <div class="qf-chips">
-                        <label class="qf-chip"><input type="radio" name="loc" value="0" checked><span>ไม่บันทึก</span></label>
-                        <label class="qf-chip"><input type="radio" name="loc" value="1"><span>บันทึก (ขอความยินยอม)</span></label>
+                </div>
+                <div class="eb-set">
+                    <div class="eb-set__label">
+                        <label class="eb-set__name" for="ebGrace">ผ่อนผันหลังหมดเวลา</label>
+                        <span class="eb-set__hint">ส่งคำตอบที่ค้างได้อีกช่วงสั้น ๆ เช่น เน็ตช้าตอนกดส่ง</span>
                     </div>
-                    <span class="qf-hint" id="ebLocNote"></span>
-                </fieldset>
+                    <div class="eb-set__ctl">
+                        <select class="select" id="ebGrace"><?php foreach ($graceOpts as $n): ?><option value="<?= $n ?>"<?= $n === $defGrace ? ' selected' : '' ?>><?= $n ?> นาที</option><?php endforeach; ?></select>
+                    </div>
+                </div>
+
+                <h3 class="eb-group">ระหว่างสอบ</h3>
+                <div class="eb-set">
+                    <div class="eb-set__label">
+                        <span class="eb-set__name" id="ebShuffleName">ลำดับข้อ</span>
+                    </div>
+                    <div class="eb-set__ctl">
+                        <div class="qf-chips" role="radiogroup" aria-labelledby="ebShuffleName">
+                            <label class="qf-chip"><input type="radio" name="shuffle" value="1" checked><span>สลับลำดับข้อ</span></label>
+                            <label class="qf-chip"><input type="radio" name="shuffle" value="0"><span>ไม่สลับ</span></label>
+                        </div>
+                        <span class="qf-hint" id="ebShuffleNote"></span>
+                    </div>
+                </div>
+                <div class="eb-set">
+                    <div class="eb-set__label">
+                        <span class="eb-set__name" id="ebLocName">บันทึกพิกัด</span>
+                    </div>
+                    <div class="eb-set__ctl">
+                        <div class="qf-chips" role="radiogroup" aria-labelledby="ebLocName">
+                            <label class="qf-chip"><input type="radio" name="loc" value="0" checked><span>ไม่บันทึก</span></label>
+                            <label class="qf-chip"><input type="radio" name="loc" value="1"><span>บันทึก (ขอความยินยอม)</span></label>
+                        </div>
+                        <span class="qf-hint" id="ebLocNote"></span>
+                    </div>
+                </div>
+
+                <h3 class="eb-group">หลังสอบ</h3>
+                <div class="eb-set">
+                    <div class="eb-set__label">
+                        <span class="eb-set__name" id="ebShowName">แสดงเฉลยให้นิสิต</span>
+                        <span class="eb-set__hint">นิสิตเห็นคะแนนเสมอหลังประกาศผล</span>
+                    </div>
+                    <div class="eb-set__ctl">
+                        <div class="qf-chips" role="radiogroup" aria-labelledby="ebShowName">
+                            <?php foreach ($showAnswerLabels as $value => $label): ?>
+                                <label class="qf-chip"><input type="radio" name="show" value="<?= $value ?>"<?= $value === 'after_announce' ? ' checked' : '' ?>><span><?= Security::escape($label) ?></span></label>
+                            <?php endforeach; ?>
+                        </div>
+                        <span class="qf-hint">ข้อที่ปิด "ให้นิสิตเห็น" ในคลังจะไม่แสดงเฉลย</span>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -231,31 +334,25 @@ $steps = [
 
         <?php /* ---------- 5. ชุดสอบและข้อสอบ ---------- */ ?>
         <div class="eb-stage" data-step="5" hidden>
-        <section class="eb-panel eb-q" aria-label="ชุดสอบและข้อสอบ">
-            <div class="eb-q__part">
-                <label class="eb-q__h" for="ebTitle" id="ebTitleLabel">ชื่อชุดสอบ</label>
-                <p class="qf-hint">นิสิตเห็นชื่อนี้ · ระบบตั้งให้แล้ว แก้ได้</p>
-                <input class="input eb-title" id="ebTitle" maxlength="150" autocomplete="off" aria-describedby="ebTitleError">
-                <span class="field__error" id="ebTitleError" hidden></span>
-            </div>
-
-            <div class="eb-q__part" id="ebQBody">
-                <h3 class="eb-q__h" id="ebWayTitle">อยากได้ข้อสอบแบบไหน</h3>
-                <div class="eb-ways" role="radiogroup" aria-labelledby="ebWayTitle">
-                    <label class="eb-way">
-                        <input type="radio" name="mode" value="blueprint" checked>
-                        <span class="eb-way__body">
-                            <b>ให้ระบบสุ่มให้ <span class="eb-way__tag">แนะนำ</span></b>
-                            <span>บอกแค่จำนวนข้อ ระบบหยิบจากคลังให้ครบทุกบทเอง</span>
-                        </span>
-                    </label>
-                    <label class="eb-way">
-                        <input type="radio" name="mode" value="fixed">
-                        <span class="eb-way__body">
-                            <b>เลือกข้อเอง</b>
-                            <span>ติ๊กเลือกข้อจากคลังทีละข้อ จัดลำดับและคะแนนเองได้</span>
-                        </span>
-                    </label>
+        <section class="eb-panel eb-form eb-q" aria-label="ชุดสอบและข้อสอบ">
+            <div class="eb-q__body" id="ebQBody">
+                <div class="eb-mode">
+                    <span class="eb-set__name" id="ebWayTitle">วิธีได้ข้อสอบ</span>
+                    <div class="eb-mode__tabs" role="radiogroup" aria-labelledby="ebWayTitle">
+                        <label class="eb-mode__tab">
+                            <input class="eb-way__input" type="radio" name="mode" value="blueprint" checked>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>
+                            <span>ให้ระบบสุ่มให้</span>
+                            <span class="eb-way__tag">แนะนำ</span>
+                        </label>
+                        <label class="eb-mode__tab">
+                            <input class="eb-way__input" type="radio" name="mode" value="fixed">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 2 2 3-3"/><path d="m3 13 2 2 3-3"/><path d="M11 7h10"/><path d="M11 14h10"/><path d="M11 20h10"/></svg>
+                            <span>เลือกข้อเอง</span>
+                        </label>
+                    </div>
+                    <p class="eb-mode__desc eb-mode__desc--auto">บอกแค่จำนวนข้อ ระบบหยิบจากคลังให้ครบทุกบทเอง</p>
+                    <p class="eb-mode__desc eb-mode__desc--own">ติ๊กเลือกข้อจากคลังทีละข้อ จัดลำดับและคะแนนเองได้</p>
                 </div>
 
                 <div id="ebGridBox" class="eb-q__sub">
@@ -306,7 +403,7 @@ $steps = [
                 </div>
             </div>
 
-            <div class="eb-q__part eb-q__note" id="ebQNoteBox" role="status" hidden>
+            <div class="eb-q__note" id="ebQNoteBox" role="status" hidden>
                 <span id="ebQNote"></span>
                 <button class="btn eb-fix" type="button" id="ebFix" hidden>แก้ให้อัตโนมัติ (จำนวนรวมเท่าเดิม)</button>
             </div>
@@ -334,8 +431,8 @@ $steps = [
         </div>
 
         <?php /* ---------- ปุ่ม ---------- */ ?>
-        <section class="eb-panel eb-actions">
-            <button class="eb-link" type="button" id="ebDraft">บันทึกเป็นร่าง</button>
+        <section class="eb-actions" aria-label="ดำเนินการ">
+            <button class="btn btn--secondary btn--lg" type="button" id="ebDraft">บันทึกเป็นร่าง</button>
             <span class="qf-hint grow" id="ebProgress" aria-live="polite"></span>
             <button class="btn btn--secondary btn--lg" type="button" id="ebPrev" hidden>ย้อนกลับ</button>
             <button class="btn btn--primary btn--lg" type="button" id="ebNext">ถัดไป</button>

@@ -309,7 +309,7 @@
             $('ebGridBox').hidden = radio('mode') !== 'blueprint';
             $('ebPickBox').hidden = radio('mode') !== 'fixed';
         } else if (name === 'who') {
-            $('ebPeople').hidden = radio('who') !== 'some';
+            $('ebPeopleBox').hidden = radio('who') !== 'some';
         } else if (name === 'pin') {
             $('ebPinBox').hidden = radio('pin') !== '1';
         }
@@ -1045,6 +1045,11 @@
     // ---------- ผู้มีสิทธิ์ ----------
     var excluded = {};
 
+    function initialOf(name) {
+        var n = String(name || '').replace(/^(นางสาว|นาย|นาง|น\.ส\.)\s*/, '').replace(/^[เแโใไ]/, '');
+        return n.charAt(0) || '?';
+    }
+
     function renderPeople() {
         var list = $('ebPeople');
         list.textContent = '';
@@ -1053,28 +1058,72 @@
             s.members.forEach(function (m) { members.push({ user: m, section: s }); });
         });
         members.forEach(function (p) {
-            var li = el('li');
-            var label = el('label', 'eb-pick__item');
+            var on = !excluded[p.user.user_id];
+            var li = el('li', 'eb-roster__row' + (on ? '' : ' is-off'));
+            li.dataset.find = ((p.user.student_code || '') + ' ' + (p.user.display_name || '')).toLowerCase();
+            var label = el('label');
             var box = el('input');
             box.type = 'checkbox';
             box.value = p.user.user_id;
-            box.checked = !excluded[p.user.user_id];
+            box.checked = on;
             label.appendChild(box);
-            var text = el('span', 'eb-pick__text');
-            text.appendChild(el('b', '', p.user.student_code || '—'));
-            text.appendChild(el('span', '', p.user.display_name));
-            label.appendChild(text);
+            var av = el('span', 'eb-roster__avatar', initialOf(p.user.display_name));
+            av.setAttribute('aria-hidden', 'true');
+            label.appendChild(av);
+            var who = el('span', 'eb-roster__who');
+            who.appendChild(el('b', '', p.user.display_name || '—'));
+            who.appendChild(el('small', '', p.user.student_code || '—'));
+            label.appendChild(who);
             if (makeupTags[p.user.user_id]) {
-                label.appendChild(el('span', 'muted', makeupTags[p.user.user_id]));
+                label.appendChild(el('span', 'badge', makeupTags[p.user.user_id]));
             }
-            label.appendChild(el('span', 'muted', 'กลุ่ม ' + p.section.section_no));
+            label.appendChild(el('span', 'eb-roster__sec', 'กลุ่ม ' + p.section.section_no));
             li.appendChild(label);
             list.appendChild(li);
         });
         if (!members.length) {
-            list.appendChild(el('li', 'qf-hint', 'กลุ่มที่เลือกยังไม่มีนิสิต'));
+            list.appendChild(el('li', 'eb-roster__none', 'กลุ่มที่เลือกยังไม่มีนิสิต'));
         }
+        filterPeople();
+        countPeople();
     }
+
+    function countPeople() {
+        var on = members.filter(function (p) { return !excluded[p.user.user_id]; }).length;
+        $('ebPeopleCount').textContent = 'เลือกแล้ว ' + on + ' จาก ' + members.length + ' คน';
+    }
+
+    function filterPeople() {
+        var q = $('ebPeopleSearch').value.trim().toLowerCase();
+        var shown = 0;
+        $('ebPeople').querySelectorAll('.eb-roster__row').forEach(function (li) {
+            li.hidden = q !== '' && li.dataset.find.indexOf(q) === -1;
+            shown += li.hidden ? 0 : 1;
+        });
+        $('ebPeopleEmpty').hidden = !members.length || shown > 0;
+    }
+
+    function setPeople(on) {
+        $('ebPeople').querySelectorAll('.eb-roster__row').forEach(function (li) {
+            if (li.hidden) {
+                return;
+            }
+            var box = li.querySelector('input');
+            box.checked = on;
+            li.classList.toggle('is-off', !on);
+            if (on) {
+                delete excluded[box.value];
+            } else {
+                excluded[box.value] = true;
+            }
+        });
+        countPeople();
+        renderSummary();
+    }
+
+    $('ebPeopleSearch').addEventListener('input', filterPeople);
+    $('ebPeopleAll').addEventListener('click', function () { setPeople(true); });
+    $('ebPeopleNone').addEventListener('click', function () { setPeople(false); });
 
     $('ebPeople').addEventListener('change', function (e) {
         if (e.target.checked) {
@@ -1082,6 +1131,8 @@
         } else {
             excluded[e.target.value] = true;
         }
+        e.target.closest('li').classList.toggle('is-off', !e.target.checked);
+        countPeople();
         renderSummary();
     });
 
@@ -1233,6 +1284,9 @@
             } else if (publish && !checkedSections().length) {
                 add($('ebSections').querySelector('input') || offeringSel, 'เลือกกลุ่มเรียนอย่างน้อย 1 กลุ่มก่อนเปิดสอบ', 'toast');
             }
+            if ($('ebTitle').value.trim() === '') {
+                add($('ebTitle'), 'กรุณาตั้งชื่อชุดสอบ', 'field');
+            }
         } else if (n === 2) {
             var start = startDate();
             var close = closeDate();
@@ -1243,12 +1297,9 @@
             }
         } else if (n === 3) {
             if (publish && checkedSections().length && !chosenPeople().length) {
-                add($('ebPeople'), 'ยังไม่มีนิสิตที่มีสิทธิ์สอบ', 'toast');
+                add($('ebPeopleSearch'), 'ยังไม่มีนิสิตที่มีสิทธิ์สอบ', 'toast');
             }
         } else if (n === 5) {
-            if ($('ebTitle').value.trim() === '') {
-                add($('ebTitle'), 'กรุณาตั้งชื่อชุดสอบ', 'field');
-            }
             var badScore = radio('mode') === 'fixed' && !lockQuestions ? Array.prototype.filter.call($('ebOrderList').querySelectorAll('input'), function (x) {
                 var bad = x.value.trim() === '' || isNaN(Number(x.value)) || Number(x.value) < 0;
                 x.setAttribute('aria-invalid', String(bad));
@@ -1346,10 +1397,12 @@
         $('ebNext').hidden = last;
         $('ebNext').textContent = backToReview && !last ? 'กลับไปหน้าสรุป' : 'ถัดไป';
         $('ebPublish').hidden = !last || !canPublish;
-        $('ebDraft').className = last ? 'btn btn--lg ' + (canPublish ? 'btn--secondary' : 'btn--primary') : 'eb-link';
-        $('ebStepNow').textContent = 'ขั้นที่ ' + stepNow + ' จาก ' + STEPS + ' · ' + stepTitle(stepNow);
+        $('ebDraft').className = 'btn btn--lg ' + (last && !canPublish ? 'btn--primary' : 'btn--secondary');
+        var head = $('ebStepNow');
+        head.textContent = '';
+        head.appendChild(el('span', 'eb-head__pill', 'ขั้นที่ ' + stepNow + ' จาก ' + STEPS));
+        head.appendChild(el('span', '', stepTitle(stepNow)));
         $('ebStepDesc').textContent = stepItems[stepNow - 1].dataset.desc || '';
-        $('ebStepBar').style.width = Math.round(stepNow / STEPS * 100) + '%';
     }
 
     function goStep(n, focusHead) {
@@ -1375,12 +1428,12 @@
         list.textContent = '';
         [
             [1, 'รายวิชา', o ? o.course_code + ' ' + o.course_name + ' · ' + o.term_no + '/' + o.academic_year : 'ยังไม่ได้เลือก'],
-            [1, 'กลุ่มเรียน', secs.length ? 'กลุ่ม ' + secs.map(function (s) { return s.section_no; }).join(', ') : 'ยังไม่ได้เลือก'],
             [1, 'ประเภทการสอบ', kindTitle[radio('kind')] || '—'],
+            [1, 'กลุ่มเรียน', secs.length ? 'กลุ่ม ' + secs.map(function (s) { return s.section_no; }).join(', ') : 'ยังไม่ได้เลือก'],
+            [1, 'ชื่อชุดสอบ', $('ebTitle').value.trim() || 'ยังไม่ได้ตั้งชื่อ'],
             [2, 'วันและเวลา', $('ebTValue').textContent],
             [3, 'ผู้มีสิทธิ์สอบ', $('ebWValue').textContent],
             [4, 'กติกา', $('ebAValue').textContent],
-            [5, 'ชื่อชุดสอบ', $('ebTitle').value.trim() || 'ยังไม่ได้ตั้งชื่อ'],
             [5, 'ข้อสอบ', $('ebQValue').textContent]
         ].forEach(function (row) {
             var d = el('div', 'eb-review__row');
@@ -1965,7 +2018,7 @@
                 }
             });
             setRadio('who', 'some');
-            $('ebPeople').hidden = false;
+            $('ebPeopleBox').hidden = false;
             renderPeople();
             renderSummary();
             dirty = false;
