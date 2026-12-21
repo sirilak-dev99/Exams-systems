@@ -99,7 +99,45 @@ final class AcademicTermController extends Controller
         }
 
         $this->model->update($termId, $validated);
-        $this->json(200, ['academic_term' => $this->model->findById($termId)], null);
+
+        // เมื่อปิดภาคเรียน (archived) ให้เก็บตกคำนวณผลรายวิชาที่ยังไม่เสร็จ + เลื่อนชั้นปีอัตโนมัติ
+        $progressionSummary = null;
+        if ($validated['status'] === 'archived' && ($existing['status'] ?? '') !== 'archived') {
+            Security::startSession();
+            $actorId = (int)(
+                $_SESSION['user']['id_users']
+                ?? $_SESSION['user_id']
+                ?? $_SESSION['id_users']
+                ?? 0
+            );
+
+            if ($actorId > 0) {
+                $progressionService = new AcademicProgressionService();
+
+                // 1) เก็บตกคำนวณ result ของทุก course_offering ในเทอมนี้ที่ยังค้างอยู่
+                $offeringModel = new CourseOfferingModel();
+                $offerings = $offeringModel->getAllOfferings(['academic_terms_id' => $termId]);
+                $calcResults = [];
+                foreach ($offerings as $off) {
+                    $calcResults[] = $progressionService->calculateOfferingResults((int)$off['id_course_offerings']);
+                }
+
+                // 2) เลื่อนชั้นปีอัตโนมัติ (เฉพาะ term_no 1, 2 และ status = 'studying')
+                $promoteResult = $progressionService->promoteStudyingStudentsForTerm($termId, $actorId);
+
+                $progressionSummary = [
+                    'offering_results' => $calcResults,
+                    'promotion'        => $promoteResult,
+                ];
+            }
+        }
+
+        $payload = ['academic_term' => $this->model->findById($termId)];
+        if ($progressionSummary !== null) {
+            $payload['progression'] = $progressionSummary;
+        }
+
+        $this->json(200, $payload, null);
     }
 
     // POST /academic-terms/{id}/delete

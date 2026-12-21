@@ -819,6 +819,15 @@ final class ReportStatisticsController extends Controller
             return;
         }
 
+        $attemptType = strtolower(trim((string)($_GET['attempt_type'] ?? 'all')));
+        if (!in_array($attemptType, ['all', 'first', 'retake'], true)) {
+            $this->json(422, null, [
+                'code'    => 'INVALID_ATTEMPT_TYPE',
+                'message' => 'attempt_type ต้องเป็น all, first หรือ retake',
+            ]);
+            return;
+        }
+
         // ถ้าเป็นอาจารย์อย่างเดียว (ไม่ใช่ admin / academic_staff) ต้องกรองเฉพาะวิชาที่สอน
         $teacherCourseIds = null;
         if ($isTeacher && !$isAdmin && !$isAcademicStaff) {
@@ -832,7 +841,7 @@ final class ReportStatisticsController extends Controller
             }
         }
 
-        $items = $this->model->getExamSummaryReport($termId, $courseId, $courseOfferingId);
+        $items = $this->model->getExamSummaryReport($termId, $courseId, $courseOfferingId, $attemptType);
         if ($teacherCourseIds !== null) {
             $items = array_values(array_filter(
                 $items,
@@ -849,9 +858,10 @@ final class ReportStatisticsController extends Controller
             'course_offerings_id'       => $courseOfferingId,
             'can_view_student_scores'   => $canViewIndividualScores,
             'exams'                     => $items,
+            'attempt_type'              => $attemptType,
         ], null);
     }
-    
+
     // GET /api/reports/tracking-courses?academic_terms_id=
     public function trackingCourses(): void
     {
@@ -909,12 +919,21 @@ final class ReportStatisticsController extends Controller
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'course_offerings_id ต้องเป็นจำนวนเต็มบวก']);
             return;
         }
+        $attemptType = strtolower(trim((string)($_GET['attempt_type'] ?? 'all')));
+        if (!in_array($attemptType, ['all', 'first', 'retake'], true)) {
+            $this->json(422, null, [
+                'code'    => 'INVALID_ATTEMPT_TYPE',
+                'message' => 'attempt_type ต้องเป็น all, first หรือ retake',
+            ]);
+            return;
+        }
 
-        $students = $this->model->getAtRiskStudentsReport($termId, $courseId, $courseOfferingId);
+        $students = $this->model->getAtRiskStudentsReport($termId, $courseId, $courseOfferingId, $attemptType);
         $this->json(200, [
             'academic_terms_id'   => $termId,
             'courses_id'          => $courseId,
             'course_offerings_id' => $courseOfferingId,
+            'attempt_type'        => $attemptType,
             'students'            => $students,
         ], null);
     }

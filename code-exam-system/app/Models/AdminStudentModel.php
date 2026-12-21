@@ -135,7 +135,7 @@ final class AdminStudentModel
             SELECT id_users, email, student_code, display_name, active, created_at
             FROM users
             WHERE id_users = :uid
-              AND deleted_at IS NULL
+                AND deleted_at IS NULL
             LIMIT 1
         ");
         $stmtUser->execute([':uid' => $userId]);
@@ -163,7 +163,7 @@ final class AdminStudentModel
             JOIN programs p ON p.id_programs = pv.programs_id
             WHERE spe.users_id = :uid
             ORDER BY FIELD(spe.status, 'studying', 'suspended', 'graduated', 'resigned', 'dismissed'),
-                     spe.id_enrollments DESC
+                        spe.id_enrollments DESC
         ");
         $stmtEnroll->execute([':uid' => $userId]);
         $enrollRows = $stmtEnroll->fetchAll();
@@ -199,6 +199,7 @@ final class AdminStudentModel
                     h.academic_terms_id,
                     h.from_year_level,
                     h.to_year_level,
+                    h.source,
                     h.reason,
                     h.changed_at,
                     u.display_name AS changed_by_name,
@@ -220,6 +221,7 @@ final class AdminStudentModel
                     'term_label'                      => $h['term_no'] !== null ? ($h['term_no'] . '/' . $h['academic_year']) : null,
                     'from_year_level'                 => (int)$h['from_year_level'],
                     'to_year_level'                   => (int)$h['to_year_level'],
+                    'source'                          => $h['source'] ?? 'manual',
                     'reason'                          => $h['reason'],
                     'changed_by_name'                 => $h['changed_by_name'],
                     'changed_at'                      => $h['changed_at'],
@@ -236,7 +238,7 @@ final class AdminStudentModel
                 'active'       => (int)$user['active'] === 1,
                 'created_at'   => $user['created_at'],
             ],
-            'enrollments'         => $enrollments,
+            'enrollments'          => $enrollments,
             'year_level_histories' => $histories,
         ];
     }
@@ -253,7 +255,7 @@ final class AdminStudentModel
                 SELECT id_users
                 FROM users
                 WHERE id_users = :uid
-                  AND deleted_at IS NULL
+                    AND deleted_at IS NULL
                 LIMIT 1
                 FOR UPDATE
             ");
@@ -274,8 +276,8 @@ final class AdminStudentModel
                     SELECT id_enrollments
                     FROM student_program_enrollments
                     WHERE users_id = :uid
-                      AND program_versions_id = :pv_id
-                      AND status = 'studying'
+                        AND program_versions_id = :pv_id
+                        AND status = 'studying'
                     LIMIT 1
                 ");
                 $stmtDup->execute([
@@ -364,13 +366,13 @@ final class AdminStudentModel
             }
 
             $this->db->prepare("
-                UPDATE student_program_enrollments
-                SET admission_year = :adm_year,
-                    current_year_level = :year_level,
-                    status = :status,
-                    started_at = :started_at,
-                    graduated_at = :graduated_at
-                WHERE id_enrollments = :eid
+                    INSERT INTO student_year_level_histories (
+                        enrollments_id, promotion_batch_id, academic_terms_id,
+                        from_year_level, to_year_level, changed_by, reason, source, changed_at
+                    ) VALUES (
+                        :eid, NULL, :term_id,
+                        :from_yl, :to_yl, :changed_by, :reason, 'manual', NOW()
+                    )
             ")->execute([
                 ':adm_year'     => $newAdmYear,
                 ':year_level'   => $newYearLevel,
@@ -513,10 +515,10 @@ final class AdminStudentModel
             $stmtHist = $this->db->prepare("
                 INSERT INTO student_year_level_histories (
                     enrollments_id, promotion_batch_id, academic_terms_id,
-                    from_year_level, to_year_level, changed_by, reason, changed_at
+                    from_year_level, to_year_level, changed_by, reason, source, changed_at
                 ) VALUES (
                     :eid, :batch_id, :term_id,
-                    :from_yl, :to_yl, :changed_by, :reason, NOW()
+                    :from_yl, :to_yl, :changed_by, :reason, 'manual', NOW()
                 )
             ");
 

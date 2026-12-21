@@ -99,16 +99,28 @@ final class SectionMemberModel
                 cm.section_id,
                 cm.course_offerings_id,
                 cm.enrollment_status,
+                cm.result,
+                cm.result_calculated_at,
                 cm.enrolled_at,
-                cm.dropped_at
+                cm.dropped_at,
+                (
+                    SELECT COUNT(*)
+                    FROM course_members cm_prev
+                    JOIN course_offerings co_prev ON co_prev.id_course_offerings = cm_prev.course_offerings_id
+                    WHERE cm_prev.user_id = cm.user_id
+                        AND co_prev.courses_id = co.courses_id
+                        AND cm_prev.id_course_members <= cm.id_course_members
+                ) AS attempt_no
             FROM course_members cm
             JOIN users u ON u.id_users = cm.user_id
+            JOIN course_offerings co ON co.id_course_offerings = cm.course_offerings_id
             WHERE cm.section_id = :section_id
         ";
-        $params = [':section_id' =>$sectionId];
+        $params = [':section_id' => $sectionId];
 
-        if ($status !== null && in_array($status, self::ALLOWED_MEMBER_STATUSES, true)) {$sql .= " AND cm.enrollment_status = :status";
-            $params[':status'] =$status;
+        if ($status !== null && in_array($status, self::ALLOWED_MEMBER_STATUSES, true)) {
+            $sql .= " AND cm.enrollment_status = :status";
+            $params[':status'] = $status;
         }
 
         $sql .= " ORDER BY cm.id_course_members ASC";
@@ -116,7 +128,15 @@ final class SectionMemberModel
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
 
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+        foreach ($rows as &$r) {
+            $attemptNo = (int)($r['attempt_no'] ?? 1);
+            $r['attempt_no'] = $attemptNo;
+            $r['is_retake']  = ($attemptNo > 1);
+        }
+        unset($r);
+
+        return $rows;
     }
 
     public function findMemberById(int $id): ?array

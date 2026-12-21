@@ -592,4 +592,33 @@ final class MeController extends Controller
             'avatar_url' => null,
         ], null);
     }
+
+    // GET /me/progress
+    public function progress(): void
+    {
+        Security::requireLogin();
+        Security::startSession();
+
+        $userId = (int)(
+            $_SESSION['user']['id_users']
+            ?? $_SESSION['user_id']
+            ?? $_SESSION['id_users']
+            ?? 0
+        );
+
+        if ($userId <= 0) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return;
+        }
+
+        $service = new AcademicProgressionService();
+        $data = $service->getStudentProgress($userId);
+
+        if ($data === null) {
+            $this->json(404, null, ['code' => 'ENROLLMENT_NOT_FOUND', 'message' => 'ไม่พบข้อมูลการลงทะเบียนหลักสูตรของคุณ']);
+            return;
+        }
+
+        $this->json(200, $data, null);
+    }
 }

@@ -18,6 +18,7 @@ $router->post('/exams/create', [ExamController::class, 'store']);
 // หลักสูตรและรุ่นหลักสูตร (Programs & Versions)
 $router->get('/programs', [ProgramController::class, 'index']);
 $router->post('/programs', [ProgramController::class, 'store']);
+$router->post('/programs/full', [ProgramController::class, 'storeWithCurriculum']);
 $router->post('/programs/{id}', [ProgramController::class, 'update']); // ใช้ยิงอัปเดตหลักสูตร
 $router->post('/programs/{id}/delete', [ProgramController::class, 'destroy']); // หรือเรียกผ่าน _method=DELETE ใน update/destroy
 
@@ -40,6 +41,11 @@ $router->get('/program-versions/{id}/courses', [ProgramVersionCourseController::
 $router->post('/program-versions/{id}/courses', [ProgramVersionCourseController::class, 'store']);
 $router->post('/program-version-courses/{id}', [ProgramVersionCourseController::class, 'update']);
 $router->post('/program-version-courses/{id}/delete', [ProgramVersionCourseController::class, 'destroy']);
+
+// ไฟล์เล่มหลักสูตร (ผูกกับ program_versions)
+$router->post('/program-versions/{id}/document', [ProgramController::class, 'uploadVersionDocument']);
+$router->get('/program-versions/{id}/document', [ProgramController::class, 'viewVersionDocument']);
+$router->post('/program-versions/{id}/document/delete', [ProgramController::class, 'deleteVersionDocument']);
 
 // ภาคเรียน (Academic Terms)
 $router->get('/academic-terms', [AcademicTermController::class, 'index']);
@@ -330,3 +336,7 @@ $router->post('/api/admin/settings', [AdminSettingController::class, 'update']);
 
 // health check endpoint สำหรับตรวจสอบสถานะของระบบ (FR-20)
 $router->get('/health', [HomeController::class, 'health']);
+
+//เส้นทางดูความคืบหน้าทางการเรียน/หลักสูตร
+$router->get('/api/admin/students/{id}/progress', [AdminStudentController::class, 'progress']);
+$router->get('/me/progress', [MeController::class, 'progress']);
