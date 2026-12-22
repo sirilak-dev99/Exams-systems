@@ -1,6 +1,6 @@
 # ตารางสิทธิ์การเข้าถึงระบบ (RBAC Matrix)
 
-> อัปเดตล่าสุด: 21 ธันวาคม 2569 (Schema v6)
+> อัปเดตล่าสุด: 22 ธันวาคม 2026 (Schema v6+ / Backend ข้อ 1–13)
 
 | หมวดงาน / Endpoint | `admin` | `academic_staff` | `teacher` | `coordinator` (หัวหน้ารายวิชา) | `student` |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -10,10 +10,12 @@
 | ดูประวัติการทำงานระบบ (`GET /audit-logs`) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | ดูประวัติการเข้าสู่ระบบ (`GET /api/admin/login-logs`) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **จัดการผู้ใช้งานและทะเบียนนิสิต** | | | | | |
-| ดูรายชื่อผู้ใช้ / ทะเบียนนิสิต (`GET /api/admin/users`, `/students`) | ✅ | ✅ | ❌ | ❌ | ❌ |
-| สร้าง/แก้/ปิดใช้งานบัญชี **เฉพาะบทบาท `teacher`** | ✅ | ✅ | ❌ | ❌ | ❌ |
-| สร้าง/แก้/ลบ/เปลี่ยนบทบาทบัญชี **ทุกบทบาท** | ✅ | ❌ | ❌ | ❌ | ❌ |
+| ดูรายชื่อผู้ใช้ / ทะเบียนนิสิต (`GET /api/admin/users`, `/students`) | ✅ | ✅ (เฉพาะ `teacher`, `student`) | ❌ | ❌ | ❌ |
+| สร้าง/แก้/ปิดใช้งาน/รีเซ็ตรหัสผ่าน/Bulk Action บัญชี **`teacher` และ `student`** | ✅ | ✅ | ❌ | ❌ | ❌ |
+| สร้าง/แก้/ลบ/เปลี่ยนบทบาทบัญชี **ทุกบทบาท** (`admin`, `academic_staff`, ฯลฯ) | ✅ | ❌ | ❌ | ❌ | ❌ |
+| ดูผลกระทบก่อนเปลี่ยนบทบาท (`GET /api/admin/users/{id}/role-impact`) | ✅ | ✅ (เฉพาะ `teacher`, `student`) | ❌ | ❌ | ❌ |
 | นำเข้าข้อมูลนิสิต (`POST /api/import/students`) | ✅ | ❌ | ❌ | ❌ | ❌ |
+| ค้นหาและผูกรายวิชานิสิต (`lookup`, `sync-courses`, `bulk-action`) | ✅ | ✅ | ❌ | ❌ | ❌ |
 | เลื่อนชั้นปี / จบการศึกษาแบบ Manual (`promote` / `graduate`) | ✅ (บังคับเหตุผล) | ❌ | ❌ | ❌ | ❌ |
 | ดูความก้าวหน้านิสิต (`GET /api/admin/students/{id}/progress`) | ✅ | ✅ | ❌ | ❌ | ❌ |
 | ดูความก้าวหน้าของตนเอง (`GET /me/progress`) | ❌ | ❌ | ❌ | ❌ | ✅ |
@@ -37,5 +39,6 @@
 
 ### หมายเหตุข้อจำกัดสำคัญ
 - **`coordinator`** ไม่สามารถลบหรือลดบทบาท `coordinator` คนสุดท้ายของกลุ่มเรียนได้ (ตอบ `409 LAST_COORDINATOR`)
-- **`academic_staff`** แก้ไขหรือปิดใช้งานได้เฉพาะบัญชีที่มีบทบาท `teacher` เพียงอย่างเดียว
-- **`promote` / `graduate`** แบบ Manual สงวนสิทธิ์เฉพาะ `admin` / `super_admin` และต้องระบุ `note` (เหตุผล) ทุกครั้ง
+- **`academic_staff`** ดู, แก้ไข, ปิดใช้งาน, รีเซ็ตรหัสผ่าน, และทำ Bulk Action ได้เฉพาะบัญชีบทบาท **`teacher` และ `student`** เท่านั้น (หากเรียกดู/จัดการ `admin` หรือ `academic_staff` จะตอบ `403 FORBIDDEN` / `403 FORBIDDEN_ROLE`)
+- **`admin` / `super_admin`** ไม่สามารถปิดใช้งาน/ลบ/ลดบทบาทตนเองได้ (`422 CANNOT_DEACTIVATE_SELF`, `CANNOT_DELETE_SELF`, `SELF_ROLE_LOCKOUT`) และระบบต้องมีผู้ดูแลระบบที่ active อยู่ **≥ 1 คนเสมอ** (`422 LAST_ACTIVE_ADMIN`)
+- **`promote` / `graduate`** แบบ Manual สงวนสิทธิ์เฉพาะ `admin` / `super_admin` และต้องระบุ `note` (เหตุผล) ทุกครั้ง; ส่วนการเลื่อนชั้นปีอัตโนมัติจะทำงานเฉพาะสิ้นภาคเรียนที่ 2 (`term_no = 2`) เท่านั้น

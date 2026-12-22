@@ -1,7 +1,7 @@
 # API Contract — Exam System (อ้างอิง Routes ปัจจุบัน)
 
-> **สถานะเอกสาร:** ปรับปรุงล่าสุด ณ 9 ธันวาคม 2026 (อัปเดตจาก `code-exam-system/routes/web.php` และ Schema v4)  
-> **แหล่งอ้างอิงหลัก:** Route declarations จำนวน **189 routes** ครอบคลุม **34 controllers**. ตารางด้านล่างระบุ Method, Path และ Handler ตามโค้ด ไม่ได้อนุมาน endpoint ที่ไม่มีใน Router.
+> **สถานะเอกสาร:** ปรับปรุงล่าสุด ณ 22 ธันวาคม 2026 (อัปเดตจาก `code-exam-system/routes/web.php`, Backend ข้อ 1–13 และ Schema v6+)  
+> **แหล่งอ้างอิงหลัก:** Route declarations จาก `routes/web.php` และ Controller/Model ที่ผ่านการทดสอบ PHPUnit (42/42 tests).
 
 ## 1. Base URL และการเรียกใช้งาน
 
@@ -36,11 +36,12 @@
 
 > รายการต่อไปนี้คัดจาก `routes/web.php` ตามลำดับการประกาศ. `{id}`, `{versionId}`, `{attemptId}` เป็น path parameter ไม่ใช่ชื่อ field ใน body.
 
-### หน้าแรก — `HomeController`
+### หน้าแรกและสถานะระบบ — `HomeController`
 
 | Method | Path | Handler |
 |---|---|---|
 | `GET` | `/` | `HomeController::index()` |
+| `GET` | `/health` | `HomeController::health()` |
 
 ### Authentication & Session — `AuthController`
 
@@ -57,8 +58,12 @@
 | `GET` | `/questions/create` | `QuestionController::create()` |
 | `GET` | `/questions` | `QuestionController::index()` |
 | `POST` | `/questions` | `QuestionController::store()` |
+| `POST` | `/questions/import` | `QuestionController::import()` |
+| `GET` | `/uploads/questions/{filename}` | `QuestionController::serveImage()` |
+| `POST` | `/questions/upload-image` | `QuestionController::uploadImage()` |
 | `GET` | `/questions/{id}` | `QuestionController::show()` |
 | `POST` | `/questions/{id}` | `QuestionController::update()` |
+| `POST` | `/questions/{id}/image` | `QuestionController::uploadQuestionImage()` |
 | `POST` | `/questions/{id}/delete` | `QuestionController::destroy()` |
 | `GET` | `/questions/{id}/versions` | `QuestionController::versions()` |
 | `POST` | `/questions/{id}/versions/{versionId}` | `QuestionController::deleteVersion()` |
@@ -69,7 +74,7 @@
 |---|---|---|
 | `GET` | `/exams/create` | `ExamController::create()` |
 | `POST` | `/exams/create` | `ExamController::store()` |
-| `GET` | `/exams` | `ExamController::index()` |
+| `GET` | `/exams` | `ExamController::index()` (รองรับ `q`, `courses_id`, `course_offerings_id`, `section_id`, `status`, `page`, `per_page`) |
 | `POST` | `/exams` | `ExamController::store()` |
 | `GET` | `/exams/{id}` | `ExamController::show()` |
 | `POST` | `/exams/{id}` | `ExamController::update()` |
@@ -81,12 +86,16 @@
 
 | Method | Path | Handler |
 |---|---|---|
-| `GET` | `/programs` | `ProgramController::index()` |
-| `POST` | `/programs` | `ProgramController::store()` |
-| `POST` | `/programs/{id}` | `ProgramController::update()` |
+| `GET` | `/programs` | `ProgramController::index()` (เรียงตาม `id_programs ASC`, `code` เป็น `null` ได้) |
+| `POST` | `/programs` | `ProgramController::store()` (`code` ไม่บังคับกรอก) |
+| `POST` | `/programs/full` | `ProgramController::storeWithCurriculum()` (`code` ไม่บังคับกรอก) |
+| `POST` | `/programs/{id}` | `ProgramController::update()` (`code` ไม่บังคับกรอก) |
 | `POST` | `/programs/{id}/delete` | `ProgramController::destroy()` |
 | `GET` | `/programs/{id}/versions` | `ProgramController::versions()` |
 | `POST` | `/programs/{id}/versions` | `ProgramController::storeVersion()` |
+| `POST` | `/program-versions/{id}/document` | `ProgramController::uploadVersionDocument()` |
+| `GET` | `/program-versions/{id}/document` | `ProgramController::viewVersionDocument()` |
+| `POST` | `/program-versions/{id}/document/delete` | `ProgramController::deleteVersionDocument()` |
 
 ### กลุ่มวิชาและรายวิชา — `CourseController`
 
@@ -96,7 +105,7 @@
 | `POST` | `/course-groups` | `CourseController::groupStore()` |
 | `POST` | `/course-groups/{id}` | `CourseController::groupUpdate()` |
 | `POST` | `/course-groups/{id}/delete` | `CourseController::groupDestroy()` |
-| `GET` | `/courses` | `CourseController::index()` |
+| `GET` | `/courses` | `CourseController::index()` (รองรับ `q`, `course_groups_id`, `program_versions_id`, `page`, `per_page`) |
 | `POST` | `/courses` | `CourseController::store()` |
 | `POST` | `/courses/{id}` | `CourseController::update()` |
 | `POST` | `/courses/{id}/delete` | `CourseController::destroy()` |
@@ -105,7 +114,7 @@
 
 | Method | Path | Handler |
 |---|---|---|
-| `GET` | `/program-versions/{id}/courses` | `ProgramVersionCourseController::index()` |
+| `GET` | `/program-versions/{id}/courses` | `ProgramVersionCourseController::index()` (คืน `courses` และ `grouped` แยกตามชั้นปี/ภาคเรียน) |
 | `POST` | `/program-versions/{id}/courses` | `ProgramVersionCourseController::store()` |
 | `POST` | `/program-version-courses/{id}` | `ProgramVersionCourseController::update()` |
 | `POST` | `/program-version-courses/{id}/delete` | `ProgramVersionCourseController::destroy()` |
@@ -141,9 +150,10 @@
 | `POST` | `/course-members/{id}` | `SectionMemberController::memberUpdate()` |
 | `POST` | `/course-members/{id}/drop` | `SectionMemberController::memberDrop()` |
 | `GET` | `/sections/{id}/staff` | `SectionMemberController::staffIndex()` |
-| `POST` | `/sections/{id}/staff` | `SectionMemberController::staffStore()` |
-| `POST` | `/section-staff/{id}` | `SectionMemberController::staffUpdate()` |
-| `POST` | `/section-staff/{id}/delete` | `SectionMemberController::staffDestroy()` |
+| `POST` | `/sections/{id}/staff` | `SectionMemberController::staffStore()` (รองรับ `apply_to_all_sections`, อนุญาต `coordinator` + `course.manage`) |
+| `GET` | `/teachers/search` | `SectionMemberController::searchTeachers()` (query `q`, อนุญาต `coordinator` + `course.manage`) |
+| `POST` | `/section-staff/{id}` | `SectionMemberController::staffUpdate()` (กันลดบทบาท `coordinator` คนสุดท้าย: `409 LAST_COORDINATOR`) |
+| `POST` | `/section-staff/{id}/delete` | `SectionMemberController::staffDestroy()` (กันลบ `coordinator` คนสุดท้าย: `409 LAST_COORDINATOR`) |
 
 ### บทเรียน — `ChapterController`
 
@@ -175,6 +185,7 @@
 | `GET` | `/learning-contents/{id}` | `LearningContentController::show()` |
 | `POST` | `/learning-contents/{id}` | `LearningContentController::update()` |
 | `POST` | `/learning-contents/{id}/delete` | `LearningContentController::destroy()` |
+| `GET` | `/uploads/learning-contents/{filename}` | `LearningContentController::serveFile()` |
 | `POST` | `/learning-contents/{id}/upload` | `LearningContentController::uploadFile()` |
 
 ### สถานการณ์ข้อสอบและแนวคิดของเวอร์ชันข้อสอบ — `QuestionScenarioController`
@@ -196,8 +207,9 @@
 |---|---|---|
 | `GET` | `/exams/{id}/blueprint` | `ExamBlueprintController::show()` |
 | `POST` | `/exams/{id}/blueprint` | `ExamBlueprintController::store()` |
-| `POST` | `/exams/{id}/blueprint/preview` | `ExamBlueprintController::preview()` |
+| `POST` | `/exams/{id}/blueprint/preview` | `ExamBlueprintController::preview()` (คืน `rule_summaries` จำนวนข้อในคลังต่อกติกา) |
 | `POST` | `/exams/{id}/blueprint/generate` | `ExamBlueprintController::generate()` |
+| `POST` | `/courses/{id}/blueprint/preview` | `ExamBlueprintController::previewByCourse()` (คืน `rule_summaries` จำนวนข้อในคลังต่อกติกา) |
 
 ### การเผยแพร่เวอร์ชันข้อสอบ — `ExamVersionReleaseController`
 
@@ -234,7 +246,7 @@
 | `POST` | `/exams/{id}/access-codes` | `ExamAccessCodeController::store()` |
 | `POST` | `/access-codes/{id}/revoke` | `ExamAccessCodeController::revoke()` |
 
-### การเข้าสอบและบันทึกคำตอบ — `AttemptController`
+### การเข้าสอบ บันทึกคำตอบ และเหตุการณ์คุมสอบ — `AttemptController`
 
 | Method | Path | Handler |
 |---|---|---|
@@ -244,6 +256,8 @@
 | `POST` | `/attempts/{id}/answers` | `AttemptController::saveAnswer()` |
 | `POST` | `/attempts/{id}/submit` | `AttemptController::submit()` |
 | `GET` | `/exams/{id}/attempts/active` | `AttemptController::activeAttempt()` |
+| `POST` | `/attempts/{id}/proctor-events` | `AttemptController::logProctorEvent()` |
+| `GET` | `/attempts/{id}/proctor-status` | `AttemptController::proctorStatus()` |
 
 ### การตรวจและให้คะแนน — `GradingController`
 
@@ -257,6 +271,7 @@
 | `GET` | `/attempt-answers/{id}/grading` | `GradingController::showGrading()` |
 | `GET` | `/exams/{id}/essay-answers` | `GradingController::essayAnswers()` |
 | `GET` | `/exams/{id}/grading-changes` | `GradingController::gradingChanges()` |
+| `GET` | `/me/grading-summary` | `GradingController::gradingSummary()` |
 
 ### รายงาน สถิติ และ Audit Logs — `ReportStatisticsController`
 
@@ -269,6 +284,10 @@
 | `POST` | `/exam-statistics/{id}/set-current` | `ReportStatisticsController::setCurrentRun()` |
 | `GET` | `/reports/exams/{id}/export` | `ReportStatisticsController::exportExamScores()` |
 | `GET` | `/reports/exams/{id}/subjective-export` | `ReportStatisticsController::exportSubjectiveAnswersWord()` |
+| `GET` | `/api/admin/reports/exam-summary` | `ReportStatisticsController::examSummary()` (รองรับ `academic_terms_id`, `courses_id`, `course_offerings_id`, `attempt_type`) |
+| `GET` | `/api/admin/reports/at-risk-students` | `ReportStatisticsController::atRiskStudents()` (รองรับ `academic_terms_id`, `courses_id`, `course_offerings_id`, `attempt_type`) |
+| `GET` | `/api/reports/tracking-courses` | `ReportStatisticsController::trackingCourses()` (รองรับ `academic_terms_id`) |
+| `GET` | `/api/admin/students/{id}/exam-results` | `ReportStatisticsController::studentExamResults()` |
 | `GET` | `/audit-logs` | `ReportStatisticsController::indexAuditLogs()` |
 
 ### หน้าเว็บตามบทบาทและหน้านำเข้าข้อมูล — `PageController`
@@ -288,6 +307,7 @@
 | `GET` | `/import` | `PageController::importIndex()` |
 | `GET` | `/import/courses` | `PageController::importCourses()` |
 | `GET` | `/import/students` | `PageController::importStudents()` |
+| `GET` | `/import/questions` | `PageController::importQuestions()` |
 
 ### ความยินยอมและพิกัดระหว่างสอบ — `LocationConsentController`
 
@@ -297,7 +317,7 @@
 | `POST` | `/location-consents/{id}/revoke` | `LocationConsentController::revoke()` |
 | `POST` | `/attempts/{id}/locations` | `LocationConsentController::storeLocation()` |
 
-### Student Self-Service — `MeController`
+### Self-Service / Profile & Notifications — `MeController`
 
 | Method | Path | Handler |
 |---|---|---|
@@ -308,13 +328,25 @@
 | `GET` | `/me/results/{attemptId}` | `MeController::resultDetail()` |
 | `GET` | `/announcements` | `MeController::announcements()` |
 | `GET` | `/me/profile` | `MeController::profile()` |
+| `GET` | `/me/teaching-sections` | `MeController::teachingSections()` |
+| `GET` | `/me/progress` | `MeController::progress()` |
+| `POST` | `/me/password` | `MeController::changePassword()` |
+| `GET` | `/uploads/avatars/{filename}` | `MeController::serveAvatar()` |
+| `POST` | `/me/avatar` | `MeController::uploadAvatar()` |
+| `POST` | `/me/avatar/delete` | `MeController::deleteAvatar()` |
+| `GET` | `/me/notifications` | `MeController::notifications()` |
+| `POST` | `/me/notifications/{id}/read` | `MeController::markNotificationRead()` |
+| `POST` | `/me/notifications/read-all` | `MeController::markAllNotificationsRead()` |
 
 ### Admin: ผู้ใช้ บทบาท และสิทธิ์ — `AdminUserRoleController`
 
 | Method | Path | Handler |
 |---|---|---|
-| `GET` | `/api/admin/users` | `AdminUserRoleController::userIndex()` |
+| `GET` | `/api/admin/users` | `AdminUserRoleController::userIndex()` (คืน `users`, `counts`, `total`, `page`, `per_page`; `academic_staff` เห็นเฉพาะ `teacher`/`student`) |
 | `POST` | `/api/admin/users` | `AdminUserRoleController::userStore()` |
+| `POST` | `/api/admin/users/bulk-action` | `AdminUserRoleController::bulkAction()` (`activate`, `deactivate`, `reset_password`) |
+| `GET` | `/api/admin/users/{id}/role-impact` | `AdminUserRoleController::roleImpact()` |
+| `POST` | `/api/admin/users/{id}/reset-password` | `AdminUserRoleController::resetPassword()` |
 | `POST` | `/api/admin/users/{id}` | `AdminUserRoleController::userUpdate()` |
 | `POST` | `/api/admin/users/{id}/toggle-active` | `AdminUserRoleController::userToggleActive()` |
 | `POST` | `/api/admin/users/{id}/delete` | `AdminUserRoleController::userDestroy()` |
@@ -333,21 +365,31 @@
 | `POST` | `/api/admin/announcements/{id}` | `AdminAnnouncementController::update()` |
 | `POST` | `/api/admin/announcements/{id}/delete` | `AdminAnnouncementController::destroy()` |
 
-### Admin: ทะเบียนนิสิตและเลื่อนชั้นปี — `AdminStudentController`
+### Admin: ทะเบียนนิสิต เลื่อนชั้นปี และสำเร็จการศึกษา — `AdminStudentController`
 
 | Method | Path | Handler |
 |---|---|---|
 | `GET` | `/api/admin/students` | `AdminStudentController::index()` |
+| `GET` | `/api/admin/students/lookup` | `AdminStudentController::lookup()` |
 | `GET` | `/api/admin/students/promotion-batches` | `AdminStudentController::promotionBatches()` |
 | `POST` | `/api/admin/students/promote` | `AdminStudentController::promoteBatch()` |
+| `GET` | `/api/admin/students/graduation-batches` | `AdminStudentController::graduationBatches()` |
+| `POST` | `/api/admin/students/graduate` | `AdminStudentController::graduateBatch()` |
+| `POST` | `/api/admin/students/bulk-action` | `AdminStudentController::bulkAction()` |
 | `GET` | `/api/admin/students/{id}` | `AdminStudentController::show()` |
+| `GET` | `/api/admin/students/{id}/progress` | `AdminStudentController::progress()` |
+| `POST` | `/api/admin/students/{id}/sync-courses` | `AdminStudentController::syncCourses()` |
 | `POST` | `/api/admin/students/{id}/enrollments` | `AdminStudentController::storeEnrollment()` |
 | `POST` | `/api/admin/enrollments/{id}` | `AdminStudentController::updateEnrollment()` |
 
-### Admin: ประวัติ Login — `AdminLoginLogController`
+### Admin: Dashboard, ตั้งค่าระบบ และประวัติ Login
 
 | Method | Path | Handler |
 |---|---|---|
+| `GET` | `/api/admin/dashboard/overview` | `AdminDashboardController::overview()` |
+| `GET` | `/api/admin/dashboard/question-bank-summary` | `AdminDashboardController::questionBankSummary()` |
+| `GET` | `/api/admin/settings` | `AdminSettingController::index()` |
+| `POST` | `/api/admin/settings` | `AdminSettingController::update()` |
 | `GET` | `/api/admin/login-logs/summary` | `AdminLoginLogController::summary()` |
 | `GET` | `/api/admin/login-logs` | `AdminLoginLogController::index()` |
 
@@ -358,7 +400,7 @@
 | `GET` | `/api/import/courses/template` | `ImportController::coursesTemplate()` |
 | `POST` | `/api/import/courses` | `ImportController::importCourses()` |
 | `GET` | `/api/import/students/template` | `ImportController::studentsTemplate()` |
-| `POST` | `/api/import/students` | `ImportController::importStudents()` |
+| `POST` | `/api/import/students` | `ImportController::importStudents()` (รองรับผูกรายวิชาใน Transaction เดียว + คืน `course_sync`) |
 
 ### คำร้องขอสอบซ่อม — `MakeUpRequestController`
 
@@ -394,8 +436,80 @@
 |---|---|---|
 | `POST` | `/forgot-password` | `PasswordResetController::forgotPassword()` |
 | `POST` | `/reset-password` | `PasswordResetController::resetPassword()` |
+| `GET` | `/reset-password` | `PasswordResetController::redirectResetPage()` |
 
-## 4. รายละเอียด Endpoint ใหม่: `GET /exams/{id}/grading-changes` (Delta Polling)
+## 4. รายละเอียดฟีเจอร์และสัญญา API ที่อัปเดตล่าสุด (Frontend Integration Guide)
+
+### 4.1 มาตรฐานตัวกรองกลาง & Pagination (`meta`)
+ใช้ร่วมกันใน `GET /courses` และ `GET /exams`:
+- **Query Params:** `q`, `page` (ค่าเริ่มต้น `1`), `per_page` (สูงสุด `200`)
+- **ตัวอย่าง Response:**
+```json
+{
+  "data": {
+    "courses": [],
+    "meta": {
+      "page": 1,
+      "per_page": 20,
+      "total": 45,
+      "total_pages": 3
+    }
+  },
+  "error": null
+}
+```
+- **ตัวกรองเฉพาะแต่ละ endpoint:**
+  - `GET /courses`: `q`, `course_groups_id`, `program_versions_id`
+  - `GET /exams`: `q`, `courses_id`, `course_offerings_id`, `section_id`, `status`
+  - `GET /api/admin/students`: `q`, `program_versions_id`, `year_level`, `status`, `limit`, `offset`
+
+### 4.2 หลักสูตร (`programs`) & แผนการเรียน (`program-versions/{id}/courses`)
+- `GET /programs` เรียงตาม `id_programs ASC` เสมอ และ `code` อาจเป็น `null` (ฝั่ง UI แสดง `"-"` เมื่อว่าง)
+- `POST /programs`, `POST /programs/{id}`, `POST /programs/full` ช่อง `code` **ไม่บังคับกรอก**
+- `GET /program-versions/{id}/courses` คืนทั้ง `courses` และ `grouped` (จัดกลุ่มตามชั้นปี × ภาคเรียน)
+
+### 4.3 สุ่มข้อสอบตาม Blueprint (`rule_summaries`)
+`POST /exams/{id}/blueprint/preview` และ `POST /courses/{id}/blueprint/preview`:
+- **Body:** `{ "rules": [{ "chapters_id": 1, "bloom_levels_code": "UND", "question_count": 5, "score_per_question": 1 }] }`
+- **Response (`200 OK`):** คืน `rule_summaries` เพื่อแสดงจำนวนข้อที่มีในคลังต่อบท/กติกาได้ทันที
+```json
+{
+  "data": {
+    "preview": true,
+    "total_questions": 5,
+    "total_score": 5,
+    "rule_summaries": [
+      {
+        "rule_index": 1,
+        "chapters_id": 1,
+        "main_concepts_id": null,
+        "sub_concepts_id": null,
+        "bloom_levels_code": "UND",
+        "required": 5,
+        "available": 12,
+        "missing": 0,
+        "sufficient": true
+      }
+    ],
+    "questions": []
+  },
+  "error": null
+}
+```
+- กรณีข้อสอบในคลังไม่พอ จะคืน `422 INSUFFICIENT_QUESTION_BANK` พร้อม `shortages[]`
+
+### 4.4 จัดการผู้ใช้ทุกบทบาท (`AdminUserRoleController`)
+- `GET /api/admin/users?role=` คืน `users[]` (มีฟิลด์เฉพาะ `student_code`, `staff_code`, `academic_title`, `department`), `counts` (จำนวนแยกตามแท็บบทบาท), `total`, `page`, `per_page`
+  - ผู้ใช้บทบาท `academic_staff` เห็นและจัดการได้เฉพาะ `teacher` และ `student` (หากเรียกดู/จัดการ `admin` หรือ `academic_staff` จะได้ `403 FORBIDDEN` / `403 FORBIDDEN_ROLE`)
+- `GET /api/admin/users/{id}/role-impact` คืนจำนวนรายการที่ผูกกับผู้ใช้ (`teaching_sections`, `created_exams`, `created_questions`, `grading_assignments`, `enrollments`, `course_memberships`, `attempts`, `is_last_active_admin`)
+- `POST /api/admin/users/{id}/reset-password` Body `{ "new_password": "..." }` (ถ้าเว้นว่างระบบสุ่มรหัสผ่านชั่วคราว 10 ตัวและคืน `temporary_password`)
+- `POST /api/admin/users/bulk-action` Body `{ "action": "activate" | "deactivate" | "reset_password", "user_ids": [1, 2] }` คืน `affected_count`, `skipped_count`, `affected[]`, `skipped[]`
+- **Error Codes สำคัญที่ UI ควรดักแสดงข้อความ:**
+  - `CANNOT_DEACTIVATE_SELF` / `CANNOT_DELETE_SELF` / `SELF_ROLE_LOCKOUT` (`422`)
+  - `LAST_ACTIVE_ADMIN` (`422`) — ปิด/ลบ/ลดบทบาทแอดมินคนสุดท้ายที่ active อยู่ไม่ได้
+  - `LAST_COORDINATOR` (`409`) — ลบ/ลดตำแหน่งหัวหน้ารายวิชาคนสุดท้ายในกลุ่มเรียนไม่ได้
+
+## 5. รายละเอียด Endpoint ใหม่: `GET /exams/{id}/grading-changes` (Delta Polling)
 
 ใช้สำหรับอัปเดตสถานะงานตรวจข้อเขียนแบบเรียลไทม์ (แนะนำให้ Polling ทุก 10–15 วินาทีขณะเปิดหน้าจัดการผู้ตรวจ, แท็บข้อเขียนในรายงานผล หรือหน้าตรวจข้อเขียน) โดยคืนเฉพาะรายการที่เปลี่ยนแปลงตั้งแต่เวลา `since` และ **ไม่ส่งข้อมูลชื่อ/รหัสนิสิต** (Blind Grading)
 
@@ -444,9 +558,7 @@
 }
 ```
 
-## 5. จุดที่เอกสารเดิมต้องแก้ (Breaking Documentation Mismatches)
-
-รายการต่อไปนี้เป็นความต่างที่ตรวจพบระหว่างเอกสาร API Frontend เดิมกับ `routes/web.php`:
+## 6. จุดที่เอกสารเดิมต้องแก้ (Breaking Documentation Mismatches)
 
 1. เริ่มสอบใช้ `POST /exams/{id}/attempts/start` ไม่ใช่ `POST /exams/{id}/attempts`.
 2. บันทึกคำตอบใช้ `POST /attempts/{id}/answers` ไม่ใช่ `PUT`.
@@ -455,18 +567,17 @@
 5. ไม่มี `PATCH /attempt-answers/{id}/score`; ใช้ `POST /attempt-answers/{id}/rubric-grade` และ `GET /attempt-answers/{id}/grading`.
 6. การลบ Exam ใช้ `POST /exams/{id}/delete` หรือ `POST /exams/{id}` ตาม action update (ห้ามอ้าง `_method` ว่า Router รองรับ เพราะ Router ไม่มี method override).
 7. `/forgot-password` และ `/reset-password` เป็น POST routes จริง.
-8. มีโมดูลที่เอกสารเดิมยังไม่ครอบคลุมครบ เช่น Location Consent/Locations, Make-up Requests, Exam Control Events, Learning Outcomes, Admin Users/Roles/Permissions, Admin Students/Promotion, Admin Login Logs, Import API และ Version Releases.
+8. มีโมดูลที่เอกสารเดิมยังไม่ครอบคลุมครบ เช่น Location Consent/Locations, Make-up Requests, Exam Control Events, Learning Outcomes, Admin Users/Roles/Permissions, Admin Students/Promotion/Graduation, Admin Login Logs, Import API และ Version Releases.
 9. `/questions/create` เป็น `GET` route จริง; `/exams/create` เป็น `GET` และ `POST` route จริง.
 
-## 6. วิธีใช้งานเอกสารนี้กับ Frontend
+## 7. วิธีใช้งานเอกสารนี้กับ Frontend
 
 - ใช้ตาราง Route Inventory เป็นรายการ endpoint ที่เรียกได้จริงใน branch นี้
 - ก่อน implement แต่ละ endpoint ให้เปิด action ที่ระบุในคอลัมน์ Handler แล้วตรวจ: `readInput()`/`$_GET`, validation, permission, model call, status code, `data` shape และ error codes
 - อย่าใช้ HTTP verb แบบ REST ที่คาดเดาเอง: ให้ใช้ Method ที่ระบุในตาราง
 - หากแก้ route หรือเปลี่ยน action ต้องอัปเดตเอกสารนี้พร้อม commit เดียวกัน
-- ถ้าต้องการ OpenAPI/Swagger ที่ระบุ schema request/response ครบ ต้องทำรอบถัดไปโดยไล่ตรวจ Controller + Model ทีละ action; route file เพียงอย่างเดียวไม่สามารถยืนยัน schema เหล่านั้นได้
 
-## 7. ไฟล์อ้างอิงในโครงการ
+## 8. ไฟล์อ้างอิงในโครงการ
 
 - `code-exam-system/routes/web.php` — route declarations
 - `code-exam-system/core/Router.php` — วิธี dispatch และ HTTP methods ที่รองรับ

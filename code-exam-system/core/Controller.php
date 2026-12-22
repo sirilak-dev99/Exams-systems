@@ -121,8 +121,10 @@ abstract class Controller
 
     protected function json(int $statusCode, mixed $data, ?array $error = null): void
     {
-        while (ob_get_level() > 0) {
-            ob_end_clean();
+        if (!defined('PHPUNIT_COMPOSER_INSTALL')) {
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
         }
         http_response_code($statusCode);
         header('Content-Type: application/json; charset=utf-8');
@@ -166,6 +168,13 @@ abstract class Controller
 
     protected function readInput(): array
     {
+        if (defined('PHPUNIT_COMPOSER_INSTALL') && isset($GLOBALS['__phpunit_json_input']) && is_string($GLOBALS['__phpunit_json_input'])) {
+            $decoded = json_decode($GLOBALS['__phpunit_json_input'], true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+
         $raw = file_get_contents('php://input');
         if (is_string($raw) && $raw !== '') {
             $decoded = json_decode($raw, true);
@@ -233,6 +242,13 @@ abstract class Controller
                 'code'    => 'CSRF_TOKEN_MISMATCH',
                 'message' => $message,
             ]);
+            if (
+                defined('PHPUNIT_COMPOSER_INSTALL')
+                && isset($GLOBALS['__phpunit_exit_handler'])
+                && is_callable($GLOBALS['__phpunit_exit_handler'])
+            ) {
+                ($GLOBALS['__phpunit_exit_handler'])(403);
+            }
             exit;
         }
         http_response_code(403);

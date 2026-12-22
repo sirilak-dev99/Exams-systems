@@ -64,7 +64,7 @@ final class AdminUserRoleController extends Controller
         }
 
         $users  = $this->model->listUsers($search, $roleName, $active, $perPage, $offset, $department, $sort, $allowedRoles);
-        $total  = $this->model->countUsers($search, $roleName, $active, $department);
+        $total  = $this->model->countUsers($search, $roleName, $active, $department, $allowedRoles);
         $counts = $this->model->countUsersByRole($allowedRoles);
 
         $this->json(200, [
@@ -79,11 +79,7 @@ final class AdminUserRoleController extends Controller
     // POST /api/admin/users
     public function userStore(): void
     {
-        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
-        $isStaff = Security::hasAnyRole(['academic_staff']);
-        if (!$isAdmin && !$isStaff) {
-            Security::requirePermission('user.manage');
-            $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'อนุญาตเฉพาะผู้ดูแลระบบหรือฝ่ายวิชาการ']);
+        if (!$this->requireAdminOrAcademicStaffManage()) {
             return;
         }
         $this->verifyCsrfIfWeb();
@@ -93,6 +89,9 @@ final class AdminUserRoleController extends Controller
             return;
         }
 
+        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
+        $isStaff = !$isAdmin && Security::hasAnyRole(['academic_staff']);
+
         $input       = $this->readInput();
         $email       = strtolower(trim((string)($input['email'] ?? '')));
         $displayName = trim((string)($input['display_name'] ?? ''));
@@ -100,20 +99,20 @@ final class AdminUserRoleController extends Controller
         $studentCode = isset($input['student_code']) && trim((string)$input['student_code']) !== ''
             ? trim((string)$input['student_code'])
             : null;
-        $active      = array_key_exists('active', $input) ? (bool)$input['active'] : true;
-        $staffCode = isset($input['staff_code']) && trim((string)$input['staff_code']) !== ''
+        $active        = array_key_exists('active', $input) ? (bool)$input['active'] : true;
+        $staffCode     = isset($input['staff_code']) && trim((string)$input['staff_code']) !== ''
             ? trim((string)$input['staff_code'])
             : null;
         $academicTitle = isset($input['academic_title']) && trim((string)$input['academic_title']) !== ''
             ? trim((string)$input['academic_title'])
             : null;
-        $department = isset($input['department']) && trim((string)$input['department']) !== ''
+        $department    = isset($input['department']) && trim((string)$input['department']) !== ''
             ? trim((string)$input['department'])
             : null;
 
         $tempPassword = null;
         if ($password === '') {
-            $tempPassword = bin2hex(random_bytes(5)); // สุ่ม 10 ตัวอักษร
+            $tempPassword = bin2hex(random_bytes(5));
             $password = $tempPassword;
         }
 
@@ -151,7 +150,8 @@ final class AdminUserRoleController extends Controller
             $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'role_ids ต้องเป็นอาร์เรย์ของจำนวนเต็มบวก']);
             return;
         }
-        if (!$isAdmin && $isStaff) {
+
+        if ($isStaff) {
             $teacherRoleId = $this->model->getRoleIdByName('teacher');
             if ($teacherRoleId === null) {
                 $this->json(500, null, ['code' => 'ROLE_NOT_FOUND', 'message' => 'ไม่พบบทบาท teacher ในระบบ']);
@@ -220,55 +220,55 @@ final class AdminUserRoleController extends Controller
     // POST /api/admin/users/{id}
     public function userUpdate(int|string $id): void
     {
-        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
-        $isStaff = Security::hasAnyRole(['academic_staff']);
-        if (!$isAdmin && !$isStaff) {
-            Security::requirePermission('user.manage');
-            $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'อนุญาตเฉพาะผู้ดูแลระบบหรือฝ่ายวิชาการ']);
+        if (!$this->requireAdminOrAcademicStaffManage()) {
             return;
         }
         $this->verifyCsrfIfWeb();
 
-        $actorId =$this->requireAuthenticatedUserId();
+        $actorId = $this->requireAuthenticatedUserId();
         if ($actorId === null) {
             return;
         }
 
         $userId = $this->parsePositiveId($id);
-        if ($userId === null) {$this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสผู้ใช้ต้องเป็นจำนวนเต็มบวก']);
+        if ($userId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสผู้ใช้ต้องเป็นจำนวนเต็มบวก']);
             return;
         }
 
         $existing = $this->model->findUserById($userId);
-        if (!$existing) {$this->json(404, null, ['code' => 'USER_NOT_FOUND', 'message' => 'ไม่พบข้อมูลผู้ใช้งาน']);
+        if (!$existing) {
+            $this->json(404, null, ['code' => 'USER_NOT_FOUND', 'message' => 'ไม่พบข้อมูลผู้ใช้งาน']);
             return;
         }
 
-        if (!$isAdmin && $isStaff && !$this->isTeacherOrStudentOnly($existing)) {
+        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
+        $isStaff = !$isAdmin && Security::hasAnyRole(['academic_staff']);
+        if ($isStaff && !$this->isTeacherOrStudentOnly($existing)) {
             $this->json(403, null, [
                 'code'    => 'FORBIDDEN',
-                'message' => 'ฝ่ายวิชาการสามารถแก้ไขหรือปิดใช้งานได้เฉพาะบัญชีอาจารย์เท่านั้น',
+                'message' => 'ฝ่ายวิชาการสามารถแก้ไขหรือปิดใช้งานได้เฉพาะบัญชีอาจารย์และนิสิตเท่านั้น',
             ]);
             return;
         }
 
-        $input       = $this->readInput();
-        $email       = array_key_exists('email', $input) ? strtolower(trim((string)$input['email'])) : $existing['email'];
-        $displayName = array_key_exists('display_name', $input) ? trim((string)$input['display_name']) : $existing['display_name'];
-        $studentCode = array_key_exists('student_code', $input)
+        $input         = $this->readInput();
+        $email         = array_key_exists('email', $input) ? strtolower(trim((string)$input['email'])) : $existing['email'];
+        $displayName   = array_key_exists('display_name', $input) ? trim((string)$input['display_name']) : $existing['display_name'];
+        $studentCode   = array_key_exists('student_code', $input)
             ? (trim((string)$input['student_code']) !== '' ? trim((string)$input['student_code']) : null)
             : $existing['student_code'];
-        $active      = array_key_exists('active', $input) ? (bool)$input['active'] : (bool)$existing['active'];
-        $password    = array_key_exists('password', $input) && (string)$input['password'] !== ''
+        $active        = array_key_exists('active', $input) ? (bool)$input['active'] : (bool)$existing['active'];
+        $password      = array_key_exists('password', $input) && (string)$input['password'] !== ''
             ? (string)$input['password']
             : null;
-        $staffCode = array_key_exists('staff_code', $input)
+        $staffCode     = array_key_exists('staff_code', $input)
             ? (trim((string)$input['staff_code']) !== '' ? trim((string)$input['staff_code']) : null)
             : ($existing['staff_code'] ?? null);
         $academicTitle = array_key_exists('academic_title', $input)
             ? (trim((string)$input['academic_title']) !== '' ? trim((string)$input['academic_title']) : null)
             : ($existing['academic_title'] ?? null);
-        $department = array_key_exists('department', $input)
+        $department    = array_key_exists('department', $input)
             ? (trim((string)$input['department']) !== '' ? trim((string)$input['department']) : null)
             : ($existing['department'] ?? null);
 
@@ -282,11 +282,13 @@ final class AdminUserRoleController extends Controller
             return;
         }
 
-        if ($studentCode !== null && !preg_match('/^[0-9]{8}$/', $studentCode)) {$this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รหัสนิสิตต้องเป็นตัวเลข 8 หลัก']);
+        if ($studentCode !== null && !preg_match('/^[0-9]{8}$/', $studentCode)) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รหัสนิสิตต้องเป็นตัวเลข 8 หลัก']);
             return;
         }
 
-        if ($password !== null && strlen($password) < 6) {$this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร']);
+        if ($password !== null && strlen($password) < 6) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร']);
             return;
         }
 
@@ -311,18 +313,18 @@ final class AdminUserRoleController extends Controller
             'password'       => $password,
         ], $actorId);
 
-        
-
         if (isset($result['error'])) {
-            [$status,$code, $message] =$result['error'];
-            $this->json($status, null, ['code' => $code, 'message' =>$message]);
+            [$status, $code, $message] = $result['error'];
+            $this->json($status, null, ['code' => $code, 'message' => $message]);
             return;
         }
 
-        $this->auditModel->record($actorId,
+        $this->auditModel->record(
+            $actorId,
             'UPDATE_USER',
             'users',
-            $userId,$oldValues,
+            $userId,
+            $oldValues,
             [
                 'email'            => $email,
                 'student_code'     => $studentCode,
@@ -334,20 +336,17 @@ final class AdminUserRoleController extends Controller
                 'password_changed' => $password !== null,
             ],
             'แก้ไขข้อมูลผู้ใช้งาน',
-            $this->clientIp(),$this->clientUserAgent()
+            $this->clientIp(),
+            $this->clientUserAgent()
         );
 
-        $this->json(200,$result['data'], null);
+        $this->json(200, $result['data'], null);
     }
 
     // POST /api/admin/users/{id}/toggle-active
     public function userToggleActive(int|string $id): void
     {
-        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
-        $isStaff = Security::hasAnyRole(['academic_staff']);
-        if (!$isAdmin && !$isStaff) {
-            Security::requirePermission('user.manage');
-            $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'อนุญาตเฉพาะผู้ดูแลระบบหรือฝ่ายวิชาการ']);
+        if (!$this->requireAdminOrAcademicStaffManage()) {
             return;
         }
         $this->verifyCsrfIfWeb();
@@ -368,10 +367,21 @@ final class AdminUserRoleController extends Controller
             $this->json(404, null, ['code' => 'USER_NOT_FOUND', 'message' => 'ไม่พบข้อมูลผู้ใช้งาน']);
             return;
         }
-        if (!$isAdmin && $isStaff && !$this->isTeacherOrStudentOnly($before)) {
+
+        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
+        $isStaff = !$isAdmin && Security::hasAnyRole(['academic_staff']);
+        if ($isStaff && !$this->isTeacherOrStudentOnly($before)) {
             $this->json(403, null, [
                 'code'    => 'FORBIDDEN',
-                'message' => 'ฝ่ายวิชาการสามารถแก้ไขหรือปิดใช้งานได้เฉพาะบัญชีอาจารย์เท่านั้น',
+                'message' => 'ฝ่ายวิชาการสามารถแก้ไขหรือปิดใช้งานได้เฉพาะบัญชีอาจารย์และนิสิตเท่านั้น',
+            ]);
+            return;
+        }
+
+        if ($userId === $actorId && !empty($before['active'])) {
+            $this->json(422, null, [
+                'code'    => 'CANNOT_DEACTIVATE_SELF',
+                'message' => 'ไม่สามารถปิดการใช้งานบัญชีของตนเองได้',
             ]);
             return;
         }
@@ -417,7 +427,6 @@ final class AdminUserRoleController extends Controller
     // POST /api/admin/users/{id}/delete
     public function userDestroy(int|string $id): void
     {
-        Security::requirePermission('user.manage');
         if (!$this->requireAdminRole()) {
             return;
         }
@@ -431,6 +440,14 @@ final class AdminUserRoleController extends Controller
         $userId = $this->parsePositiveId($id);
         if ($userId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสผู้ใช้ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        if ($userId === $actorId) {
+            $this->json(422, null, [
+                'code'    => 'CANNOT_DELETE_SELF',
+                'message' => 'ไม่สามารถลบบัญชีของตนเองได้',
+            ]);
             return;
         }
 
@@ -476,7 +493,6 @@ final class AdminUserRoleController extends Controller
     // POST /api/admin/users/{id}/roles
     public function syncUserRoles(int|string $id): void
     {
-        Security::requirePermission('user.manage');
         if (!$this->requireAdminRole()) {
             return;
         }
@@ -508,13 +524,21 @@ final class AdminUserRoleController extends Controller
             return;
         }
 
-        $adminRoleId = $this->model->getRoleIdByName('admin');
+        $adminRoleId      = $this->model->getRoleIdByName('admin');
         $superAdminRoleId = $this->model->getRoleIdByName('super_admin');
-        $wantsAdmin = ($adminRoleId !== null && in_array($adminRoleId, $roleIds, true))
+        $wantsAdmin       = ($adminRoleId !== null && in_array($adminRoleId, $roleIds, true))
             || ($superAdminRoleId !== null && in_array($superAdminRoleId, $roleIds, true));
 
         $before = $this->model->findUserById($userId);
-        
+
+        if ($userId === $actorId && $this->isAdminUser($before ?? []) && !$wantsAdmin) {
+            $this->json(422, null, [
+                'code'    => 'CANNOT_REMOVE_OWN_ADMIN_ROLE',
+                'message' => 'ไม่สามารถถอดบทบาท admin ออกจากบัญชีของตนเองได้',
+            ]);
+            return;
+        }
+
         if ($before && $this->isAdminUser($before) && !$wantsAdmin && $this->model->countActiveAdmins($userId) === 0) {
             $this->json(422, null, [
                 'code'    => 'LAST_ACTIVE_ADMIN',
@@ -522,8 +546,6 @@ final class AdminUserRoleController extends Controller
             ]);
             return;
         }
-
-        
 
         $result = $this->model->syncUserRoles($userId, $roleIds, $actorId);
         if (isset($result['error'])) {
@@ -569,7 +591,7 @@ final class AdminUserRoleController extends Controller
         ], null);
     }
 
-    /// GET /api/admin/permissions
+    // GET /api/admin/permissions
     public function permissionIndex(): void
     {
         if (!$this->requireUserReadAccess()) {
@@ -584,7 +606,6 @@ final class AdminUserRoleController extends Controller
     // POST /api/admin/roles/{id}/permissions
     public function syncRolePermissions(int|string $id): void
     {
-        Security::requirePermission('user.manage');
         if (!$this->requireAdminRole()) {
             return;
         }
@@ -602,6 +623,7 @@ final class AdminUserRoleController extends Controller
             $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณาระบุ permission_ids เป็นอาร์เรย์ของจำนวนเต็มบวก']);
             return;
         }
+
         $actorId = $this->requireAuthenticatedUserId();
         if ($actorId === null) {
             return;
@@ -613,6 +635,7 @@ final class AdminUserRoleController extends Controller
             $this->json($status, null, ['code' => $code, 'message' => $message]);
             return;
         }
+
         $this->auditModel->record(
             $actorId,
             'SYNC_ROLE_PERMISSIONS',
@@ -629,6 +652,207 @@ final class AdminUserRoleController extends Controller
         );
 
         $this->json(200, $result['data'], null);
+    }
+
+    // GET /api/admin/users/{id}/role-impact
+    public function roleImpact(int|string $id): void
+    {
+        if (!$this->requireUserReadAccess()) {
+            return;
+        }
+
+        $userId = $this->parsePositiveId($id);
+        if ($userId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสผู้ใช้ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $data = $this->model->getRoleChangeImpact($userId);
+        if ($data === null) {
+            $this->json(404, null, ['code' => 'USER_NOT_FOUND', 'message' => 'ไม่พบข้อมูลผู้ใช้งาน']);
+            return;
+        }
+
+        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
+        if (!$isAdmin && !$this->isTeacherOrStudentOnly($data['user'])) {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'ฝ่ายวิชาการดูได้เฉพาะบัญชีอาจารย์และนิสิตเท่านั้น',
+            ]);
+            return;
+        }
+
+        $this->json(200, $data, null);
+    }
+
+    // POST /api/admin/users/{id}/reset-password
+    public function resetPassword(int|string $id): void
+    {
+        if (!$this->requireAdminOrAcademicStaffManage()) {
+            return;
+        }
+        $this->verifyCsrfIfWeb();
+
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
+
+        $userId = $this->parsePositiveId($id);
+        if ($userId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสผู้ใช้ต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $target = $this->model->findUserById($userId);
+        if (!$target) {
+            $this->json(404, null, ['code' => 'USER_NOT_FOUND', 'message' => 'ไม่พบข้อมูลผู้ใช้งาน']);
+            return;
+        }
+
+        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
+        $isStaff = !$isAdmin && Security::hasAnyRole(['academic_staff']);
+        if ($isStaff && !$this->isTeacherOrStudentOnly($target)) {
+            $this->json(403, null, [
+                'code'    => 'FORBIDDEN',
+                'message' => 'ฝ่ายวิชาการรีเซ็ตรหัสผ่านได้เฉพาะบัญชีอาจารย์และนิสิตเท่านั้น',
+            ]);
+            return;
+        }
+
+        $input = $this->readInput();
+        $newPassword = trim((string)($input['new_password'] ?? ''));
+        $isGenerated = ($newPassword === '');
+        if ($isGenerated) {
+            $newPassword = bin2hex(random_bytes(5));
+        } elseif (strlen($newPassword) < 6) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร']);
+            return;
+        }
+
+        $this->model->resetUserPassword($userId, $newPassword);
+
+        $this->auditModel->record(
+            $actorId,
+            'RESET_USER_PASSWORD',
+            'users',
+            $userId,
+            null,
+            ['email' => $target['email'], 'generated' => $isGenerated],
+            'รีเซ็ตรหัสผ่านผู้ใช้งานโดยผู้ดูแลระบบ/ฝ่ายวิชาการ',
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
+
+        $this->json(200, [
+            'id_users'           => $userId,
+            'temporary_password' => $isGenerated ? $newPassword : null,
+        ], null);
+    }
+
+    // POST /api/admin/users/bulk-action
+    public function bulkAction(): void
+    {
+        if (!$this->requireAdminOrAcademicStaffManage()) {
+            return;
+        }
+        $this->verifyCsrfIfWeb();
+
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
+
+        $input   = $this->readInput();
+        $action  = strtolower(trim((string)($input['action'] ?? '')));
+        $userIds = $this->parseIdArray($input['user_ids'] ?? null);
+
+        if (!in_array($action, ['activate', 'deactivate', 'reset_password'], true)) {
+            $this->json(422, null, [
+                'code'    => 'INVALID_ACTION',
+                'message' => 'action ต้องเป็น activate, deactivate หรือ reset_password',
+            ]);
+            return;
+        }
+
+        if ($userIds === null || $userIds === []) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณาระบุ user_ids อย่างน้อย 1 คน']);
+            return;
+        }
+
+        $isAdmin  = Security::hasAnyRole(['admin', 'super_admin']);
+        $isStaff  = !$isAdmin && Security::hasAnyRole(['academic_staff']);
+        $userIds  = array_values(array_unique($userIds));
+        $affected = [];
+        $skipped  = [];
+
+        foreach ($userIds as $uid) {
+            $target = $this->model->findUserById($uid);
+            if (!$target) {
+                $skipped[] = ['id_users' => $uid, 'reason' => 'USER_NOT_FOUND'];
+                continue;
+            }
+            if ($isStaff && !$this->isTeacherOrStudentOnly($target)) {
+                $skipped[] = ['id_users' => $uid, 'reason' => 'FORBIDDEN_ROLE'];
+                continue;
+            }
+
+            if ($action === 'deactivate') {
+                if ($uid === $actorId) {
+                    $skipped[] = ['id_users' => $uid, 'reason' => 'CANNOT_DEACTIVATE_SELF'];
+                    continue;
+                }
+                if ($this->isAdminUser($target) && $this->model->countActiveAdmins($uid) === 0) {
+                    $skipped[] = ['id_users' => $uid, 'reason' => 'LAST_ACTIVE_ADMIN'];
+                    continue;
+                }
+                if (!empty($target['active'])) {
+                    $res = $this->model->toggleUserActive($uid, $actorId);
+                    if (isset($res['error'])) {
+                        $skipped[] = ['id_users' => $uid, 'reason' => $res['error'][1] ?? 'TOGGLE_FAILED'];
+                        continue;
+                    }
+                    $affected[] = ['id_users' => $uid];
+                } else {
+                    $skipped[] = ['id_users' => $uid, 'reason' => 'ALREADY_INACTIVE'];
+                }
+            } elseif ($action === 'activate') {
+                if (empty($target['active'])) {
+                    $res = $this->model->toggleUserActive($uid, $actorId);
+                    if (isset($res['error'])) {
+                        $skipped[] = ['id_users' => $uid, 'reason' => $res['error'][1] ?? 'TOGGLE_FAILED'];
+                        continue;
+                    }
+                    $affected[] = ['id_users' => $uid];
+                } else {
+                    $skipped[] = ['id_users' => $uid, 'reason' => 'ALREADY_ACTIVE'];
+                }
+            } elseif ($action === 'reset_password') {
+                $tempPass = bin2hex(random_bytes(5));
+                $this->model->resetUserPassword($uid, $tempPass);
+                $affected[] = ['id_users' => $uid, 'temporary_password' => $tempPass];
+            }
+        }
+
+        $this->auditModel->record(
+            $actorId,
+            'BULK_USER_' . strtoupper($action),
+            'users',
+            null,
+            null,
+            ['user_ids' => $userIds, 'affected_count' => count($affected), 'skipped_count' => count($skipped)],
+            'จัดการผู้ใช้งานแบบหลายคน (' . $action . ')',
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
+
+        $this->json(200, [
+            'action'         => $action,
+            'affected_count' => count($affected),
+            'skipped_count'  => count($skipped),
+            'affected'       => $affected,
+            'skipped'        => $skipped,
+        ], null);
     }
 
     private function requireAuthenticatedUserId(): ?int
@@ -651,8 +875,30 @@ final class AdminUserRoleController extends Controller
         return (int)$uid;
     }
 
+    private function requireAdminOrAcademicStaffManage(): bool
+    {
+        if ($this->requireAuthenticatedUserId() === null) {
+            return false;
+        }
+
+        if (Security::hasAnyRole(['admin', 'super_admin', 'academic_staff'])) {
+            return true;
+        }
+
+        Security::requirePermission('user.manage');
+        $this->json(403, null, [
+            'code'    => 'FORBIDDEN',
+            'message' => 'อนุญาตเฉพาะผู้ดูแลระบบหรือฝ่ายวิชาการ',
+        ]);
+        return false;
+    }
+
     private function requireAdminRole(): bool
     {
+        if ($this->requireAuthenticatedUserId() === null) {
+            return false;
+        }
+
         if (!Security::hasAnyRole(['admin', 'super_admin'])) {
             $this->json(403, null, [
                 'code'    => 'FORBIDDEN',
@@ -704,195 +950,4 @@ final class AdminUserRoleController extends Controller
         }
         return false;
     }
-
-    // GET /api/admin/users/{id}/role-impact
-    public function roleImpact(int|string $id): void
-    {
-        if (!$this->requireUserReadAccess()) {
-            return;
-        }
-
-        $userId = $this->parsePositiveId($id);
-        if ($userId === null) {
-            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสผู้ใช้ต้องเป็นจำนวนเต็มบวก']);
-            return;
-        }
-
-        $data = $this->model->getRoleChangeImpact($userId);
-        if ($data === null) {
-            $this->json(404, null, ['code' => 'USER_NOT_FOUND', 'message' => 'ไม่พบข้อมูลผู้ใช้งาน']);
-            return;
-        }
-
-        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
-        if (!$isAdmin && !$this->isTeacherOrStudentOnly($data['user'])) {
-            $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'ฝ่ายวิชาการดูได้เฉพาะบัญชีอาจารย์และนิสิตเท่านั้น']);
-            return;
-        }
-
-        $this->json(200, $data, null);
-    }
-
-    // POST /api/admin/users/{id}/reset-password
-    public function resetPassword(int|string $id): void
-    {
-        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
-        $isStaff = Security::hasAnyRole(['academic_staff']);
-        if (!$isAdmin && !$isStaff) {
-            Security::requirePermission('user.manage');
-            $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'อนุญาตเฉพาะผู้ดูแลระบบหรือฝ่ายวิชาการ']);
-            return;
-        }
-        $this->verifyCsrfIfWeb();
-
-        $actorId = $this->requireAuthenticatedUserId();
-        if ($actorId === null) {
-            return;
-        }
-
-        $userId = $this->parsePositiveId($id);
-        if ($userId === null) {
-            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสผู้ใช้ต้องเป็นจำนวนเต็มบวก']);
-            return;
-        }
-
-        $target = $this->model->findUserById($userId);
-        if (!$target) {
-            $this->json(404, null, ['code' => 'USER_NOT_FOUND', 'message' => 'ไม่พบข้อมูลผู้ใช้งาน']);
-            return;
-        }
-
-        if (!$isAdmin && $isStaff && !$this->isTeacherOrStudentOnly($target)) {
-            $this->json(403, null, [
-                'code'    => 'FORBIDDEN',
-                'message' => 'ฝ่ายวิชาการรีเซ็ตรหัสผ่านได้เฉพาะบัญชีอาจารย์และนิสิตเท่านั้น',
-            ]);
-            return;
-        }
-
-        $input = $this->readInput();
-        $newPassword = trim((string)($input['new_password'] ?? ''));
-        $isGenerated = ($newPassword === '');
-        if ($isGenerated) {
-            $newPassword = bin2hex(random_bytes(5));
-        } elseif (strlen($newPassword) < 6) {
-            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร']);
-            return;
-        }
-
-        $this->model->resetUserPassword($userId, $newPassword);
-
-        $this->auditModel->record(
-            $actorId,
-            'RESET_USER_PASSWORD',
-            'users',
-            $userId,
-            null,
-            ['email' => $target['email'], 'generated' => $isGenerated],
-            'รีเซ็ตรหัสผ่านผู้ใช้งานโดยผู้ดูแลระบบ/ฝ่ายวิชาการ',
-            $this->clientIp(),
-            $this->clientUserAgent()
-        );
-
-        $this->json(200, [
-            'id_users'           => $userId,
-            'temporary_password' => $isGenerated ? $newPassword : null,
-        ], null);
-    }
-
-    // POST /api/admin/users/bulk-action
-    public function bulkAction(): void
-    {
-        $isAdmin = Security::hasAnyRole(['admin', 'super_admin']);
-        $isStaff = Security::hasAnyRole(['academic_staff']);
-        if (!$isAdmin && !$isStaff) {
-            Security::requirePermission('user.manage');
-            $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'อนุญาตเฉพาะผู้ดูแลระบบหรือฝ่ายวิชาการ']);
-            return;
-        }
-        $this->verifyCsrfIfWeb();
-
-        $actorId = $this->requireAuthenticatedUserId();
-        if ($actorId === null) {
-            return;
-        }
-
-        $input   = $this->readInput();
-        $action  = strtolower(trim((string)($input['action'] ?? '')));
-        $userIds = $this->parseIdArray($input['user_ids'] ?? null);
-
-        if (!in_array($action, ['activate', 'deactivate', 'reset_password'], true)) {
-            $this->json(422, null, [
-                'code'    => 'INVALID_ACTION',
-                'message' => 'action ต้องเป็น activate, deactivate หรือ reset_password',
-            ]);
-            return;
-        }
-
-        if ($userIds === null || $userIds === []) {
-            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณาระบุ user_ids อย่างน้อย 1 คน']);
-            return;
-        }
-
-        $userIds = array_values(array_unique($userIds));
-        $affected = [];
-        $skipped  = [];
-
-        foreach ($userIds as $uid) {
-            $target = $this->model->findUserById($uid);
-            if (!$target) {
-                $skipped[] = ['id_users' => $uid, 'reason' => 'USER_NOT_FOUND'];
-                continue;
-            }
-            if (!$isAdmin && $isStaff && !$this->isTeacherOrStudentOnly($target)) {
-                $skipped[] = ['id_users' => $uid, 'reason' => 'FORBIDDEN_ROLE'];
-                continue;
-            }
-
-            if ($action === 'deactivate') {
-                if ($uid === $actorId) {
-                    $skipped[] = ['id_users' => $uid, 'reason' => 'CANNOT_DEACTIVATE_SELF'];
-                    continue;
-                }
-                if ($this->isAdminUser($target) && $this->model->countActiveAdmins($uid) === 0) {
-                    $skipped[] = ['id_users' => $uid, 'reason' => 'LAST_ACTIVE_ADMIN'];
-                    continue;
-                }
-                if (!empty($target['active'])) {
-                    $this->model->toggleUserActive($uid, $actorId);
-                }
-                $affected[] = ['id_users' => $uid];
-            } elseif ($action === 'activate') {
-                if (empty($target['active'])) {
-                    $this->model->toggleUserActive($uid, $actorId);
-                }
-                $affected[] = ['id_users' => $uid];
-            } elseif ($action === 'reset_password') {
-                $tempPass = bin2hex(random_bytes(5));
-                $this->model->resetUserPassword($uid, $tempPass);
-                $affected[] = ['id_users' => $uid, 'temporary_password' => $tempPass];
-            }
-        }
-
-        $this->auditModel->record(
-            $actorId,
-            'BULK_USER_' . strtoupper($action),
-            'users',
-            null,
-            null,
-            ['user_ids' => $userIds, 'affected_count' => count($affected), 'skipped_count' => count($skipped)],
-            'จัดการผู้ใช้งานแบบหลายคน (' . $action . ')',
-            $this->clientIp(),
-            $this->clientUserAgent()
-        );
-
-        $this->json(200, [
-            'action'         => $action,
-            'affected_count' => count($affected),
-            'skipped_count'  => count($skipped),
-            'affected'       => $affected,
-            'skipped'        => $skipped,
-        ], null);
-    }
-
 }
