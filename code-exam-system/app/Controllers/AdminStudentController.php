@@ -289,7 +289,7 @@ final class AdminStudentController extends Controller
         $this->json(200, $result['data'], null);
     }
 
-   // POST /api/admin/students/promote
+    // POST /api/admin/students/promote
     public function promoteBatch(): void
     {
         if (!$this->requireAdminOnly()) {
@@ -635,5 +635,66 @@ final class AdminStudentController extends Controller
         }
 
         $this->json(200, $result['data'], null);
+    }
+
+    // POST /api/admin/students/bulk-action
+    public function bulkAction(): void
+    {
+        $this->requireStudentAdminAccess();
+        $this->verifyCsrfIfWeb();
+
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
+
+        $input   = $this->readInput();
+        $action  = strtolower(trim((string)($input['action'] ?? '')));
+        $userIds = $this->parseIdArray($input['user_ids'] ?? null);
+
+        if (!in_array($action, ['deactivate', 'activate', 'change_year_level'], true)) {
+            $this->json(422, null, ['code' => 'INVALID_ACTION', 'message' => 'action ต้องเป็น deactivate, activate หรือ change_year_level']);
+            return;
+        }
+
+        if ($userIds === null || $userIds === []) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณาระบุ user_ids อย่างน้อย 1 คน']);
+            return;
+        }
+
+        $userIds = array_values(array_unique($userIds));
+        $db = Database::getConnection();
+        $placeholders = implode(',', array_fill(0, count($userIds), '?'));
+        $affected = 0;
+
+        if ($action === 'deactivate' || $action === 'activate') {
+            $activeVal = $action === 'activate' ? 1 : 0;
+            $stmt = $db->prepare("UPDATE users SET active = ? WHERE id_users IN ({$placeholders}) AND deleted_at IS NULL");
+            $stmt->execute(array_merge([$activeVal], $userIds));
+            $affected = $stmt->rowCount();
+        } elseif ($action === 'change_year_level') {
+            $targetYear = $this->parsePositiveId($input['to_year_level'] ?? null);
+            if ($targetYear === null || $targetYear < 1 || $targetYear > 8) {
+                $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'to_year_level ต้องอยู่ระหว่าง 1 ถึง 8']);
+                return;
+            }
+            $stmt = $db->prepare("UPDATE student_program_enrollments SET current_year_level = ? WHERE users_id IN ({$placeholders}) AND status = 'studying'");
+            $stmt->execute(array_merge([$targetYear], $userIds));
+            $affected = $stmt->rowCount();
+        }
+
+        $this->auditModel->record(
+            $actorId,
+            'BULK_STUDENT_' . strtoupper($action),
+            'users',
+            null,
+            null,
+            ['user_ids' => $userIds, 'affected' => $affected],
+            'จัดการข้อมูลนิสิตแบบหลายคน (' . $action . ')',
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
+
+        $this->json(200, ['action' => $action, 'affected_count' => $affected, 'user_ids' => $userIds], null);
     }
 }

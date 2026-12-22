@@ -260,6 +260,7 @@ $router->post('/api/admin/users/{id}/delete', [AdminUserRoleController::class, '
 $router->post('/api/admin/users/{id}/roles', [AdminUserRoleController::class, 'syncUserRoles']);
 $router->get('/api/admin/students/graduation-batches', [AdminStudentController::class, 'graduationBatches']);
 $router->post('/api/admin/students/graduate', [AdminStudentController::class, 'graduateBatch']);
+$router->post('/api/admin/students/bulk-action', [AdminStudentController::class, 'bulkAction']);
 
 $router->get('/api/admin/roles', [AdminUserRoleController::class, 'roleIndex']);
 $router->get('/api/admin/permissions', [AdminUserRoleController::class, 'permissionIndex']);

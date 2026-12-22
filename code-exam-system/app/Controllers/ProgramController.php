@@ -38,17 +38,18 @@ final class ProgramController extends Controller
         Security::requirePermission('program.manage');
         $this->verifyCsrfIfWeb();
 
-        $input  = $this->readInput();
-        $code   = strtoupper(trim((string)($input['code'] ?? '')));
-        $name   = trim((string)($input['name'] ?? ''));
-        $status = trim((string)($input['status'] ?? 'active'));
+        $input   = $this->readInput();
+        $codeRaw = strtoupper(trim((string)($input['code'] ?? '')));
+        $code    = $codeRaw !== '' ? $codeRaw : null;
+        $name    = trim((string)($input['name'] ?? ''));
+        $status  = trim((string)($input['status'] ?? 'active'));
 
         $durationYears = array_key_exists('duration_years', $input) && $input['duration_years'] !== ''
             ? $this->parsePositiveId($input['duration_years'])
             : 4;
 
-        if ($code === '' || $name === '') {
-            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณากรอกรหัสหลักสูตรและชื่อหลักสูตร']);
+        if ($name === '') {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณากรอกชื่อหลักสูตร']);
             return;
         }
 
@@ -62,7 +63,7 @@ final class ProgramController extends Controller
             return;
         }
 
-        if ($this->programModel->codeExists($code)) {
+        if ($code !== null && $this->programModel->codeExists($code)) {
             $this->json(409, null, ['code' => 'DUPLICATE_CODE', 'message' => 'รหัสหลักสูตรนี้มีอยู่ในระบบแล้ว']);
             return;
         }
@@ -103,7 +104,10 @@ final class ProgramController extends Controller
             return;
         }
 
-        $code   = strtoupper(trim((string)($input['code'] ?? $existing['code'])));
+        $codeRaw = array_key_exists('code', $input)
+            ? strtoupper(trim((string)$input['code']))
+            : (string)($existing['code'] ?? '');
+        $code   = $codeRaw !== '' ? $codeRaw : null;
         $name   = trim((string)($input['name'] ?? $existing['name']));
         $status = trim((string)($input['status'] ?? $existing['status']));
 
@@ -112,8 +116,8 @@ final class ProgramController extends Controller
             ? $this->parsePositiveId($input['duration_years'])
             : (int)($existing['duration_years'] ?? 4);
 
-        if ($code === '' || $name === '') {
-            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'รหัสหลักสูตรและชื่อหลักสูตรห้ามว่าง']);
+        if ($name === '') {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'ชื่อหลักสูตรห้ามว่าง']);
             return;
         }
 
@@ -127,7 +131,7 @@ final class ProgramController extends Controller
             return;
         }
 
-        if ($this->programModel->codeExists($code, $programId)) {
+        if ($code !== null && $this->programModel->codeExists($code, $programId)) {
             $this->json(409, null, ['code' => 'DUPLICATE_CODE', 'message' => 'รหัสหลักสูตรซ้ำกับหลักสูตรอื่น']);
             return;
         }
@@ -417,15 +421,16 @@ final class ProgramController extends Controller
         $version = is_array($input['version'] ?? null) ? $input['version'] : [];
         $courses = is_array($input['courses'] ?? null) ? $input['courses'] : [];
 
-        $code          = strtoupper(trim((string)($program['code'] ?? '')));
+        $codeRaw       = strtoupper(trim((string)($program['code'] ?? '')));
+        $code          = $codeRaw !== '' ? $codeRaw : null;
         $name          = trim((string)($program['name'] ?? ''));
         $status        = trim((string)($program['status'] ?? 'active'));
         $durationYears = array_key_exists('duration_years', $program) && $program['duration_years'] !== ''
             ? $this->parsePositiveId($program['duration_years'])
             : 4;
 
-        if ($code === '' || $name === '') {
-            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณากรอกรหัสหลักสูตรและชื่อหลักสูตร']);
+        if ($name === '') {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณากรอกชื่อหลักสูตร']);
             return;
         }
 
@@ -436,6 +441,11 @@ final class ProgramController extends Controller
 
         if (!in_array($status, ProgramModel::ALLOWED_STATUSES, true)) {
             $this->json(422, null, ['code' => 'INVALID_STATUS', 'message' => 'สถานะต้องเป็น active, inactive หรือ archived']);
+            return;
+        }
+
+        if ($code !== null && $this->programModel->codeExists($code)) {
+            $this->json(409, null, ['code' => 'DUPLICATE_CODE', 'message' => 'รหัสหลักสูตรนี้มีอยู่ในระบบแล้ว']);
             return;
         }
 
