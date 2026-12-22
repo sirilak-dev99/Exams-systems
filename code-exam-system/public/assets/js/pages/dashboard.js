@@ -28,6 +28,11 @@
         info: 'M9 12l2 2 4-4M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
         warn: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
         soon: 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+        grade: 'M9 4h6v3H9zM8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M9 14l2 2 4-4',
+        redo: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
+        file: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6',
+        video: 'M10 8v8l6-4zM12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+        link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
         news: 'M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12'
     };
 
@@ -78,6 +83,7 @@
     }
 
     // ---------- สิ่งที่ต้องทำ ----------
+    var todoIcon = { live: 'live', info: 'grade', warn: 'warn', soon: 'soon' };
     var chipText = { live: 'กำลังสอบ', info: 'รอการตรวจ', warn: 'ต้องดำเนินการ', soon: 'ใกล้ถึง' };
 
     function makeTodo(list, sources) {
@@ -91,7 +97,7 @@
                 return;
             }
             items.sort(function (a, b) { return a.rank - b.rank; }).forEach(function (it) {
-                list.appendChild(homeCard({ tone: it.tone, chip: it.chip || chipText[it.tone], title: it.title, sub: it.sub, action: it.action, href: Api.url(it.href), ghost: !it.primary }));
+                list.appendChild(homeCard({ tone: it.tone, icon: it.icon || todoIcon[it.tone], chip: it.chip || chipText[it.tone], title: it.title, sub: it.sub, action: it.action, href: Api.url(it.href), ghost: !it.primary }));
             });
         }
         return {
@@ -401,6 +407,53 @@
         if (document.getElementById('homeTodo') && !q('#adminKpis')) {
             loadTeacherTodo();
         }
+        var contents = document.getElementById('homeContentList');
+        if (contents) {
+            loadContents(contents);
+        }
+    }
+
+    // ---------- เนื้อหาการเรียนในรายวิชาที่สอน ----------
+    function loadContents(list) {
+        Api.get('/me/teaching-sections').then(function (res) {
+            var seen = {};
+            var offers = [];
+            (res.ok ? res.data.sections || [] : []).forEach(function (sec) {
+                if (sec.offering_status !== 'open' || seen[sec.id_course_offerings]) {
+                    return;
+                }
+                seen[sec.id_course_offerings] = true;
+                offers.push({ id: sec.id_course_offerings, course: sec.id_courses, code: sec.course_code, name: sec.course_name });
+            });
+            if (!offers.length) {
+                list.textContent = '';
+                homeNone(list, res.ok ? 'ยังไม่มีรายวิชาที่สอน' : 'โหลดข้อมูลไม่สำเร็จ');
+                return;
+            }
+            Promise.all(offers.slice(0, 6).map(function (o) {
+                return Api.get('/courses/' + encodeURIComponent(o.course) + '/learning-contents').then(function (r) {
+                    return (r.ok ? r.data.learning_contents || [] : []).map(function (c) { c.homeOffer = o; return c; });
+                });
+            })).then(function (lists) {
+                var all = [].concat.apply([], lists).filter(function (c) { return c.status !== 'archived'; }).sort(function (a, b) {
+                    return String(b.created_at).localeCompare(String(a.created_at));
+                });
+                list.textContent = '';
+                if (!all.length) {
+                    homeNone(list, 'ยังไม่มีเนื้อหาการเรียน', 'เพิ่มเนื้อหาได้ในหน้ารายวิชา');
+                    return;
+                }
+                all.slice(0, 4).forEach(function (c) {
+                    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(c.created_at || ''));
+                    list.appendChild(homeCard({
+                        icon: c.content_type === 'video' ? 'video' : c.content_type === 'link' ? 'link' : 'file',
+                        title: c.title,
+                        titleHref: Api.url('/courses?offering=' + encodeURIComponent(c.homeOffer.id) + '&content=' + encodeURIComponent(c.id_learning_contents) + '#contents'),
+                        sub: [c.homeOffer.code + ' ' + c.homeOffer.name, m ? Number(m[3]) + ' ' + shortMonth(Number(m[2]) - 1) : '', c.status === 'draft' ? 'ฉบับร่าง' : ''].filter(Boolean).join(' · ')
+                    }));
+                });
+            });
+        });
     }
 
     function num(v) {
@@ -495,7 +548,7 @@
             });
         })).then(function (rows) {
             todo.add(rows.filter(function (r) { return r.n > 0; }).map(function (r) {
-                return { rank: 1, tone: 'info', chip: 'คำร้องขอสอบใหม่', title: r.e.title, sub: 'รอพิจารณา ' + num(r.n) + ' คำร้อง', action: 'พิจารณา', href: '/exams?exam=' + encodeURIComponent(r.e.id_exams) + '#edMuPanel', primary: true };
+                return { rank: 1, tone: 'info', icon: 'redo', chip: 'คำร้องขอสอบใหม่', title: r.e.title, sub: 'รอพิจารณา ' + num(r.n) + ' คำร้อง', action: 'พิจารณา', href: '/exams?exam=' + encodeURIComponent(r.e.id_exams) + '#edMuPanel', primary: true };
             }));
         });
     }

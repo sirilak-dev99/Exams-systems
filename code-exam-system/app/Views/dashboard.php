@@ -65,68 +65,81 @@ $thDays   = ['อาทิตย์', 'จันทร์', 'อังคาร'
 $thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 $todayText = 'วัน' . $thDays[(int)date('w')] . 'ที่ ' . (int)date('j') . ' ' . $thMonths[(int)date('n') - 1] . ' ' . ((int)date('Y') + 543);
 $skel = '<li class="home-skel" aria-hidden="true"></li><li class="home-skel" aria-hidden="true"></li>';
+
+// ---------- ตัวเลขย่อ: [ลิงก์, ไอคอน, แอตทริบิวต์ของตัวเลข, ชื่อ, แอตทริบิวต์ของ li, แอตทริบิวต์คำอธิบาย] ----------
+$kpi = fn (string $href, string $icon, string $valueAttr, string $label, string $liAttr = '', string $subAttr = ''): string =>
+    '<li' . $liAttr . '><a href="' . Security::escape($href) . '">'
+    . '<span class="home-kpi__icon" aria-hidden="true">' . ui_icon($icon, 20) . '</span>'
+    . '<span class="home-kpi__text"><b' . $valueAttr . '>—</b><span>' . Security::escape($label) . '</span></span>'
+    . ($subAttr !== '' ? '<span class="sr-only"' . $subAttr . '></span>' : '')
+    . '<span class="home-kpi__go" aria-hidden="true">' . ui_icon('chev', 16) . '</span></a></li>';
+$tileIcons = ['users' => 'users', 'instructors' => 'user', 'students' => 'school', 'programs' => 'layers', 'courses' => 'book', 'logins' => 'lock', 'offerings' => 'calendar'];
+$secHead = fn (string $id, string $title, string $moreHref = '', string $moreText = 'ดูทั้งหมด', string $icon = ''): string =>
+    '<div class="home-sec__head"><h2 id="' . $id . '">' . ($icon !== '' ? '<span class="home-sec__icon" aria-hidden="true">' . ui_icon($icon, 18) . '</span>' : '') . Security::escape($title) . '</h2>'
+    . ($moreHref !== '' ? '<a class="home-more" href="' . Security::escape($moreHref) . '">' . Security::escape($moreText) . ui_icon('arrow', 16) . '</a>' : '') . '</div>';
 ?>
 <?php /* ---------- หัวเพจ ---------- */ ?>
 <section class="home-head" aria-labelledby="homeTitle">
+    <svg class="home-head__art" viewBox="0 0 320 180" aria-hidden="true" focusable="false">
+        <rect x="70" y="138" width="190" height="20" rx="4" fill="#C9DBF0"/>
+        <rect x="84" y="116" width="168" height="22" rx="4" fill="#7FA8D6"/>
+        <rect x="76" y="94" width="176" height="22" rx="4" fill="#E3ECF7"/>
+        <path d="M84 105h160" stroke="#C9DBF0" stroke-width="2"/>
+        <rect x="96" y="74" width="140" height="20" rx="4" fill="#2F5F96" opacity=".85"/>
+        <path d="M212 22l10 52M228 18l-2 56M244 26l-12 48" stroke="#2F5F96" stroke-width="5" stroke-linecap="round"/>
+        <path d="M212 22l-2-8M228 18l1-8M244 26l3-8" stroke="#F2C14E" stroke-width="5" stroke-linecap="round"/>
+        <rect x="200" y="60" width="56" height="34" rx="6" fill="#FFFFFF" stroke="#C9DBF0" stroke-width="2"/>
+        <circle cx="40" cy="60" r="10" fill="#C9DBF0" opacity=".6"/>
+        <circle cx="290" cy="150" r="6" fill="#7FA8D6" opacity=".5"/>
+    </svg>
     <div class="home-head__text">
         <h1 id="homeTitle"><?= $isStaffHome ? 'หน้าหลัก' : 'สวัสดี' . ($isStudent ? ' ' : ', ') . Security::escape($name) ?></h1>
-        <p><?= Security::escape($todayText) ?><span data-current-term><?= $currentTerm !== null ? ' · ภาคการศึกษา ' . Security::escape((string)$currentTerm) : '' ?></span></p>
-        <?php if ($isStaffHome): ?>
-            <ul class="home-kpis" id="adminKpis" aria-label="ภาพรวมระบบ">
-                <?php foreach ($tiles as [$key, $label, $href]): ?>
-                    <li data-tile="<?= Security::escape($key) ?>"><a href="<?= Security::escape($appUrl . $href) ?>"><b data-tile-value="<?= Security::escape($key) ?>">—</b><span><?= Security::escape($label) ?></span><span class="sr-only" data-tile-sub="<?= Security::escape($key) ?>"></span></a></li>
-                <?php endforeach; ?>
-            </ul>
-        <?php elseif ($isStudent): ?>
-            <ul class="home-kpis" aria-label="สรุปการสอบของฉัน">
-                <li><a href="<?= Security::escape($appUrl) ?>/student/exams"><b id="shStOpen">—</b><span>สอบได้ตอนนี้</span><span class="sr-only" id="shStOpenSub"></span></a></li>
-                <li><a href="<?= Security::escape($appUrl) ?>/student/exams"><b id="shStSoon">—</b><span>กำลังจะเปิด</span><span class="sr-only" id="shStSoonSub"></span></a></li>
-                <li><a href="<?= Security::escape($appUrl) ?>/student/results"><b id="shStDone">—</b><span>สอบแล้ว</span><span class="sr-only" id="shStDoneSub"></span></a></li>
-                <li><a href="<?= Security::escape($appUrl) ?>/student/courses"><b id="shStCourse">—</b><span>รายวิชา</span><span class="sr-only" id="shStCourseSub"></span></a></li>
-            </ul>
-        <?php else: ?>
-            <ul class="home-kpis" aria-label="สรุปงาน">
-                <li data-kpi="grade"><a href="<?= Security::escape($appUrl) ?>/exams?view=grading"><b id="kpiGrade">—</b><span>คำตอบรอตรวจ</span></a></li>
-                <li><a href="#homeExams"><b id="kpiToday">—</b><span>สอบวันนี้</span></a></li>
-                <li><a href="<?= Security::escape($appUrl) ?>/exams"><b id="kpiDraft">—</b><span>ชุดสอบฉบับร่าง</span></a></li>
-            </ul>
-        <?php endif; ?>
+        <p class="home-head__date"><?= ui_icon('calendar', 18) ?><span><?= Security::escape($todayText) ?><span data-current-term><?= $currentTerm !== null ? ' · ภาคการศึกษา ' . Security::escape((string)$currentTerm) : '' ?></span></span></p>
     </div>
-    <?php if ($isTeacher && Security::hasPermission('exam.manage')): ?>
-        <div class="home-head__actions">
-            <a class="btn btn--primary" href="<?= Security::escape($appUrl) ?>/exams/create"><?= ui_icon('clip', 18) ?> สร้างชุดสอบ</a>
-        </div>
+    <?php if ($isStaffHome): ?>
+        <ul class="home-kpis" id="adminKpis" aria-label="ภาพรวมระบบ">
+            <?php foreach ($tiles as [$key, $label, $href]): ?>
+                <?= $kpi($appUrl . $href, $tileIcons[$key] ?? 'chart', ' data-tile-value="' . Security::escape($key) . '"', $label, ' data-tile="' . Security::escape($key) . '"', ' data-tile-sub="' . Security::escape($key) . '"') ?>
+            <?php endforeach; ?>
+        </ul>
+    <?php elseif ($isStudent): ?>
+        <ul class="home-kpis" aria-label="สรุปการสอบของฉัน">
+            <?= $kpi($appUrl . '/student/exams', 'clip', ' id="shStOpen"', 'สอบได้ตอนนี้', '', ' id="shStOpenSub"') ?>
+            <?= $kpi($appUrl . '/student/exams', 'calendar', ' id="shStSoon"', 'กำลังจะเปิด', '', ' id="shStSoonSub"') ?>
+            <?= $kpi($appUrl . '/student/results', 'chart', ' id="shStDone"', 'สอบแล้ว', '', ' id="shStDoneSub"') ?>
+            <?= $kpi($appUrl . '/student/courses', 'book', ' id="shStCourse"', 'รายวิชา', '', ' id="shStCourseSub"') ?>
+        </ul>
+    <?php else: ?>
+        <ul class="home-kpis" aria-label="สรุปงาน">
+            <?= $kpi($appUrl . '/exams?view=grading', 'file', ' id="kpiGrade"', 'คำตอบรอตรวจ', ' data-kpi="grade"') ?>
+            <?= $kpi('#homeExams', 'users', ' id="kpiToday"', 'สอบวันนี้') ?>
+            <?= $kpi($appUrl . '/exams', 'clip', ' id="kpiDraft"', 'ชุดสอบฉบับร่าง') ?>
+        </ul>
     <?php endif; ?>
 </section>
 
 <div class="home-grid">
     <div class="home-grid__main">
         <?php if ($isStudent): ?>
-            <?php /* ---------- นิสิต: สอบได้ตอนนี้ ---------- */ ?>
+            <?php /* ---------- นิสิต ---------- */ ?>
             <section class="home-sec" aria-labelledby="hOpen">
-                <div class="home-sec__head">
-                    <h2 id="hOpen">สอบได้ตอนนี้</h2>
-                    <a class="home-more" href="<?= Security::escape($appUrl) ?>/student/exams">การสอบทั้งหมด<?= ui_icon('chev', 16) ?></a>
-                </div>
-                <div class="stu-list" id="shOpen" aria-live="polite"></div>
+                <?= $secHead('hOpen', 'สอบได้ตอนนี้', $appUrl . '/student/exams') ?>
+                <div class="home-sec__body"><div class="stu-list" id="shOpen" aria-live="polite"></div></div>
             </section>
 
             <section class="home-sec" aria-labelledby="hSoon">
-                <div class="home-sec__head"><h2 id="hSoon">กำลังจะเปิด</h2></div>
-                <div class="home-panel"><ul class="stu-mini" id="shSoon" aria-live="polite"></ul></div>
+                <?= $secHead('hSoon', 'กำลังจะเปิด') ?>
+                <ul class="stu-mini" id="shSoon" aria-live="polite"></ul>
             </section>
 
             <section class="home-sec" aria-labelledby="hResult">
-                <div class="home-sec__head">
-                    <h2 id="hResult">ผลสอบล่าสุด</h2>
-                    <a class="home-more" href="<?= Security::escape($appUrl) ?>/student/results">ผลทั้งหมด<?= ui_icon('chev', 16) ?></a>
-                </div>
-                <div class="home-panel"><ul class="stu-mini" id="shResults" aria-live="polite"></ul></div>
+                <?= $secHead('hResult', 'ผลสอบล่าสุด', $appUrl . '/student/results') ?>
+                <ul class="stu-mini" id="shResults" aria-live="polite"></ul>
             </section>
         <?php else: ?>
             <?php /* ---------- สิ่งที่ต้องทำ ---------- */ ?>
             <section class="home-sec home-todo" aria-labelledby="homeTodoTitle">
-                <div class="home-sec__head"><h2 id="homeTodoTitle">สิ่งที่ต้องทำ</h2></div>
+                <?= $secHead('homeTodoTitle', 'สิ่งที่ต้องทำ', $isStaffHome ? '' : $appUrl . '/exams?view=grading', 'งานตรวจทั้งหมด') ?>
                 <ul class="home-cards" id="homeTodo" aria-live="polite" aria-busy="true"><?= $skel ?></ul>
             </section>
 
@@ -134,11 +147,8 @@ $skel = '<li class="home-skel" aria-hidden="true"></li><li class="home-skel" ari
                 <?php if (Security::hasPermission('course.manage')): ?>
                 <?php /* ---------- การสอบตอนนี้ ---------- */ ?>
                 <section class="home-sec dash-live" aria-labelledby="dashLiveTitle" id="dashLive" hidden>
-                    <div class="home-sec__head">
-                        <h2 id="dashLiveTitle">การสอบตอนนี้</h2>
-                        <a class="home-more" href="<?= Security::escape($appUrl) ?>/?view=results">ติดตามผลการสอบ<?= ui_icon('chev', 16) ?></a>
-                    </div>
-                    <div class="home-panel dash-live__body">
+                    <?= $secHead('dashLiveTitle', 'การสอบตอนนี้', $appUrl . '/?view=results', 'ติดตามผลการสอบ') ?>
+                    <div class="dash-live__body">
                         <dl class="dash-live__stats">
                             <div><span class="dash-live__ico dash-live__ico--blue" aria-hidden="true"><?= ui_icon('users', 20) ?></span><span><dt>กำลังทำข้อสอบ</dt><dd id="dlActive">—</dd></span></div>
                             <div><span class="dash-live__ico dash-live__ico--green" aria-hidden="true"><?= ui_icon('play', 20) ?></span><span><dt>ชุดสอบที่เปิดอยู่</dt><dd id="dlOpen">—</dd></span></div>
@@ -174,19 +184,24 @@ $skel = '<li class="home-skel" aria-hidden="true"></li><li class="home-skel" ari
         <?php endif; ?>
     </div>
 
-    <?php /* ---------- ข่าวประกาศ ---------- */ ?>
     <div class="home-grid__side">
+        <?php /* ---------- ข่าวประกาศ ---------- */ ?>
         <section class="home-sec home-news" aria-labelledby="homeNewsTitle">
-            <div class="home-sec__head">
-                <h2 id="homeNewsTitle">ข่าวประกาศ</h2>
-                <?php if ($isStaffHome): ?>
-                    <?php if ($canSettings || Security::hasAnyRole(['academic_staff'])): ?><a class="home-more" href="<?= Security::escape($appUrl) ?>/admin/news">จัดการ<?= ui_icon('chev', 16) ?></a><?php endif; ?>
-                <?php else: ?>
-                    <a class="home-more" href="<?= Security::escape($appUrl) . ($isStudent ? '/student/news' : '/?view=news') ?>">ทั้งหมด<?= ui_icon('chev', 16) ?></a>
-                <?php endif; ?>
-            </div>
-            <ul class="home-cards home-cards--flat" id="<?= $isStaffHome ? 'dashNewsList' : 'homeNewsList' ?>" aria-live="polite"><?= $skel ?></ul>
+            <?php if ($isStaffHome): ?>
+                <?= $secHead('homeNewsTitle', 'ข่าวประกาศ', ($canSettings || Security::hasAnyRole(['academic_staff'])) ? $appUrl . '/admin/news' : '', 'จัดการ', 'news') ?>
+            <?php else: ?>
+                <?= $secHead('homeNewsTitle', 'ข่าวประกาศ', $appUrl . ($isStudent ? '/student/news' : '/?view=news'), 'ดูทั้งหมด', 'news') ?>
+            <?php endif; ?>
+            <ul class="home-cards home-cards--soft" id="<?= $isStaffHome ? 'dashNewsList' : 'homeNewsList' ?>" aria-live="polite"><?= $skel ?></ul>
         </section>
+
+        <?php if ($isTeacher): ?>
+        <?php /* ---------- เนื้อหาการเรียน ---------- */ ?>
+        <section class="home-sec home-contents" aria-labelledby="homeContentsTitle">
+            <?= $secHead('homeContentsTitle', 'เนื้อหาการเรียน', $appUrl . '/courses', 'รายวิชาทั้งหมด', 'file') ?>
+            <ul class="home-cards home-cards--soft" id="homeContentList" aria-live="polite"><?= $skel ?></ul>
+        </section>
+        <?php endif; ?>
     </div>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>
