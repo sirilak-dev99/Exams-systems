@@ -52,6 +52,13 @@ final class AdminStudentModel
                 p.id_programs,
                 p.code AS program_code,
                 p.name AS program_name
+                p.name AS program_name,
+                (
+                    SELECT COUNT(*)
+                    FROM course_members cm
+                    WHERE cm.user_id = u.id_users
+                        AND cm.enrollment_status = 'enrolled'
+                ) AS course_count
             FROM users u
             JOIN user_roles ur ON ur.users_id = u.id_users
             JOIN roles r ON r.id_roles = ur.roles_id AND r.name = 'student'
@@ -60,7 +67,7 @@ final class AdminStudentModel
                 FROM student_program_enrollments spe2
                 WHERE spe2.users_id = u.id_users
                 ORDER BY FIELD(spe2.status, 'studying', 'suspended', 'graduated', 'resigned', 'dismissed'),
-                         spe2.id_enrollments DESC
+                            spe2.id_enrollments DESC
                 LIMIT 1
             )
             LEFT JOIN program_versions pv ON pv.id_program_versions = spe.program_versions_id
@@ -106,6 +113,7 @@ final class AdminStudentModel
                 'student_code'        => $r['student_code'],
                 'display_name'        => $r['display_name'],
                 'active'              => (int)$r['active'] === 1,
+                'course_count'        => (int)($r['course_count'] ?? 0),
                 'enrollment'          => $r['id_enrollments'] !== null ? [
                     'id_enrollments'      => (int)$r['id_enrollments'],
                     'id_programs'         => (int)$r['id_programs'],
@@ -228,6 +236,52 @@ final class AdminStudentModel
                 ];
             }
         }
+        $stmtCourses = $this->db->prepare("
+            SELECT
+                cm.id_course_members,
+                cm.course_offerings_id,
+                cm.section_id,
+                cm.enrollment_status,
+                cm.result,
+                cm.result_calculated_at,
+                cm.enrolled_at,
+                cm.dropped_at,
+                s.section_no,
+                c.id_courses,
+                c.code AS course_code,
+                c.name AS course_name,
+                at.id_academic_terms,
+                at.academic_year,
+                at.term_no
+            FROM course_members cm
+            JOIN sections s ON s.id_sections = cm.section_id
+            JOIN course_offerings co ON co.id_course_offerings = cm.course_offerings_id
+            JOIN courses c ON c.id_courses = co.courses_id
+            JOIN academic_terms at ON at.id_academic_terms = co.academic_terms_id
+            WHERE cm.user_id = :uid
+            ORDER BY at.academic_year DESC, at.term_no DESC, c.code ASC
+        ");
+        $stmtCourses->execute([':uid' => $userId]);
+
+        $courses = [];
+        foreach ($stmtCourses->fetchAll() as $c) {
+            $courses[] = [
+                'id_course_members'    => (int)$c['id_course_members'],
+                'course_offerings_id'  => (int)$c['course_offerings_id'],
+                'section_id'           => (int)$c['section_id'],
+                'section_no'           => $c['section_no'],
+                'id_courses'           => (int)$c['id_courses'],
+                'course_code'          => $c['course_code'],
+                'course_name'          => $c['course_name'],
+                'academic_terms_id'    => (int)$c['id_academic_terms'],
+                'term_label'           => $c['term_no'] . '/' . $c['academic_year'],
+                'enrollment_status'    => $c['enrollment_status'],
+                'result'               => $c['result'] ?? 'pending',
+                'result_calculated_at' => $c['result_calculated_at'],
+                'enrolled_at'          => $c['enrolled_at'],
+                'dropped_at'           => $c['dropped_at'],
+            ];
+        }
 
         return [
             'student' => [
@@ -240,6 +294,7 @@ final class AdminStudentModel
             ],
             'enrollments'          => $enrollments,
             'year_level_histories' => $histories,
+            'courses' => $courses,
         ];
     }
 
@@ -365,14 +420,15 @@ final class AdminStudentModel
                 }
             }
 
+            // 1) อัปเดตข้อมูลหลักสูตร/ชั้นปีลง student_program_enrollments ก่อน
             $this->db->prepare("
-                    INSERT INTO student_year_level_histories (
-                        enrollments_id, promotion_batch_id, academic_terms_id,
-                        from_year_level, to_year_level, changed_by, reason, source, changed_at
-                    ) VALUES (
-                        :eid, NULL, :term_id,
-                        :from_yl, :to_yl, :changed_by, :reason, 'manual', NOW()
-                    )
+                UPDATE student_program_enrollments
+                SET admission_year = :adm_year,
+                    current_year_level = :year_level,
+                    status = :status,
+                    started_at = :started_at,
+                    graduated_at = :graduated_at
+                WHERE id_enrollments = :eid
             ")->execute([
                 ':adm_year'     => $newAdmYear,
                 ':year_level'   => $newYearLevel,
@@ -382,14 +438,15 @@ final class AdminStudentModel
                 ':eid'          => $enrollmentId,
             ]);
 
+            // 2) ถ้ามีการเปลี่ยนชั้นปี ค่อยบันทึกประวัติลง student_year_level_histories (ระบุ source = 'manual')
             if ($yearChanged) {
                 $this->db->prepare("
                     INSERT INTO student_year_level_histories (
                         enrollments_id, promotion_batch_id, academic_terms_id,
-                        from_year_level, to_year_level, changed_by, reason, changed_at
+                        from_year_level, to_year_level, changed_by, reason, source, changed_at
                     ) VALUES (
                         :eid, NULL, :term_id,
-                        :from_yl, :to_yl, :changed_by, :reason, NOW()
+                        :from_yl, :to_yl, :changed_by, :reason, 'manual', NOW()
                     )
                 ")->execute([
                     ':eid'        => $enrollmentId,
