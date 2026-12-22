@@ -167,32 +167,13 @@ final class AttemptController extends Controller
             return;
         }
 
-        $isFinished = ($attempt['status'] !== 'in_progress');
-        $showAnswerMode = (string)($exam['show_answer'] ?? 'never');
-        $canShowGrading = false;
-
-        if ($isFinished) {
-            if ($showAnswerMode === 'after_submit') {
-                $canShowGrading = true;
-            } elseif ($showAnswerMode === 'after_close') {
-                $nowTs           = time();
-                $maxGrantClose   = $this->model->getLatestActiveGrantCloseAt((int)$attempt['exams_id']);
-                $maxGrantCloseTs = !empty($maxGrantClose) ? strtotime($maxGrantClose) : false;
-
-                if ($maxGrantCloseTs !== false && $nowTs < $maxGrantCloseTs) {
-                    $canShowGrading = false;
-                } else {
-                    $examCloseTs    = !empty($exam['close_at']) ? strtotime((string)$exam['close_at']) : false;
-                    $canShowGrading = ((string)($exam['status'] ?? '') === 'closed')
-                        || ($examCloseTs !== false && $nowTs >= $examCloseTs);
-                }
-            } elseif ($showAnswerMode === 'after_announce') {
-                $canShowGrading = in_array((string)($exam['status'] ?? ''), ['closed', 'archived'], true);
-            }
-        }
+        $isFinished     = ($attempt['status'] !== 'in_progress');
+        $canStaffReview = Security::hasAnyRole(['admin', 'super_admin', 'academic_staff'])
+            || Security::hasAnyPermission(['exam.manage', 'grading.grade', 'report.view']);
+        $canShowGrading = $isFinished && $canStaffReview;
 
         $pendingManualCount = $this->model->countPendingManualAnswers($attemptId);
-        $attempt['pending_manual_count'] = $canShowGrading ? $pendingManualCount : null;
+        $attempt['pending_manual_count']   = $canShowGrading ? $pendingManualCount : null;
         $attempt['pending_manual_grading'] = $canShowGrading ? ($pendingManualCount > 0) : null;
 
         if (!$canShowGrading) {
