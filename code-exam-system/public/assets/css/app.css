@@ -33589,20 +33589,135 @@ button.qb-act[aria-expanded="true"] {
   }
 }
 
-/* ==================== 117. หน้าหลักทุกบทบาท — หัวเพจ › สิ่งที่ต้องทำ › ตัวเลขสรุป › เนื้อหาหลัก ==================== */
+/* ==================== 117. หน้าหลักทุกบทบาท — หัวเพจ › สิ่งที่ต้องทำ › การสอบ | ข่าวประกาศ ==================== */
+
+/* ---------- หัวเพจ ---------- */
 
 .home-head {
-  margin-bottom: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin: 4px 0 8px;
 }
 
-.home-head .greet__text p {
-  margin: 4px 0 0;
+.home-head__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.home-head h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--c-ink);
+}
+
+.home-head p {
+  margin: 0;
+  font-size: 15px;
+  color: var(--c-muted);
+}
+
+.home-head__actions {
+  display: flex;
+  gap: 10px;
+}
+
+/* ---------- แถบตัวเลขย่อ ---------- */
+
+.home-kpis {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.home-kpis a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 1px solid var(--c-line);
+  border-radius: 999px;
+  background: var(--c-surface);
+  color: var(--c-text-2);
+  font-size: 13.5px;
+  text-decoration: none;
+  transition: border-color .15s, background-color .15s;
+}
+
+.home-kpis a:hover {
+  border-color: var(--ctl-line-hover);
+  background: #F8FAFC;
+}
+
+.home-kpis b {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.home-kpis .is-warn a {
+  border-color: var(--c-warning-line);
+  background: var(--c-warning-bg);
+}
+
+.home-kpis .is-warn b,
+.home-kpis .is-warn span {
+  color: var(--c-warning);
+}
+
+/* ---------- โครงสองคอลัมน์ ---------- */
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+
+.home-grid__main,
+.home-grid__side {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
+}
+
+.home-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.home-sec__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 32px;
+}
+
+.home-sec__head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--c-ink);
 }
 
 .home-more {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   font-size: 14px;
   font-weight: 600;
   color: var(--c-primary);
@@ -33614,40 +33729,22 @@ button.qb-act[aria-expanded="true"] {
   text-decoration: underline;
 }
 
-.home-more svg {
-  flex: none;
+.home-panel {
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 1px 2px rgba(15, 23, 42, .04);
+  overflow: hidden;
 }
 
-/* ---------- ส่วนและการ์ดรายการ ---------- */
-
-.home-sec {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.home-sec__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.home-sec__head h2 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--c-ink);
-}
+/* ---------- การ์ดรายการ ---------- */
 
 .home-cards {
   list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  margin: 0;
+  padding: 0;
 }
 
 .home-card {
@@ -33655,10 +33752,26 @@ button.qb-act[aria-expanded="true"] {
   align-items: center;
   gap: 14px;
   padding: 16px 20px;
-  border: 1px solid var(--c-line);
   border-radius: var(--radius-lg);
   background: var(--c-surface);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 1px 2px rgba(15, 23, 42, .04);
+}
+
+.home-cards--flat {
+  gap: 0;
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 1px 2px rgba(15, 23, 42, .04);
+}
+
+.home-cards--flat .home-card {
+  align-items: flex-start;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.home-cards--flat .home-card + .home-card {
+  border-top: 1px solid var(--c-line-2);
 }
 
 .home-card__icon {
@@ -33666,15 +33779,15 @@ button.qb-act[aria-expanded="true"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--radius);
   background: #F1F5F9;
   color: var(--c-text-2);
 }
 
 .home-card__text {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -33705,32 +33818,29 @@ a.home-card__title:hover {
   flex: none;
 }
 
-.home-card:has(> .btn--block) {
-  flex-wrap: wrap;
-}
-
-.home-card > .btn--block {
-  flex: 1 1 100%;
-}
-
 .home-card--none {
-  border-style: dashed;
-  background: #F8FAFC;
+  justify-content: center;
+  padding: 22px 20px;
+  background: transparent;
+  border: 1px dashed var(--ctl-line);
   box-shadow: none;
+  text-align: center;
+}
+
+.home-card--none .home-card__text {
+  align-items: center;
 }
 
 .home-card--none .home-card__title {
-  font-size: 14.5px;
+  font-size: 15px;
   color: var(--c-text-2);
 }
 
-.home-todo__wait {
-  padding: 16px 4px;
-  font-size: 14px;
-  color: var(--c-muted);
+.home-cards--flat .home-card--none {
+  border: 0;
 }
 
-/* ---------- ป้ายสถานะในการ์ด ---------- */
+/* ---------- ป้ายสถานะ ---------- */
 
 .home-chip {
   display: inline-flex;
@@ -33756,102 +33866,144 @@ a.home-card__title:hover {
   color: var(--c-warning);
 }
 
-/* ---------- ตัวเลขสรุป ---------- */
+/* ---------- ไทม์ไลน์การสอบ ---------- */
 
-.home-stats {
+.home-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: var(--c-line-2);
+}
+
+.home-tabs button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-text-2);
+  cursor: pointer;
+}
+
+.home-tabs button[aria-selected="true"] {
+  background: var(--c-surface);
+  color: var(--c-primary);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .12);
+}
+
+.home-timeline {
+  list-style: none;
   margin: 0;
+  padding: 0;
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 1px 2px rgba(15, 23, 42, .04);
 }
 
-/* ---------- เนื้อหาหลัก ---------- */
-
-.home-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-.home-grid__main,
-.home-grid__side {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  min-width: 0;
-}
-
-.home-grid .card--flush > .card__head {
-  padding: 14px 20px;
-}
-
-.home-grid .card__head h2,
-.home-todo .card__head h2 {
+.home-tl {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 16.5px;
+  gap: 16px;
+  padding: 16px 20px;
 }
 
-.home-grid .card__head svg:not(.home-more svg),
-.home-todo .card__head h2 svg {
-  display: none;
+.home-tl + .home-tl {
+  border-top: 1px solid var(--c-line-2);
 }
 
-
-/* ---------- ข่าวประกาศ ---------- */
-
-.home-news__empty,
-.home-news__one {
-  margin: 0;
-  padding: 14px 20px;
-}
-
-.home-news__empty {
-  font-size: 14px;
-  color: var(--c-muted);
-}
-
-.home-news__one {
+.home-tl__time {
+  flex: none;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: flex-end;
+  width: 64px;
+  padding-right: 16px;
+  border-right: 2px solid var(--c-line);
 }
 
-.home-news__title {
-  font-size: 15px;
-  font-weight: 600;
+.home-tl.is-live .home-tl__time {
+  border-right-color: var(--c-success);
+}
+
+.home-tl__time b {
+  font-size: 17px;
+  font-weight: 700;
   color: var(--c-ink);
-  text-decoration: none;
+  font-variant-numeric: tabular-nums;
 }
 
-.home-news__title:hover {
-  color: var(--c-primary);
-  text-decoration: underline;
-}
-
-.home-news__meta {
-  font-size: 13px;
+.home-tl__time span {
+  font-size: 12.5px;
   color: var(--c-muted);
 }
 
-@media (max-width: 1000px) {
-  .home-grid {
-    grid-template-columns: 1fr;
+.home-tl__body {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.home-tl > .btn {
+  flex: none;
+}
+
+.home-timeline .home-card--none {
+  border: 0;
+}
+
+/* ---------- ระหว่างโหลด ---------- */
+
+.home-skel {
+  height: 76px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(90deg, #EEF2F6 0%, #F7F9FB 50%, #EEF2F6 100%);
+  background-size: 200% 100%;
+  animation: home-skel 1.2s ease-in-out infinite;
+  list-style: none;
+}
+
+.home-timeline .home-skel,
+.home-cards--flat .home-skel {
+  margin: 12px;
+  height: 52px;
+}
+
+@keyframes home-skel {
+  0% {
+    background-position: 100% 0;
+  }
+
+  100% {
+    background-position: -100% 0;
   }
 }
 
-@media (max-width: 600px) {
-  .home-card {
-    flex-wrap: wrap;
-    padding: 14px 16px;
-  }
-
-  .home-card > .btn {
-    flex: 1 1 100%;
+@media (prefers-reduced-motion: reduce) {
+  .home-skel {
+    animation: none;
   }
 }
 
-.home-stats.cs-tiles {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+/* ---------- นิสิตและเจ้าหน้าที่ ---------- */
+
+.home-grid .stu-list {
+  margin: 0;
+}
+
+.home-panel .stu-mini {
+  margin: 0;
+}
+
+.home-grid .dash-live .dash-live__body {
+  padding: 20px;
 }
 
 .home-grid .dash-live__stats {
@@ -33862,190 +34014,36 @@ a.home-card__title:hover {
   grid-template-columns: 1fr;
 }
 
-@media (max-width: 900px) {
-  .home-stats.cs-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 1000px) {
+  .home-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
   }
 }
 
-
 @media (max-width: 600px) {
-  .home-exam {
+  .home-head h1 {
+    font-size: 23px;
+  }
+
+  .home-head__actions,
+  .home-head__actions .btn {
+    width: 100%;
+  }
+
+  .home-card,
+  .home-tl {
     flex-wrap: wrap;
-  }
-}
-
-/* ---------- ตัวเลขสรุปแบบไอคอนใหญ่ ---------- */
-
-.home-stats .cs-tile {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  column-gap: 16px;
-  row-gap: 2px;
-  align-content: center;
-  justify-items: start;
-  min-height: 96px;
-  padding: 18px 20px;
-  text-align: left;
-}
-
-.home-stats .cs-tile__top {
-  display: contents;
-}
-
-.home-stats .cs-tile__icon {
-  grid-row: 1 / span 3;
-  grid-column: 1;
-  align-self: center;
-  position: static;
-  width: 44px;
-  height: 44px;
-  border-radius: 0;
-  background: transparent;
-  color: var(--c-text-2);
-}
-
-.home-stats .cs-tile__label,
-.home-stats .cs-tile b,
-.home-stats .cs-tile__sub {
-  grid-column: 2;
-  margin: 0;
-}
-
-.home-stats .cs-tile__icon svg {
-  width: 38px;
-  height: 38px;
-  stroke-width: 1.4;
-}
-
-.home-stats .cs-tile__label {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--c-text-2);
-}
-
-.home-stats .cs-tile b {
-  font-size: 26px;
-  line-height: 1.25;
-}
-
-.home-stats .cs-tile.is-warn b,
-.home-stats .cs-tile.is-warn .cs-tile__icon {
-  color: var(--c-warning);
-}
-
-.home-stats .cs-tile.is-warn .cs-tile__sub {
-  color: var(--c-warning);
-}
-
-.content #adminTiles.home-stats .dash-tile {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  column-gap: 16px;
-  row-gap: 2px;
-  align-content: center;
-  justify-items: start;
-  min-height: 96px;
-  padding: 18px 20px;
-  text-align: left;
-}
-
-.content #adminTiles.home-stats .dash-tile__top {
-  display: contents;
-}
-
-.content #adminTiles.home-stats .dash-tile__icon {
-  grid-row: 1 / span 3;
-  grid-column: 1;
-  align-self: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 0;
-  background: transparent;
-  color: var(--c-text-2);
-}
-
-.content #adminTiles.home-stats .dash-tile__icon svg {
-  width: 38px;
-  height: 38px;
-  stroke-width: 1.4;
-}
-
-.content #adminTiles.home-stats .dash-tile__label,
-.content #adminTiles.home-stats .dash-tile b,
-.content #adminTiles.home-stats .dash-tile__sub {
-  grid-column: 2;
-  margin: 0;
-}
-
-.content #adminTiles.home-stats .dash-tile__label {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--c-text-2);
-}
-
-.content #adminTiles.home-stats .dash-tile b {
-  font-size: 26px;
-  line-height: 1.25;
-}
-
-.content #adminTiles.home-stats .dash-tile__go {
-  display: none;
-}
-
-.home-sec__body .stu-mini,
-.home-sec__body .dash-list {
-  margin: 0;
-}
-
-.content #adminTiles.home-stats.dash-tiles--n5,
-.content #adminTiles.home-stats.dash-tiles--n6 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-@media (max-width: 700px) {
-  .content #adminTiles.home-stats.dash-tiles--n5,
-  .content #adminTiles.home-stats.dash-tiles--n6 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 600px) {
-  .home-card__text {
-    flex: 1 1 0;
+    padding: 14px 16px;
   }
 
-  .home-stats .cs-tile,
-  .content #adminTiles.home-stats .dash-tile {
-    grid-template-columns: 28px minmax(0, 1fr);
-    column-gap: 10px;
-    min-height: 0;
-    padding: 14px;
+  .home-card > .btn,
+  .home-tl > .btn {
+    flex: 1 1 100%;
   }
 
-  .home-stats .cs-tile__icon,
-  .content #adminTiles.home-stats .dash-tile__icon {
-    grid-row: 1;
-    align-self: start;
-    width: 28px;
-    height: 28px;
-  }
-
-  .home-stats .cs-tile__icon svg,
-  .content #adminTiles.home-stats .dash-tile__icon svg {
-    width: 24px;
-    height: 24px;
-  }
-
-  .home-stats .cs-tile b,
-  .content #adminTiles.home-stats .dash-tile b {
-    grid-column: 1 / -1;
-    font-size: 21px;
-  }
-
-  .home-stats .cs-tile__sub,
-  .content #adminTiles.home-stats .dash-tile__sub {
-    grid-column: 1 / -1;
+  .home-tl__time {
+    width: 56px;
+    padding-right: 12px;
   }
 }

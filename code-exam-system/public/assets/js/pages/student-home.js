@@ -153,20 +153,32 @@
 
     // ---------- ประกาศ ----------
     function loadNotice() {
+        var box = $('homeNewsList');
+        if (!box) {
+            return;
+        }
         S.load('/announcements').then(function (r) {
             var list = r.state === 'ok' ? (r.data.announcements || []).slice() : [];
+            box.textContent = '';
             if (!list.length) {
+                var none = document.createElement('li');
+                none.className = 'home-card home-card--none';
+                none.innerHTML = '<div class="home-card__text"><b class="home-card__title"></b></div>';
+                none.querySelector('b').textContent = r.state === 'ok' ? 'ยังไม่มีประกาศ' : 'โหลดประกาศไม่สำเร็จ';
+                box.appendChild(none);
                 return;
             }
             list.sort(function (a, b) { return (S.parseSql(b.created_at) || 0) - (S.parseSql(a.created_at) || 0); });
-            var a = list[0];
-            $('shNoticeTitle').textContent = a.title;
-            $('shNoticeTitle').href = Api.url('/student/news#news-' + encodeURIComponent(a.id_announcements));
-            $('shNoticeDate').textContent = S.dateText(a.created_at, { day: true }) + (list.length > 1 ? ' · มีประกาศอีก ' + (list.length - 1) + ' เรื่อง' : '');
-            $('shNotice').hidden = false;
-            if ($('shNoticeEmpty')) {
-                $('shNoticeEmpty').hidden = true;
-            }
+            list.slice(0, 3).forEach(function (a) {
+                var li = document.createElement('li');
+                li.className = 'home-card';
+                li.innerHTML = '<span class="home-card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12"/></svg></span><div class="home-card__text"><a class="home-card__title"></a><span class="home-card__sub"></span></div>';
+                var link = li.querySelector('a');
+                link.textContent = a.title;
+                link.href = Api.url('/student/news#news-' + encodeURIComponent(a.id_announcements));
+                li.querySelector('.home-card__sub').textContent = S.dateText(a.created_at, { day: true });
+                box.appendChild(li);
+            });
         });
     }
 
