@@ -6,7 +6,7 @@ require dirname(__DIR__) . '/includes/header.php';
 ?>
     <?php /* ---------- ฝั่งแบรนด์ ---------- */ ?>
     <section class="auth__brand" aria-label="ระบบคลังข้อสอบ">
-        <?= ui_icon('brand', 104) ?>
+        <img class="brand-logo brand-logo--auth" src="<?= Security::escape($appUrl) ?>/assets/img/buu-logo.webp" alt="" width="512" height="512">
         <p class="auth__org">คณะพยาบาลศาสตร์ · มหาวิทยาลัยบูรพา</p>
         <h1>ระบบคลังข้อสอบ<br>และทดสอบออนไลน์กลาง</h1>
         <p class="auth__lead">ออกข้อสอบ จัดสอบ และดูผลวิเคราะห์ ในระบบเดียว · สำหรับอาจารย์ นิสิต และงานวิชาการ</p>

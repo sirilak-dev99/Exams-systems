@@ -57,7 +57,7 @@ require dirname(__DIR__) . '/includes/header.php';
     <?php /* ---------- ทำข้อสอบ ---------- */ ?>
     <div class="xp-exam" id="xpExam" hidden>
         <header class="xp-bar">
-            <span class="xp-bar__brand" aria-hidden="true"><?= ui_icon('brand', 30) ?></span>
+            <span class="xp-bar__brand" aria-hidden="true"><img class="brand-logo brand-logo--exam" src="<?= Security::escape($appUrl) ?>/assets/img/buu-logo.webp" alt="" width="512" height="512"></span>
             <div class="xp-bar__title">
                 <span class="xp-bar__eyebrow">กำลังทำข้อสอบ</span>
                 <b id="xpTitle">ชุดสอบหมายเลข <?= $examId ?></b>

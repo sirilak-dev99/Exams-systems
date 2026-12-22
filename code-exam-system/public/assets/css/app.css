@@ -34965,3 +34965,32 @@ fieldset.field > legend {
     flex: 1 1 auto;
   }
 }
+
+/* ---------- โลโก้มหาวิทยาลัย ---------- */
+
+.brand-logo {
+  display: block;
+  flex: none;
+  object-fit: contain;
+}
+
+.sidebar__brand .brand-logo {
+  grid-row: 1 / span 2;
+  width: 48px;
+  height: 48px;
+}
+
+.brand-logo--auth {
+  width: 112px;
+  height: 112px;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, .25));
+}
+
+.xp-bar__brand {
+  background: none;
+}
+
+.brand-logo--exam {
+  width: 42px;
+  height: 42px;
+}

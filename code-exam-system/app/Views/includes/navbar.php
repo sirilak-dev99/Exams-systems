@@ -66,7 +66,7 @@ $viewsDir = dirname(__DIR__);
 <nav class="sidebar" id="sideNav" aria-label="เมนูหลัก">
     <?php /* ---------- โลโก้ ---------- */ ?>
     <a class="sidebar__brand" href="<?= Security::escape($appUrl) ?>/">
-        <?= ui_icon('brand', 56) ?>
+        <img class="brand-logo" src="<?= Security::escape($appUrl) ?>/assets/img/buu-logo.webp" alt="" width="512" height="512">
         <b>ระบบคลังข้อสอบ<br>คณะพยาบาลศาสตร์</b>
         <small>มหาวิทยาลัยบูรพา</small>
     </a>
