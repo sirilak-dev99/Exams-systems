@@ -35,7 +35,67 @@
         }
     }
 
+    // ---------- การ์ดรายการบนหน้าหลัก ----------
+    var icons = {
+        live: 'M3 12h4l3-8 4 16 3-8h4',
+        info: 'M9 12l2 2 4-4M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+        warn: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+        soon: 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+        book: 'M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2zM22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z',
+        file: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6',
+        play: 'M10 8v8l6-4zM12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+        news: 'M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12'
+    };
+
+    function svg(name, size) {
+        return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + icons[name] + '"/></svg>';
+    }
+
+    function homeCard(o) {
+        var li = el('li', 'home-card' + (o.tone ? ' home-card--' + o.tone : ''));
+        if (o.icon) {
+            var ic = el('span', 'home-card__icon');
+            ic.innerHTML = svg(o.icon, 22);
+            li.appendChild(ic);
+        }
+        var text = el('div', 'home-card__text');
+        if (o.chip) {
+            var chip = el('span', 'home-chip home-chip--' + o.tone);
+            chip.innerHTML = svg(o.tone, 14);
+            chip.appendChild(document.createTextNode(o.chip));
+            text.appendChild(chip);
+        }
+        var title = el(o.titleHref ? 'a' : 'b', 'home-card__title', o.title);
+        if (o.titleHref) {
+            title.href = o.titleHref;
+        }
+        text.appendChild(title);
+        if (o.sub) {
+            text.appendChild(el('span', 'home-card__sub', o.sub));
+        }
+        li.appendChild(text);
+        if (o.action) {
+            var go = el('a', 'btn btn--sm ' + (o.ghost ? 'btn--secondary' : 'btn--primary') + (o.block ? ' btn--block' : ''), o.action);
+            go.href = o.href;
+            li.appendChild(go);
+        }
+        return li;
+    }
+
+    function homeNone(list, title, sub) {
+        var li = el('li', 'home-card home-card--none');
+        var text = el('div', 'home-card__text');
+        text.appendChild(el('b', 'home-card__title', title));
+        if (sub) {
+            text.appendChild(el('span', 'home-card__sub', sub));
+        }
+        li.appendChild(text);
+        list.appendChild(li);
+    }
+
     // ---------- สิ่งที่ต้องทำ ----------
+    var chipText = { live: 'กำลังสอบ', info: 'รอการตรวจ', warn: 'ต้องดำเนินการ', soon: 'ใกล้ถึง' };
+
     function makeTodo(list, sources) {
         var items = [];
         var left = sources;
@@ -43,27 +103,11 @@
             list.textContent = '';
             list.removeAttribute('aria-busy');
             if (!items.length) {
-                var none = el('li', 'home-todo__none');
-                none.appendChild(el('b', '', 'ไม่มีงานค้าง'));
-                none.appendChild(el('span', '', 'เรื่องที่ต้องทำจะแสดงที่นี่เมื่อมี'));
-                list.appendChild(none);
+                homeNone(list, 'ไม่มีงานค้าง', 'เรื่องที่ต้องทำจะแสดงที่นี่เมื่อมี');
                 return;
             }
             items.sort(function (a, b) { return a.rank - b.rank; }).forEach(function (it) {
-                var li = el('li', 'home-todo__item home-todo__item--' + it.tone);
-                var dot = el('span', 'home-todo__dot');
-                dot.setAttribute('aria-hidden', 'true');
-                li.appendChild(dot);
-                var text = el('div', 'home-todo__text');
-                text.appendChild(el('b', '', it.title));
-                if (it.sub) {
-                    text.appendChild(el('span', '', it.sub));
-                }
-                li.appendChild(text);
-                var go = el('a', 'btn btn--sm ' + (it.primary ? 'btn--primary' : 'btn--secondary'), it.action);
-                go.href = Api.url(it.href);
-                li.appendChild(go);
-                list.appendChild(li);
+                list.appendChild(homeCard({ tone: it.tone, chip: it.chip || chipText[it.tone], title: it.title, sub: it.sub, action: it.action, href: Api.url(it.href), ghost: !it.primary }));
             });
         }
         return {
@@ -138,7 +182,7 @@
         termReady.then(function () {
             var out = [];
             if (!activeTerm) {
-                out.push({ rank: 1, tone: 'warn', title: 'ยังไม่ได้กำหนดภาคการศึกษาปัจจุบัน', sub: 'การเปิดสอนและการสอบต้องอ้างอิงภาคการศึกษาปัจจุบัน', action: 'กำหนดภาค', href: '/academic-terms', primary: true });
+                out.push({ rank: 1, tone: 'warn', chip: 'ภาคการศึกษา', title: 'ยังไม่ได้กำหนดภาคการศึกษาปัจจุบัน', sub: 'การเปิดสอนและการสอบต้องอ้างอิงภาคการศึกษาปัจจุบัน', action: 'กำหนดภาค', href: '/academic-terms', primary: true });
             } else {
                 var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(activeTerm.end_date || ''));
                 if (m) {
@@ -146,7 +190,7 @@
                     var now = new Date();
                     var days = Math.ceil((end - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
                     if (days >= 0 && days <= 30) {
-                        out.push({ rank: 3, tone: 'info', title: 'ภาค ' + activeTerm.term_no + '/' + activeTerm.academic_year + ' จะสิ้นสุดใน ' + days + ' วัน', sub: 'เตรียมเพิ่มภาคถัดไปและเปิดรายวิชา', action: 'จัดการภาค', href: '/academic-terms' });
+                        out.push({ rank: 3, tone: 'soon', chip: 'ภาคการศึกษา', title: 'ภาค ' + activeTerm.term_no + '/' + activeTerm.academic_year + ' จะสิ้นสุดใน ' + days + ' วัน', sub: 'เตรียมเพิ่มภาคถัดไปและเปิดรายวิชา', action: 'จัดการภาค', href: '/academic-terms' });
                     }
                 }
             }
@@ -208,7 +252,7 @@
                     found.push({ rank: 1, tone: 'live', title: 'มีการสอบกำลังดำเนินอยู่ ' + num(live.length) + ' ชุด', sub: 'กำลังทำข้อสอบ ' + num(sec.active_attempts_now) + ' คน', action: 'ติดตาม', href: '/?view=results', primary: true });
                 }
                 if (Number(sec.failed_logins_24h) > 0 && Api.can('system.settings')) {
-                    found.push({ rank: 2, tone: 'warn', title: 'เข้าระบบไม่สำเร็จ ' + num(sec.failed_logins_24h) + ' ครั้งใน 24 ชั่วโมง', sub: 'ตรวจว่ามีบัญชีใดถูกลองรหัสผ่านซ้ำหรือไม่', action: 'ตรวจสอบ', href: '/admin/settings?view=logins' });
+                    found.push({ rank: 2, tone: 'warn', chip: 'ความปลอดภัย', title: 'เข้าระบบไม่สำเร็จ ' + num(sec.failed_logins_24h) + ' ครั้งใน 24 ชั่วโมง', sub: 'ตรวจว่ามีบัญชีใดถูกลองรหัสผ่านซ้ำหรือไม่', action: 'ตรวจสอบ', href: '/admin/settings?view=logins' });
                 }
                 todo.add(found);
                 q('#dlActive').textContent = num(sec.active_attempts_now) + ' คน';
@@ -609,16 +653,6 @@
     // ---------- รายวิชาที่สอนและเนื้อหาล่าสุด ----------
     var homeCourses = null;
     var homeContents = null;
-    function bookSvg() {
-        return '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2z"/><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/></svg>';
-    }
-    function fileSvg() {
-        return '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>';
-    }
-    function playSvg() {
-        return '<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
-    }
-
     function initHome() {
         homeCourses = document.getElementById('homeCourses');
         homeContents = document.getElementById('homeContents');
@@ -658,11 +692,11 @@
                 if (e.status === 'published' && open && close && close > now && open <= limit) {
                     soon += 1;
                     if (open <= now) {
-                        out.push({ rank: 1, tone: 'live', title: 'กำลังสอบ: ' + e.title, sub: whenText(open, close, now), action: 'คุมสอบ', href: '/exams?proctor=' + encodeURIComponent(e.id_exams), primary: true });
+                        out.push({ rank: 1, tone: 'live', title: e.title, sub: whenText(open, close, now), action: 'คุมสอบ', href: '/exams?proctor=' + encodeURIComponent(e.id_exams), primary: true });
                     }
                 }
                 if (e.status === 'draft' && open && open > now && open <= limit) {
-                    out.push({ rank: 3, tone: 'warn', title: 'ยังไม่เผยแพร่: ' + e.title, sub: 'กำหนดเปิดสอบ ' + whenText(open, close || open, now), action: 'เปิดดู', href: '/exams?exam=' + encodeURIComponent(e.id_exams) });
+                    out.push({ rank: 3, tone: 'warn', chip: 'ยังไม่เผยแพร่', title: e.title, sub: 'กำหนดเปิดสอบ ' + whenText(open, close || open, now), action: 'เปิดดู', href: '/exams?exam=' + encodeURIComponent(e.id_exams) });
                 }
             });
             setStat('thStExam', res.ok ? num(exams.length) + ' ชุด' : '—', res.ok ? 'เผยแพร่ ' + num(pub) + ' · ร่าง ' + num(draft) : 'โหลดไม่สำเร็จ');
@@ -673,9 +707,13 @@
             var rows = (res.ok ? res.data.exams || [] : []).filter(function (x) { return Number(x.pending_answers_count) > 0; });
             var total = rows.reduce(function (n, x) { return n + (Number(x.pending_answers_count) || 0); }, 0);
             setStat('thStGrade', num(total) + ' คำตอบ', rows.length ? 'ใน ' + num(rows.length) + ' ชุดสอบ' : 'ไม่มีงานค้าง');
+            var gradeTile = document.getElementById('thStGrade');
+            if (gradeTile) {
+                gradeTile.closest('li').classList.toggle('is-warn', total > 0);
+            }
             todo.add(rows.slice(0, 3).map(function (x) {
                 var mine = Number(x.assigned_to_me_count) || 0;
-                return { rank: 2, tone: 'info', title: 'ตรวจคำตอบ: ' + x.exam_title, sub: 'ค้าง ' + num(x.pending_answers_count) + ' คำตอบ' + (mine ? ' · มอบให้คุณ ' + num(mine) : ''), action: 'ตรวจ', href: '/exams?view=grading&exam=' + encodeURIComponent(x.id_exams) };
+                return { rank: 2, tone: 'info', primary: true, title: 'ตรวจคำตอบ: ' + x.exam_title, sub: 'ค้าง ' + num(x.pending_answers_count) + ' คำตอบ' + (mine ? ' · มอบให้คุณ ' + num(mine) : ''), action: 'ตรวจ', href: '/exams?view=grading&exam=' + encodeURIComponent(x.id_exams) };
             }));
         });
     }
@@ -688,19 +726,13 @@
             items.sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
             list.textContent = '';
             if (!items.length) {
-                list.appendChild(el('li', 'dash-list__empty', res.ok ? 'ยังไม่มีประกาศ' : 'โหลดประกาศไม่สำเร็จ'));
+                homeNone(list, res.ok ? 'ยังไม่มีประกาศ' : 'โหลดประกาศไม่สำเร็จ');
                 return;
             }
-            items.slice(0, 4).forEach(function (a) {
-                var li = el('li');
-                var link = el('a', '', a.title);
-                link.href = Api.url('/?view=news');
-                li.appendChild(el('b')).appendChild(link);
+            items.slice(0, 3).forEach(function (a) {
                 var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(a.created_at || ''));
-                if (m) {
-                    li.appendChild(el('span', '', Number(m[3]) + ' ' + months[Number(m[2]) - 1] + ' ' + (Number(m[1]) + 543)));
-                }
-                list.appendChild(li);
+                var by = a.created_by_name || a.author_name || '';
+                list.appendChild(homeCard({ icon: 'news', title: a.title, titleHref: Api.url('/?view=news'), sub: [by ? 'ประกาศโดย ' + by : '', m ? Number(m[3]) + ' ' + months[Number(m[2]) - 1] + ' ' + (Number(m[1]) + 543) : ''].filter(Boolean).join(' · ') }));
             });
         });
     }
@@ -731,7 +763,7 @@
         examsReq().then(function (res) {
             list.textContent = '';
             if (!res.ok) {
-                list.appendChild(el('li', 'muted', 'โหลดชุดสอบไม่สำเร็จ'));
+                homeNone(list, 'โหลดชุดสอบไม่สำเร็จ');
                 return;
             }
             var now = new Date();
@@ -742,25 +774,21 @@
                 return x.e.status === 'published' && x.open && x.close && x.close > now && x.open <= limit;
             }).sort(function (a, b) { return a.open - b.open; });
             if (!rows.length) {
-                list.appendChild(el('li', 'muted', 'ไม่มีการสอบที่เปิดอยู่หรือจะเปิดใน 7 วันข้างหน้า'));
+                homeNone(list, 'ไม่มีการสอบที่เปิดอยู่หรือจะเปิดใน 7 วันข้างหน้า');
                 return;
             }
             rows.slice(0, 5).forEach(function (x) {
                 var live = x.open <= now;
-                var li = el('li', 'home-exam' + (live ? ' is-live' : ''));
-                var text = el('div', 'home-exam__text');
-                var title = el('a', 'home-exam__title', x.e.title);
-                title.href = Api.url('/exams?exam=' + encodeURIComponent(x.e.id_exams));
-                text.appendChild(title);
-                text.appendChild(el('span', '', whenText(x.open, x.close, now) + ' · ' + x.e.duration_min + ' นาที · ' + x.e.total_questions + ' ข้อ'));
-                li.appendChild(text);
-                li.appendChild(el('span', 'badge ex-status--' + (live ? 'live' : 'published'), live ? 'กำลังสอบ' : 'ใกล้ถึง'));
-                if (live) {
-                    var go = el('a', 'btn btn--primary btn--sm', 'คุมสอบ');
-                    go.href = Api.url('/exams?proctor=' + encodeURIComponent(x.e.id_exams));
-                    li.appendChild(go);
-                }
-                list.appendChild(li);
+                list.appendChild(homeCard({
+                    tone: live ? 'live' : 'soon',
+                    chip: live ? 'กำลังสอบ' : 'ใกล้ถึง',
+                    title: x.e.title,
+                    titleHref: Api.url('/exams?exam=' + encodeURIComponent(x.e.id_exams)),
+                    sub: whenText(x.open, x.close, now) + ' · ' + x.e.duration_min + ' นาที · ' + x.e.total_questions + ' ข้อ',
+                    action: live ? 'คุมสอบ' : 'เปิดดู',
+                    href: Api.url(live ? '/exams?proctor=' + encodeURIComponent(x.e.id_exams) : '/exams?exam=' + encodeURIComponent(x.e.id_exams)),
+                    ghost: !live
+                }));
             });
         });
     }
@@ -828,7 +856,7 @@
                 { label: 'ภาคเรียนปัจจุบัน', items: now },
                 { label: 'ทั้งหมด', items: rows }
             ] : [{ label: 'ทั้งหมด', items: rows }];
-            homeTabs(homeCourses, tabs, 'course-cards', courseCard, 6, 'รายวิชาที่สอน');
+            homeTabs(homeCourses, tabs, 'home-cards', courseCard, 3, 'รายวิชาที่สอน');
             if (homeContents && !homeContents.dataset.filled) {
                 loadContents(rows);
             }
@@ -836,52 +864,27 @@
     }
 
     function courseCard(row) {
-        var li = el('li', 'course-card');
-        var img = el('div', 'course-card__img');
-        var icon = el('span', 'course-card__icon');
-        icon.setAttribute('aria-hidden', 'true');
-        icon.innerHTML = bookSvg().replace(/width="30" height="30"/, 'width="22" height="22"');
-        img.appendChild(icon);
-        img.appendChild(el('span', 'course-card__code', row.o.course_code));
-        li.appendChild(img);
-        var body = el('div', 'course-card__body');
-        body.appendChild(el('b', 'course-card__name', row.o.course_name));
-        var tags = el('div', 'course-card__tags');
-        tags.appendChild(el('span', 'tag', 'กลุ่ม ' + row.sections.join(', ')));
-        if (row.current) {
-            tags.appendChild(el('span', 'tag tag--warm', 'ภาคเรียนปัจจุบัน'));
-        }
-        body.appendChild(tags);
-        var a = el('a', 'course-card__link', 'เข้าสู่รายวิชา');
-        var chev = el('span', 'chev');
-        chev.setAttribute('aria-hidden', 'true');
-        chev.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
-        a.appendChild(chev);
-        a.href = Api.url('/courses?offering=' + encodeURIComponent(row.o.id_course_offerings));
-        body.appendChild(a);
-        li.appendChild(body);
-        return li;
+        return homeCard({
+            icon: 'book',
+            title: row.o.course_code + ' ' + row.o.course_name,
+            sub: 'กลุ่ม ' + row.sections.join(', ') + (row.current ? ' · ภาคเรียนปัจจุบัน' : ''),
+            action: 'เข้าสู่รายวิชา',
+            href: Api.url('/courses?offering=' + encodeURIComponent(row.o.id_course_offerings)),
+            ghost: true,
+            block: true
+        });
     }
 
     function contentCard(c) {
-        var isVideo = c.content_type === 'video';
-        var li = el('li', 'content-card' + (isVideo ? ' content-card--video' : ''));
-        var img = el('div', 'content-card__img');
-        var icon = el('span', 'content-card__icon');
-        icon.setAttribute('aria-hidden', 'true');
-        icon.innerHTML = (isVideo ? playSvg() : fileSvg()).replace(/width="30" height="30"/, 'width="24" height="24"');
-        img.appendChild(icon);
-        li.appendChild(img);
-        var body = el('div', 'content-card__body');
-        body.appendChild(el('span', 'tag', types[c.content_type] || 'เนื้อหา'));
-        body.appendChild(el('b', 'content-card__title', c.title));
-        body.appendChild(el('span', 'muted', c.homeRow.o.course_code + ' ' + c.homeRow.o.course_name + (c.created_at ? ' · ' + timeLabel(c.created_at) : '')));
-        var a = el('a', 'content-card__link', 'ดูเนื้อหา');
-        var chev = el('span', 'chev');
-        chev.setAttribute('aria-hidden', 'true');
-        chev.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
-        a.appendChild(chev);
-        a.href = contentUrl(c);
+        var li = homeCard({
+            icon: c.content_type === 'video' ? 'play' : 'file',
+            title: c.title,
+            sub: c.homeRow.o.course_code + ' ' + c.homeRow.o.course_name + (c.created_at ? ' · ' + timeLabel(c.created_at) : ''),
+            action: 'ดูเนื้อหา',
+            href: contentUrl(c),
+            ghost: true
+        });
+        var a = li.querySelector('.btn');
         a.setAttribute('aria-label', 'ดูเนื้อหา ' + c.title);
         a.addEventListener('click', function (e) {
             if (e.ctrlKey || e.metaKey || e.shiftKey || !document.getElementById('hcModal')) {
@@ -890,8 +893,6 @@
             e.preventDefault();
             openContent(c, a);
         });
-        body.appendChild(a);
-        li.appendChild(body);
         return li;
     }
 
@@ -1091,7 +1092,7 @@
                     tabs.push({ label: types[k], items: all.filter(function (c) { return c.content_type === k; }) });
                 }
             });
-            homeTabs(homeContents, tabs.length > 2 ? tabs : tabs.slice(0, 1), 'content-cards', contentCard, 4, 'เนื้อหาการเรียน');
+            homeTabs(homeContents, tabs.length > 2 ? tabs : tabs.slice(0, 1), 'home-cards', contentCard, 3, 'เนื้อหาการเรียน');
         });
     }
 })();

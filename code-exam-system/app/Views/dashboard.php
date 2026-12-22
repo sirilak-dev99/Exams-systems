@@ -95,15 +95,6 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
 </section>
 
 <?php if ($isStudent): ?>
-<?php /* ---------- สิ่งที่ต้องทำ ---------- */ ?>
-<section class="card card--flush home-todo sh-panel" aria-labelledby="hOpen">
-    <div class="card__head">
-        <div><h2 id="hOpen">สิ่งที่ต้องทำ</h2><p>ชุดสอบที่เปิดให้ทำตอนนี้</p></div>
-        <a class="home-more" href="<?= Security::escape($appUrl) ?>/student/exams">การสอบทั้งหมด<?= ui_icon('arrow', 16) ?></a>
-    </div>
-    <div class="stu-list sh-panel__body" id="shOpen" aria-live="polite"></div>
-</section>
-
 <?php /* ---------- ตัวเลขสรุป ---------- */ ?>
 <ul class="cs-tiles home-stats" aria-label="สรุปการสอบของฉัน">
     <li class="cs-tile"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('clip', 18) ?></span><span class="cs-tile__label">สอบได้ตอนนี้</span></span><b id="shStOpen">—</b><span class="cs-tile__sub" id="shStOpenSub">กำลังโหลด</span></li>
@@ -112,44 +103,52 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
     <li class="cs-tile"><span class="cs-tile__top"><span class="cs-tile__icon" aria-hidden="true"><?= ui_icon('book', 18) ?></span><span class="cs-tile__label">รายวิชาของฉัน</span></span><b id="shStCourse">—</b><span class="cs-tile__sub" id="shStCourseSub"></span></li>
 </ul>
 
+<?php /* ---------- สิ่งที่ต้องทำ ---------- */ ?>
+<section class="home-sec sh-panel" aria-labelledby="hOpen">
+    <div class="home-sec__head">
+        <h2 id="hOpen">สิ่งที่ต้องทำ / สอบได้ตอนนี้</h2>
+        <a class="home-more" href="<?= Security::escape($appUrl) ?>/student/exams">การสอบทั้งหมด<?= ui_icon('chev', 16) ?></a>
+    </div>
+    <div class="stu-list" id="shOpen" aria-live="polite"></div>
+</section>
+
+
 <?php /* ---------- เนื้อหาหลัก ---------- */ ?>
 <div class="home-grid">
     <div class="home-grid__main">
-        <section class="card card--flush sh-panel" aria-labelledby="hSoon">
-            <div class="card__head"><h2 id="hSoon">กำลังจะเปิด</h2></div>
-            <ul class="stu-mini" id="shSoon" aria-live="polite"></ul>
-        </section>
-        <section class="card card--flush sh-panel" aria-labelledby="hResult">
-            <div class="card__head">
-                <h2 id="hResult">ผลสอบล่าสุด</h2>
-                <a class="home-more" href="<?= Security::escape($appUrl) ?>/student/results">ผลทั้งหมด<?= ui_icon('arrow', 16) ?></a>
+        <section class="home-sec" aria-labelledby="hSoon">
+            <div class="home-sec__head"><h2 id="hSoon">กำลังจะเปิด</h2></div>
+            <div class="card card--flush home-sec__body">
+                <ul class="stu-mini" id="shSoon" aria-live="polite"></ul>
             </div>
-            <ul class="stu-mini" id="shResults" aria-live="polite"></ul>
+        </section>
+        <section class="home-sec" aria-labelledby="hResult">
+            <div class="home-sec__head">
+                <h2 id="hResult">ผลสอบล่าสุด</h2>
+                <a class="home-more" href="<?= Security::escape($appUrl) ?>/student/results">ผลทั้งหมด<?= ui_icon('chev', 16) ?></a>
+            </div>
+            <div class="card card--flush home-sec__body">
+                <ul class="stu-mini" id="shResults" aria-live="polite"></ul>
+            </div>
         </section>
     </div>
     <div class="home-grid__side">
-        <section class="card card--flush home-news" aria-labelledby="shNoticeLabel">
-            <div class="card__head">
+        <section class="home-sec home-news" aria-labelledby="shNoticeLabel">
+            <div class="home-sec__head">
                 <h2 id="shNoticeLabel">ข่าวประกาศ</h2>
-                <a class="home-more" href="<?= Security::escape($appUrl) ?>/student/news">ทั้งหมด<?= ui_icon('arrow', 16) ?></a>
+                <a class="home-more" href="<?= Security::escape($appUrl) ?>/student/news">ทั้งหมด<?= ui_icon('chev', 16) ?></a>
             </div>
-            <p class="home-news__empty" id="shNoticeEmpty">ยังไม่มีประกาศ</p>
-            <div class="home-news__one" id="shNotice" hidden>
-                <a class="home-news__title" id="shNoticeTitle" href="<?= Security::escape($appUrl) ?>/student/news"></a>
-                <span class="home-news__meta" id="shNoticeDate"></span>
+            <div class="card card--flush home-sec__body">
+                <p class="home-news__empty" id="shNoticeEmpty">ยังไม่มีประกาศ</p>
+                <div class="home-news__one" id="shNotice" hidden>
+                    <a class="home-news__title" id="shNoticeTitle" href="<?= Security::escape($appUrl) ?>/student/news"></a>
+                    <span class="home-news__meta" id="shNoticeDate"></span>
+                </div>
             </div>
         </section>
     </div>
 </div>
 <?php else: ?>
-<?php /* ---------- สิ่งที่ต้องทำ ---------- */ ?>
-<section class="card card--flush home-todo" aria-labelledby="homeTodoTitle">
-    <div class="card__head">
-        <div><h2 id="homeTodoTitle">สิ่งที่ต้องทำ</h2><p><?= $isStaffHome ? 'เรื่องที่ควรดูวันนี้' : 'งานที่รอคุณอยู่' ?></p></div>
-    </div>
-    <ul class="home-todo__list" id="homeTodo" aria-live="polite" aria-busy="true"><li class="home-todo__wait">กำลังตรวจสอบ…</li></ul>
-</section>
-
 <?php if ($isStaffHome): ?>
 <?php /* ---------- ตัวเลขสรุป ---------- */ ?>
 <ul class="dash-tiles dash-tiles--n<?= count($tiles) ?> home-stats" id="adminTiles">
@@ -172,27 +171,33 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
 <?php /* ---------- เนื้อหาหลัก ---------- */ ?>
 <div class="home-grid">
     <div class="home-grid__main">
+        <section class="home-sec home-todo" aria-labelledby="homeTodoTitle">
+            <div class="home-sec__head"><h2 id="homeTodoTitle">สิ่งที่ต้องทำ / เรื่องที่ควรดูวันนี้</h2></div>
+            <ul class="home-cards" id="homeTodo" aria-live="polite" aria-busy="true"><li class="home-todo__wait">กำลังตรวจสอบ…</li></ul>
+        </section>
         <?php if (Security::hasPermission('course.manage')): ?>
-        <section class="card card--flush dash-live" aria-labelledby="dashLiveTitle" id="dashLive" hidden>
-            <div class="card__head">
+        <section class="home-sec dash-live" aria-labelledby="dashLiveTitle" id="dashLive" hidden>
+            <div class="home-sec__head">
                 <h2 id="dashLiveTitle">การสอบตอนนี้</h2>
-                <a class="home-more" href="<?= Security::escape($appUrl) ?>/?view=results">ติดตามผลการสอบ<?= ui_icon('arrow', 16) ?></a>
+                <a class="home-more" href="<?= Security::escape($appUrl) ?>/?view=results">ติดตามผลการสอบ<?= ui_icon('chev', 16) ?></a>
             </div>
-            <div class="dash-live__body">
-                <dl class="dash-live__stats">
-                    <div><span class="dash-live__ico dash-live__ico--blue" aria-hidden="true"><?= ui_icon('users', 20) ?></span><span><dt>กำลังทำข้อสอบ</dt><dd id="dlActive">—</dd></span></div>
-                    <div><span class="dash-live__ico dash-live__ico--green" aria-hidden="true"><?= ui_icon('play', 20) ?></span><span><dt>ชุดสอบที่เปิดอยู่</dt><dd id="dlOpen">—</dd></span></div>
-                    <div><span class="dash-live__ico dash-live__ico--sun" aria-hidden="true"><?= ui_icon('file', 20) ?></span><span><dt>ชุดสอบทั้งหมด</dt><dd id="dlExams">—</dd><small id="dlExamsSub"></small></span></div>
-                    <div><span class="dash-live__ico dash-live__ico--rose" aria-hidden="true"><?= ui_icon('lock', 20) ?></span><span><dt>เข้าระบบไม่สำเร็จ</dt><dd id="dlFailed">—</dd><small>ใน 24 ชั่วโมงล่าสุด</small></span></div>
-                </dl>
-                <div class="dash-live__cols">
-                    <div class="dash-live__pane">
-                        <h3>ชุดสอบที่เปิดอยู่</h3>
-                        <ul class="dash-live__list" id="dlList" aria-live="polite"></ul>
-                    </div>
-                    <div class="dash-live__pane">
-                        <h3>การควบคุมการสอบล่าสุด</h3>
-                        <ul class="dash-live__events" id="dlEvents" aria-live="polite"></ul>
+            <div class="card card--flush home-sec__body">
+                <div class="dash-live__body">
+                    <dl class="dash-live__stats">
+                        <div><span class="dash-live__ico dash-live__ico--blue" aria-hidden="true"><?= ui_icon('users', 20) ?></span><span><dt>กำลังทำข้อสอบ</dt><dd id="dlActive">—</dd></span></div>
+                        <div><span class="dash-live__ico dash-live__ico--green" aria-hidden="true"><?= ui_icon('play', 20) ?></span><span><dt>ชุดสอบที่เปิดอยู่</dt><dd id="dlOpen">—</dd></span></div>
+                        <div><span class="dash-live__ico dash-live__ico--sun" aria-hidden="true"><?= ui_icon('file', 20) ?></span><span><dt>ชุดสอบทั้งหมด</dt><dd id="dlExams">—</dd><small id="dlExamsSub"></small></span></div>
+                        <div><span class="dash-live__ico dash-live__ico--rose" aria-hidden="true"><?= ui_icon('lock', 20) ?></span><span><dt>เข้าระบบไม่สำเร็จ</dt><dd id="dlFailed">—</dd><small>ใน 24 ชั่วโมงล่าสุด</small></span></div>
+                    </dl>
+                    <div class="dash-live__cols">
+                        <div class="dash-live__pane">
+                            <h3>ชุดสอบที่เปิดอยู่</h3>
+                            <ul class="dash-live__list" id="dlList" aria-live="polite"></ul>
+                        </div>
+                        <div class="dash-live__pane">
+                            <h3>การควบคุมการสอบล่าสุด</h3>
+                            <ul class="dash-live__events" id="dlEvents" aria-live="polite"></ul>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -200,48 +205,54 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
         <?php endif; ?>
 
         <?php if ($canSettings): ?>
-        <section class="card card--flush dash-panel dlg" aria-labelledby="dashLoginTitle" id="dashLogins">
-            <div class="card__head">
+        <section class="home-sec dash-panel dlg" aria-labelledby="dashLoginTitle" id="dashLogins">
+            <div class="home-sec__head">
                 <h2 id="dashLoginTitle">การเข้าสู่ระบบ <span class="dlg__window">24 ชั่วโมงล่าสุด</span></h2>
-                <a class="home-more" href="<?= Security::escape($appUrl) ?>/admin/settings?view=logins">ดูประวัติทั้งหมด<?= ui_icon('arrow', 16) ?></a>
+                <a class="home-more" href="<?= Security::escape($appUrl) ?>/admin/settings?view=logins">ดูประวัติทั้งหมด<?= ui_icon('chev', 16) ?></a>
             </div>
-            <div class="dlg__body" id="dashLoginBody" aria-busy="true">
-                <div class="dlg__status dlg__status--loading" id="dashLoginStatus" role="status">
-                    <span class="dlg__status-ico" aria-hidden="true"><?= ui_icon('shield', 24) ?></span>
-                    <div class="dlg__status-text">
-                        <b id="dashLoginHead">กำลังตรวจสอบ…</b>
-                        <span id="dashLoginStats"></span>
+            <div class="card card--flush home-sec__body">
+                <div class="dlg__body" id="dashLoginBody" aria-busy="true">
+                    <div class="dlg__status dlg__status--loading" id="dashLoginStatus" role="status">
+                        <span class="dlg__status-ico" aria-hidden="true"><?= ui_icon('shield', 24) ?></span>
+                        <div class="dlg__status-text">
+                            <b id="dashLoginHead">กำลังตรวจสอบ…</b>
+                            <span id="dashLoginStats"></span>
+                        </div>
                     </div>
+                    <section class="dlg__group" id="dashLoginFailBox" aria-labelledby="dashLoginFailTitle" hidden>
+                        <h3 id="dashLoginFailTitle">ต้องตรวจสอบ <span class="dlg__n" id="dashLoginFailN"></span></h3>
+                        <ul class="dlg__list" id="dashLoginFails"></ul>
+                    </section>
+                    <section class="dlg__group" aria-labelledby="dashLoginUserTitle">
+                        <h3 id="dashLoginUserTitle">ผู้ใช้ที่เข้าระบบล่าสุด</h3>
+                        <ul class="dlg__list" id="dashLoginUsers" aria-live="polite"></ul>
+                    </section>
                 </div>
-                <section class="dlg__group" id="dashLoginFailBox" aria-labelledby="dashLoginFailTitle" hidden>
-                    <h3 id="dashLoginFailTitle">ต้องตรวจสอบ <span class="dlg__n" id="dashLoginFailN"></span></h3>
-                    <ul class="dlg__list" id="dashLoginFails"></ul>
-                </section>
-                <section class="dlg__group" aria-labelledby="dashLoginUserTitle">
-                    <h3 id="dashLoginUserTitle">ผู้ใช้ที่เข้าระบบล่าสุด</h3>
-                    <ul class="dlg__list" id="dashLoginUsers" aria-live="polite"></ul>
-                </section>
             </div>
         </section>
         <?php endif; ?>
     </div>
 
     <div class="home-grid__side">
-        <section class="card card--flush dash-panel home-news" aria-labelledby="dashNewsTitle" id="dashNews">
-            <div class="card__head">
+        <section class="home-sec dash-panel home-news" aria-labelledby="dashNewsTitle" id="dashNews">
+            <div class="home-sec__head">
                 <h2 id="dashNewsTitle">ข่าวประกาศ</h2>
-                <?php if ($canSettings || Security::hasAnyRole(['academic_staff'])): ?><a class="home-more" href="<?= Security::escape($appUrl) ?>/admin/news">จัดการ<?= ui_icon('arrow', 16) ?></a><?php endif; ?>
+                <?php if ($canSettings || Security::hasAnyRole(['academic_staff'])): ?><a class="home-more" href="<?= Security::escape($appUrl) ?>/admin/news">จัดการ<?= ui_icon('chev', 16) ?></a><?php endif; ?>
             </div>
-            <ul class="dash-list dash-panel__list" id="dashNewsList" aria-live="polite"></ul>
+            <div class="card card--flush home-sec__body">
+                <ul class="dash-list dash-panel__list" id="dashNewsList" aria-live="polite"></ul>
+            </div>
         </section>
 
         <?php if ($canSettings): ?>
-        <section class="card card--flush dash-panel" aria-labelledby="dashLogTitle" id="activityCard">
-            <div class="card__head">
+        <section class="home-sec dash-panel" aria-labelledby="dashLogTitle" id="activityCard">
+            <div class="home-sec__head">
                 <h2 id="dashLogTitle">กิจกรรมล่าสุด</h2>
-                <a class="home-more" href="<?= Security::escape($appUrl) ?>/admin/settings?view=audit">ทั้งหมด<?= ui_icon('arrow', 16) ?></a>
+                <a class="home-more" href="<?= Security::escape($appUrl) ?>/admin/settings?view=audit">ทั้งหมด<?= ui_icon('chev', 16) ?></a>
             </div>
-            <ul class="dash-list dash-list--log dash-panel__list" id="dashLogList" aria-live="polite"></ul>
+            <div class="card card--flush home-sec__body">
+                <ul class="dash-list dash-list--log dash-panel__list" id="dashLogList" aria-live="polite"></ul>
+            </div>
         </section>
         <?php endif; ?>
     </div>
@@ -258,37 +269,41 @@ $tileTone  = ['users' => 'blue', 'instructors' => 'sky', 'students' => 'sun', 'p
 <?php /* ---------- เนื้อหาหลัก ---------- */ ?>
 <div class="home-grid">
     <div class="home-grid__main">
+        <section class="home-sec home-todo" aria-labelledby="homeTodoTitle">
+            <div class="home-sec__head"><h2 id="homeTodoTitle">สิ่งที่ต้องทำ / งานที่รอคุณอยู่</h2></div>
+            <ul class="home-cards" id="homeTodo" aria-live="polite" aria-busy="true"><li class="home-todo__wait">กำลังตรวจสอบ…</li></ul>
+        </section>
         <?php if (Security::hasPermission('exam.manage')): ?>
-        <section class="card card--flush home-exams" aria-labelledby="homeExamsTitle" id="homeExams">
-            <div class="card__head">
+        <section class="home-sec home-exams" aria-labelledby="homeExamsTitle" id="homeExams">
+            <div class="home-sec__head">
                 <h2 id="homeExamsTitle">การสอบวันนี้และที่ใกล้ถึง</h2>
-                <a class="home-more" href="<?= Security::escape($appUrl) ?>/exams">ชุดสอบทั้งหมด<?= ui_icon('arrow', 16) ?></a>
+                <a class="home-more" href="<?= Security::escape($appUrl) ?>/exams">ชุดสอบทั้งหมด<?= ui_icon('chev', 16) ?></a>
             </div>
-            <ul class="home-exams__list" id="homeExamList"><li class="muted">กำลังโหลด…</li></ul>
+            <ul class="home-cards" id="homeExamList"><li class="home-todo__wait">กำลังโหลด…</li></ul>
         </section>
         <?php endif; ?>
+    </div>
 
-        <section class="card home-courses" aria-labelledby="homeCoursesTitle" id="homeCourses" data-user="<?= (int)($user['id_users'] ?? 0) ?>">
-            <div class="card__head">
+    <div class="home-grid__side">
+        <section class="home-sec home-courses" aria-labelledby="homeCoursesTitle" id="homeCourses" data-user="<?= (int)($user['id_users'] ?? 0) ?>">
+            <div class="home-sec__head">
                 <h2 id="homeCoursesTitle">รายวิชาที่สอน</h2>
-                <a class="home-more" href="<?= Security::escape($appUrl) ?>/courses">รายวิชาทั้งหมด<?= ui_icon('arrow', 16) ?></a>
+                <a class="home-more" href="<?= Security::escape($appUrl) ?>/courses">รายวิชาทั้งหมด<?= ui_icon('chev', 16) ?></a>
             </div>
             <?= $empty('กำลังโหลด…', '') ?>
         </section>
 
-        <section class="card home-contents" aria-labelledby="homeContentsTitle" id="homeContents">
-            <div class="card__head"><h2 id="homeContentsTitle">เนื้อหาการเรียนล่าสุด</h2></div>
+        <section class="home-sec home-contents" aria-labelledby="homeContentsTitle" id="homeContents">
+            <div class="home-sec__head"><h2 id="homeContentsTitle">เนื้อหาการเรียนล่าสุด</h2></div>
             <?= $empty('ยังไม่มีเนื้อหาการเรียน') ?>
         </section>
-    </div>
 
-    <div class="home-grid__side">
-        <section class="card card--flush home-news" aria-labelledby="homeNewsTitle">
-            <div class="card__head">
+        <section class="home-sec home-news" aria-labelledby="homeNewsTitle">
+            <div class="home-sec__head">
                 <h2 id="homeNewsTitle">ข่าวประกาศ</h2>
-                <a class="home-more" href="<?= Security::escape($appUrl) ?>/?view=news">ทั้งหมด<?= ui_icon('arrow', 16) ?></a>
+                <a class="home-more" href="<?= Security::escape($appUrl) ?>/?view=news">ทั้งหมด<?= ui_icon('chev', 16) ?></a>
             </div>
-            <ul class="dash-list dash-panel__list" id="homeNewsList" aria-live="polite"><li class="dash-list__empty">กำลังโหลด…</li></ul>
+            <ul class="home-cards" id="homeNewsList" aria-live="polite"><li class="home-todo__wait">กำลังโหลด…</li></ul>
         </section>
     </div>
 </div>
