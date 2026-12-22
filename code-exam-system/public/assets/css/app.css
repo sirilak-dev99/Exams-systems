@@ -33967,15 +33967,51 @@ a.home-card__title:hover {
   color: var(--c-primary);
 }
 
+.home-chip--soon {
+  background: var(--c-primary-soft);
+  box-shadow: inset 0 0 0 1px var(--c-primary-line);
+}
+
 .home-chip--live {
-  background: var(--c-success-bg);
-  color: var(--c-success);
+  gap: 6px;
+  padding: 3px 11px 3px 9px;
+  background: #15803D;
+  color: #FFF;
+  box-shadow: 0 1px 3px rgba(21, 128, 61, .35);
+}
+
+.home-chip--live svg {
+  display: none;
+}
+
+.home-chip--live::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #FFF;
+  animation: home-live 1.6s ease-out infinite;
+}
+
+@keyframes home-live {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, .8);
+  }
+
+  70% {
+    box-shadow: 0 0 0 6px rgba(255, 255, 255, 0);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+  }
 }
 
 .home-chip--info,
 .home-chip--warn {
-  background: var(--c-warning-bg);
-  color: var(--c-warning);
+  background: #FDEBC8;
+  color: #6B3F00;
+  box-shadow: inset 0 0 0 1px var(--c-warning-line);
 }
 
 /* ---------- ไทม์ไลน์การสอบ ---------- */
@@ -33985,9 +34021,8 @@ a.home-card__title:hover {
   display: inline-flex;
   gap: 2px;
   padding: 3px;
-  border: 1px solid var(--c-line);
   border-radius: 10px;
-  background: var(--c-surface);
+  background: #E4EAF2;
 }
 
 .home-tabs button {
@@ -33999,7 +34034,7 @@ a.home-card__title:hover {
   font: inherit;
   font-size: 14px;
   font-weight: 600;
-  color: var(--c-text-2);
+  color: var(--c-ink);
   cursor: pointer;
   position: relative;
   z-index: 1;
@@ -34057,10 +34092,24 @@ a.home-card__title:hover {
 }
 
 .home-tl-day {
-  padding: 12px 20px 4px 112px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px 6px;
   font-size: 13px;
   font-weight: 700;
   color: var(--c-primary);
+}
+
+.home-tl-day::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--c-line);
+}
+
+.home-tl-day.is-live {
+  color: #15803D;
 }
 
 .home-tl-day:first-child {
@@ -34101,8 +34150,17 @@ a.home-card__title:hover {
   border-right: 2px solid var(--c-line);
 }
 
+.home-tl.is-live {
+  background: linear-gradient(90deg, #E9F7EE 0%, #F6FBF8 60%, var(--c-surface) 100%);
+  box-shadow: inset 4px 0 0 #15803D;
+}
+
 .home-tl.is-live .home-tl__time {
-  border-right-color: var(--c-success);
+  border-right-color: #15803D;
+}
+
+.home-tl.is-live .home-tl__time b {
+  color: #15803D;
 }
 
 .home-tl__time b {
@@ -34159,6 +34217,10 @@ a.home-card__title:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .home-skel {
+    animation: none;
+  }
+
+  .home-chip--live::before {
     animation: none;
   }
 

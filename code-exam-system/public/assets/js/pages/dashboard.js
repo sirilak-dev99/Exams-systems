@@ -589,7 +589,7 @@
                 items.forEach(function (x) {
                     var g = groupName(x);
                     if (range === 'week' && g !== last) {
-                        list.appendChild(el('li', 'home-tl-day', g));
+                        list.appendChild(el('li', 'home-tl-day' + (x.open <= now ? ' is-live' : ''), g));
                         last = g;
                     }
                     list.appendChild(timelineRow(x, now));
