@@ -205,7 +205,7 @@
 
     function open(options) {
         var mine = ++token;
-        var noPerm = !Api.can('user.manage');
+        var noPerm = !Api.canManageStudents();
         ctx = options;
         sections = [];
         membersBySection = {};

@@ -365,13 +365,18 @@
         if (trigger) {
             stDialog.open(trigger);
         }
-        Api.get('/api/admin/students/' + encodeURIComponent(id)).then(function (res) {
+        Promise.all([
+            Api.get('/api/admin/students/' + encodeURIComponent(id)),
+            Api.get('/api/admin/students/' + encodeURIComponent(id) + '/progress')
+        ]).then(function (r) {
+            var res = r[0];
             if (!res.ok) {
                 $('stBody').textContent = '';
                 setAlert('stError', res.error.message);
                 return;
             }
             current = res.data;
+            current.progress = r[1].ok ? r[1].data : { error: r[1].status === 404 ? null : r[1].error.message };
             renderStudent();
         });
     }
@@ -412,6 +417,7 @@
             card.appendChild(edit);
             box.appendChild(card);
         });
+        renderProgress(box);
         box.appendChild(el('h3', 'as-h', 'ประวัติชั้นปี'));
         var hist = current.year_level_histories || [];
         if (!hist.length) {
@@ -427,6 +433,76 @@
             ol.appendChild(li);
         });
         box.appendChild(ol);
+    }
+
+    // ---------- ความคืบหน้าตามแผนการเรียน ----------
+    var courseState = {
+        passed: ['published', 'ผ่าน'],
+        failed: ['closed', 'ไม่ผ่าน'],
+        in_progress: ['active', 'กำลังเรียน'],
+        not_taken: ['draft', 'ยังไม่ได้ลงเรียน']
+    };
+    var attemptResult = { passed: 'ผ่าน', failed: 'ไม่ผ่าน', pending: 'รอผล' };
+
+    function renderProgress(box) {
+        box.appendChild(el('h3', 'as-h', 'ความคืบหน้าตามแผนการเรียน'));
+        var p = current.progress || {};
+        if (!p.courses) {
+            box.appendChild(el('p', 'as-empty', p.error ? 'โหลดความคืบหน้าไม่สำเร็จ: ' + p.error : 'ยังไม่มีแผนการเรียน เพราะนิสิตยังไม่ได้ลงทะเบียนหลักสูตรที่กำลังศึกษา'));
+            return;
+        }
+        var sum = p.summary || {};
+        var facts = el('dl', 'as-enroll__facts');
+        [['วิชาบังคับผ่านแล้ว', (sum.required_passed || 0) + ' / ' + (sum.required_total || 0)], ['ไม่ผ่าน ต้องลงซ้ำ', String(sum.failed_pending || 0)], ['ยังไม่ได้ลงเรียน', String(sum.not_taken || 0)]].forEach(function (f) {
+            var d = el('div');
+            d.appendChild(el('dt', '', f[0]));
+            d.appendChild(el('dd', '', f[1]));
+            facts.appendChild(d);
+        });
+        box.appendChild(facts);
+        if (!p.courses.length) {
+            box.appendChild(el('p', 'as-empty', 'หลักสูตรนี้ยังไม่ได้กำหนดรายวิชาในแผนการเรียน'));
+            return;
+        }
+        var wrap = el('div', 'table-wrap');
+        var table = el('table', 'table qb-table');
+        var thead = el('thead');
+        var hr = el('tr');
+        ['รายวิชา', 'ปี · ภาค', 'สถานะ', 'การลงเรียน'].forEach(function (h) {
+            var th = el('th', '', h);
+            th.scope = 'col';
+            hr.appendChild(th);
+        });
+        thead.appendChild(hr);
+        table.appendChild(thead);
+        var tbody = el('tbody');
+        p.courses.forEach(function (c) {
+            var tr = el('tr');
+            var name = el('td');
+            name.appendChild(el('b', 'block', c.code + ' ' + c.name));
+            name.appendChild(el('small', 'muted', c.is_required ? 'วิชาบังคับ' : 'วิชาเลือก'));
+            tr.appendChild(name);
+            tr.appendChild(el('td', 'nowrap', (c.year_level ? 'ปี ' + c.year_level : '—') + ' · ' + (c.semester_no ? 'ภาค ' + c.semester_no : '—')));
+            var st = el('td');
+            var cs = courseState[c.overall_status] || ['archived', c.overall_status];
+            st.appendChild(el('span', 'badge badge--' + cs[0], cs[1]));
+            if (c.is_retaken) {
+                st.appendChild(el('small', 'block muted', 'ลงเรียนซ้ำ'));
+            }
+            tr.appendChild(st);
+            var at = el('td');
+            (c.attempts || []).forEach(function (a) {
+                at.appendChild(el('small', 'block', 'ครั้งที่ ' + a.attempt_no + ' · ภาค ' + (a.term_label || '—') + ' · ' + (attemptResult[a.result] || a.result)));
+            });
+            if (!(c.attempts || []).length) {
+                at.textContent = '—';
+            }
+            tr.appendChild(at);
+            tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        wrap.appendChild(table);
+        box.appendChild(wrap);
     }
 
     $('stBody').addEventListener('click', function (e) {

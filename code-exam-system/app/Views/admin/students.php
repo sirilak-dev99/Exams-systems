@@ -3,7 +3,8 @@
 $crumbTitle  = 'จัดการนิสิต';
 $pageScripts = ['/js/enroll-dialog.js', '/js/pages/admin-students.js', '/js/pages/admin-registry.js'];
 require dirname(__DIR__) . '/includes/header.php';
-$canManage   = Security::hasPermission('user.manage');
+$canManage   = Security::hasPermission('user.manage') || Security::hasAnyRole(['academic_staff']);
+$canImport   = Security::hasPermission('user.manage');
 $canOverride = $canManage && Security::hasAnyRole(['admin', 'super_admin']);
 ?>
 <div class="at-page" id="adminStudents" data-manage="<?= $canManage ? '1' : '0' ?>">
@@ -84,7 +85,9 @@ $canOverride = $canManage && Security::hasAnyRole(['admin', 'super_admin']);
         <div class="card card--flush">
             <div class="card__head ex-head">
                 <h2><?= ui_icon('users', 24) ?> ทะเบียนนิสิต</h2>
-                <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import/students"><?= ui_icon('file-plus', 18) ?> นำเข้าจาก Excel</a>
+                <?php if ($canImport): ?>
+                    <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import/students"><?= ui_icon('file-plus', 18) ?> นำเข้าจาก Excel</a>
+                <?php endif; ?>
             </div>
             <div class="table-wrap">
                 <table class="table qb-table">
@@ -113,7 +116,7 @@ $canOverride = $canManage && Security::hasAnyRole(['admin', 'super_admin']);
     <?php /* ---------- รายชื่อตามรายวิชา ---------- */ ?>
     <section id="panelRoster" role="tabpanel" aria-labelledby="tabRoster" class="as-panel" <?= $canManage ? 'hidden' : '' ?>>
         <?php if (!$canManage): ?>
-            <p class="as-note"><?= ui_icon('lock', 18) ?> ทะเบียนนิสิตและการเลื่อนชั้นปีต้องใช้สิทธิ์ "จัดการบัญชีผู้ใช้" ติดต่อผู้ดูแลระบบหากต้องการใช้งาน</p>
+            <p class="as-note"><?= ui_icon('lock', 18) ?> ทะเบียนนิสิตและการเลื่อนชั้นปีใช้ได้เฉพาะผู้ดูแลระบบและเจ้าหน้าที่วิชาการ</p>
         <?php endif; ?>
         <div class="card card--flush">
             <div class="card__head ex-head">

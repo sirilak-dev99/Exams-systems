@@ -9,7 +9,7 @@
             <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
         </div>
         <div class="alert alert--danger" id="enrollError" role="alert" hidden><b></b></div>
-        <div class="alert" id="enrollNoPerm" role="note" hidden><?= ui_icon('lock', 22) ?><div><b>ค้นหานิสิตไม่ได้</b><span>การเลือกนิสิตต้องใช้สิทธิ์ "จัดการผู้ใช้" กรุณาให้ผู้ดูแลระบบลงทะเบียนแทน</span></div></div>
+        <div class="alert" id="enrollNoPerm" role="note" hidden><?= ui_icon('lock', 22) ?><div><b>ค้นหานิสิตไม่ได้</b><span>การเลือกนิสิตใช้ได้เฉพาะผู้ดูแลระบบและเจ้าหน้าที่วิชาการ กรุณาให้เจ้าหน้าที่วิชาการลงทะเบียนแทน</span></div></div>
         <div id="enrollBody">
             <div class="en-filters">
                 <div class="field field--sm">

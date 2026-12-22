@@ -696,7 +696,7 @@
 
     function reportUsers(box) {
         if (!canUsers) {
-            box.appendChild(note('บัญชีนี้ไม่มีสิทธิ์ดูรายชื่อผู้ใช้', 'ต้องมีสิทธิ์จัดการผู้ใช้'));
+            box.appendChild(note('บัญชีนี้ไม่มีสิทธิ์ดูรายชื่อผู้ใช้', 'ต้องมีสิทธิ์ดูหรือจัดการผู้ใช้'));
             return;
         }
         once('users', function () { return fetchUsers(0, []); }).then(function (r) {

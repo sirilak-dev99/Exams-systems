@@ -56,11 +56,12 @@ $more = fn (string $href, string $text): string =>
 // ---------- ข้อมูล Dashboard: [คีย์, ชื่อ, path] ----------
 $canUsers    = Security::hasPermission('user.manage');
 $canSettings = Security::hasPermission('system.settings');
+$canStudents = $canUsers || Security::hasAnyRole(['academic_staff']);
 $canUserPage = Security::hasAnyRole(['admin', 'super_admin']);
 $tiles = array_values(array_filter([
     $canUsers && $canUserPage ? ['users', 'ผู้ใช้ทั้งหมด', '/admin/users'] : null,
     $canUsers && $canUserPage ? ['instructors', 'อาจารย์', '/admin/users?role=teacher'] : null,
-    $canUsers ? ['students', 'นิสิต', '/admin/students'] : null,
+    $canStudents ? ['students', 'นิสิต', '/admin/students'] : null,
     Security::hasPermission('program.manage') ? ['programs', 'หลักสูตร', '/programs'] : null,
     Security::hasPermission('course.view') ? ['courses', 'รายวิชา', '/courses'] : null,
     $canSettings ? ['logins', 'เข้าระบบวันนี้', '/admin/settings?view=logins'] : (Security::hasPermission('course.manage') ? ['offerings', 'เปิดสอนภาคนี้', '/programs'] : null),

@@ -6,7 +6,7 @@ $pageScripts = ['/js/pages/system-reports.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- รายการรายงาน: [หมวด => [[คีย์, ชื่อในเมนู, ชื่อเต็ม, ไอคอน, ดูได้]]] ----------
-$canUsers    = Security::hasPermission('user.manage');
+$canUsers    = Security::hasPermission('user.manage') || Security::hasPermission('user.view');
 $canSettings = Security::hasPermission('system.settings');
 $canResults  = Security::hasAnyRole(['admin', 'academic_staff']);
 $reportGroups = [

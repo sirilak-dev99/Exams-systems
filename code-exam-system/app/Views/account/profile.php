@@ -11,7 +11,7 @@ $roleNames = ['student' => 'นิสิต', 'teacher' => 'อาจารย�
 $roles     = array_values(array_unique(array_map(static fn ($r) => $roleNames[$r] ?? $r, (array)($user['roles'] ?? []))));
 $permNames = [
     'user.manage'      => 'จัดการผู้ใช้ บทบาท และสิทธิ์',
-    'user.view'        => 'ดูรายชื่อผู้ใช้และนิสิต (อ่านอย่างเดียว)',
+    'user.view'        => 'ดูรายชื่อผู้ใช้ (อ่านอย่างเดียว)',
     'student.track'    => 'ติดตามผลการสอบและนิสิตที่ต่ำกว่าเกณฑ์',
     'system.settings'  => 'ตั้งค่าระบบ ข่าวประกาศ และประวัติการเข้าสู่ระบบ',
     'program.manage'   => 'จัดการหลักสูตร รุ่นหลักสูตร และภาคการศึกษา',
@@ -25,6 +25,7 @@ $permNames = [
     'report.view'      => 'ดูรายงานและสถิติข้อสอบ',
 ];
 $perms       = (array)($user['permissions'] ?? []);
+$roleAbilities = Security::hasAnyRole(['academic_staff']) && !in_array('user.manage', $perms, true) ? ['ดูและจัดการทะเบียนนิสิต การลงทะเบียนหลักสูตร และรายชื่อในรายวิชา'] : [];
 $canUsers    = Security::hasAnyRole(['admin', 'super_admin']);
 $idleMinutes = class_exists('SystemSettingModel') ? SystemSettingModel::getInt('idle_timeout_min', intdiv(Security::IDLE_TIMEOUT_SECONDS, 60)) : intdiv(Security::IDLE_TIMEOUT_SECONDS, 60);
 $name        = (string)($user['display_name'] ?? '');
@@ -62,6 +63,9 @@ $name        = (string)($user['display_name'] ?? '');
                     <ul class="sp-perms">
                         <?php foreach ($perms as $p): ?>
                             <li><span class="sp-perms__icon" aria-hidden="true"><?= ui_icon('check', 16) ?></span><?= Security::escape($permNames[$p] ?? $p) ?></li>
+                        <?php endforeach; ?>
+                        <?php foreach ($roleAbilities as $a): ?>
+                            <li><span class="sp-perms__icon" aria-hidden="true"><?= ui_icon('check', 16) ?></span><?= Security::escape($a) ?></li>
                         <?php endforeach; ?>
                     </ul>
                 <?php else: ?>
