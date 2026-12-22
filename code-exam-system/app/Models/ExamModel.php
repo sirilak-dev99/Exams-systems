@@ -58,7 +58,7 @@ final class ExamModel
             FROM question_versions qv
             JOIN questions q ON q.id_questions = qv.questions_id
             WHERE qv.id_question_versions = :vid
-              AND q.deleted_at IS NULL
+                AND q.deleted_at IS NULL
             LIMIT 1
         ");
         $stmt->execute([':vid' => $versionId]);
@@ -67,13 +67,19 @@ final class ExamModel
         return $row ?: null;
     }
 
-    public function listExams(?int $courseId = null, ?int $offeringId = null): array
-    {
+    public function listExams(
+        ?int $courseId = null,
+        ?int $offeringId = null,
+        ?string $search = null,
+        ?string $status = null,
+        ?int $sectionId = null
+    ): array {
         $sql = "
             SELECT
                 e.id_exams,
                 e.course_offerings_id,
                 e.courses_id,
+                e.created_by,
                 e.kind,
                 e.title,
                 e.mode,
@@ -97,6 +103,23 @@ final class ExamModel
         if ($offeringId !== null) {
             $sql .= " AND e.course_offerings_id = :offering_id";
             $params[':offering_id'] = $offeringId;
+        }
+        if ($search !== null && trim($search) !== '') {
+            $sql .= " AND e.title LIKE :q";
+            $params[':q'] = '%' . trim($search) . '%';
+        }
+        if ($status !== null && in_array($status, self::ALLOWED_STATUSES, true)) {
+            $sql .= " AND e.status = :status";
+            $params[':status'] = $status;
+        }
+        if ($sectionId !== null) {
+            $sql .= " AND EXISTS (
+                SELECT 1
+                FROM exam_sections es
+                WHERE es.exams_id = e.id_exams
+                    AND es.sections_id = :section_id
+            )";
+            $params[':section_id'] = $sectionId;
         }
 
         $sql .= " GROUP BY e.id_exams ORDER BY e.id_exams DESC";

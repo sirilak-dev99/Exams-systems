@@ -169,18 +169,32 @@ final class ExamBlueprintModel
 
     public function sampleQuestionsByRules(int $courseId, array $rules): array
     {
-        $selected = [];
+        $selected        = [];
         $usedQuestionIds = [];
-        $shortages = [];
-        $sortOrder = 1;
-        $totalScore = 0.0;
+        $shortages       = [];
+        $ruleSummaries   = [];
+        $sortOrder       = 1;
+        $totalScore      = 0.0;
 
         foreach ($rules as $idx => $rule) {
-            $needed = (int)$rule['question_count'];
+            $needed    = (int)$rule['question_count'];
             $scorePerQ = round((float)$rule['score_per_question'], 2);
 
-            $candidates = $this->findEligibleLatestVersions($courseId, $rule, $usedQuestionIds);
+            $candidates     = $this->findEligibleLatestVersions($courseId, $rule, $usedQuestionIds);
             $availableCount = count($candidates);
+            $missingCount   = max(0, $needed - $availableCount);
+
+            $ruleSummaries[] = [
+                'rule_index'        => $idx + 1,
+                'chapters_id'       => $rule['chapters_id'],
+                'main_concepts_id'  => $rule['main_concepts_id'],
+                'sub_concepts_id'   => $rule['sub_concepts_id'],
+                'bloom_levels_code' => $rule['bloom_levels_code'],
+                'required'          => $needed,
+                'available'         => $availableCount,
+                'missing'           => $missingCount,
+                'sufficient'        => $missingCount === 0,
+            ];
 
             if ($availableCount < $needed) {
                 $shortages[] = [
@@ -191,7 +205,7 @@ final class ExamBlueprintModel
                     'bloom_levels_code' => $rule['bloom_levels_code'],
                     'required'          => $needed,
                     'available'         => $availableCount,
-                    'missing'           => $needed - $availableCount,
+                    'missing'           => $missingCount,
                 ];
                 continue;
             }
@@ -216,6 +230,7 @@ final class ExamBlueprintModel
             'ok'              => $shortages === [],
             'selected'        => $selected,
             'shortages'       => $shortages,
+            'rule_summaries'  => $ruleSummaries,
             'total_questions' => count($selected),
             'total_score'     => round($totalScore, 2),
         ];

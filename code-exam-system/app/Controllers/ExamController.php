@@ -12,6 +12,7 @@ final class ExamController extends Controller
     }
 
     // GET /exams
+    // GET /exams
     public function index(): void
     {
         Security::requirePermission('exam.manage');
@@ -22,20 +23,43 @@ final class ExamController extends Controller
         $offeringId = isset($_GET['course_offerings_id']) && $_GET['course_offerings_id'] !== ''
             ? $this->parsePositiveId($_GET['course_offerings_id'])
             : null;
+        $sectionId = isset($_GET['section_id']) && $_GET['section_id'] !== ''
+            ? $this->parsePositiveId($_GET['section_id'])
+            : null;
+        $search = isset($_GET['q']) ? trim((string)$_GET['q']) : null;
+        $status = isset($_GET['status']) && trim((string)$_GET['status']) !== ''
+            ? strtolower(trim((string)$_GET['status']))
+            : null;
 
-        $exams = array_values(array_filter(
-            $this->model->listExams($courseId, $offeringId),
+        $allExams = array_values(array_filter(
+            $this->model->listExams($courseId, $offeringId, $search, $status, $sectionId),
             fn(array $exam): bool => $this->canAccessExam($exam)
         ));
 
+        $total   = count($allExams);
+        $page    = isset($_GET['page']) && is_numeric($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
+        $perPage = isset($_GET['per_page']) && is_numeric($_GET['per_page'])
+            ? max(1, min(200, (int)$_GET['per_page']))
+            : $total;
+        $offset  = ($page - 1) * max(1, $perPage);
+        $exams   = $total > 0 ? array_slice($allExams, $offset, $perPage) : [];
+
+        $meta = [
+            'page'        => $page,
+            'per_page'    => $perPage > 0 ? $perPage : 0,
+            'total'       => $total,
+            'total_pages' => $perPage > 0 ? (int)ceil($total / $perPage) : 1,
+        ];
+
         if (Security::wantsJson()) {
-            $this->json(200, ['exams' => $exams], null);
+            $this->json(200, ['exams' => $exams, 'meta' => $meta], null);
             return;
         }
 
         $this->view('exams/create', [
             'pageTitle' => 'จัดการชุดข้อสอบ',
             'exams'     => $exams,
+            'meta'      => $meta,
             'error'     => null,
             'old'       => [],
         ]);

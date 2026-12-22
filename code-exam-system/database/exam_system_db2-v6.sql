@@ -134,7 +134,7 @@ CREATE TABLE IF NOT EXISTS `system_settings` (
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `programs` (
     `id_programs` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    `code` VARCHAR(20) NOT NULL,
+    `code` VARCHAR(20) NULL DEFAULT NULL,
     `name` VARCHAR(150) NOT NULL,
     `duration_years` TINYINT UNSIGNED NOT NULL DEFAULT 4,
     `status` VARCHAR(20) NOT NULL DEFAULT 'active',
@@ -1316,6 +1316,8 @@ CREATE TABLE IF NOT EXISTS `exam_eligibility_grants` (
     `close_at` DATETIME NULL DEFAULT NULL,
     `max_attempts` INT UNSIGNED NULL DEFAULT NULL COMMENT 'จำนวนครั้งสูงสุดที่ใช้สิทธิ์ Grant นี้ได้',
     `grace_period_min` INT UNSIGNED NULL DEFAULT NULL COMMENT 'NULL = ใช้ค่าเริ่มต้นจาก exams',
+    `score_cap_policy` ENUM('full', 'half', 'pass_threshold') NOT NULL DEFAULT 'full'
+        COMMENT 'full = เต็มตามที่ทำได้, half = ไม่เกินครึ่งหนึ่ง, pass_threshold = ไม่เกินเกณฑ์ผ่าน',
     `grant_source` ENUM('direct', 'request', 'system') NOT NULL DEFAULT 'system' COMMENT 'แหล่งที่มาของการสร้าง Grant',
     `reason` VARCHAR(255) NULL DEFAULT NULL,
     `approved_by` INT UNSIGNED NULL DEFAULT NULL,
@@ -1413,6 +1415,8 @@ CREATE TABLE IF NOT EXISTS `attempts` (
     `deadline_at` DATETIME NOT NULL,
     `submitted_at` DATETIME NULL,
     `status` VARCHAR(45) NOT NULL DEFAULT 'in_progress',
+    `raw_score` DECIMAL(7, 2) NULL DEFAULT NULL
+        COMMENT 'คะแนนดิบที่ทำได้จริงก่อนหักเพดานสอบซ่อม',
     `score` DECIMAL(7, 2) NULL,
     `max_score` DECIMAL(7, 2) NULL,
     `resume_token_hash` VARCHAR(255) NOT NULL,
@@ -1506,6 +1510,9 @@ CREATE TABLE IF NOT EXISTS `attempts` (
             OR `max_score` IS NULL
             OR `score` <= `max_score`
         )
+    ),
+    CONSTRAINT `chk_attempt_raw_score_range` CHECK (
+        `raw_score` IS NULL OR `raw_score` >= 0
     )
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 

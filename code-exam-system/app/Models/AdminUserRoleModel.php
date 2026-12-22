@@ -22,7 +22,8 @@ final class AdminUserRoleModel
         int $limit = 50,
         int $offset = 0,
         ?string $department = null,
-        string $sort = 'newest'
+        string $sort = 'newest',
+        ?array $allowedRoles = null
     ): array {
         $safeLimit  = max(1, min(200, $limit));
         $safeOffset = max(0, $offset);
@@ -44,6 +45,16 @@ final class AdminUserRoleModel
             LEFT JOIN roles r ON r.id_roles = ur.roles_id
             WHERE u.deleted_at IS NULL
         ";
+
+        if ($allowedRoles !== null && $allowedRoles !== []) {
+            $inParts = [];
+            foreach (array_values($allowedRoles) as $idx => $ar) {
+                $key = ':allowed_role_' . $idx;
+                $inParts[] = $key;
+                $params[$key] = $ar;
+            }
+            $sql .= " AND r.name IN (" . implode(',', $inParts) . ")";
+        }
 
         $params = [];
 
@@ -127,6 +138,8 @@ final class AdminUserRoleModel
             WHERE u.deleted_at IS NULL
         ";
 
+        
+
         $params = [];
 
         if ($search !== null && $search !== '') {
@@ -178,6 +191,7 @@ final class AdminUserRoleModel
                 AND deleted_at IS NULL
             LIMIT 1
         ");
+        
         $stmt->execute([':id' => $userId]);
         $row = $stmt->fetch();
 
@@ -672,6 +686,114 @@ final class AdminUserRoleModel
             }
             throw $e;
         }
+    }
+
+    /**
+     * นับจำนวนผู้ใช้แยกตามบทบาทสำหรับแสดงตัวเลขบนแท็บ
+     * ถ้าระบุ $allowedRoles จะคืนเฉพาะบทบาทที่อนุญาต (เช่น academic_staff เห็นเฉพาะ teacher/student)
+     */
+    public function countUsersByRole(?array $allowedRoles = null): array
+    {
+        $sql = "
+            SELECT r.name, COUNT(DISTINCT u.id_users) AS cnt
+            FROM roles r
+            LEFT JOIN user_roles ur ON ur.roles_id = r.id_roles
+            LEFT JOIN users u ON u.id_users = ur.users_id AND u.deleted_at IS NULL
+        ";
+        $params = [];
+        if ($allowedRoles !== null && $allowedRoles !== []) {
+            $ph = implode(',', array_fill(0, count($allowedRoles), '?'));
+            $sql .= " WHERE r.name IN ({$ph})";
+            $params = array_values($allowedRoles);
+        }
+        $sql .= " GROUP BY r.id_roles, r.name ORDER BY r.id_roles ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        $counts = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $counts[(string)$row['name']] = (int)$row['cnt'];
+        }
+        return $counts;
+    }
+
+    /**
+     * นับจำนวน admin/super_admin ที่ยัง active และไม่ถูกลบ
+     */
+    public function countActiveAdmins(?int $excludeUserId = null): int
+    {
+        $sql = "
+            SELECT COUNT(DISTINCT u.id_users)
+            FROM users u
+            JOIN user_roles ur ON ur.users_id = u.id_users
+            JOIN roles r ON r.id_roles = ur.roles_id
+            WHERE u.deleted_at IS NULL
+              AND u.active = 1
+              AND r.name IN ('admin', 'super_admin')
+        ";
+        $params = [];
+        if ($excludeUserId !== null) {
+            $sql .= " AND u.id_users <> :exclude_id";
+            $params[':exclude_id'] = $excludeUserId;
+        }
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return (int)$stmt->fetchColumn();
+    }
+
+    /**
+     * ดึงข้อมูลผลกระทบก่อนเปลี่ยนบทบาทผู้ใช้
+     */
+    public function getRoleChangeImpact(int $userId): ?array
+    {
+        $user = $this->findUserById($userId);
+        if (!$user) {
+            return null;
+        }
+
+        $countQuery = function (string $sql) use ($userId): int {
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([':uid' => $userId]);
+            return (int)$stmt->fetchColumn();
+        };
+
+        $impact = [
+            'teaching_sections'  => $countQuery("SELECT COUNT(*) FROM section_staff WHERE user_id = :uid"),
+            'created_exams'      => $countQuery("SELECT COUNT(*) FROM exams WHERE created_by = :uid AND deleted_at IS NULL"),
+            'created_questions'  => $countQuery("SELECT COUNT(*) FROM questions WHERE created_by = :uid AND deleted_at IS NULL"),
+            'grading_assignments'=> $countQuery("SELECT COUNT(*) FROM exam_grading_assignments WHERE grader_id = :uid"),
+            'enrollments'        => $countQuery("SELECT COUNT(*) FROM student_program_enrollments WHERE users_id = :uid"),
+            'course_memberships' => $countQuery("SELECT COUNT(*) FROM course_members WHERE user_id = :uid"),
+            'attempts'           => $countQuery("SELECT COUNT(*) FROM attempts WHERE users_id = :uid"),
+        ];
+
+        $roleNames = array_map(static fn(array $r): string => (string)$r['name'], $user['roles']);
+        $isAdmin = in_array('admin', $roleNames, true) || in_array('super_admin', $roleNames, true);
+        $impact['is_last_active_admin'] = $isAdmin && ($this->countActiveAdmins($userId) === 0);
+
+        return [
+            'user'   => $user,
+            'impact' => $impact,
+        ];
+    }
+
+    /**
+     * รีเซ็ตรหัสผ่านผู้ใช้โดยแอดมิน/นักวิชาการ
+     */
+    public function resetUserPassword(int $userId, string $plainPassword): bool
+    {
+        $stmt = $this->db->prepare("
+            UPDATE users
+            SET password_hash = :hash,
+                updated_at = NOW()
+            WHERE id_users = :id
+                AND deleted_at IS NULL
+        ");
+        return $stmt->execute([
+            ':hash' => password_hash($plainPassword, PASSWORD_BCRYPT),
+            ':id'   => $userId,
+        ]);
     }
 
     private function getRolesByUserIds(array $userIds): array

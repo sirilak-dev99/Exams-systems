@@ -134,6 +134,7 @@ final class ExamBlueprintController extends Controller
             'preview'         => true,
             'total_questions' => $result['total_questions'],
             'total_score'     => $result['total_score'],
+            'rule_summaries'  => $result['rule_summaries'],
             'questions'       => $result['selected'],
         ], null);
     }
@@ -188,6 +189,7 @@ final class ExamBlueprintController extends Controller
             'preview'         => true,
             'total_questions' => $result['total_questions'],
             'total_score'     => $result['total_score'],
+            'rule_summaries'  => $result['rule_summaries'],
             'questions'       => $result['selected'],
         ], null);
     }

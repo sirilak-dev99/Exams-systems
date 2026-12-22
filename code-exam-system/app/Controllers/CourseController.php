@@ -130,19 +130,36 @@ final class CourseController extends Controller
     {
         Security::requirePermission('course.view');
 
-        $courses = $this->courseModel->getAllCourses([
-            'course_groups_id' => $_GET['course_groups_id'] ?? null,
-            'q'                => $_GET['q'] ?? null,
+        $allCourses = $this->courseModel->getAllCourses([
+            'course_groups_id'    => $_GET['course_groups_id'] ?? null,
+            'program_versions_id' => $_GET['program_versions_id'] ?? null,
+            'q'                   => $_GET['q'] ?? null,
         ]);
 
+        $total   = count($allCourses);
+        $page    = isset($_GET['page']) && is_numeric($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
+        $perPage = isset($_GET['per_page']) && is_numeric($_GET['per_page'])
+            ? max(1, min(200, (int)$_GET['per_page']))
+            : $total;
+        $offset  = ($page - 1) * max(1, $perPage);
+        $courses = $total > 0 ? array_slice($allCourses, $offset, $perPage) : [];
+
+        $meta = [
+            'page'        => $page,
+            'per_page'    => $perPage > 0 ? $perPage : 0,
+            'total'       => $total,
+            'total_pages' => $perPage > 0 ? (int)ceil($total / $perPage) : 1,
+        ];
+
         if (Security::wantsJson()) {
-            $this->json(200, ['courses' => $courses], null);
+            $this->json(200, ['courses' => $courses, 'meta' => $meta], null);
             return;
         }
 
         $this->view('courses/index', [
             'pageTitle' => 'จัดการรายวิชา',
             'courses'   => $courses,
+            'meta'      => $meta,
         ]);
     }
 
