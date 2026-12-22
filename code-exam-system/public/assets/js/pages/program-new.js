@@ -92,7 +92,6 @@
     var reached = 1;
     var dirty = false;
     var saving = false;
-    var created = { programId: null, versionId: null };
 
     function systemGroup(id) {
         return groups.filter(function (g) { return String(g.id_course_groups) === String(id); })[0] || null;
@@ -393,7 +392,7 @@
         sel.textContent = '';
         plan.forEach(function (p) { sel.appendChild(option(p.key, p.name)); });
         sel.value = key;
-        sel.disabled = !!tr.dataset.courseId || !!tr.dataset.saved;
+        sel.disabled = !!tr.dataset.courseId;
     }
 
     function addRow(key, data) {
@@ -881,7 +880,7 @@
     function validStep(n) {
         setAlert('');
         if (n === 1) {
-            var invalid = created.programId ? [] : validateInfo();
+            var invalid = validateInfo();
             if (invalid.length) {
                 return invalid[0];
             }
@@ -923,7 +922,7 @@
     function infoOk() {
         var dur = Number($('pDuration').value);
         var ver = Number($('pVersionNo').value);
-        return !!created.programId || ($('pName').value.trim() && $('pCode').value.trim() && Number.isInteger(dur) && dur >= 1 && dur <= 8 && Number.isInteger(ver) && ver >= 1);
+        return !!($('pName').value.trim() && $('pCode').value.trim() && Number.isInteger(dur) && dur >= 1 && dur <= 8 && Number.isInteger(ver) && ver >= 1);
     }
 
     function stepState(k, r) {
@@ -997,47 +996,8 @@
     $('pnBack').addEventListener('click', function () { show(current - 1); });
 
     // ---------- บันทึก ----------
-    function lockInfo() {
-        ['pName', 'pCode', 'pVersionNo', 'pDuration', 'pFrom'].forEach(function (id) { $(id).readOnly = true; });
-        $('pStatus').disabled = true;
-    }
-
     function progress(text) {
         $('pnProgress').textContent = text;
-    }
-
-    function createProgram() {
-        if (created.programId) {
-            return Promise.resolve({ ok: true });
-        }
-        return Api.post('/programs', {
-            code: $('pCode').value.trim().toUpperCase(),
-            name: $('pName').value.trim(),
-            status: $('pStatus').value,
-            duration_years: Number($('pDuration').value)
-        }).then(function (res) {
-            if (res.ok) {
-                created.programId = res.data.program.id_programs;
-                lockInfo();
-            }
-            return res;
-        });
-    }
-
-    function createVersion() {
-        if (created.versionId) {
-            return Promise.resolve({ ok: true });
-        }
-        var body = { version_no: Number($('pVersionNo').value), status: $('pStatus').value };
-        if ($('pFrom').value) {
-            body.effective_from = $('pFrom').value;
-        }
-        return Api.post('/programs/' + encodeURIComponent(created.programId) + '/versions', body).then(function (res) {
-            if (res.ok) {
-                created.versionId = res.data.id_program_versions;
-            }
-            return res;
-        });
     }
 
     function createGroups() {
@@ -1066,40 +1026,42 @@
         tr.classList.toggle('is-failed', !!message);
     }
 
-    function saveRow(tr) {
+    function courseItem(tr) {
         var p = findPlan(tr.closest('.pn-group').dataset.key);
-        var step = tr.dataset.courseId ? Promise.resolve({ ok: true }) : Api.post('/courses', {
-            code: field(tr, 'code').value.trim().toUpperCase(),
-            name: field(tr, 'name').value.trim(),
-            course_groups_id: parseInt(p.id, 10)
-        }, { quiet: true }).then(function (res) {
-            if (res.ok) {
-                tr.dataset.courseId = String(res.data.course.id_courses);
-                tr.dataset.created = '1';
-            }
-            return res;
-        });
-        return step.then(function (res) {
-            if (!res.ok) {
-                return res;
-            }
-            return Api.post('/program-versions/' + encodeURIComponent(created.versionId) + '/courses', {
-                courses_id: parseInt(tr.dataset.courseId, 10),
-                year_level: field(tr, 'year').value ? parseInt(field(tr, 'year').value, 10) : null,
-                semester_no: field(tr, 'sem').value ? parseInt(field(tr, 'sem').value, 10) : null
-            }, { quiet: true }).then(function (r) {
-                return r.ok || (r.error && r.error.code === 'DUPLICATE_BINDING') ? { ok: true } : r;
-            });
-        }).then(function (res) {
-            if (res.ok) {
-                tr.dataset.saved = '1';
-                rowError(tr, '');
-                tr.querySelectorAll('input, select, button').forEach(function (x) { x.disabled = true; });
-            } else {
-                rowError(tr, (res.error && res.error.message) || 'บันทึกไม่สำเร็จ');
-            }
-            return res.ok;
-        });
+        var item = tr.dataset.courseId
+            ? { courses_id: parseInt(tr.dataset.courseId, 10) }
+            : { code: field(tr, 'code').value.trim().toUpperCase(), name: field(tr, 'name').value.trim(), course_groups_id: parseInt(p.id, 10) };
+        item.year_level = field(tr, 'year').value ? parseInt(field(tr, 'year').value, 10) : null;
+        item.semester_no = field(tr, 'sem').value ? parseInt(field(tr, 'sem').value, 10) : null;
+        return item;
+    }
+
+    function createAll(list) {
+        var version = { version_no: Number($('pVersionNo').value), status: $('pStatus').value };
+        if ($('pFrom').value) {
+            version.effective_from = $('pFrom').value;
+        }
+        return Api.post('/programs/full', {
+            program: {
+                code: $('pCode').value.trim().toUpperCase(),
+                name: $('pName').value.trim(),
+                status: $('pStatus').value,
+                duration_years: Number($('pDuration').value)
+            },
+            version: version,
+            courses: list.map(courseItem)
+        }, { quiet: true });
+    }
+
+    function markBadRow(list, err) {
+        var m = /(?:รายการที่|รายวิชาที่)\s*(\d+)/.exec(err.message || '');
+        var hit = m ? [list[Number(m[1]) - 1]] : [];
+        var dup = /courses_id = (\d+)/.exec(err.message || '');
+        if (err.code === 'DUPLICATE_COURSE_IN_PAYLOAD' && dup) {
+            hit = list.filter(function (tr) { return tr.dataset.courseId === dup[1]; });
+        }
+        hit.filter(Boolean).forEach(function (tr) { rowError(tr, err.message); });
+        return hit.length > 0;
     }
 
     form.addEventListener('submit', function (e) {
@@ -1121,6 +1083,7 @@
             }
         }
         rows().filter(isBlank).forEach(function (tr) { tr.remove(); });
+        rows().forEach(function (tr) { rowError(tr, ''); });
 
         saving = true;
         var btn = $('pnSave');
@@ -1142,61 +1105,30 @@
             }
         };
 
-        progress('กำลังสร้างหลักสูตร…');
-        createProgram().then(function (res) {
+        progress('กำลังสร้างกลุ่มวิชาใหม่…');
+        createGroups().then(function (res) {
             if (!res.ok) {
-                if (res.error.code === 'DUPLICATE_CODE') {
-                    stop('', 1);
-                    setFieldError($('pCode'), res.error.message);
-                    $('pCode').focus();
-                    return null;
-                }
-                stop(res.error.message);
-                return null;
-            }
-            progress('กำลังสร้างฉบับหลักสูตร…');
-            return createVersion();
-        }).then(function (res) {
-            if (!res) {
-                return null;
-            }
-            if (!res.ok) {
-                stop('สร้างหลักสูตรแล้ว แต่สร้างฉบับไม่สำเร็จ: ' + res.error.message + ' · กดบันทึกอีกครั้งเพื่อทำต่อ');
-                return null;
-            }
-            progress('กำลังสร้างกลุ่มวิชาใหม่…');
-            return createGroups();
-        }).then(function (res) {
-            if (!res) {
+                stop(res.error.message + ' · กดบันทึกอีกครั้งเพื่อลองใหม่');
                 return;
             }
-            if (!res.ok) {
-                stop(res.error.message + ' · กดบันทึกอีกครั้งเพื่อทำต่อ');
-                return;
-            }
-            var todo = rows().filter(function (tr) { return !tr.dataset.saved; });
-            var failed = 0;
-            var chain = Promise.resolve();
-            todo.forEach(function (tr, i) {
-                chain = chain.then(function () {
-                    progress('กำลังบันทึกรายวิชา ' + (i + 1) + ' / ' + todo.length);
-                    return saveRow(tr).then(function (ok) {
-                        if (!ok) {
-                            failed++;
-                        }
-                    });
-                });
-            });
-            return chain.then(function () {
-                dirty = false;
-                if (!failed) {
+            var list = rows();
+            progress('กำลังบันทึกหลักสูตรและรายวิชา ' + list.length + ' วิชา…');
+            return createAll(list).then(function (r) {
+                if (r.ok) {
+                    dirty = false;
                     UI.flash('สร้างหลักสูตร "' + $('pName').value.trim() + '" แล้ว');
-                    window.location.href = Api.url('/programs?program=' + encodeURIComponent(created.programId));
+                    window.location.href = Api.url('/programs?program=' + encodeURIComponent(r.data.program.id_programs));
                     return;
                 }
-                $('pnCancel').textContent = 'ไปหน้าหลักสูตร';
-                $('pnCancel').href = Api.url('/programs?program=' + encodeURIComponent(created.programId));
-                stop('สร้างหลักสูตรแล้ว แต่บันทึกรายวิชาไม่สำเร็จ ' + failed + ' จาก ' + todo.length + ' วิชา · แก้แถวที่มีข้อความสีแดงในขั้นที่ 3 แล้วกดบันทึกอีกครั้ง หรือไปเพิ่มทีหลังที่หน้าหลักสูตร', 3);
+                var err = r.error || {};
+                if (err.code === 'DUPLICATE_CODE') {
+                    stop('', 1);
+                    setFieldError($('pCode'), err.message);
+                    $('pCode').focus();
+                    return;
+                }
+                var onRow = markBadRow(list, err);
+                stop('ยังไม่ได้บันทึกหลักสูตร: ' + (err.message || 'บันทึกไม่สำเร็จ') + (onRow ? ' · แก้แถวที่มีข้อความสีแดงแล้วกดบันทึกอีกครั้ง' : ' · แก้แล้วกดบันทึกอีกครั้ง'), onRow ? 3 : 0);
             });
         });
     });

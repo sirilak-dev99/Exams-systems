@@ -53,5 +53,12 @@ $idleMinutes = class_exists('SystemSettingModel') ? SystemSettingModel::getInt('
             <p class="sp-card__note">ระบบออกจากระบบให้อัตโนมัติเมื่อไม่ได้ใช้งาน <?= (int)$idleMinutes ?> นาที · ลืมรหัสผ่านปัจจุบัน ให้ออกจากระบบแล้วกด "ลืมรหัสผ่าน?" ที่หน้าเข้าสู่ระบบ</p>
         </section>
     </div>
+
+    <?php /* ---------- ความคืบหน้าตามแผนการเรียน ---------- */ ?>
+    <section class="card card--flush sp-card" id="progress" aria-labelledby="spProgTitle">
+        <div class="card__head ex-head"><h2 id="spProgTitle"><?= ui_icon('chart', 22) ?> ความคืบหน้าตามแผนการเรียน</h2></div>
+        <div class="sp-card__body" id="spProg" aria-live="polite"></div>
+        <p class="sp-card__note">ผ่าน/ไม่ผ่านคิดจากคะแนนสอบในระบบคลังข้อสอบของคณะ ใช้ติดตามเท่านั้น ไม่ใช่เกรดทางการ · ผลทางการดูที่ระบบทะเบียนของมหาวิทยาลัย</p>
+    </section>
 </div>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>
