@@ -33981,6 +33981,7 @@ a.home-card__title:hover {
 /* ---------- ไทม์ไลน์การสอบ ---------- */
 
 .home-tabs {
+  position: relative;
   display: inline-flex;
   gap: 2px;
   padding: 3px;
@@ -34000,17 +34001,83 @@ a.home-card__title:hover {
   font-weight: 600;
   color: var(--c-text-2);
   cursor: pointer;
+  position: relative;
+  z-index: 1;
+  transition: color .25s ease;
 }
 
 .home-tabs button[aria-selected="true"] {
-  background: var(--c-primary);
   color: #FFF;
+}
+
+.home-tabs__pill {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  border-radius: 8px;
+  background: var(--c-primary);
+  box-shadow: 0 1px 3px rgba(47, 95, 150, .35);
+}
+
+.home-tabs.is-ready .home-tabs__pill {
+  transition: transform .3s cubic-bezier(.4, 0, .2, 1), width .3s cubic-bezier(.4, 0, .2, 1);
 }
 
 .home-timeline {
   list-style: none;
   margin: 0;
   padding: 0;
+  overflow: hidden;
+  transition: height .3s cubic-bezier(.4, 0, .2, 1);
+}
+
+.home-timeline > .is-enter {
+  animation: home-tl-in .32s cubic-bezier(.4, 0, .2, 1) both;
+}
+
+.home-timeline > .is-from-left {
+  --tl-from: -24px;
+}
+
+.home-timeline > .is-from-right {
+  --tl-from: 24px;
+}
+
+@keyframes home-tl-in {
+  0% {
+    opacity: 0;
+    transform: translateX(var(--tl-from, 24px));
+  }
+
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.home-tl-day {
+  padding: 12px 20px 4px 112px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-primary);
+}
+
+.home-tl-day:first-child {
+  padding-top: 16px;
+}
+
+.home-timeline.is-week .home-tl {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.home-timeline.is-week .home-tl + .home-tl {
+  border-top: 0;
+}
+
+.home-timeline.is-week .home-tl:last-child {
+  padding-bottom: 18px;
 }
 
 .home-tl {
@@ -34095,6 +34162,12 @@ a.home-card__title:hover {
     animation: none;
   }
 
+  .home-timeline,
+  .home-tabs.is-ready .home-tabs__pill,
+  .home-tabs button {
+    transition: none;
+  }
+
   .home-kpis a:hover {
     transform: none;
   }
@@ -34167,6 +34240,10 @@ a.home-card__title:hover {
   .home-tl__time {
     width: 60px;
     padding-right: 12px;
+  }
+
+  .home-tl-day {
+    padding-left: 16px;
   }
 }
 

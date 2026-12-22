@@ -557,31 +557,92 @@
     function loadExams() {
         var list = document.getElementById('homeExamList');
         var tabs = document.getElementById('homeExamTabs');
+        var buttons = Array.prototype.slice.call(tabs.querySelectorAll('[data-range]'));
+        var pill = el('span', 'home-tabs__pill');
+        pill.setAttribute('aria-hidden', 'true');
+        tabs.insertBefore(pill, tabs.firstChild);
         var range = 'today';
         var rows = [];
         var now = new Date();
+        var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        function draw() {
-            var eod = endOfDay(now);
-            var items = rows.filter(function (x) { return range === 'week' || x.open <= eod; });
-            list.textContent = '';
-            if (!items.length) {
-                homeNone(list, range === 'today' ? 'วันนี้ไม่มีการสอบ' : 'ไม่มีการสอบใน 7 วันข้างหน้า', range === 'today' && rows.length ? 'มีกำหนดสอบในอีก 7 วัน ' + num(rows.length) + ' ชุด' : '');
-                return;
-            }
-            items.forEach(function (x) { list.appendChild(timelineRow(x, now)); });
+        function movePill() {
+            var on = tabs.querySelector('[aria-selected="true"]');
+            pill.style.width = on.offsetWidth + 'px';
+            pill.style.transform = 'translateX(' + (on.offsetLeft - 3) + 'px)';
         }
 
-        Array.prototype.forEach.call(tabs.querySelectorAll('[data-range]'), function (b) {
-            b.addEventListener('click', function () {
-                range = b.dataset.range;
-                Array.prototype.forEach.call(tabs.querySelectorAll('[data-range]'), function (o) {
-                    o.setAttribute('aria-selected', String(o === b));
-                    o.tabIndex = o === b ? 0 : -1;
+        function groupName(x) {
+            return x.open <= now ? 'ตอนนี้' : dayLabel(x.open, now);
+        }
+
+        function draw(dir) {
+            var eod = endOfDay(now);
+            var items = rows.filter(function (x) { return range === 'week' || x.open <= eod; });
+            var from = list.offsetHeight;
+            list.textContent = '';
+            list.classList.toggle('is-week', range === 'week');
+            if (!items.length) {
+                homeNone(list, range === 'today' ? 'วันนี้ไม่มีการสอบ' : 'ไม่มีการสอบใน 7 วันข้างหน้า', range === 'today' && rows.length ? 'มีกำหนดสอบในอีก 7 วัน ' + num(rows.length) + ' ชุด' : '');
+            } else {
+                var last = '';
+                items.forEach(function (x) {
+                    var g = groupName(x);
+                    if (range === 'week' && g !== last) {
+                        list.appendChild(el('li', 'home-tl-day', g));
+                        last = g;
+                    }
+                    list.appendChild(timelineRow(x, now));
                 });
-                draw();
+            }
+            if (!dir || calm) {
+                return;
+            }
+            Array.prototype.forEach.call(list.children, function (li, i) {
+                li.classList.add('is-enter', dir === 'next' ? 'is-from-right' : 'is-from-left');
+                li.style.animationDelay = Math.min(i, 8) * 40 + 'ms';
+            });
+            var to = list.offsetHeight;
+            list.style.height = from + 'px';
+            list.offsetHeight;
+            list.style.height = to + 'px';
+            window.setTimeout(function () { list.style.height = ''; }, 320);
+        }
+
+        function pick(b, animate) {
+            var old = buttons.indexOf(tabs.querySelector('[aria-selected="true"]'));
+            var idx = buttons.indexOf(b);
+            if (idx === old && animate) {
+                return;
+            }
+            range = b.dataset.range;
+            buttons.forEach(function (o) {
+                o.setAttribute('aria-selected', String(o === b));
+                o.tabIndex = o === b ? 0 : -1;
+            });
+            movePill();
+            draw(animate ? (idx > old ? 'next' : 'prev') : '');
+        }
+
+        buttons.forEach(function (b, i) {
+            b.addEventListener('click', function () { pick(b, true); });
+            b.addEventListener('keydown', function (ev) {
+                var step = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+                if (!step) {
+                    return;
+                }
+                ev.preventDefault();
+                var next = buttons[(i + step + buttons.length) % buttons.length];
+                next.focus();
+                pick(next, true);
             });
         });
+        movePill();
+        window.addEventListener('resize', movePill);
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(movePill);
+        }
+        window.requestAnimationFrame(function () { tabs.classList.add('is-ready'); });
 
         examsReq().then(function (res) {
             if (!res.ok) {
@@ -599,10 +660,10 @@
             var today = rows.filter(function (x) { return x.open <= endOfDay(now); }).length;
             kpi('kpiToday', num(today));
             if (!today && rows.length) {
-                tabs.querySelector('[data-range="week"]').click();
+                pick(buttons[1], false);
                 return;
             }
-            draw();
+            draw('');
         });
     }
 
