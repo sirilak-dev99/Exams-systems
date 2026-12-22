@@ -80,6 +80,12 @@ $latest = $latest[0] ?? null;
                     <?php endforeach; ?>
                 </select></span>
             </label>
+            <label class="qb-filter" for="fProgram">
+                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('school', 22) ?></span>
+                <span class="qb-filter__text"><b>หลักสูตร</b><select id="fProgram">
+                    <option value="">ทุกหลักสูตร</option>
+                </select></span>
+            </label>
             <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหารายวิชา</span><input type="search" id="fQuery" value="<?= Security::escape($query) ?>" placeholder="ค้นหารหัสวิชาหรือชื่อวิชา" autocomplete="off"></label>
         </section>
     </div>

@@ -56,6 +56,7 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
                     <?php endforeach; ?>
                 </select></span>
             </label>
+            <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาหลักสูตร</span><input type="search" id="pSearch" placeholder="ค้นหารหัสหรือชื่อหลักสูตร" autocomplete="off"></label>
         </section>
         <?php endif; ?>
     </div>
@@ -94,7 +95,7 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
                     </tbody>
                 </table>
             </div>
-            <div class="empty" id="programEmpty" hidden><?= ui_icon('inbox', 40) ?><b>ไม่พบหลักสูตรที่มีสถานะนี้</b><span class="muted">เลือก "ทุกสถานะ" เพื่อดูทั้งหมด</span></div>
+            <div class="empty" id="programEmpty" hidden><?= ui_icon('inbox', 40) ?><b>ไม่พบหลักสูตรตามตัวกรอง</b><span class="muted">ลองเปลี่ยนคำค้นหรือกด "ล้างตัวกรอง"</span></div>
         <?php endif; ?>
         <div class="ex-foot"><span id="programCount" aria-live="polite">ทั้งหมด <?= count($programs) ?> หลักสูตร</span></div>
     </section>

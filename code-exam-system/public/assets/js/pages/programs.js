@@ -146,11 +146,14 @@
     var statusFilter = $('pStatusFilter');
     if (statusFilter) {
         var programRows = Array.prototype.slice.call($('programRows').querySelectorAll('tr[data-status]'));
-        statusFilter.addEventListener('change', function () {
+        var programSearch = $('pSearch');
+        var applyPrograms = function () {
             var want = statusFilter.value;
+            var term = programSearch ? programSearch.value.trim().toLowerCase() : '';
             var shown = 0;
             programRows.forEach(function (tr) {
-                tr.hidden = want !== '' && tr.dataset.status !== want;
+                tr.hidden = (want !== '' && tr.dataset.status !== want)
+                    || (term !== '' && tr.textContent.toLowerCase().indexOf(term) === -1);
                 if (!tr.hidden) {
                     shown++;
                 }
@@ -159,7 +162,11 @@
             $('programCount').textContent = shown === programRows.length
                 ? 'ทั้งหมด ' + programRows.length + ' หลักสูตร'
                 : 'แสดง ' + shown + ' จาก ' + programRows.length + ' หลักสูตร';
-        });
+        };
+        statusFilter.addEventListener('change', applyPrograms);
+        if (programSearch) {
+            programSearch.addEventListener('input', applyPrograms);
+        }
     }
 
     // ---------- เพิ่มหลักสูตร ----------

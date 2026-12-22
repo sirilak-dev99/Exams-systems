@@ -138,6 +138,9 @@
     // ---------- ตัวกรอง ----------
     var query   = $('fQuery');
     var group   = $('fGroup');
+    var program = $('fProgram');
+    var inProgram = null;
+    var programSeq = 0;
     var rows    = Array.prototype.slice.call($('courseRows').querySelectorAll('tr[data-id]'));
     var total   = rows.length;
 
@@ -147,6 +150,7 @@
         rows.forEach(function (tr) {
             var c = courses[tr.dataset.id] || {};
             var hit = (!group.value || String(c.group_id) === group.value)
+                && (!program.value || (inProgram && inProgram[tr.dataset.id]))
                 && (term === '' || (c.code + ' ' + c.name).toLowerCase().indexOf(term) !== -1);
             tr.hidden = !hit;
             if (hit) {
@@ -162,6 +166,46 @@
 
     query.addEventListener('input', applyFilter);
     group.addEventListener('change', applyFilter);
+
+    // ---------- กรองตามหลักสูตร (ถามจากระบบ) ----------
+    program.addEventListener('change', function () {
+        var seq = ++programSeq;
+        if (!program.value) {
+            inProgram = null;
+            applyFilter();
+            return;
+        }
+        inProgram = {};
+        applyFilter();
+        $('courseCount').textContent = 'กำลังกรอง…';
+        Api.get('/courses?program_versions_id=' + encodeURIComponent(program.value)).then(function (res) {
+            if (seq !== programSeq) {
+                return;
+            }
+            inProgram = {};
+            (res.ok ? res.data.courses || [] : []).forEach(function (c) { inProgram[c.id_courses] = true; });
+            applyFilter();
+        });
+    });
+
+    Api.get('/programs').then(function (res) {
+        var programs = res.ok ? res.data.programs || [] : [];
+        return Promise.all(programs.map(function (p) {
+            return Api.get('/programs/' + encodeURIComponent(p.id_programs) + '/versions').then(function (r) {
+                return { p: p, versions: r.ok ? r.data.versions || [] : [] };
+            });
+        }));
+    }).then(function (list) {
+        list.forEach(function (x) {
+            x.versions.forEach(function (v) {
+                var o = document.createElement('option');
+                o.value = v.id_program_versions;
+                o.textContent = Api.programLabel(x.p.code, x.p.name) + (x.versions.length > 1 ? ' · ฉบับ ' + (v.version_no || v.id_program_versions) : '');
+                program.appendChild(o);
+            });
+        });
+        program.disabled = !program.options.length;
+    });
     applyFilter();
 
     // ---------- ปุ่มในตาราง ----------

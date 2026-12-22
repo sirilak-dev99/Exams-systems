@@ -646,6 +646,57 @@
         }
     };
 
+    // ---------- ปุ่มล้างตัวกรอง ----------
+    function filterReset(box) {
+        if (box.dataset.resetReady) {
+            return;
+        }
+        box.dataset.resetReady = '1';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn--ghost btn--sm qb-reset';
+        btn.textContent = 'ล้างตัวกรอง';
+        btn.hidden = true;
+        box.appendChild(btn);
+        function fields() {
+            return Array.prototype.filter.call(box.querySelectorAll('select, input[type="search"], input[type="text"]'), function (f) {
+                return !f.disabled && !f.closest('[hidden]');
+            });
+        }
+        function sync() {
+            btn.hidden = !fields().some(function (f) { return f.value.trim() !== ''; });
+        }
+        box.addEventListener('input', sync);
+        box.addEventListener('change', sync);
+        btn.addEventListener('click', function () {
+            var changed = fields().filter(function (f) { return f.value !== ''; });
+            changed.forEach(function (f) { f.value = ''; });
+            if (changed.length) {
+                var last = changed[changed.length - 1];
+                last.dispatchEvent(new Event(last.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+            }
+            sync();
+            var first = fields()[0];
+            if (first) {
+                first.focus();
+            }
+        });
+        sync();
+        window.setTimeout(sync, 1500);
+    }
+
+    window.UI.filterReset = filterReset;
+
+    function initFilterResets() {
+        Array.prototype.forEach.call(document.querySelectorAll('.qb-filters'), filterReset);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initFilterResets);
+    } else {
+        initFilterResets();
+    }
+
     // ---------- ปิดเมนูลอยเมื่อเลื่อนเนื้อหา ----------
     document.addEventListener('scroll', function (e) {
         if (e.target && e.target.classList && e.target.classList.contains('main')) {

@@ -34624,3 +34624,12 @@ a.home-card__title:hover {
     flex-wrap: wrap;
   }
 }
+
+/* ---------- ปุ่มล้างตัวกรอง ---------- */
+
+.qb-reset {
+  flex: none;
+  min-height: 40px;
+  color: var(--c-primary);
+  font-weight: 600;
+}
