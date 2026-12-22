@@ -16,13 +16,22 @@ $filters = [
 <?php $scopeAll = Security::hasAnyRole(['admin', 'academic_staff']); ?>
 <div id="myCourses" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-scope="<?= $scopeAll ? 'all' : 'mine' ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
-    <section class="greet hub-hero" aria-label="รายวิชา">
-        <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
-        <span class="dash-hero__icon"><svg width="72" height="72" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 5c2.9-1.6 6-1.6 9 .3V20.5c-3-1.9-6.1-1.9-9-.3z" fill="currentColor"/><path d="M21.5 5c-2.9-1.6-6-1.6-9 .3V20.5c3-1.9 6.1-1.9 9-.3z" fill="currentColor"/></svg></span>
-        <div class="greet__text">
-            <h1>รายวิชา</h1>
-            <p><?= $scopeAll ? 'ดูแลรายวิชาที่เปิดสอนทั้งหมด และจัดการข้อมูลที่เกี่ยวข้อง' : 'ดูแลรายวิชาที่ท่านรับผิดชอบ และจัดการข้อมูลที่เกี่ยวข้อง' ?></p>
+    <?php
+    $cmKpi = fn (string $id, string $icon, string $label): string =>
+        '<li><a href="#cmList"><span class="home-kpi__icon" aria-hidden="true">' . ui_icon($icon, 20) . '</span>'
+        . '<span class="home-kpi__text"><b id="' . $id . '">—</b><span>' . Security::escape($label) . '</span></span></a></li>';
+    ?>
+    <section class="home-head cm-hero" aria-labelledby="cmTitle">
+        <div class="home-head__text">
+            <h1 id="cmTitle">รายวิชา</h1>
+            <p class="home-head__date"><?= ui_icon('book', 18) ?><span><?= $scopeAll ? 'ดูแลรายวิชาที่เปิดสอนทั้งหมด และจัดการข้อมูลที่เกี่ยวข้อง' : 'รายวิชาที่ท่านรับผิดชอบ · เปิดดูรายชื่อนิสิต เนื้อหา และชุดสอบของแต่ละวิชา' ?></span></p>
         </div>
+        <ul class="home-kpis" aria-label="สรุปรายวิชา">
+            <?= $cmKpi('cmKpiOpen', 'calendar', 'เปิดสอนภาคนี้') ?>
+            <?= $cmKpi('cmKpiCourses', 'book', 'รายวิชาทั้งหมด') ?>
+            <?= $cmKpi('cmKpiSections', 'layers', 'กลุ่มเรียน') ?>
+            <?= $cmKpi('cmKpiStudents', 'users', 'นิสิต') ?>
+        </ul>
     </section>
 
     <?php /* ---------- ตัวกรอง ---------- */ ?>
@@ -45,40 +54,15 @@ $filters = [
     </section>
 
     <?php /* ---------- รายการ ---------- */ ?>
-    <section class="card card--flush">
-        <div class="card__head ex-head cm-head">
-            <h2><?= ui_icon('school', 24) ?> <?= $scopeAll ? 'รายการรายวิชาที่เปิดสอน' : 'รายการรายวิชาของอาจารย์' ?></h2>
+    <section class="home-sec cm-list" id="cmList" aria-labelledby="cmListTitle">
+        <div class="home-sec__head">
+            <h2 id="cmListTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('book', 18) ?></span><?= $scopeAll ? 'รายวิชาที่เปิดสอน' : 'รายวิชาของฉัน' ?></h2>
             <span class="muted" id="cmTotal" aria-live="polite"></span>
         </div>
-        <div class="table-wrap">
-            <table class="table qb-table">
-                <thead>
-                    <tr>
-                        <th scope="col">รหัสวิชา</th>
-                        <th scope="col">ชื่อรายวิชา</th>
-                        <th scope="col" data-col="program" hidden>หลักสูตร</th>
-                        <th scope="col">ภาค/ปี</th>
-                        <th scope="col">กลุ่มเรียน</th>
-                        <th scope="col" class="center">นิสิต</th>
-                        <th scope="col">สถานะ</th>
-                        <th scope="col" class="center">จัดการ</th>
-                    </tr>
-                </thead>
-                <tbody id="cmRows">
-                    <tr><td colspan="8"><div class="empty"><b>กำลังโหลด…</b></div></td></tr>
-                </tbody>
-            </table>
-        </div>
+        <ul class="home-cards" id="cmRows" aria-live="polite"><li class="home-skel" aria-hidden="true"></li><li class="home-skel" aria-hidden="true"></li></ul>
         <div class="ex-foot">
             <span id="cmCount" aria-live="polite"></span>
             <nav class="pager" id="cmPager" aria-label="เลือกหน้า"></nav>
-        </div>
-        <div class="ex-legend">
-            <b>ปุ่มในคอลัมน์จัดการ:</b>
-            <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('eye', 16) ?></i> ดูรายละเอียด</span>
-            <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('users', 16) ?></i> รายชื่อนิสิต</span>
-            <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('gear', 16) ?></i> จัดการเนื้อหารายวิชา</span>
-            <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('more', 16) ?></i> เมนูอื่น ๆ</span>
         </div>
     </section>
 </div>

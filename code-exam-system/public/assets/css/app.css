@@ -34892,3 +34892,76 @@ fieldset.field > legend {
   background: #FFE38F;
   color: #7A5A00;
 }
+
+/* ---------- รายวิชาของอาจารย์: แบบเดียวกับหน้าหลัก ---------- */
+
+.cm-hero {
+  margin-bottom: 0;
+}
+
+.cm-list .ex-foot {
+  border-top: 1px solid var(--c-line-2);
+}
+
+.cm-card__code {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  background: var(--c-primary);
+  color: #FFF;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.cm-card.is-past .cm-card__code {
+  background: #64748B;
+}
+
+.cm-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cm-card__role {
+  background: #EEF2F7;
+  color: var(--c-text-2);
+}
+
+.cm-card__actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cm-card__actions .qb-act {
+  width: 40px;
+  height: 40px;
+  margin: 0;
+}
+
+.home-card--none.is-error .home-card__title {
+  color: var(--c-danger);
+}
+
+@media (max-width: 700px) {
+  .cm-card {
+    flex-wrap: wrap;
+  }
+
+  .cm-card__code {
+    width: 52px;
+    height: 52px;
+    font-size: 12.5px;
+  }
+
+  .cm-card__actions {
+    flex: 1 1 100%;
+  }
+
+  .cm-card__actions .btn {
+    flex: 1 1 auto;
+  }
+}
