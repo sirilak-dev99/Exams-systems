@@ -263,14 +263,15 @@ final class ExamEligibilityModel
         $stmt = $this->db->prepare("
             INSERT INTO exam_eligibility_grants (
                 exam_eligibilities_id, grant_type, status,
-                open_at, close_at, max_attempts, grace_period_min,
+                open_at, close_at, max_attempts, grace_period_min, score_cap_policy,
                 grant_source, reason, approved_by, approved_at, created_at
             ) VALUES (
                 :elig_id, :grant_type, 'active',
-                :open_at, :close_at, :max_attempts, :grace_period_min,
+                :open_at, :close_at, :max_attempts, :grace_period_min, :score_cap_policy,
                 :grant_source, :reason, :approved_by, NOW(), NOW()
             )
         ");
+
         $stmt->execute([
             ':elig_id'          => $eligibilityId,
             ':grant_type'       => $data['grant_type'],
@@ -278,6 +279,7 @@ final class ExamEligibilityModel
             ':close_at'         => $data['close_at'],
             ':max_attempts'     => $data['max_attempts'],
             ':grace_period_min' => $data['grace_period_min'],
+            ':score_cap_policy' => $data['score_cap_policy'] ?? 'full',
             ':grant_source'     => $data['grant_source'],
             ':reason'           => $data['reason'],
             ':approved_by'      => $data['approved_by'],

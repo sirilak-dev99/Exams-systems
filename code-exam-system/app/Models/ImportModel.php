@@ -414,7 +414,8 @@ final class ImportModel
         array $rows,
         bool $dryRun = false,
         ?int $defaultProgramVersionId = null,
-        ?int $defaultAdmissionYear = null
+        ?int $defaultAdmissionYear = null,
+        ?int $defaultAcademicTermId = null
     ): array {
         $studentRoleId = $this->findRoleIdByName('student');
         if ($studentRoleId === null) {
@@ -559,6 +560,30 @@ final class ImportModel
             $isGeneratedPassword = ($password === '');
             $plainPassword       = $isGeneratedPassword ? bin2hex(random_bytes(5)) : $password;
 
+            $termIdRaw   = trim($d['academic_terms_id'] ?? '');
+            $coursesRaw  = trim($d['courses'] ?? ($d['course_code'] ?? ''));
+            $sectionRaw  = trim($d['section_no'] ?? '');
+
+            $resolvedTermId = ($termIdRaw !== '' && ctype_digit($termIdRaw))
+                ? (int)$termIdRaw
+                : $defaultAcademicTermId;
+
+            $coursePairs = [];
+            if ($coursesRaw !== '') {
+                foreach (preg_split('/[;,]+/', $coursesRaw) ?: [] as $token) {
+                    $token = trim($token);
+                    if ($token === '') {
+                        continue;
+                    }
+                    $parts = explode(':', $token, 2);
+                    $cCode = strtoupper(trim($parts[0]));
+                    $cSec  = isset($parts[1]) ? trim($parts[1]) : ($sectionRaw !== '' ? $sectionRaw : null);
+                    if ($cCode !== '') {
+                        $coursePairs[] = ['course_code' => $cCode, 'section_no' => $cSec];
+                    }
+                }
+            }
+
             $validRows[] = [
                 'row_no'              => $rowNo,
                 'student_code'        => $studentCode,
@@ -570,6 +595,10 @@ final class ImportModel
                 'admission_year'      => $resolvedAdmYear,
                 'current_year_level'  => $resolvedYearLvl,
                 'started_at'          => $resolvedStartAt,
+                'academic_terms_id'   => $resolvedTermId,
+                'courses'             => $coursePairs,
+
+
             ];
         }
 
@@ -645,6 +674,20 @@ final class ImportModel
                     $enrollmentId = (int)$this->db->lastInsertId();
                 }
 
+                $courseSync = null;
+                if ($enrollmentId !== null && $item['academic_terms_id'] !== null && !empty($item['courses'])) {
+                    $registry   = new StudentRegistryService();
+                    $syncResult = $registry->syncCourses(
+                        $newUserId,
+                        $enrollmentId,
+                        (int)$item['academic_terms_id'],
+                        $item['courses'],
+                        false, // dryRun = false
+                        false  // useTransaction = false (ใช้ transaction ของ ImportModel ด้านนอก)
+                    );
+                    $courseSync = $syncResult['data'] ?? null;
+                }
+
                 $insertedItems[] = [
                     'row_no'         => $item['row_no'],
                     'id_users'       => $newUserId,
@@ -653,6 +696,7 @@ final class ImportModel
                     'display_name'   => $item['display_name'],
                     'id_enrollments' => $enrollmentId,
                     'temp_password'  => $item['generated_password'],
+                    'course_sync'    => $courseSync, // <--- เพิ่มบรรทัดนี้
                 ];
             }
 

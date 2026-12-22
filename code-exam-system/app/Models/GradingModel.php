@@ -215,7 +215,7 @@ final class GradingModel
 
             $stmtReload = $this->db->prepare("
                 SELECT id_attempts, exams_id, users_id, sections_id, attempt_no,
-                    started_at, submitted_at, status, score, max_score
+                    started_at, submitted_at, status, raw_score, score, max_score
                 FROM attempts
                 WHERE id_attempts = :id
                 LIMIT 1
@@ -934,24 +934,68 @@ final class GradingModel
             WHERE attempts_id = :aid
         ");
         $stmtSum->execute([':aid' => $attemptId]);
-        $totalScore = round((float)$stmtSum->fetchColumn(), 2);
+        $rawScore = round((float)$stmtSum->fetchColumn(), 2);
 
-        if ($totalScore > $examMaxScore) {
-            $totalScore = $examMaxScore;
+        if ($rawScore > $examMaxScore) {
+            $rawScore = $examMaxScore;
         }
+
+        // ดึงนโยบายเพดานคะแนนของ Grant และเกณฑ์ผ่านของรายวิชา
+        $stmtMeta = $this->db->prepare("
+            SELECT
+                COALESCE(g.score_cap_policy, 'full') AS score_cap_policy,
+                co.pass_percent
+            FROM attempts a
+            LEFT JOIN exam_eligibility_grants g
+                ON g.id_exam_eligibility_grants = a.exam_eligibility_grant_id
+            LEFT JOIN course_offerings co
+                ON co.id_course_offerings = a.course_offerings_id
+            WHERE a.id_attempts = :aid
+            LIMIT 1
+        ");
+        $stmtMeta->execute([':aid' => $attemptId]);
+        $meta = $stmtMeta->fetch() ?: ['score_cap_policy' => 'full', 'pass_percent' => null];
+
+        $finalScore = $this->applyScoreCap(
+            $rawScore,
+            $examMaxScore,
+            (string)$meta['score_cap_policy'],
+            $meta['pass_percent'] !== null ? (float)$meta['pass_percent'] : null
+        );
 
         $this->db->prepare("
             UPDATE attempts
-            SET score = :score,
+            SET raw_score = :raw_score,
+                score     = :score,
                 max_score = :max_score
             WHERE id_attempts = :aid
         ")->execute([
-            ':score'     => $totalScore,
+            ':raw_score' => $rawScore,
+            ':score'     => $finalScore,
             ':max_score' => $examMaxScore,
             ':aid'       => $attemptId,
         ]);
 
-        return $totalScore;
+        return $finalScore;
+    }
+
+    private function applyScoreCap(
+        float $rawScore,
+        float $maxScore,
+        string $policy,
+        ?float $passPercent = null
+    ): float {
+        if ($maxScore <= 0.0) {
+            return round($rawScore, 2);
+        }
+
+        $cap = match ($policy) {
+            'half'           => $maxScore * 0.5,
+            'pass_threshold' => $maxScore * ((($passPercent !== null && $passPercent > 0) ? $passPercent : 50.0) / 100.0),
+            default          => $maxScore,
+        };
+
+        return round(min($rawScore, $cap), 2);
     }
 
     private function setAuditSessionVars(int $userId, string $reason): void

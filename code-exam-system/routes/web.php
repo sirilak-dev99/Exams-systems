@@ -260,6 +260,7 @@ $router->post('/api/admin/users/{id}/delete', [AdminUserRoleController::class, '
 $router->post('/api/admin/users/{id}/roles', [AdminUserRoleController::class, 'syncUserRoles']);
 $router->get('/api/admin/students/graduation-batches', [AdminStudentController::class, 'graduationBatches']);
 $router->post('/api/admin/students/graduate', [AdminStudentController::class, 'graduateBatch']);
+$router->post('/api/admin/students/bulk-action', [AdminStudentController::class, 'bulkAction']);
 
 $router->get('/api/admin/roles', [AdminUserRoleController::class, 'roleIndex']);
 $router->get('/api/admin/permissions', [AdminUserRoleController::class, 'permissionIndex']);
@@ -274,9 +275,12 @@ $router->post('/api/admin/announcements/{id}/delete', [AdminAnnouncementControll
 
 // กลุ่ม API ทะเบียนนิสิตและการเลื่อนชั้นปีฝั่งแอดมิน (Admin Students & Promotion API)
 $router->get('/api/admin/students', [AdminStudentController::class, 'index']);
+$router->get('/api/admin/students/lookup', [AdminStudentController::class, 'lookup']); // <--- วางตรงนี้
 $router->get('/api/admin/students/promotion-batches', [AdminStudentController::class, 'promotionBatches']);
 $router->post('/api/admin/students/promote', [AdminStudentController::class, 'promoteBatch']);
+$router->post('/api/admin/students/bulk-action', [AdminStudentController::class, 'bulkAction']);
 $router->get('/api/admin/students/{id}', [AdminStudentController::class, 'show']);
+$router->post('/api/admin/students/{id}/sync-courses', [AdminStudentController::class, 'syncCourses']); // <--- วางตรงนี้
 $router->post('/api/admin/students/{id}/enrollments', [AdminStudentController::class, 'storeEnrollment']);
 $router->post('/api/admin/enrollments/{id}', [AdminStudentController::class, 'updateEnrollment']);
 

@@ -120,7 +120,7 @@ final class AcademicProgressionService
     }
 
     /**
-     * 2. Job ปิดเทอม: เลื่อนชั้นปีอัตโนมัติ (นับเฉพาะ term_no IN (1, 2) ที่พ้น end_date และ status = 'studying')
+     * 2. Job ปิดเทอม: เลื่อนชั้นปีอัตโนมัติ (นับเฉพาะ term_no = 2 ที่พ้น end_date และ status = 'studying')
      * - ป้องกันรันซ้ำด้วย unique key (enrollments_id, academic_terms_id, source = 'auto')
      */
     public function promoteStudyingStudentsForTerm(int $academicTermId, int $actorUserId): array
@@ -138,7 +138,7 @@ final class AcademicProgressionService
             return ['promoted' => 0, 'skipped' => 0, 'error' => 'TERM_NOT_FOUND'];
         }
 
-        // เลื่อนชั้นปีปีละครั้งเมื่อปิดภาค 2 (สิ้นปีการศึกษา) ภาค 1 และซัมเมอร์ไม่เลื่อน
+        // เลื่อนชั้นปีเฉพาะสิ้นสุดภาคเรียนที่ 2 (ปลายปีการศึกษา) เท่านั้น
         if ((int)$term['term_no'] !== 2) {
             return ['promoted' => 0, 'skipped' => 0, 'note' => 'NOT_END_OF_ACADEMIC_YEAR'];
         }

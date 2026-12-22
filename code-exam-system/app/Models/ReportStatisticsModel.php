@@ -67,6 +67,10 @@ final class ReportStatisticsModel
                 att.id_attempts,
                 att.attempt_no,
                 att.status AS attempt_status,
+                att.raw_score,
+                att.score,
+                COALESCE(g.grant_type, 'normal') AS grant_type,
+                COALESCE(g.score_cap_policy, 'full') AS score_cap_policy,
                 att.score,
                 COALESCE(att.max_score, eq_max.max_score, 0) AS max_score,
                 att.submitted_at,
@@ -102,6 +106,8 @@ final class ReportStatisticsModel
                             a2.attempt_no DESC
                 LIMIT 1
             )
+            LEFT JOIN exam_eligibility_grants g
+                ON g.id_exam_eligibility_grants = att.exam_eligibility_grant_id
             WHERE ee.exams_id = :eid
         ";
         $params = [
@@ -125,6 +131,10 @@ final class ReportStatisticsModel
         foreach ($allRows as &$r) {
             $r['switch_count']   = (int)($r['switch_count'] ?? 0);
             $r['answered_count'] = (int)($r['answered_count'] ?? 0);
+            $r['is_makeup'] = in_array((string)($r['grant_type'] ?? 'normal'), ['make_up', 'late'], true);
+            $r['raw_score'] = $r['raw_score'] !== null
+                ? round((float)$r['raw_score'], 2)
+                : ($r['score'] !== null ? round((float)$r['score'], 2) : null);
             $attStatus = $r['attempt_status'] ?? null;
             if ($attStatus === 'submitted' || $attStatus === 'auto_submitted') {
                 $r['participation_status'] = 'submitted';
@@ -271,7 +281,8 @@ final class ReportStatisticsModel
         string $selectionMode,
         string $rMethod,
         ?float $passPercent,
-        int $calculatedBy
+        int $calculatedBy,
+        bool $includeMakeupAttempts = true
     ): array {
         $exam = $this->findExamById($examId);
         if (!$exam) {
@@ -281,7 +292,7 @@ final class ReportStatisticsModel
         $courseId = (int)$exam['courses_id'];
         $scopeKey = $sectionId ?? 0;
 
-        $selectedAttempts = $this->selectAttemptsForRun($examId, $sectionId, $selectionMode);
+        $selectedAttempts = $this->selectAttemptsForRun($examId, $sectionId, $selectionMode, $includeMakeupAttempts);
         $sampleSize = count($selectedAttempts);
 
         $stmtEq = $this->db->prepare("
@@ -320,7 +331,7 @@ final class ReportStatisticsModel
             SELECT attempts_id, is_correct, score
             FROM attempt_answers
             WHERE exam_question_id = :eq_id
-              AND question_version_id = :vid
+                AND question_version_id = :vid
         ");
 
         foreach ($examQuestions as $eq) {
@@ -477,7 +488,7 @@ final class ReportStatisticsModel
                 INSERT INTO exam_statistics (
                     exams_id, courses_id, sections_id, section_scope_key,
                     run_no, calculation_status, calculation_type,
-                    attempt_selection_mode, r_method, formula_version,
+                    attempt_selection_mode, include_makeup_attempts, r_method, formula_version,
                     sample_size, max_score_val, min_score_val, mean_score, sd_score,
                     reliability_kr20, reliability_cronbach_alpha, pass_percent,
                     is_current, calculated_by, calculation_started_at,
@@ -485,7 +496,7 @@ final class ReportStatisticsModel
                 ) VALUES (
                     :eid, :cid, :sid, :scope_key,
                     :run_no, 'completed', :calc_type,
-                    :sel_mode, :r_method, 'v1',
+                    :sel_mode, :include_makeup, :r_method, 'v1',
                     :sample_size, :max_val, :min_val, :mean_val, :sd_val,
                     :kr20, :alpha, :pass_pct,
                     1, :calc_by, :started_at,
@@ -493,27 +504,28 @@ final class ReportStatisticsModel
                 )
             ");
             $stmtIns->execute([
-                ':eid'           => $examId,
-                ':cid'           => $courseId,
-                ':sid'           => $sectionId,
-                ':scope_key'     => $scopeKey,
-                ':run_no'        => $nextRunNo,
-                ':calc_type'     => $nextRunNo === 1 ? 'initial' : 'recalculation',
-                ':sel_mode'      => $selectionMode,
-                ':r_method'      => $rMethod,
-                ':sample_size'   => $sampleSize,
-                ':max_val'       => $maxScoreVal,
-                ':min_val'       => $minScoreVal,
-                ':mean_val'      => $meanScore,
-                ':sd_val'        => $sdScore,
-                ':kr20'          => $kr20,
-                ':alpha'         => $cronbachAlpha,
-                ':pass_pct'      => $passPercent,
-                ':calc_by'       => $calculatedBy,
-                ':started_at'    => $nowStr,
-                ':completed_at'  => $nowStr,
-                ':calculated_at' => $nowStr,
-                ':created_at'    => $nowStr,
+                ':eid'            => $examId,
+                ':cid'            => $courseId,
+                ':sid'            => $sectionId,
+                ':scope_key'      => $scopeKey,
+                ':run_no'         => $nextRunNo,
+                ':calc_type'      => $nextRunNo === 1 ? 'initial' : 'recalculation',
+                ':sel_mode'       => $selectionMode,
+                ':include_makeup' => $includeMakeupAttempts ? 1 : 0,
+                ':r_method'       => $rMethod,
+                ':sample_size'    => $sampleSize,
+                ':max_val'        => $maxScoreVal,
+                ':min_val'        => $minScoreVal,
+                ':mean_val'       => $meanScore,
+                ':sd_val'         => $sdScore,
+                ':kr20'           => $kr20,
+                ':alpha'          => $cronbachAlpha,
+                ':pass_pct'       => $passPercent,
+                ':calc_by'        => $calculatedBy,
+                ':started_at'     => $nowStr,
+                ':completed_at'   => $nowStr,
+                ':calculated_at'  => $nowStr,
+                ':created_at'     => $nowStr,
             ]);
 
             $statId = (int)$this->db->lastInsertId();
@@ -618,6 +630,7 @@ final class ReportStatisticsModel
                 sections_id,
                 run_no,
                 attempt_selection_mode,
+                include_makeup_attempts,
                 r_method,
                 sample_size,
                 max_score_val,
@@ -890,11 +903,17 @@ final class ReportStatisticsModel
         return $val !== false ? (int)$val : null;
     }
 
-    private function selectAttemptsForRun(int $examId, ?int $sectionId, string $mode): array
-    {
+    private function selectAttemptsForRun(
+        int $examId,
+        ?int $sectionId,
+        string $mode,
+        bool $includeMakeupAttempts = true
+    ): array {
         $sql = "
             SELECT a.*
             FROM attempts a
+            LEFT JOIN exam_eligibility_grants g
+                ON g.id_exam_eligibility_grants = a.exam_eligibility_grant_id
             WHERE a.exams_id = :eid
                 AND a.status IN ('submitted', 'auto_submitted')
                 AND NOT EXISTS (
@@ -907,6 +926,9 @@ final class ReportStatisticsModel
                     AND aa.score IS NULL
                 )
         ";
+        if (!$includeMakeupAttempts) {
+            $sql .= " AND COALESCE(g.grant_type, 'normal') NOT IN ('make_up', 'late')";
+        }
         $params = [':eid' => $examId];
         if ($sectionId !== null) {
             $sql .= " AND a.sections_id = :sid";

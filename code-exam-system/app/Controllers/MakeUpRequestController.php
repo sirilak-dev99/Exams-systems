@@ -281,6 +281,14 @@ final class MakeUpRequestController extends Controller
             }
             $gracePeriodMin = (int)$input['grace_period_min'];
         }
+        $scoreCapPolicy = strtolower(trim((string)($input['score_cap_policy'] ?? 'full')));
+        if (!in_array($scoreCapPolicy, ['full', 'half', 'pass_threshold'], true)) {
+            $this->json(422, null, [
+                'code'    => 'INVALID_SCORE_CAP_POLICY',
+                'message' => 'score_cap_policy ต้องเป็น full, half หรือ pass_threshold',
+            ]);
+            return;
+        }
 
         $reason = isset($input['reason']) && trim((string)$input['reason']) !== ''
             ? trim((string)$input['reason'])
@@ -297,6 +305,7 @@ final class MakeUpRequestController extends Controller
             'close_at'         => $closeAt,
             'max_attempts'     => $maxAttempts,
             'grace_period_min' => $gracePeriodMin,
+            'score_cap_policy' => $scoreCapPolicy,
             'reason'           => $reason,
         ]);
 

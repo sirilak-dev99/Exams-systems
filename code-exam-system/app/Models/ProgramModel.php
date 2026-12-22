@@ -42,7 +42,7 @@ final class ProgramModel
             $params[':q_name'] = $kw;
         }
 
-        $sql .= " GROUP BY p.id_programs, p.code, p.name, p.duration_years, p.status ORDER BY p.id_programs DESC";
+        $sql .= " GROUP BY p.id_programs, p.code, p.name, p.duration_years, p.status ORDER BY p.id_programs ASC";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
@@ -67,8 +67,12 @@ final class ProgramModel
 
     public function codeExists(string $code, ?int $excludeId = null): bool
     {
+        if (trim($code) === '') {
+            return false;
+        }
+
         $sql = "SELECT 1 FROM programs WHERE code = :code";
-        $params = [':code' => $code];
+        $params = [':code' => strtoupper(trim($code))];
 
         if ($excludeId !== null) {
             $sql .= " AND id_programs <> :exclude_id";
@@ -94,7 +98,7 @@ final class ProgramModel
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
-            ':code'           => $data['code'],
+            ':code' => (isset($data['code']) && trim((string)$data['code']) !== '') ? strtoupper(trim((string)$data['code'])) : null,
             ':name'           => $data['name'],
             ':duration_years' => $durationYears,
             ':status'         => $data['status'] ?? 'active',
@@ -121,7 +125,7 @@ final class ProgramModel
 
         return $stmt->execute([
             ':id'             => $id,
-            ':code'           => $data['code'],
+            ':code' => (isset($data['code']) && trim((string)$data['code']) !== '') ? strtoupper(trim((string)$data['code'])) : null,
             ':name'           => $data['name'],
             ':duration_years' => $durationYears,
             ':status'         => $data['status'],
@@ -273,8 +277,9 @@ final class ProgramModel
     ): array {
         $this->db->beginTransaction();
         try {
+            
             // 1) เช็ก code หลักสูตรซ้ำ
-            if ($this->codeExists($programData['code'])) {
+            if (!empty($programData['code']) && $this->codeExists($programData['code'])) {
                 $this->db->rollBack();
                 return ['error' => [409, 'DUPLICATE_CODE', 'รหัสหลักสูตรนี้มีอยู่ในระบบแล้ว']];
             }

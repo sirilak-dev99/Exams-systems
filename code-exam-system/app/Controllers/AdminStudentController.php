@@ -289,7 +289,7 @@ final class AdminStudentController extends Controller
         $this->json(200, $result['data'], null);
     }
 
-   // POST /api/admin/students/promote
+    // POST /api/admin/students/promote
     public function promoteBatch(): void
     {
         if (!$this->requireAdminOnly()) {
@@ -579,4 +579,150 @@ final class AdminStudentController extends Controller
 
         $this->json(200, $data, null);
     }
+
+    // GET /api/admin/students/lookup?student_code=66160157&academic_terms_id=1
+    public function lookup(): void
+    {
+        $this->requireStudentAdminAccess();
+
+        $studentCode = trim((string)($_GET['student_code'] ?? ''));
+        $termId = isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== ''
+            ? $this->parsePositiveId($_GET['academic_terms_id'])
+            : null;
+
+        $service = new StudentRegistryService();
+        $result  = $service->lookupByStudentCode($studentCode, $termId);
+
+        if (isset($result['error'])) {
+            [$status, $code, $message] = $result['error'];
+            $this->json($status, null, ['code' => $code, 'message' => $message]);
+            return;
+        }
+
+        $this->json(200, $result['data'], null);
+    }
+
+    // POST /api/admin/students/{id}/sync-courses
+    public function syncCourses(int|string $id): void
+    {
+        $this->requireStudentAdminAccess();
+        $this->verifyCsrfIfWeb();
+
+        $userId = $this->parsePositiveId($id);
+        if ($userId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสนิสิตต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $input        = $this->readInput();
+        $enrollmentId = $this->parsePositiveId($input['enrollments_id'] ?? null);
+        $termId       = $this->parsePositiveId($input['academic_terms_id'] ?? null);
+        $courses      = is_array($input['courses'] ?? null) ? $input['courses'] : [];
+        $dryRun       = array_key_exists('dry_run', $input) ? (bool)$input['dry_run'] : true;
+
+        if ($enrollmentId === null || $termId === null) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณาระบุ enrollments_id และ academic_terms_id']);
+            return;
+        }
+
+        $service = new StudentRegistryService();
+        $result  = $service->syncCourses($userId, $enrollmentId, $termId, $courses, $dryRun);
+
+        if (isset($result['error'])) {
+            [$status, $code, $message] = $result['error'];
+            $this->json($status, null, ['code' => $code, 'message' => $message]);
+            return;
+        }
+
+        $this->json(200, $result['data'], null);
+    }
+
+    // POST /api/admin/students/bulk-action
+    public function bulkAction(): void
+    {
+        $this->requireStudentAdminAccess();
+        $this->verifyCsrfIfWeb();
+
+        $actorId = $this->requireAuthenticatedUserId();
+        if ($actorId === null) {
+            return;
+        }
+
+        $input   = $this->readInput();
+        $action  = strtolower(trim((string)($input['action'] ?? '')));
+        $userIds = $this->parseIdArray($input['user_ids'] ?? null);
+
+        if (!in_array($action, ['deactivate', 'activate', 'change_year_level'], true)) {
+            $this->json(422, null, [
+                'code'    => 'INVALID_ACTION',
+                'message' => 'action ต้องเป็น deactivate, activate หรือ change_year_level',
+            ]);
+            return;
+        }
+
+        if ($userIds === null || $userIds === []) {
+            $this->json(422, null, [
+                'code'    => 'VALIDATION_ERROR',
+                'message' => 'กรุณาระบุ user_ids อย่างน้อย 1 คน',
+            ]);
+            return;
+        }
+
+        $userIds      = array_values(array_unique($userIds));
+        $db           = Database::getConnection();
+        $placeholders = implode(',', array_fill(0, count($userIds), '?'));
+        $affected     = 0;
+        $auditMeta    = ['user_ids' => $userIds];
+
+        if ($action === 'deactivate' || $action === 'activate') {
+            $activeVal = $action === 'activate' ? 1 : 0;
+            $stmt = $db->prepare("
+                UPDATE users
+                SET active = ?
+                WHERE id_users IN ({$placeholders})
+                    AND deleted_at IS NULL
+            ");
+            $stmt->execute(array_merge([$activeVal], $userIds));
+            $affected = $stmt->rowCount();
+        } elseif ($action === 'change_year_level') {
+            $targetYear = $this->parsePositiveId($input['to_year_level'] ?? null);
+            if ($targetYear === null || $targetYear < 1 || $targetYear > 8) {
+                $this->json(422, null, [
+                    'code'    => 'VALIDATION_ERROR',
+                    'message' => 'to_year_level ต้องอยู่ระหว่าง 1 ถึง 8',
+                ]);
+                return;
+            }
+            $stmt = $db->prepare("
+                UPDATE student_program_enrollments
+                SET current_year_level = ?
+                WHERE users_id IN ({$placeholders})
+                    AND status = 'studying'
+            ");
+            $stmt->execute(array_merge([$targetYear], $userIds));
+            $affected = $stmt->rowCount();
+            $auditMeta['to_year_level'] = $targetYear;
+        }
+
+        $auditMeta['affected_count'] = $affected;
+
+        $this->auditModel->record(
+            $actorId,
+            'BULK_STUDENT_' . strtoupper($action),
+            'users',
+            null,
+            null,
+            $auditMeta,
+            'จัดการข้อมูลนิสิตแบบหลายคน (' . $action . ')',
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
+
+        $this->json(200, [
+            'action'         => $action,
+            'affected_count' => $affected,
+            'user_ids'       => $userIds,
+        ], null);
+    }
+
 }

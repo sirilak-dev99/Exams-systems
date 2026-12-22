@@ -198,6 +198,14 @@ final class ExamEligibilityController extends Controller
             ? max(0, (int)$input['grace_period_min'])
             : null;
         $reason = isset($input['reason']) && trim((string)$input['reason']) !== '' ? trim((string)$input['reason']) : null;
+        $scoreCapPolicy = strtolower(trim((string)($input['score_cap_policy'] ?? 'full')));
+        if (!in_array($scoreCapPolicy, ['full', 'half', 'pass_threshold'], true)) {
+            $this->json(422, null, [
+                'code'    => 'INVALID_SCORE_CAP_POLICY',
+                'message' => 'score_cap_policy ต้องเป็น full, half หรือ pass_threshold',
+            ]);
+            return;
+        }
 
         if (!in_array($grantType, ExamEligibilityModel::ALLOWED_GRANT_TYPES, true)
             || !in_array($grantSource, ExamEligibilityModel::ALLOWED_GRANT_SOURCES, true)
@@ -222,6 +230,7 @@ final class ExamEligibilityController extends Controller
             'close_at'         => $closeAt,
             'max_attempts'     => $maxAttempts,
             'grace_period_min' => $graceMin,
+            'score_cap_policy' => $scoreCapPolicy,
             'grant_source'     => $grantSource,
             'reason'           => $reason,
             'approved_by'      => $this->currentUserId(),
@@ -312,6 +321,7 @@ final class ExamEligibilityController extends Controller
 
     private function currentUserId(): ?int
     {
+        Security::requirePermission('exam.manage');
         if (session_status() !== PHP_SESSION_ACTIVE) {
             @session_start();
         }

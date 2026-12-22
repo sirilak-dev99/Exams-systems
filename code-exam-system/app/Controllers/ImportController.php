@@ -113,9 +113,9 @@ final class ImportController extends Controller
         Security::requirePermission('user.manage');
 
         $csv = "\xEF\xBB\xBF"
-            . "student_code,email,display_name,password,program_versions_id,admission_year,current_year_level,started_at\r\n"
-            . "66160101,66160101@go.buu.ac.th,นายสมชาย ใจดี,123456,1,2566,4,2023-06-01\r\n"
-            . "66160102,66160102@go.buu.ac.th,นางสาวสมหญิง รักเรียน,,1,2566,4,2023-06-01\r\n";
+            . "student_code,email,display_name,password,program_versions_id,admission_year,current_year_level,started_at,academic_terms_id,courses\r\n"
+            . "66160101,66160101@go.buu.ac.th,นายสมชาย ใจดี,123456,1,2566,4,2023-06-01,1,\"IT401:1;IT402:1\"\r\n"
+            . "66160102,66160102@go.buu.ac.th,นางสาวสมหญิง รักเรียน,,1,2566,4,2023-06-01,1,\"IT401:2\"\r\n";
 
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="students_import_template.csv"');
@@ -158,6 +158,15 @@ final class ImportController extends Controller
             }
         }
 
+        $defaultTermId = null;
+        if (isset($_POST['academic_terms_id']) && $_POST['academic_terms_id'] !== '') {
+            $defaultTermId = $this->parsePositiveId($_POST['academic_terms_id']);
+            if ($defaultTermId === null) {
+                $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'academic_terms_id ต้องเป็นจำนวนเต็มบวก']);
+                return;
+            }
+        }
+
         $dryRun = $this->isDryRun();
         $parsed = $this->model->parseTabularFile($file['tmp_name'], $file['extension']);
         if (isset($parsed['error'])) {
@@ -167,7 +176,7 @@ final class ImportController extends Controller
             return;
         }
 
-        $result = $this->model->importStudents($parsed['rows'], $dryRun, $defaultPvId, $defaultAdmYear);
+        $result = $this->model->importStudents($parsed['rows'], $dryRun, $defaultPvId, $defaultAdmYear, $defaultTermId);
         $this->cleanupTempFile($file['tmp_name']);
 
         if (isset($result['error'])) {

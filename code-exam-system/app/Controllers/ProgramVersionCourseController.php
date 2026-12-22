@@ -28,7 +28,25 @@ final class ProgramVersionCourseController extends Controller
         }
 
         $items = $this->model->getByProgramVersion($pvId);
-        $this->json(200, ['program_versions_id' => $pvId, 'courses' => $items], null);
+
+        // จัดกลุ่มตาม year_level -> semester_no สำหรับตารางแผนการเรียน (ปี × ภาค)
+        $grouped = [];
+        foreach ($items as $item) {
+            $yearKey = $item['year_level'] !== null ? (string)(int)$item['year_level'] : 'unassigned';
+            $semKey  = $item['semester_no'] !== null ? (string)(int)$item['semester_no'] : 'unassigned';
+            $grouped[$yearKey][$semKey][] = $item;
+        }
+        ksort($grouped, SORT_NATURAL);
+        foreach ($grouped as &$sems) {
+            ksort($sems, SORT_NATURAL);
+        }
+        unset($sems);
+
+        $this->json(200, [
+            'program_versions_id' => $pvId,
+            'courses'             => $items,
+            'grouped'             => $grouped,
+        ], null);
     }
 
     // POST /program-versions/{id}/courses
