@@ -585,8 +585,105 @@
         }
     });
 
+    // ---------- สรุปแยกตามบท ----------
+    function renderSplit() {
+        var box = $('ebSplit');
+        box.textContent = '';
+        var keys = rowKeys();
+        if (!keys.length) {
+            box.appendChild(el('li', 'eb-split__none', currentOffering() ? 'รายวิชานี้ยังไม่มีข้อสอบที่เผยแพร่' : 'เลือกรายวิชาก่อน'));
+            return;
+        }
+        keys.forEach(function (r) {
+            var ch = chapters.filter(function (c) { return String(c.id_chapters) === r; })[0];
+            var w = 0;
+            var h = 0;
+            bloomCodes.forEach(function (b) {
+                w += want[cellKey(r, b)] || 0;
+                h += have(r, b);
+            });
+            var li = el('li', 'eb-split__row' + (w > h ? ' is-short' : !w ? ' is-zero' : ''));
+            li.appendChild(el('span', 'eb-split__name', ch ? Api.chapterLabel(ch) : 'ไม่ระบุบท'));
+            var bar = el('span', 'eb-split__bar');
+            bar.setAttribute('aria-hidden', 'true');
+            var fill = el('i');
+            fill.style.width = (h ? Math.min(100, w / h * 100) : 0) + '%';
+            bar.appendChild(fill);
+            li.appendChild(bar);
+            var n = el('span', 'eb-split__n');
+            n.appendChild(el('b', '', w + ' ข้อ'));
+            n.appendChild(el('span', '', 'จาก ' + h));
+            li.appendChild(n);
+            box.appendChild(li);
+        });
+    }
+
+    // ---------- ตรวจกับคลังจริง ----------
+    var checkTimer = null;
+    var checkSeq = 0;
+
+    function setCheck(kind, title, text, fix) {
+        var box = $('ebCheck');
+        box.hidden = !kind;
+        box.className = 'eb-check' + (kind ? ' is-' + kind : '');
+        $('ebCheckTitle').textContent = title || '';
+        $('ebCheckText').textContent = text || '';
+        $('ebCheckFix').hidden = !fix;
+    }
+
+    function scheduleCheck() {
+        window.clearTimeout(checkTimer);
+        var o = currentOffering();
+        var rules = gridRules();
+        if (radio('mode') !== 'blueprint' || lockQuestions || (!editId && !o) || !rules.length) {
+            setCheck('');
+            return;
+        }
+        setCheck('wait', 'กำลังตรวจกับคลังข้อสอบ…', '');
+        var seq = ++checkSeq;
+        checkTimer = window.setTimeout(function () {
+            var path = editId ? '/exams/' + encodeURIComponent(editId) : '/courses/' + encodeURIComponent(o.courses_id);
+            Api.post(path + '/blueprint/preview', { rules: rules }, { quiet: true }).then(function (res) {
+                if (seq !== checkSeq) {
+                    return;
+                }
+                if (res.ok) {
+                    setCheck('ok', 'คลังมีข้อพอทุกบท', 'สุ่มได้ครบ ' + res.data.total_questions + ' ข้อ');
+                } else if (res.error && res.error.code === 'INSUFFICIENT_QUESTION_BANK') {
+                    var short = res.error.shortages || [];
+                    var miss = short.reduce(function (t, s) { return t + Number(s.missing || 0); }, 0);
+                    setCheck('short', 'คลังมีข้อไม่พอ ขาด ' + miss + ' ข้อ', short.slice(0, 3).map(function (s) { return ruleLabel(s.chapters_id, s.bloom_levels_code) + ' ขาด ' + s.missing; }).join(' · ') + (short.length > 3 ? ' · และอีก ' + (short.length - 3) + ' ช่อง' : ''), true);
+                } else {
+                    setCheck('');
+                }
+            });
+        }, 500);
+    }
+
+    $('ebCheckFix').addEventListener('click', fixShortages);
+
+    $('ebPresets').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-preset]');
+        if (b && !b.disabled) {
+            setQuick(b.dataset.preset === 'all' ? bankTotal() : Number(b.dataset.preset));
+        }
+    });
+
+    function renderPresets() {
+        var max = bankTotal();
+        var n = wantTotal();
+        root.querySelectorAll('[data-preset]').forEach(function (b) {
+            var v = b.dataset.preset === 'all' ? max : Number(b.dataset.preset);
+            b.disabled = lockQuestions || !max || v > max;
+            b.setAttribute('aria-pressed', String(!!max && v === n));
+        });
+    }
+
     function renderGrid() {
         renderQuick();
+        renderPresets();
+        renderSplit();
+        scheduleCheck();
         var body = $('ebGrid');
         body.textContent = '';
         $('ebGridFoot').textContent = '';

@@ -353,11 +353,29 @@ $steps = [
                         <button class="btn btn--secondary eb-quick__step" type="button" data-quick="1" aria-label="เพิ่ม 1 ข้อ">+</button>
                         <span class="eb-quick__hint" id="ebQuickHint"></span>
                     </div>
+                    <div class="eb-presets" id="ebPresets" role="group" aria-label="เลือกจำนวนข้อแบบเร็ว">
+                        <?php foreach ([10, 20, 30, 50] as $preset): ?>
+                            <button class="eb-preset" type="button" data-preset="<?= $preset ?>"><?= $preset ?> ข้อ</button>
+                        <?php endforeach; ?>
+                        <button class="eb-preset" type="button" data-preset="all">ทั้งหมดในคลัง</button>
+                    </div>
 
                     <div id="ebGridAdv" class="eb-plan">
-                    <p class="eb-plan__foot">ระบบแบ่งข้อให้ทุกบทตามสัดส่วนข้อที่มีในคลังให้เอง · หยิบข้อจริงตอนกดบันทึก · นิสิตทุกคนได้ข้อชุดเดียวกัน · ข้อละ 1 คะแนน</p>
+                    <section class="eb-split" aria-labelledby="ebSplitTitle">
+                        <div class="eb-split__head">
+                            <h3 class="eb-q__h" id="ebSplitTitle">ข้อสอบที่จะได้ แยกตามบท</h3>
+                            <span class="eb-split__legend"><i class="is-want" aria-hidden="true"></i>จะสุ่ม <i class="is-have" aria-hidden="true"></i>มีในคลัง</span>
+                        </div>
+                        <ul class="eb-split__list" id="ebSplit" aria-live="polite"></ul>
+                        <div class="eb-check" id="ebCheck" role="status" aria-live="polite" hidden>
+                            <span class="eb-check__icon" aria-hidden="true"></span>
+                            <div class="eb-check__text"><b id="ebCheckTitle"></b><span id="ebCheckText"></span></div>
+                            <button class="btn btn--secondary btn--sm" type="button" id="ebCheckFix" hidden>แก้ให้อัตโนมัติ</button>
+                        </div>
+                    </section>
+                    <p class="eb-plan__foot">ระบบแบ่งข้อให้ทุกบทตามสัดส่วนที่มีในคลังเอง · นิสิตทุกคนได้ข้อชุดเดียวกัน · ข้อละ 1 คะแนน</p>
                     <details class="en-paste" id="ebGridMore">
-                        <summary>ปรับจำนวนข้อแยกตามบทและระดับ Bloom (ไม่บังคับ)</summary>
+                        <summary>ปรับละเอียดตามระดับ Bloom (ไม่ต้องทำก็ได้)</summary>
                         <div class="eb-plan__head">
                             <b class="eb-q__h" id="ebPlanTitle">ระบบแบ่งให้แล้วตามนี้</b>
                             <span class="qf-hint">จะแก้ช่องไหนก็กด − / + ได้ · ตัวเลขเล็ก = ข้อที่มีในคลัง</span>
