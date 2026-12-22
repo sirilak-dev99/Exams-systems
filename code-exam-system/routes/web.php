@@ -274,9 +274,11 @@ $router->post('/api/admin/announcements/{id}/delete', [AdminAnnouncementControll
 
 // กลุ่ม API ทะเบียนนิสิตและการเลื่อนชั้นปีฝั่งแอดมิน (Admin Students & Promotion API)
 $router->get('/api/admin/students', [AdminStudentController::class, 'index']);
+$router->get('/api/admin/students/lookup', [AdminStudentController::class, 'lookup']); // <--- วางตรงนี้
 $router->get('/api/admin/students/promotion-batches', [AdminStudentController::class, 'promotionBatches']);
 $router->post('/api/admin/students/promote', [AdminStudentController::class, 'promoteBatch']);
 $router->get('/api/admin/students/{id}', [AdminStudentController::class, 'show']);
+$router->post('/api/admin/students/{id}/sync-courses', [AdminStudentController::class, 'syncCourses']); // <--- วางตรงนี้
 $router->post('/api/admin/students/{id}/enrollments', [AdminStudentController::class, 'storeEnrollment']);
 $router->post('/api/admin/enrollments/{id}', [AdminStudentController::class, 'updateEnrollment']);
 

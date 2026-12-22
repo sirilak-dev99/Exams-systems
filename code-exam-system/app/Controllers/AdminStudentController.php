@@ -579,4 +579,61 @@ final class AdminStudentController extends Controller
 
         $this->json(200, $data, null);
     }
+
+    // GET /api/admin/students/lookup?student_code=66160157&academic_terms_id=1
+    public function lookup(): void
+    {
+        Security::requirePermission('user.view');
+
+        $studentCode = trim((string)($_GET['student_code'] ?? ''));
+        $termId = isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== ''
+            ? $this->parsePositiveId($_GET['academic_terms_id'])
+            : null;
+
+        $service = new StudentRegistryService();
+        $result  = $service->lookupByStudentCode($studentCode, $termId);
+
+        if (isset($result['error'])) {
+            [$status, $code, $message] = $result['error'];
+            $this->json($status, null, ['code' => $code, 'message' => $message]);
+            return;
+        }
+
+        $this->json(200, $result['data'], null);
+    }
+
+    // POST /api/admin/students/{id}/sync-courses
+    public function syncCourses(int|string $id): void
+    {
+        Security::requirePermission('user.manage');
+        $this->verifyCsrfIfWeb();
+
+        $userId = $this->parsePositiveId($id);
+        if ($userId === null) {
+            $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสนิสิตต้องเป็นจำนวนเต็มบวก']);
+            return;
+        }
+
+        $input        = $this->readInput();
+        $enrollmentId = $this->parsePositiveId($input['enrollments_id'] ?? null);
+        $termId       = $this->parsePositiveId($input['academic_terms_id'] ?? null);
+        $courses      = is_array($input['courses'] ?? null) ? $input['courses'] : [];
+        $dryRun       = array_key_exists('dry_run', $input) ? (bool)$input['dry_run'] : true;
+
+        if ($enrollmentId === null || $termId === null) {
+            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณาระบุ enrollments_id และ academic_terms_id']);
+            return;
+        }
+
+        $service = new StudentRegistryService();
+        $result  = $service->syncCourses($userId, $enrollmentId, $termId, $courses, $dryRun);
+
+        if (isset($result['error'])) {
+            [$status, $code, $message] = $result['error'];
+            $this->json($status, null, ['code' => $code, 'message' => $message]);
+            return;
+        }
+
+        $this->json(200, $result['data'], null);
+    }
 }
