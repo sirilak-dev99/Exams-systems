@@ -122,7 +122,7 @@ final class AcademicTermController extends Controller
                     $calcResults[] = $progressionService->calculateOfferingResults((int)$off['id_course_offerings']);
                 }
 
-                // 2) เลื่อนชั้นปีอัตโนมัติ (เฉพาะ term_no 1, 2 และ status = 'studying')
+                // 2) เลื่อนชั้นปีอัตโนมัติ (เฉพาะ term_no = 2 และ status = 'studying')
                 $promoteResult = $progressionService->promoteStudyingStudentsForTerm($termId, $actorId);
 
                 $progressionSummary = [
