@@ -47,13 +47,12 @@ $questionId = (int)($_GET['view'] ?? 0);
 
                 <?php /* ---------- ประวัติการใช้ ---------- */ ?>
                 <section class="ed-panel ed-panel--flush" aria-labelledby="qvUTitle">
-                    <div class="ed-panel__head"><h2 id="qvUTitle">ประวัติการใช้งานข้อสอบ</h2></div>
-                    <div class="table-wrap">
-                        <table class="table">
-                            <thead><tr><th scope="col">ชุดสอบ</th><th scope="col">วันที่สอบ</th><th scope="col" class="center">ฉบับ</th><th scope="col" class="center">ผู้สอบ</th><th scope="col" class="center">ตอบถูก</th><th scope="col" class="center">p</th><th scope="col" class="center">r</th></tr></thead>
-                            <tbody id="qvUsage"></tbody>
-                        </table>
+                    <div class="ed-panel__head qvu-head">
+                        <h2 id="qvUTitle">ประวัติการใช้งานข้อสอบ</h2>
+                        <span class="qvu-count" id="qvUCount" hidden></span>
                     </div>
+                    <ul class="qvu-list" id="qvUsage" aria-live="polite"></ul>
+                    <p class="qvu-legend"><b>p</b> ค่าความยาก (สัดส่วนคนตอบถูก) พอเหมาะ 0.20–0.80 · <b>r</b> ค่าอำนาจจำแนก ดีเมื่อ 0.20 ขึ้นไป</p>
                 </section>
             </div>
 

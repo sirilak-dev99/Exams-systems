@@ -35616,3 +35616,247 @@ fieldset.field > legend {
   background: #F7F9FC;
   box-shadow: none;
 }
+
+/* ---------- รายละเอียดข้อสอบ: ประวัติการใช้งาน ---------- */
+
+.qvu-head {
+  align-items: center;
+  border-bottom: 1px solid var(--c-line-2);
+}
+
+.qvu-count {
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary-dark);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.qvu-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qvu-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 22px;
+}
+
+.qvu-item + .qvu-item {
+  border-top: 1px solid var(--c-line-2);
+}
+
+.qvu-item:hover {
+  background: #F7F9FC;
+}
+
+.qvu-date {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  background: var(--c-primary);
+  color: #FFF;
+  line-height: 1.1;
+}
+
+.qvu-date b {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.qvu-date span {
+  font-size: 12.5px;
+  font-weight: 600;
+  opacity: .9;
+}
+
+.qvu-main {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.qvu-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qvu-chip {
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: #EEF2F7;
+  color: var(--c-text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.qvu-chip--published {
+  background: var(--c-success-bg);
+  color: var(--c-success);
+}
+
+.qvu-chip--closed {
+  background: var(--c-warning-bg);
+  color: var(--c-warning);
+}
+
+.qvu-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-ink);
+  text-decoration: none;
+}
+
+.qvu-title:hover {
+  color: var(--c-primary);
+  text-decoration: underline;
+}
+
+.qvu-sub {
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.qvu-metrics {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, 84px);
+  gap: 8px;
+}
+
+.qvu-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #F2F6FB;
+  text-align: center;
+}
+
+.qvu-metric__label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--c-muted);
+}
+
+.qvu-metric__value {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.qvu-metric__note {
+  font-size: 12px;
+  color: var(--c-muted);
+}
+
+.qvu-metric.is-good {
+  background: var(--c-success-bg);
+}
+
+.qvu-metric.is-good .qvu-metric__note {
+  color: var(--c-success);
+  font-weight: 600;
+}
+
+.qvu-metric.is-warn {
+  background: var(--c-warning-bg);
+}
+
+.qvu-metric.is-warn .qvu-metric__note {
+  color: var(--c-warning);
+  font-weight: 600;
+}
+
+.qvu-bar {
+  display: block;
+  height: 5px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: #D9E2EE;
+  overflow: hidden;
+}
+
+.qvu-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c-primary);
+}
+
+.qvu-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 28px 22px;
+  text-align: center;
+  color: var(--c-muted);
+}
+
+.qvu-empty b {
+  color: var(--c-ink);
+}
+
+.qvu-legend {
+  margin: 0;
+  padding: 12px 22px;
+  border-top: 1px solid var(--c-line-2);
+  background: #F7F9FC;
+  font-size: 13.5px;
+  color: var(--c-muted);
+}
+
+@media (max-width: 900px) {
+  .qvu-item {
+    flex-wrap: wrap;
+  }
+
+  .qvu-main {
+    flex: 1 1 calc(100% - 76px);
+  }
+
+  .qvu-metrics {
+    flex: 1 1 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 460px) {
+  .qvu-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.qvu-item {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.qvu-main {
+  flex: 1 1 calc(100% - 76px);
+}
+
+.qvu-metrics {
+  flex: 1 1 100%;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-left: 76px;
+}
+
+@media (max-width: 460px) {
+  .qvu-metrics {
+    margin-left: 0;
+  }
+}

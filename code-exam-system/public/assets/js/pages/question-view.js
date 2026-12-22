@@ -396,42 +396,77 @@
         });
     }
 
+    function usageMetric(label, value, note, mod) {
+        var box = el('div', 'qvu-metric' + (mod ? ' is-' + mod : ''));
+        box.appendChild(el('span', 'qvu-metric__label', label));
+        box.appendChild(el('b', 'qvu-metric__value', value));
+        if (note) {
+            box.appendChild(el('span', 'qvu-metric__note', note));
+        }
+        return box;
+    }
+
     function renderUsage(usage) {
         var body = $('qvUsage');
         body.textContent = '';
+        var count = $('qvUCount');
+        count.hidden = !usage.length;
+        count.textContent = usage.length + ' ชุดสอบ';
         if (!usage.length) {
-            var tr0 = el('tr');
-            var td0 = el('td');
-            td0.colSpan = 7;
-            var box = el('div', 'empty empty--sm');
-            box.appendChild(el('b', '', Api.can('exam.manage') ? 'ยังไม่เคยใช้ในชุดสอบ' : 'ไม่มีสิทธิ์ดูชุดสอบ'));
-            td0.appendChild(box);
-            tr0.appendChild(td0);
-            body.appendChild(tr0);
+            var li0 = el('li', 'qvu-empty');
+            li0.appendChild(el('b', '', Api.can('exam.manage') ? 'ยังไม่เคยใช้ในชุดสอบ' : 'ไม่มีสิทธิ์ดูชุดสอบ'));
+            li0.appendChild(el('span', '', 'เมื่อนำข้อนี้ไปใช้ในชุดสอบ ประวัติและสถิติจะแสดงที่นี่'));
+            body.appendChild(li0);
         }
+        var statusText = { draft: 'ฉบับร่าง', published: 'เผยแพร่', closed: 'ปิดการสอบ', archived: 'เก็บถาวร' };
         var pSum = 0;
         var rSum = 0;
         var nStat = 0;
         usage.forEach(function (u) {
-            var tr = el('tr');
-            var t = el('td');
-            var a = el('a', '', u.exam.title);
-            a.href = Api.url('/exams?exam=' + encodeURIComponent(u.exam.id_exams));
-            t.appendChild(a);
-            tr.appendChild(t);
-            tr.appendChild(el('td', 'nowrap', thaiDate(u.exam.open_at)));
-            tr.appendChild(el('td', 'center', String(u.eq.version_no)));
             var s = u.stat;
-            tr.appendChild(el('td', 'center', s ? String(s.answered_count) : (u.takers !== null ? String(u.takers) : '—')));
-            tr.appendChild(el('td', 'center', s && Number(s.answered_count) ? Math.round(100 * s.correct_count / s.answered_count) + '%' : '—'));
-            tr.appendChild(el('td', 'center', s ? num(s.p_value, 2) : '—'));
-            tr.appendChild(el('td', 'center', s ? num(s.r_value, 2) : '—'));
+            var li = el('li', 'qvu-item');
+            var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(u.exam.open_at || '');
+            var date = el('span', 'qvu-date');
+            date.setAttribute('aria-hidden', 'true');
+            date.appendChild(el('b', '', m ? String(+m[3]) : '—'));
+            date.appendChild(el('span', '', m ? months[+m[2] - 1] + ' ' + String(+m[1] + 543).slice(-2) : ''));
+            li.appendChild(date);
+
+            var main = el('div', 'qvu-main');
+            var chips = el('div', 'qvu-chips');
+            chips.appendChild(el('span', 'qvu-chip qvu-chip--' + (u.exam.status || 'draft'), statusText[u.exam.status] || u.exam.status || '—'));
+            chips.appendChild(el('span', 'qvu-chip', 'ฉบับที่ ' + u.eq.version_no));
+            main.appendChild(chips);
+            var a = el('a', 'qvu-title', u.exam.title);
+            a.href = Api.url('/exams?exam=' + encodeURIComponent(u.exam.id_exams));
+            main.appendChild(a);
+            main.appendChild(el('span', 'qvu-sub', 'วันที่สอบ ' + thaiDate(u.exam.open_at)));
+            li.appendChild(main);
+
+            var metrics = el('div', 'qvu-metrics');
+            var takers = s ? Number(s.answered_count) : (u.takers !== null ? Number(u.takers) : null);
+            metrics.appendChild(usageMetric('ผู้สอบ', takers === null ? '—' : String(takers), 'คน'));
+            var pct = s && Number(s.answered_count) ? Math.round(100 * s.correct_count / s.answered_count) : null;
+            var correct = usageMetric('ตอบถูก', pct === null ? '—' : pct + '%', '');
+            if (pct !== null) {
+                var bar = el('span', 'qvu-bar');
+                var fill = el('span', 'qvu-bar__fill');
+                fill.style.width = pct + '%';
+                bar.appendChild(fill);
+                correct.appendChild(bar);
+            }
+            metrics.appendChild(correct);
+            var pv = s && s.p_value !== null && s.p_value !== undefined ? Number(s.p_value) : null;
+            metrics.appendChild(usageMetric('p', pv === null ? '—' : pv.toFixed(2), pv === null ? 'ยังไม่มีข้อมูล' : pv < 0.2 ? 'ยากมาก' : pv > 0.8 ? 'ง่ายมาก' : 'พอเหมาะ', pv === null ? '' : pv < 0.2 || pv > 0.8 ? 'warn' : 'good'));
+            var rv = s && s.r_value !== null && s.r_value !== undefined ? Number(s.r_value) : null;
+            metrics.appendChild(usageMetric('r', rv === null ? '—' : rv.toFixed(2), rv === null ? 'ยังไม่มีข้อมูล' : rv < 0.2 ? 'แยกได้น้อย' : 'แยกได้ดี', rv === null ? '' : rv < 0.2 ? 'warn' : 'good'));
+            li.appendChild(metrics);
             if (s && s.p_value !== null) {
                 pSum += Number(s.p_value);
                 rSum += Number(s.r_value || 0);
                 nStat++;
             }
-            body.appendChild(tr);
+            body.appendChild(li);
         });
         $('qvUsed').textContent = usage.length;
         $('qvP').textContent = nStat ? (pSum / nStat).toFixed(2) : '—';
