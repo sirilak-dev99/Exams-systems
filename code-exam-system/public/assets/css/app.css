@@ -35518,3 +35518,101 @@ fieldset.field > legend {
     order: 3;
   }
 }
+
+/* ---------- คลังข้อสอบ: แบบเดียวกับหน้าหลัก ---------- */
+
+.qbk-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.qbk-ghost {
+  background: rgba(255, 255, 255, .12);
+  border: 1px solid rgba(255, 255, 255, .45);
+  color: #FFF;
+}
+
+.qbk-ghost:hover {
+  background: rgba(255, 255, 255, .22);
+  border-color: #FFF;
+  color: #FFF;
+}
+
+.qbk-kpi {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 200px;
+  padding: 10px 14px 10px 10px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .92);
+  box-shadow: var(--shadow);
+  color: var(--c-text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow .15s, transform .15s, border-color .15s;
+}
+
+.qbk-kpi:hover {
+  transform: translateY(-1px);
+}
+
+.qbk-kpi[aria-pressed="true"] {
+  border-color: var(--c-sun);
+  background: #FFF;
+}
+
+.qbk-kpi.qb-stat--ok .home-kpi__icon {
+  background: #15803D;
+}
+
+.qbk-sec {
+  margin-top: 0;
+}
+
+.qbk-sec .qbk-filters {
+  margin: 0;
+  padding: 16px 20px;
+  border: 0;
+  border-bottom: 1px solid var(--c-line-2);
+  border-radius: 0;
+  background: #F7F9FC;
+  box-shadow: none;
+}
+
+.qbk-sec .qb-bulk {
+  margin: 0;
+  border-radius: 0;
+}
+
+.qbk-sec .table-wrap {
+  border: 0;
+  border-radius: 0;
+}
+
+@media (max-width: 700px) {
+  .qbk-actions,
+  .qbk-actions .btn {
+    width: 100%;
+  }
+}
+
+.qbk-kpi .home-kpi__text b span {
+  font-size: inherit;
+  color: inherit;
+}
+
+.qbk-sec .card.qbk-filters {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--c-line-2);
+  border-radius: 0;
+  background: #F7F9FC;
+  box-shadow: none;
+}

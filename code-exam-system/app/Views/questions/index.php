@@ -48,22 +48,35 @@ $stats = [
 ];
 ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
-<section class="greet hub-hero" aria-label="คลังข้อสอบ">
-    <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
-    <span class="dash-hero__icon"><?= ui_icon('bank', 64) ?></span>
-    <div class="greet__text">
-        <h1>คลังข้อสอบ</h1>
-        <p>จัดเก็บ ค้นหา และจัดการข้อสอบแยกตามรายวิชาและบท</p>
+<section class="home-head nw-head" aria-labelledby="qbTitle">
+    <div class="nw-head__top">
+        <div class="home-head__text">
+            <h1 id="qbTitle">คลังข้อสอบ</h1>
+            <p class="home-head__date"><?= ui_icon('bank', 18) ?><span>จัดเก็บ ค้นหา และจัดการข้อสอบแยกตามรายวิชาและบท</span></p>
+        </div>
+        <div class="qbk-actions">
+            <a class="btn slc-head__btn" href="<?= Security::escape($appUrl) ?>/questions/create">+ เพิ่มข้อสอบ</a>
+            <a class="btn qbk-ghost" href="<?= Security::escape($appUrl) ?>/import/questions"><?= ui_icon('upload', 18) ?> นำเข้าข้อสอบ</a>
+            <a class="btn qbk-ghost" href="<?= Security::escape($appUrl) ?>/questions?scenarios=1"><?= ui_icon('file', 18) ?> จัดการสถานการณ์</a>
+        </div>
     </div>
-    <div class="hub-hero__actions">
-        <a class="btn btn--primary" href="<?= Security::escape($appUrl) ?>/questions/create">+ เพิ่มข้อสอบ</a>
-        <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import/questions"><?= ui_icon('upload', 20) ?> นำเข้าข้อสอบ</a>
-        <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/questions?scenarios=1"><?= ui_icon('file', 20) ?> จัดการสถานการณ์</a>
-    </div>
+    <ul class="home-kpis qbk-kpis" aria-label="สรุปจำนวนข้อสอบ · กดเพื่อกรองตามสถานะ">
+        <?php foreach ($stats as [$key, $icon, $label, $mod]): ?>
+            <li><button class="qbk-kpi <?= $mod ?>" type="button" data-stat-filter="<?= $key === 'all' ? '' : $key ?>" aria-label="แสดง<?= Security::escape($label) ?>">
+                <span class="home-kpi__icon" aria-hidden="true"><?= ui_icon($icon, 20) ?></span>
+                <span class="home-kpi__text"><b><span data-stat="<?= $key ?>">—</span> ข้อ</b><span><?= Security::escape($label) ?></span></span>
+            </button></li>
+        <?php endforeach; ?>
+    </ul>
 </section>
 
+<section class="home-sec qbk-sec" aria-labelledby="qbListTitle">
+<div class="home-sec__head">
+    <h2 id="qbListTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('bank', 18) ?></span>รายการข้อสอบ</h2>
+</div>
+
 <?php /* ---------- ตัวกรอง ---------- */ ?>
-<section class="card qb-filters" aria-label="ตัวกรองข้อสอบ">
+<div class="card qb-filters qbk-filters" role="search" aria-label="ตัวกรองข้อสอบ">
     <?php foreach ($filters as [$id, $icon, $label, $options]): ?>
         <label class="qb-filter" for="<?= $id ?>">
             <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon($icon, 22) ?></span>
@@ -84,17 +97,7 @@ $stats = [
         <input type="search" id="qbSearch" placeholder="ค้นหาด้วยข้อความหรือรหัส" autocomplete="off">
     </label>
     <button class="btn btn--secondary qb-reset" type="button" id="qbReset" hidden><?= ui_icon('refresh', 18) ?> ล้างตัวกรอง</button>
-</section>
-
-<?php /* ---------- สรุป ---------- */ ?>
-<section class="card qb-stats" aria-label="สรุปจำนวนข้อสอบ">
-    <?php foreach ($stats as [$key, $icon, $label, $mod]): ?>
-        <button class="qb-stat <?= $mod ?>" type="button" data-stat-filter="<?= $key === 'all' ? '' : $key ?>" aria-label="แสดง<?= Security::escape($label) ?>">
-            <span class="qb-stat__icon" aria-hidden="true"><?= ui_icon($icon, 24) ?></span>
-            <span><small><?= Security::escape($label) ?></small><b><span data-stat="<?= $key ?>">—</span> ข้อ</b></span>
-        </button>
-    <?php endforeach; ?>
-</section>
+</div>
 
 <?php /* ---------- เลือกหลายข้อ ---------- */ ?>
 <div class="qb-bulk" id="qbBulk" role="region" aria-label="เลือกหลายข้อ" hidden>
@@ -105,7 +108,6 @@ $stats = [
 </div>
 
 <?php /* ---------- รายการ ---------- */ ?>
-<section class="card card--flush">
     <div class="table-wrap">
         <table class="table qb-table">
             <thead>
