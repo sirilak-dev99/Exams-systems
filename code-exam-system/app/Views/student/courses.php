@@ -5,35 +5,44 @@ $pageScripts = ['/js/student.js', '/js/pages/student-courses.js'];
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
-<?php $banner = [
-    'id' => 'scTitle',
-    'icon' => 'book',
-    'title' => 'รายวิชา',
-    'text' => 'รายวิชาที่ลงทะเบียนในแต่ละภาคการศึกษา พร้อมกลุ่มเรียนและอาจารย์ผู้สอน',
-    'actions' => '<div class="stu-hero__stat" id="scSummary" hidden><b id="scCount">0</b><span id="scCountLabel">รายวิชาในภาคนี้</span></div>',
-]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
-
-<?php /* ---------- ภาคการศึกษา ---------- */ ?>
-<div class="stu-tabs" id="scTerms" role="group" aria-label="เลือกภาคการศึกษา" hidden></div>
+<?php
+$scKpi = fn (string $id, string $icon, string $label): string =>
+    '<li><a href="#scMain"><span class="home-kpi__icon" aria-hidden="true">' . ui_icon($icon, 20) . '</span>'
+    . '<span class="home-kpi__text"><b id="' . $id . '">—</b><span id="' . $id . 'Label">' . Security::escape($label) . '</span></span></a></li>';
+?>
+<section class="home-head" id="scHero" aria-labelledby="scTitle">
+    <div class="home-head__text">
+        <h1 id="scTitle">รายวิชา</h1>
+        <p class="home-head__date"><?= ui_icon('book', 18) ?><span>รายวิชาที่ลงทะเบียนในแต่ละภาคการศึกษา พร้อมกลุ่มเรียนและอาจารย์ผู้สอน</span></p>
+    </div>
+    <ul class="home-kpis" aria-label="สรุปรายวิชา">
+        <?= $scKpi('scKpiTerm', 'calendar', 'รายวิชาในภาคนี้') ?>
+        <?= $scKpi('scKpiStudying', 'book', 'กำลังเรียน') ?>
+        <?= $scKpi('scKpiDone', 'check', 'เรียนจบแล้ว') ?>
+        <?= $scKpi('scKpiTerms', 'layers', 'ภาคการศึกษา') ?>
+    </ul>
+</section>
 
 <?php /* ---------- รายการ ---------- */ ?>
-<section aria-label="รายวิชา" id="scMain">
-    <div class="stu-grid" id="scList" aria-live="polite"></div>
+<section class="home-sec scc-list" id="scMain" aria-labelledby="scListTitle">
+    <div class="home-sec__head">
+        <h2 id="scListTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('book', 18) ?></span>รายวิชาของฉัน</h2>
+        <div class="stu-tabs sc-terms" id="scTerms" role="group" aria-label="เลือกภาคการศึกษา" hidden></div>
+    </div>
+    <ul class="home-cards" id="scList" aria-live="polite"></ul>
 </section>
 
 <?php /* ---------- เนื้อหาบทเรียน ---------- */ ?>
 <section class="stu-detail slc" id="scDetail" aria-labelledby="slcTitle" hidden>
     <a class="stu-back" href="<?= Security::escape($appUrl) ?>/student/courses">← กลับไปรายวิชาของฉัน</a>
-    <section class="greet hub-hero slc-hero" aria-labelledby="slcTitle">
-        <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
-        <span class="dash-hero__icon" aria-hidden="true"><?= ui_icon('book', 64) ?></span>
-        <div class="greet__text">
-            <span class="slc-hero__code" id="slcCode"></span>
+    <section class="home-head slc-head" aria-labelledby="slcTitle">
+        <div class="home-head__text">
+            <span class="slc-head__code" id="slcCode"></span>
             <h1 id="slcTitle">เนื้อหาบทเรียน</h1>
-            <p id="slcMeta"></p>
+            <p class="home-head__date"><?= ui_icon('users', 18) ?><span id="slcMeta"></span></p>
         </div>
-        <div class="hub-hero__actions">
-            <a class="btn btn--primary" id="slcExams" href="#"><?= ui_icon('clip', 18) ?><span>ดูการสอบของวิชานี้</span></a>
+        <div class="slc-head__actions">
+            <a class="btn slc-head__btn" id="slcExams" href="#"><?= ui_icon('clip', 18) ?><span>ดูการสอบของวิชานี้</span></a>
         </div>
     </section>
 

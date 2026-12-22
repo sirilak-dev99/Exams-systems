@@ -34994,3 +34994,119 @@ fieldset.field > legend {
   width: 42px;
   height: 42px;
 }
+
+/* ---------- รายวิชาของนิสิต: แบบเดียวกับหน้าหลัก ---------- */
+
+#scMain {
+  margin-top: 0;
+}
+
+.sc-terms {
+  margin: 0;
+}
+
+.scc-list .home-cards > .empty,
+.scc-list .home-cards > .stu-skeleton,
+.scc-list .home-cards > .alert {
+  margin: 0;
+}
+
+.scc-card__code {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  background: var(--c-primary);
+  color: #FFF;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.scc-card.is-dropped .scc-card__code {
+  background: #64748B;
+}
+
+.scc-card.is-dropped .home-card__title {
+  color: var(--c-muted);
+}
+
+.scc-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scc-card__sec {
+  background: #EEF2F7;
+  color: var(--c-text-2);
+}
+
+.scc-card__actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.slc-head {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.slc-head__code {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  color: #FFF;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.slc-head__code:empty {
+  display: none;
+}
+
+.slc-head__actions {
+  position: relative;
+  z-index: 1;
+}
+
+.slc-head__btn {
+  background: var(--c-sun);
+  border: 1px solid var(--c-sun);
+  color: var(--c-ink);
+}
+
+.slc-head__btn:hover {
+  background: var(--c-accent-hover);
+  border-color: var(--c-accent-hover);
+  color: var(--c-ink);
+}
+
+@media (max-width: 700px) {
+  .scc-card {
+    flex-wrap: wrap;
+  }
+
+  .scc-card__code {
+    width: 52px;
+    height: 52px;
+    font-size: 12.5px;
+  }
+
+  .scc-card__actions {
+    flex: 1 1 100%;
+  }
+
+  .scc-card__actions .btn {
+    flex: 1 1 0;
+  }
+
+  .slc-head__actions,
+  .slc-head__btn {
+    width: 100%;
+  }
+}
