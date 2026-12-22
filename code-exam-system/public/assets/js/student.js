@@ -109,7 +109,7 @@
         waiting_exam_close: 'แสดงผลหลังปิดการสอบ',
         waiting_grant_close: 'แสดงผลเมื่อรอบสอบเพิ่มเติมสิ้นสุด',
         waiting_announcement: 'รออาจารย์ประกาศผล',
-        hidden_by_policy: 'ชุดสอบนี้ไม่แสดงคะแนนและเฉลย'
+        hidden_by_policy: 'ชุดสอบนี้ไม่แสดงคะแนน'
     };
 
     function result(r) {
@@ -119,7 +119,6 @@
             kind: r.exam_kind,
             courses_id: r.id_courses,
             score_visible: visible,
-            answers_visible: visible,
             score_pending: waiting,
             total_score: visible && !waiting ? r.score : null,
             percent: visible && !waiting ? r.percent : null,
@@ -160,33 +159,7 @@
             return Object.assign({}, d, { results: (d.results || []).map(result) });
         },
         '/me/results/': function (d) {
-            var unchecked = (d.items || []).filter(function (i) {
-                return ['short_answer', 'essay', 'matching'].indexOf(i.question_type) !== -1
-                    && i.answered_at && (i.earned_score === null || i.earned_score === undefined);
-            }).length;
-            var head = result(Object.assign({ pending_manual: unchecked }, d.attempt || {}));
-            if (!head.answers_visible) {
-                return { result: head, items: null };
-            }
-            return {
-                result: head,
-                items: (d.items || []).map(function (i) {
-                    return {
-                        sort_order: i.sort_order,
-                        type: i.question_type,
-                        text: i.question_text,
-                        score: i.question_max_score,
-                        earned: i.earned_score,
-                        is_correct: bool(i.is_correct),
-                        answer_text: i.answer_text,
-                        selected_option_ids: i.selected_option_ids || [],
-                        options: (i.options_with_answer || []).map(function (o) {
-                            return Object.assign({}, o, { is_correct: bool(o.is_correct) });
-                        }),
-                        explanation: i.explanation || null
-                    };
-                })
-            };
+            return { result: result(d.attempt || {}), items: null };
         },
         '/announcements': function (d) {
             return Object.assign({}, d, {

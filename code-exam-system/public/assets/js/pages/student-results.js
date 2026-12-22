@@ -12,9 +12,8 @@
     }
 
     // ---------- ข้อความ ----------
-    var typeLabels = { multiple_choice: 'ปรนัย', true_false: 'ถูก / ผิด', short_answer: 'เติมคำตอบสั้น', matching: 'จับคู่', essay: 'อัตนัย' };
     var showLabels = {
-        never: 'ชุดสอบนี้ไม่แสดงคะแนนและเฉลย',
+        never: 'ชุดสอบนี้ไม่แสดงคะแนน',
         after_submit: 'แสดงผลทันทีหลังส่ง',
         after_close: 'แสดงผลหลังปิดการสอบ',
         after_announce: 'แสดงผลเมื่ออาจารย์ประกาศผล'
@@ -57,7 +56,19 @@
             $('srFilter').hidden = false;
             renderTabs();
             renderList();
+            focusAttempt();
         });
+    }
+
+    // ---------- เปิดจากการแจ้งเตือน ----------
+    function focusAttempt() {
+        var id = new URLSearchParams(window.location.search).get('attempt');
+        var card = id && /^\d+$/.test(id) ? list.querySelector('[data-attempt="' + id + '"]') : null;
+        if (!card) {
+            return;
+        }
+        card.classList.add('is-flash');
+        card.scrollIntoView({ block: 'center' });
     }
 
     // ---------- สรุปและตัวกรอง ----------
@@ -170,6 +181,7 @@
 
     function resultCard(x) {
         var card = el('article', 'stu-result');
+        card.dataset.attempt = x.id_attempts;
         var body = el('div', 'stu-result__body');
         var top = el('div', 'stu-exam__top');
         if (x.kind) {
@@ -214,124 +226,9 @@
         }
         card.appendChild(score);
 
-        var side = el('div', 'stu-exam__side');
-        if (x.answers_visible) {
-            var a = el('a', 'btn btn--secondary', 'ดูรายข้อ');
-            a.href = Api.url('/student/results?attempt=' + encodeURIComponent(x.id_attempts));
-            a.setAttribute('aria-label', 'ดูผลรายข้อ ' + x.exam_title);
-            side.appendChild(a);
-        } else {
-            side.appendChild(el('span', 'stu-exam__note', x.show_answer === 'never' ? 'ไม่มีเฉลยรายข้อ' : 'เฉลยยังไม่เปิด'));
-        }
-        card.appendChild(side);
-        return card;
-    }
-
-    // ---------- ผลรายข้อ ----------
-    function loadDetail(id) {
-        $('srMain').hidden = true;
-        $('srDetail').hidden = false;
-        var box = $('srItems');
-        S.loading(box, 3);
-        S.load('/me/results/' + encodeURIComponent(id)).then(function (r) {
-            S.done(box);
-            if (r.state === 'error') {
-                S.failed(box, r.error, function () { loadDetail(id); });
-                return;
-            }
-            if (r.state === 'unavailable' || !r.data.items) {
-                S.empty(box, { icon: 'lock', title: 'ยังดูผลรายข้อของการสอบนี้ไม่ได้', text: 'เฉลยรายข้อจะเปิดตามเวลาที่อาจารย์กำหนด' });
-                return;
-            }
-            renderHead(r.data.result || {});
-            renderDetailStats(r.data.result || {}, r.data.items);
-            box.textContent = '';
-            r.data.items.forEach(function (it, i) { box.appendChild(itemCard(it, i)); });
-        });
-    }
-
-    function itemState(it) {
-        return it.earned === null || it.earned === undefined ? 'wait' : Number(it.is_correct) === 1 || Number(it.earned) >= Number(it.score) ? 'ok' : Number(it.earned) > 0 ? 'part' : 'no';
-    }
-
-    function renderHead(x) {
-        $('srDetailCode').textContent = [x.course_code, x.course_name].filter(Boolean).join(' ');
-        $('srDetailTitle').textContent = x.exam_title || 'ผลรายข้อ';
-        $('srDetailWhen').textContent = 'ส่งเมื่อ ' + S.dateText(x.submitted_at, { day: true, time: true }) + (Number(x.attempt_no) > 1 ? ' · ครั้งที่ ' + x.attempt_no : '');
-        document.title = (x.exam_title || 'ผลรายข้อ') + ' · ' + document.title.split('·').slice(1).join('·').trim();
-    }
-
-    function renderDetailStats(x, items) {
-        var c = { ok: 0, part: 0, no: 0, wait: 0 };
-        items.forEach(function (it) { c[itemState(it)]++; });
-        var has = x.total_score !== null && x.total_score !== undefined;
-        $('srdScore').textContent = x.score_pending ? 'รอตรวจ' : has ? S.num(x.total_score) + ' / ' + S.num(x.max_score) : '—';
-        $('srdScoreSub').textContent = has && Number(x.max_score) ? 'คิดเป็น ' + S.num(Number(x.total_score) / Number(x.max_score) * 100) + '%' : 'คะแนนจะแสดงเมื่อตรวจครบ';
-        $('srdOk').textContent = c.ok + ' ข้อ';
-        $('srdOkSub').textContent = 'จากทั้งหมด ' + items.length + ' ข้อ';
-        $('srdNo').textContent = (c.no + c.part) + ' ข้อ';
-        $('srdNoSub').textContent = c.part ? 'ได้คะแนนบางส่วน ' + c.part + ' ข้อ' : c.no ? 'ดูคำอธิบายใต้แต่ละข้อ' : 'ไม่มีข้อที่ผิด';
-        $('srdWait').textContent = c.wait + ' ข้อ';
-        $('srdWaitSub').textContent = c.wait ? 'อาจารย์ยังตรวจไม่ครบ' : 'ตรวจครบทุกข้อแล้ว';
-        $('srDetailStats').hidden = false;
-    }
-
-    function itemCard(it, i) {
-        var state = itemState(it);
-        var card = el('article', 'card stu-item stu-item--' + state);
-        var head = el('div', 'stu-item__head');
-        head.appendChild(el('b', 'stu-item__no', 'ข้อ ' + (it.sort_order || i + 1)));
-        head.appendChild(el('span', 'stu-pill', typeLabels[it.type] || it.type));
-        var mark = el('span', 'stu-item__mark', state === 'wait' ? 'รอตรวจ' : S.num(it.earned) + ' / ' + S.num(it.score) + ' คะแนน');
-        head.appendChild(mark);
-        card.appendChild(head);
-        card.appendChild(el('p', 'stu-item__text', it.text));
-
-        var chosen = (it.selected_option_ids || []).map(Number);
-        if ((it.type === 'multiple_choice' || it.type === 'true_false') && (it.options || []).length) {
-            var ol = el('ul', 'stu-item__opts');
-            it.options.forEach(function (o, k) {
-                var mine = chosen.indexOf(Number(o.id_question_options)) !== -1;
-                var right = Number(o.is_correct) === 1;
-                var li = el('li', (mine ? 'is-mine ' : '') + (right ? 'is-right' : mine ? 'is-wrong' : ''));
-                li.appendChild(el('b', 'stu-item__lbl', o.label || 'กขคดจฉชซ'.charAt(k)));
-                li.appendChild(el('span', '', o.text));
-                if (mine || right) {
-                    li.appendChild(el('small', '', mine && right ? 'คำตอบของคุณ · ถูก' : mine ? 'คำตอบของคุณ' : 'คำตอบที่ถูก'));
-                }
-                ol.appendChild(li);
-            });
-            card.appendChild(ol);
-            if (!chosen.length) {
-                card.appendChild(el('p', 'stu-item__none', 'ไม่ได้ตอบข้อนี้'));
-            }
-        } else {
-            var yours = el('div', 'stu-item__answer');
-            yours.appendChild(el('span', '', 'คำตอบของคุณ'));
-            yours.appendChild(el('p', '', it.answer_text && String(it.answer_text).trim() ? it.answer_text : 'ไม่ได้ตอบข้อนี้'));
-            card.appendChild(yours);
-            var right2 = (it.options || []).filter(function (o) { return Number(o.is_correct) === 1 || it.type === 'matching'; });
-            if (right2.length && it.type !== 'essay') {
-                var ok = el('div', 'stu-item__answer stu-item__answer--right');
-                ok.appendChild(el('span', '', it.type === 'matching' ? 'คู่ที่ถูก' : 'คำตอบที่ยอมรับ'));
-                ok.appendChild(el('p', '', right2.map(function (o) { return o.text; }).join(it.type === 'matching' ? '\n' : ' / ')));
-                card.appendChild(ok);
-            }
-        }
-        if (it.explanation) {
-            var ex = el('div', 'stu-item__note');
-            ex.appendChild(el('b', '', 'คำอธิบาย'));
-            ex.appendChild(el('p', '', it.explanation));
-            card.appendChild(ex);
-        }
         return card;
     }
 
     // ---------- เริ่มต้น ----------
-    var attemptId = new URLSearchParams(window.location.search).get('attempt');
-    if (attemptId && /^\d+$/.test(attemptId)) {
-        loadDetail(attemptId);
-    } else {
-        loadList();
-    }
+    loadList();
 })();

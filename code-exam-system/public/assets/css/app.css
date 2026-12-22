@@ -34323,3 +34323,34 @@ a.home-card__title:hover {
     display: none;
   }
 }
+
+/* ---------- ผลสอบนิสิต: แสดงเฉพาะคะแนน ---------- */
+
+.sr-ask {
+  margin: 0 0 16px;
+}
+
+.sr-ask p {
+  margin: 2px 0 0;
+}
+
+.stu-result.is-flash {
+  box-shadow: 0 0 0 3px var(--c-primary-line);
+  animation: sr-flash 1.6s ease-out 2;
+}
+
+@keyframes sr-flash {
+  0% {
+    background-color: var(--c-primary-soft);
+  }
+
+  100% {
+    background-color: var(--c-surface);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stu-result.is-flash {
+    animation: none;
+  }
+}
