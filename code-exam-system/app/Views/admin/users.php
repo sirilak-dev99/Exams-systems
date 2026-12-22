@@ -41,6 +41,16 @@ require dirname(__DIR__) . '/includes/header.php';
                 <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('book', 22) ?></span>
                 <span class="qb-filter__text"><b>สาขาวิชา</b><select id="auDept"><option value="">ทุกสาขา</option></select></span>
             </label>
+            <label class="qb-filter" for="auSort">
+                <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('list', 22) ?></span>
+                <span class="qb-filter__text"><b>เรียงตาม</b><select id="auSort">
+                    <option value="newest">เพิ่มล่าสุดก่อน</option>
+                    <option value="oldest">เพิ่มก่อนสุดก่อน</option>
+                    <option value="name_asc">ชื่อ ก → ฮ</option>
+                    <option value="name_desc">ชื่อ ฮ → ก</option>
+                    <option value="email_asc">อีเมล A → Z</option>
+                </select></span>
+            </label>
             <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาผู้ใช้</span><input type="search" id="auSearch" placeholder="ชื่อ อีเมล หรือรหัส" autocomplete="off"></label>
         </section>
     </div>
@@ -69,7 +79,7 @@ require dirname(__DIR__) . '/includes/header.php';
         </div>
         <div class="ex-foot">
             <span id="auCount"></span>
-            <button class="btn btn--secondary btn--sm" type="button" id="auMore" hidden>แสดงเพิ่ม</button>
+            <nav class="pager" id="auPager" aria-label="เลือกหน้า"></nav>
         </div>
     </section>
 </div>

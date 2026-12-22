@@ -56,6 +56,53 @@
         return row.new_group_name ? row.new_group_name + ' (สร้างใหม่)' : '—';
     }
 
+    // ---------- ฉบับหลักสูตร ----------
+    var versions = {};
+    Api.get('/programs').then(function (res) {
+        var list = res.ok ? res.data.programs || [] : [];
+        return Promise.all(list.map(function (p) {
+            return Api.get('/programs/' + encodeURIComponent(p.id_programs) + '/versions').then(function (v) {
+                return (v.ok ? v.data.versions || [] : []).map(function (ver) {
+                    return { id: ver.id_program_versions, label: p.code + ' ฉบับ ' + ver.version_no, name: p.name, status: ver.status };
+                });
+            });
+        })).then(function (lists) {
+            var all = [].concat.apply([], lists);
+            var sel = $('icPv');
+            var ul = $('icPvList');
+            ul.textContent = '';
+            if (!res.ok) {
+                ul.appendChild(el('li', 'muted', 'โหลดรายการหลักสูตรไม่สำเร็จ'));
+                return;
+            }
+            if (!all.length) {
+                ul.appendChild(el('li', 'muted', 'ยังไม่มีฉบับหลักสูตรในระบบ'));
+            }
+            all.forEach(function (v) {
+                versions[v.id] = v;
+                var o = el('option', '', v.label + ' · ' + v.name + (v.status !== 'active' ? ' (ไม่ใช้งาน)' : ''));
+                o.value = v.id;
+                sel.appendChild(o);
+                var li = el('li');
+                li.appendChild(el('b', 'code', String(v.id)));
+                li.appendChild(el('span', '', v.label + ' · ' + v.name));
+                ul.appendChild(li);
+            });
+        });
+    });
+
+    function planLabel(row) {
+        if (!row.program_versions_id) {
+            return 'ไม่ผูกหลักสูตร';
+        }
+        var v = versions[row.program_versions_id];
+        var parts = [v ? v.label : 'ฉบับ #' + row.program_versions_id];
+        parts.push(row.year_level ? 'ปี ' + row.year_level : 'ไม่ระบุปี');
+        parts.push(row.semester_no ? 'ภาค ' + row.semester_no : 'ไม่ระบุภาค');
+        parts.push(Number(row.is_required) === 0 ? 'วิชาเลือก' : 'วิชาบังคับ');
+        return parts.join(' · ');
+    }
+
     // ---------- ส่งไฟล์ ----------
     var file = null;
 
@@ -65,6 +112,9 @@
         fd.append('dry_run', dryRun ? '1' : '0');
         if ($('icGroup').value) {
             fd.append('course_groups_id', $('icGroup').value);
+        }
+        if ($('icPv').value) {
+            fd.append('program_versions_id', $('icPv').value);
         }
         return Api.upload('/api/import/courses', fd);
     }
@@ -119,16 +169,35 @@
     }
 
     // ---------- ขั้นที่ 2 ----------
+    var linkOnly = {};
+
     function rowsFrom(data, done) {
         var rows = [];
+        if (!done) {
+            linkOnly = {};
+            (data.preview_valid || []).forEach(function (r) {
+                if (r.existing_course_id) {
+                    linkOnly[r.row_no] = true;
+                }
+            });
+        }
         (done ? data.inserted || [] : data.preview_valid || []).forEach(function (r) {
-            rows.push({ line: r.row_no, code: r.code, name: r.name, group: groupLabel(r), state: done ? 'done' : 'ready', msgs: [] });
+            var link = !!linkOnly[r.row_no];
+            rows.push({
+                line: r.row_no,
+                code: r.code,
+                name: r.name,
+                group: link ? 'ตามวิชาเดิม' : groupLabel(r),
+                plan: planLabel(r),
+                state: done ? (link ? 'linked' : 'done') : (link ? 'link' : 'ready'),
+                msgs: []
+            });
         });
         (data.skipped || []).forEach(function (r) {
-            rows.push({ line: r.row_no, code: r.code, name: '', group: '', state: 'skip', msgs: [r.reason] });
+            rows.push({ line: r.row_no, code: r.code, name: '', group: '', plan: '', state: 'skip', msgs: [r.reason] });
         });
         (data.errors || []).forEach(function (r) {
-            rows.push({ line: r.row_no, code: r.code, name: '', group: '', state: 'bad', msgs: r.reasons || [] });
+            rows.push({ line: r.row_no, code: r.code, name: '', group: '', plan: '', state: 'bad', msgs: r.reasons || [] });
         });
         return rows.sort(function (a, b) { return a.line - b.line; });
     }
@@ -136,6 +205,8 @@
     var stateBadge = {
         ready: ['badge badge--draft', 'พร้อมนำเข้า'],
         done: ['badge badge--active', 'นำเข้าแล้ว'],
+        link: ['badge badge--draft', 'ผูกวิชาเดิมเข้าหลักสูตร'],
+        linked: ['badge badge--active', 'ผูกเข้าหลักสูตรแล้ว'],
         skip: ['badge badge--draft', 'ข้าม'],
         bad: ['badge badge--closed', 'ข้อมูลไม่ถูกต้อง']
     };
@@ -149,6 +220,7 @@
             tr.appendChild(el('td', 'code nowrap', r.code || '—'));
             tr.appendChild(el('td', '', r.name || '—'));
             tr.appendChild(el('td', '', r.group || '—'));
+            tr.appendChild(el('td', '', r.plan || '—'));
             var st = el('td');
             var b = stateBadge[r.state];
             st.appendChild(el('span', b[0], b[1]));
@@ -216,6 +288,9 @@
             var d = res.data;
             renderRows(rowsFrom(d, true));
             var parts = [];
+            if (d.linked_count) {
+                parts.push('ผูกเข้าหลักสูตร ' + num(d.linked_count) + ' วิชา');
+            }
             if (d.skipped_count) {
                 parts.push('ข้าม ' + num(d.skipped_count) + ' วิชา');
             }

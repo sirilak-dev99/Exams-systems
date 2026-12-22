@@ -13,6 +13,10 @@ $importColumns = [
     ['name',              'ชื่อวิชา ไม่เกิน 150 ตัวอักษร',                          true],
     ['course_groups_id',  'เลขที่กลุ่มวิชาในระบบ (ใส่ช่องนี้หรือช่องถัดไป)',          false],
     ['course_group_name', 'ชื่อกลุ่มวิชา ถ้ายังไม่มีในระบบจะสร้างกลุ่มใหม่ให้',        false],
+    ['program_versions_id', 'รหัสฉบับหลักสูตรที่จะผูกวิชาเข้าไป (ดูด้านล่าง) · เว้นว่าง = ใช้ค่าที่เลือกในขั้นที่ 1', false],
+    ['year_level',        'ชั้นปีที่เรียนในหลักสูตร 1–8',                           false],
+    ['semester_no',       'ภาคเรียนที่ 1–3',                                        false],
+    ['is_required',       '1 = วิชาบังคับ · 0 = วิชาเลือก · เว้นว่าง = วิชาบังคับ',  false],
 ];
 ?>
 <div class="iq" id="importCourses" data-max-mb="<?= (int)$maxImportMb ?>">
@@ -22,7 +26,7 @@ $importColumns = [
         <div class="ed-hero__top">
             <div class="ed-hero__text">
                 <h1>นำเข้ารายวิชาจาก Excel</h1>
-                <p class="iq-sub">เพิ่มรายวิชาหลายรายการพร้อมกัน · รหัสวิชาที่มีอยู่แล้วจะถูกข้าม ไม่ทับข้อมูลเดิม</p>
+                <p class="iq-sub">เพิ่มรายวิชาหลายรายการพร้อมกัน · ผูกเข้าแผนการเรียนของหลักสูตรได้ในไฟล์เดียว · รหัสวิชาที่มีอยู่แล้วจะไม่ถูกทับ ถ้าระบุหลักสูตรจะผูกวิชาเดิมเข้าหลักสูตรนั้นให้</p>
             </div>
         </div>
     </section>
@@ -41,11 +45,18 @@ $importColumns = [
     <?php /* ---------- ขั้นที่ 1 ---------- */ ?>
     <div class="iq-layout" id="icPick">
         <section class="ed-panel iq-main">
-            <h2>1. กลุ่มวิชาเริ่มต้น</h2>
-            <div class="field">
-                <label class="field__label" for="icGroup">ใช้กับแถวที่ไม่ได้ระบุกลุ่มวิชา</label>
-                <select class="select" id="icGroup"><option value="">ไม่กำหนด (ทุกแถวต้องระบุกลุ่มวิชาเอง)</option></select>
+            <h2>1. ค่าเริ่มต้น (ใช้กับแถวที่เว้นคอลัมน์นั้นไว้)</h2>
+            <div class="is-defaults">
+                <div class="field">
+                    <label class="field__label" for="icPv">หลักสูตร</label>
+                    <select class="select" id="icPv"><option value="">ไม่ผูกหลักสูตร (ระบุในไฟล์แทน)</option></select>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="icGroup">กลุ่มวิชา</label>
+                    <select class="select" id="icGroup"><option value="">ไม่กำหนด (ระบุในไฟล์)</option></select>
+                </div>
             </div>
+            <p class="qf-hint">แถวที่ไม่มีหลักสูตรจะสร้างเฉพาะรายวิชา ไม่ผูกแผนการเรียน และรหัสวิชาที่มีอยู่แล้วจะถูกข้าม</p>
             <hr class="iq-hr">
             <h2>2. เลือกไฟล์รายวิชา</h2>
             <label class="iq-drop" id="icDrop" for="icFile">
@@ -70,6 +81,8 @@ $importColumns = [
                     </div>
                 <?php endforeach; ?>
             </dl>
+            <h3 class="is-pv-title">รหัสฉบับหลักสูตร (program_versions_id)</h3>
+            <ul class="is-pv-list" id="icPvList" aria-live="polite"><li class="muted">กำลังโหลด…</li></ul>
             <a class="btn btn--secondary btn--block" href="<?= Security::escape($appUrl) ?>/api/import/courses/template" download><?= ui_icon('file', 18) ?> ดาวน์โหลดไฟล์ตัวอย่าง (.csv)</a>
         </aside>
     </div>
@@ -86,7 +99,7 @@ $importColumns = [
         <div class="alert alert--success" id="icDone" role="status" tabindex="-1" hidden><b></b><span></span></div>
         <div class="table-wrap">
             <table class="table iq-table">
-                <thead><tr><th scope="col">แถว</th><th scope="col">รหัสวิชา</th><th scope="col">ชื่อวิชา</th><th scope="col">กลุ่มวิชา</th><th scope="col">ผล</th></tr></thead>
+                <thead><tr><th scope="col">แถว</th><th scope="col">รหัสวิชา</th><th scope="col">ชื่อวิชา</th><th scope="col">กลุ่มวิชา</th><th scope="col">หลักสูตร · ชั้นปี · ภาค</th><th scope="col">ผล</th></tr></thead>
                 <tbody id="icRows"></tbody>
             </table>
         </div>

@@ -514,7 +514,7 @@
         $('tkRiskExport').disabled = !list.length;
         if (!list.length) {
             $('tkRiskFoot').hidden = true;
-            tableEmpty(body, canResults ? 5 : 4, riskList.length ? 'ไม่พบนิสิตที่ตรงกับเงื่อนไข' : 'ไม่มีนิสิตที่ผลสอบต่ำกว่าเกณฑ์');
+            tableEmpty(body, canResults ? 5 : 4, riskList.length ? 'ไม่พบนิสิตที่ตรงกับเงื่อนไข' : 'ไม่มีนิสิต' + ({ first: 'ที่สอบครั้งแรกและ', retake: 'ที่สอบซ่อมและ' }[$('tkAttempt').value] || 'ที่') + 'ผลสอบต่ำกว่าเกณฑ์');
             return;
         }
         riskPage = renderPager('tkRisk', riskPage, list.length, 'คน');
@@ -674,6 +674,9 @@
         if (course) {
             params.push('courses_id=' + encodeURIComponent(course));
         }
+        if ($('tkAttempt').value !== 'all') {
+            params.push('attempt_type=' + encodeURIComponent($('tkAttempt').value));
+        }
         var qs = params.length ? '?' + params.join('&') : '';
         Api.get('/api/admin/reports/exam-summary' + qs).then(function (res) {
             if (seq !== scoreSeq) {
@@ -728,6 +731,11 @@
     function courseText() {
         var sel = $('tkCourse');
         return sel.value ? sel.options[sel.selectedIndex].textContent : 'ทุกรายวิชา';
+    }
+
+    function attemptText() {
+        var sel = $('tkAttempt');
+        return sel.options[sel.selectedIndex].textContent;
     }
 
     function termText() {
@@ -1006,7 +1014,7 @@
             return;
         }
         xSource = source;
-        $('tkXSub').textContent = source.title + ' · ' + termText() + ' · ' + courseText();
+        $('tkXSub').textContent = source.title + ' · ' + termText() + ' · ' + courseText() + ' · ' + attemptText();
         var box = $('tkXBody');
         box.textContent = '';
         source.build(box);
@@ -1034,7 +1042,7 @@
             return;
         }
         var meta = $('tkXForm').elements.meta.checked;
-        var cond = ['ภาคการศึกษา: ' + termText(), 'รายวิชา: ' + courseText()].concat(xSource.conditions());
+        var cond = ['ภาคการศึกษา: ' + termText(), 'รายวิชา: ' + courseText(), 'การสอบ: ' + attemptText()].concat(xSource.conditions());
         var head = xSource.head();
         xDialog.close();
         if (radio('format') === 'pdf') {
@@ -1190,10 +1198,12 @@
         riskPage = 1;
         loadCourses().then(loadScores);
     });
-    $('tkCourse').addEventListener('change', function () {
-        scorePage = 1;
-        riskPage = 1;
-        loadScores();
+    ['tkCourse', 'tkAttempt'].forEach(function (id) {
+        $(id).addEventListener('change', function () {
+            scorePage = 1;
+            riskPage = 1;
+            loadScores();
+        });
     });
     if ($('tkRiskSearch')) {
         $('tkRiskSearch').addEventListener('input', filterRisk);

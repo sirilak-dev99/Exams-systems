@@ -52,6 +52,7 @@ require dirname(__DIR__) . '/includes/header.php';
             <div class="tk-tools">
                 <label class="tk-term"><span class="sr-only">ภาคการศึกษา</span><select class="select" id="tkTerm" disabled><option value="">ทุกภาคการศึกษา</option></select></label>
                 <label class="tk-term"><span class="sr-only">รายวิชา</span><select class="select" id="tkCourse" disabled><option value="">ทุกรายวิชา</option></select></label>
+                <label class="tk-term"><span class="sr-only">การสอบ</span><select class="select" id="tkAttempt"><option value="all">สอบครั้งแรกและสอบซ่อม</option><option value="first">เฉพาะสอบครั้งแรก</option><option value="retake">เฉพาะสอบซ่อม (ลงเรียนซ้ำ)</option></select></label>
                 <button class="btn btn--secondary" type="button" id="tkScoreExport" aria-haspopup="dialog" disabled><?= ui_icon('upload', 18) ?> ส่งออก</button>
             </div>
         </div>

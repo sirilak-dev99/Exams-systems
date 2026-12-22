@@ -23,7 +23,7 @@
         admin: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>'
     };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-    var PAGE = 200;
+    var PAGE = 25;
     var icons = {
         lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
         unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
@@ -74,7 +74,8 @@
     // ---------- สถานะ ----------
     var roles = [];
     var users = [];
-    var offset = 0;
+    var page = 1;
+    var total = 0;
     var editing = null;
     var searchTimer = null;
     var loadSeq = 0;
@@ -123,7 +124,7 @@
         }
     }
 
-    function query(more) {
+    function query() {
         var p = new URLSearchParams();
         if ($('auRole').value) {
             p.set('role', $('auRole').value);
@@ -137,42 +138,77 @@
         if ($('auSearch').value.trim()) {
             p.set('q', $('auSearch').value.trim());
         }
-        p.set('limit', String(PAGE));
-        p.set('offset', String(more ? offset : 0));
+        p.set('sort', $('auSort').value);
+        p.set('page', String(page));
+        p.set('per_page', String(PAGE));
         return '/api/admin/users?' + p.toString();
     }
 
-    function loadUsers(more) {
-        var body = $('auRows');
-        if (!more) {
-            offset = 0;
-            body.setAttribute('aria-busy', 'true');
+    function loadUsers(toPage) {
+        if (toPage) {
+            page = toPage;
         }
-        $('auMore').disabled = true;
+        var body = $('auRows');
+        body.setAttribute('aria-busy', 'true');
         var my = ++loadSeq;
-        Api.get(query(more)).then(function (res) {
+        Api.get(query()).then(function (res) {
             if (my !== loadSeq) {
                 return;
             }
             body.removeAttribute('aria-busy');
-            $('auMore').disabled = false;
             if (!res.ok) {
                 setAlert('auError', 'โหลดรายชื่อผู้ใช้ไม่สำเร็จ (' + res.error.message + ')');
                 $('auRetry').hidden = false;
-                users = more ? users : [];
+                users = [];
+                total = 0;
                 renderRows(true);
                 return;
             }
             setAlert('auError', '');
             $('auRetry').hidden = true;
-            var list = res.data.users || [];
-            users = more ? users.concat(list) : list;
-            rememberDepts(list);
-            offset = users.length;
-            $('auMore').hidden = list.length < PAGE;
+            users = res.data.users || [];
+            total = Number(res.data.total) || 0;
+            var pages = Math.max(1, Math.ceil(total / PAGE));
+            if (page > pages) {
+                loadUsers(pages);
+                return;
+            }
+            rememberDepts(users);
             renderRows();
         });
     }
+
+    // ---------- เลขหน้า ----------
+    function renderPager() {
+        var nav = $('auPager');
+        nav.textContent = '';
+        var pages = Math.ceil(total / PAGE);
+        if (pages < 2) {
+            return;
+        }
+        var nums = [1, page - 1, page, page + 1, pages].filter(function (n, i, a) { return n >= 1 && n <= pages && a.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
+        nums.forEach(function (n, i) {
+            if (i && n - nums[i - 1] > 1) {
+                nav.appendChild(el('span', 'pager__gap', '…'));
+            }
+            var b = el('button', 'pager__btn' + (n === page ? ' is-current' : ''), String(n));
+            b.type = 'button';
+            b.dataset.page = n;
+            b.setAttribute('aria-label', 'หน้า ' + n);
+            if (n === page) {
+                b.setAttribute('aria-current', 'page');
+            }
+            nav.appendChild(b);
+        });
+    }
+
+    $('auPager').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-page]');
+        if (b && Number(b.dataset.page) !== page) {
+            loadUsers(Number(b.dataset.page));
+            $('auListTitle').scrollIntoView({ block: 'start', behavior: 'smooth' });
+        }
+    });
 
     // ---------- สาขาวิชา ----------
     function rememberDepts(list) {
@@ -266,18 +302,19 @@
             tr.appendChild(act);
             body.appendChild(tr);
         });
-        $('auCount').textContent = shown.length ? 'แสดง ' + shown.length + ' คน' + ($('auMore').hidden ? '' : ' · ยังมีอีก') : '';
+        var start = (page - 1) * PAGE;
+        $('auCount').textContent = shown.length ? 'แสดง ' + (start + 1).toLocaleString('th-TH') + ' – ' + (start + shown.length).toLocaleString('th-TH') + ' จาก ' + total.toLocaleString('th-TH') + ' คน' : '';
+        renderPager();
     }
 
     $('auSearch').addEventListener('input', function () {
         clearTimeout(searchTimer);
-        searchTimer = setTimeout(function () { loadUsers(false); }, 300);
+        searchTimer = setTimeout(function () { loadUsers(1); }, 300);
     });
-    $('auRole').addEventListener('change', function () { loadUsers(false); });
-    $('auActive').addEventListener('change', function () { loadUsers(false); });
-    $('auDept').addEventListener('change', function () { loadUsers(false); });
-    $('auMore').addEventListener('click', function () { loadUsers(true); });
-    $('auRetry').addEventListener('click', function () { loadUsers(false); });
+    ['auRole', 'auActive', 'auDept', 'auSort'].forEach(function (id) {
+        $(id).addEventListener('change', function () { loadUsers(1); });
+    });
+    $('auRetry').addEventListener('click', function () { loadUsers(); });
 
     $('auRows').addEventListener('click', function (e) {
         var t = e.target.closest('[data-toggle]');
@@ -314,7 +351,7 @@
                     return;
                 }
                 UI.toast((off ? 'ปิดใช้งานบัญชี ' : 'เปิดใช้งานบัญชี ') + u.display_name + ' แล้ว');
-                loadUsers(false);
+                loadUsers();
                 loadStats();
             });
         });
@@ -587,7 +624,7 @@
             } else {
                 UI.toast(editing ? 'บันทึกข้อมูล ' + name + ' แล้ว' : 'เพิ่มผู้ใช้ ' + name + ' แล้ว');
             }
-            loadUsers(false);
+            loadUsers();
             loadRoles().then(loadStats);
         });
     });
@@ -615,7 +652,7 @@
                 }
                 dialog.close();
                 UI.toast('ลบผู้ใช้ ' + u.display_name + ' แล้ว');
-                loadUsers(false);
+                loadUsers();
                 loadRoles().then(loadStats);
             });
         });
@@ -627,6 +664,6 @@
         if (want && roles.some(function (r) { return r.name === want; })) {
             $('auRole').value = want;
         }
-        loadUsers(false);
+        loadUsers();
     });
 })();
