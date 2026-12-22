@@ -193,9 +193,8 @@ final class AttemptModel
         return $questions;
     }
 
-    public function getSavedAnswers(int $attemptId, bool $includeGrading = false): array
+    public function getSavedAnswers(int $attemptId): array
     {
-        $gradingCols = $includeGrading ? ", is_correct, score" : "";
         $stmt = $this->db->prepare("
             SELECT
                 id_attempt_answers,
@@ -204,7 +203,6 @@ final class AttemptModel
                 answer_text,
                 answered_at,
                 displayed_order
-                {$gradingCols}
             FROM attempt_answers
             WHERE attempts_id = :aid
             ORDER BY id_attempt_answers ASC
@@ -1181,23 +1179,6 @@ final class AttemptModel
             );
         }
 
-        $stmtStaff = $this->db->prepare("
-            SELECT DISTINCT user_id
-            FROM section_staff
-            WHERE section_id = :sid
-        ");
-        $stmtStaff->execute([':sid' => (int)$attempt['sections_id']]);
-        $staffIds = $stmtStaff->fetchAll(PDO::FETCH_COLUMN);
-
-        if ($essayAnswerIds !== []) {
-            $this->createEssayGradingAssignmentsIfMissing(
-                $examId,
-                (int)$attempt['sections_id'],
-                $essayAnswerIds,
-                $actorUserId ?? $userId
-            );
-        }
-
         (new NotificationModel())->notifyExamSubmissionAggregated(
             $examId,
             (int)$attempt['sections_id'],
@@ -1396,8 +1377,8 @@ final class AttemptModel
             SELECT *
             FROM attempts
             WHERE exams_id = :eid
-              AND users_id = :uid
-              AND status = 'in_progress'
+                AND users_id = :uid
+                AND status = 'in_progress'
             ORDER BY id_attempts DESC
             LIMIT 1
         ");
@@ -1416,9 +1397,6 @@ final class AttemptModel
             ];
         }
 
-        $nowTs = time();
-        $deadlineTs = strtotime((string)$attempt['deadline_at']);
-        $graceSec = $this->resolveEffectiveGraceMinutes($attempt, $exam) * 60;
         $nowTs = time();
         $deadlineTs = strtotime((string)$attempt['deadline_at']);
         $graceSec = $this->resolveEffectiveGraceMinutes($attempt, $exam) * 60;
@@ -1765,5 +1743,4 @@ final class AttemptModel
             'events'       => $events,
         ];
     }
-    
 }

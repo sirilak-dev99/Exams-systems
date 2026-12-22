@@ -307,22 +307,22 @@ final class MeModel
                     SELECT COUNT(*)
                     FROM attempts a
                     WHERE a.exams_id = e.id_exams
-                      AND a.users_id = ee.users_id
-                      AND a.status <> 'cancelled'
+                        AND a.users_id = ee.users_id
+                        AND a.status <> 'cancelled'
                 ) AS attempts_used,
                 (
                     SELECT COUNT(*)
                     FROM attempts a
                     WHERE a.exams_id = e.id_exams
-                      AND a.users_id = ee.users_id
-                      AND a.status IN ('submitted', 'auto_submitted')
+                        AND a.users_id = ee.users_id
+                        AND a.status IN ('submitted', 'auto_submitted')
                 ) AS submitted_count,
                 (
                     SELECT a.id_attempts
                     FROM attempts a
                     WHERE a.exams_id = e.id_exams
-                      AND a.users_id = ee.users_id
-                      AND a.status = 'in_progress'
+                        AND a.users_id = ee.users_id
+                        AND a.status = 'in_progress'
                     ORDER BY a.attempt_no DESC
                     LIMIT 1
                 ) AS active_attempt_id
@@ -334,15 +334,15 @@ final class MeModel
                 SELECT g2.id_exam_eligibility_grants
                 FROM exam_eligibility_grants g2
                 WHERE g2.exam_eligibilities_id = ee.id_exam_eligibilities
-                  AND g2.status = 'active'
+                    AND g2.status = 'active'
                 ORDER BY g2.id_exam_eligibility_grants DESC
                 LIMIT 1
             )
             WHERE ee.users_id = :uid
-              AND ee.status = 'eligible'
-              AND e.deleted_at IS NULL
-              AND c.deleted_at IS NULL
-              AND e.status IN ('published', 'closed')
+                AND ee.status = 'eligible'
+                AND e.deleted_at IS NULL
+                AND c.deleted_at IS NULL
+                AND e.status IN ('published', 'closed')
         ";
 
         $params = [':uid' => $userId];
@@ -368,9 +368,6 @@ final class MeModel
                 ? (int)$r['grant_max_attempts']
                 : (int)$r['exam_max_attempts'];
 
-            $attemptsUsed    = (int)$r['attempts_used'];
-            $submittedCount  = (int)$r['submitted_count'];
-            $activeAttemptId = $r['active_attempt_id'] !== null ? (int)$r['active_attempt_id'] : null;
             $attemptsUsed    = (int)$r['attempts_used'];
             $submittedCount  = (int)$r['submitted_count'];
             $activeAttemptId = $r['active_attempt_id'] !== null ? (int)$r['active_attempt_id'] : null;
@@ -508,37 +505,33 @@ final class MeModel
 
         $results = [];
         foreach ($rows as $r) {
-            $policy  = $this->evaluateAnswerVisibility($r);
-            $canView = $policy['can_view'];
             $pendingManual = (int)($r['pending_manual'] ?? 0);
-            $isFinalized   = ($pendingManual === 0);
+            $scoreVis      = $this->evaluateScoreVisibility($r, $pendingManual);
+            $isFinal       = $scoreVis['is_score_final'];
 
-            $scoreVal = ($canView && $isFinalized && $r['score'] !== null) ? round((float)$r['score'], 2) : null;
-            $maxVal   = ($canView && $isFinalized && $r['max_score'] !== null) ? round((float)$r['max_score'], 2) : null;
-            $percent  = ($canView && $isFinalized && $scoreVal !== null && $maxVal !== null && $maxVal > 0)
+            $scoreVal = ($isFinal && $r['score'] !== null) ? round((float)$r['score'], 2) : null;
+            $maxVal   = ($isFinal && $r['max_score'] !== null) ? round((float)$r['max_score'], 2) : null;
+            $percent  = ($isFinal && $scoreVal !== null && $maxVal !== null && $maxVal > 0)
                 ? round(($scoreVal / $maxVal) * 100, 2)
                 : null;
 
             $results[] = [
-                'id_attempts'        => (int)$r['id_attempts'],
-                'exams_id'           => (int)$r['exams_id'],
-                'exam_title'         => $r['exam_title'],
-                'exam_kind'          => $r['exam_kind'],
-                'id_courses'         => (int)$r['id_courses'],
-                'course_code'        => $r['course_code'],
-                'course_name'        => $r['course_name'],
-                'section_no'         => $r['section_no'],
-                'attempt_no'         => (int)$r['attempt_no'],
-                'attempt_status'     => $r['attempt_status'],
-                'submitted_at'       => $r['submitted_at'],
-                'show_answer'        => $r['show_answer'],
-                'score_visible'      => $canView,
-                'visibility_reason'  => $policy['reason'],
-                'score'              => $scoreVal,
-                'max_score'          => $maxVal,
-                'percent'            => $percent,
-                'pending_manual'     => (int)($r['pending_manual'] ?? 0),
-                'is_score_final' => $canView && $isFinalized,
+                'id_attempts'    => (int)$r['id_attempts'],
+                'exams_id'       => (int)$r['exams_id'],
+                'exam_title'     => $r['exam_title'],
+                'exam_kind'      => $r['exam_kind'],
+                'id_courses'     => (int)$r['id_courses'],
+                'course_code'    => $r['course_code'],
+                'course_name'    => $r['course_name'],
+                'section_no'     => $r['section_no'],
+                'attempt_no'     => (int)$r['attempt_no'],
+                'attempt_status' => $r['attempt_status'],
+                'submitted_at'   => $r['submitted_at'],
+                'score'          => $scoreVal,
+                'max_score'      => $maxVal,
+                'percent'        => $percent,
+                'pending_manual' => $pendingManual,
+                'is_score_final' => $isFinal,
             ];
         }
 
@@ -603,23 +596,15 @@ final class MeModel
             return ['error' => [422, 'ATTEMPT_NOT_SUBMITTED', 'รอบการสอบนี้ยังไม่ได้ส่งข้อสอบ']];
         }
 
-        $policy  = $this->evaluateAnswerVisibility($att);
-        $canView = $policy['can_view'];
-
         $stmtItems = $this->db->prepare("
             SELECT
                 eq.id_exam_questions,
                 eq.sort_order,
                 eq.score AS question_max_score,
-                q.id_questions,
                 q.type AS question_type,
-                q.text AS question_text,
-                q.explanation,
                 aa.id_attempt_answers,
-                aa.question_version_id,
                 aa.answer_text,
                 aa.answered_at,
-                aa.is_correct,
                 aa.score AS earned_score
             FROM exam_questions eq
             JOIN questions q ON q.id_questions = eq.questions_id
@@ -635,66 +620,12 @@ final class MeModel
         ]);
         $rawItems = $stmtItems->fetchAll();
 
-        // ดึงตัวเลือกทั้งหมดของเวอร์ชันข้อสอบที่เกี่ยวข้อง (กรณีเปิดเผยเฉลย)
-        $versionIds = array_values(array_unique(array_filter(array_map(
-            static fn(array $r): int => (int)($r['question_version_id'] ?? 0),
-            $rawItems
-        ))));
-
-        $optionsByVersion = [];
-        if ($canView && $versionIds !== []) {
-            $ph = implode(',', array_fill(0, count($versionIds), '?'));
-            $stmtOpt = $this->db->prepare("
-                SELECT
-                    id_question_options,
-                    question_versions_id,
-                    label,
-                    text,
-                    is_correct,
-                    sort_order
-                FROM question_options
-                WHERE question_versions_id IN ({$ph})
-                ORDER BY sort_order ASC, id_question_options ASC
-            ");
-            $stmtOpt->execute($versionIds);
-            foreach ($stmtOpt->fetchAll() as $opt) {
-                $vid = (int)$opt['question_versions_id'];
-                $optionsByVersion[$vid][] = [
-                    'id_question_options' => (int)$opt['id_question_options'],
-                    'label'               => $opt['label'],
-                    'text'                => $opt['text'],
-                    'is_correct'          => (bool)((int)$opt['is_correct'] === 1),
-                    'sort_order'          => (int)$opt['sort_order'],
-                ];
-            }
-        }
-
-        // ดึงตัวเลือกที่นิสิตเลือกไว้ในแต่ละข้อ
-        $answerIds = array_values(array_unique(array_filter(array_map(
-            static fn(array $r): int => (int)($r['id_attempt_answers'] ?? 0),
-            $rawItems
-        ))));
-        $selectedByAnswer = [];
-        if ($answerIds !== []) {
-            $phAns = implode(',', array_fill(0, count($answerIds), '?'));
-            $stmtSel = $this->db->prepare("
-                SELECT attempt_answers_id, question_options_id
-                FROM attempt_answer_options
-                WHERE attempt_answers_id IN ({$phAns})
-            ");
-            $stmtSel->execute($answerIds);
-            foreach ($stmtSel->fetchAll() as $sRow) {
-                $selectedByAnswer[(int)$sRow['attempt_answers_id']][] = (int)$sRow['question_options_id'];
-            }
-        }
-
         $pendingManual = 0;
         $manualTypes   = ['short_answer', 'essay', 'matching'];
+        $items         = [];
 
-        $items = [];
         foreach ($rawItems as $row) {
-            $aaId = $row['id_attempt_answers'] !== null ? (int)$row['id_attempt_answers'] : null;
-            $vid  = $row['question_version_id'] !== null ? (int)$row['question_version_id'] : null;
+            $aaId          = $row['id_attempt_answers'] !== null ? (int)$row['id_attempt_answers'] : null;
             $hasAnswerText = trim((string)($row['answer_text'] ?? '')) !== '';
 
             if (
@@ -707,48 +638,35 @@ final class MeModel
             }
 
             $items[] = [
-                'sort_order'           => (int)$row['sort_order'],
-                'exam_question_id'     => (int)$row['id_exam_questions'],
-                'question_id'          => (int)$row['id_questions'],
-                'question_type'        => $row['question_type'],
-                'question_text'        => $row['question_text'],
-                'question_max_score'   => round((float)$row['question_max_score'], 2),
-                'answer_text'          => $row['answer_text'],
-                'selected_option_ids'  => $aaId !== null ? ($selectedByAnswer[$aaId] ?? []) : [],
-                'answered_at'          => $row['answered_at'],
-                'score_visible'        => $canView,
-                'is_correct'           => ($canView && $row['is_correct'] !== null) ? (bool)((int)$row['is_correct'] === 1) : null,
-                'earned_score'         => ($canView && $row['earned_score'] !== null) ? round((float)$row['earned_score'], 2) : null,
-                'explanation'          => $canView ? $row['explanation'] : null,
-                'options_with_answer'  => ($canView && $vid !== null) ? ($optionsByVersion[$vid] ?? []) : null,
+                'exam_question_id'   => (int)$row['id_exam_questions'],
+                'sort_order'         => (int)$row['sort_order'],
+                'question_max_score' => round((float)$row['question_max_score'], 2),
             ];
         }
 
-        $isFinalized = ($pendingManual === 0);
-        $scoreVal    = ($canView && $isFinalized && $att['score'] !== null) ? round((float)$att['score'], 2) : null;
-        $maxVal      = ($canView && $isFinalized && $att['max_score'] !== null) ? round((float)$att['max_score'], 2) : null;
+        $scoreVis = $this->evaluateScoreVisibility($att, $pendingManual);
+        $isFinal  = $scoreVis['is_score_final'];
+        $scoreVal = ($isFinal && $att['score'] !== null) ? round((float)$att['score'], 2) : null;
+        $maxVal   = ($isFinal && $att['max_score'] !== null) ? round((float)$att['max_score'], 2) : null;
 
         return [
             'data' => [
                 'attempt' => [
-                    'id_attempts'       => (int)$att['id_attempts'],
-                    'exams_id'          => (int)$att['exams_id'],
-                    'exam_title'        => $att['exam_title'],
-                    'exam_kind'         => $att['exam_kind'],
-                    'course_code'       => $att['course_code'],
-                    'course_name'       => $att['course_name'],
-                    'section_no'        => $att['section_no'],
-                    'attempt_no'        => (int)$att['attempt_no'],
-                    'attempt_status'    => $att['attempt_status'],
-                    'started_at'        => $att['started_at'],
-                    'submitted_at'      => $att['submitted_at'],
-                    'show_answer'       => $att['show_answer'],
-                    'score_visible'     => $canView,
-                    'visibility_reason' => $policy['reason'],
-                    'score'             => $scoreVal,
-                    'max_score'         => $maxVal,
-                    'pending_manual'    => $pendingManual,
-                    'is_score_final'    => $canView && $isFinalized,
+                    'id_attempts'    => (int)$att['id_attempts'],
+                    'exams_id'       => (int)$att['exams_id'],
+                    'exam_title'     => $att['exam_title'],
+                    'exam_kind'      => $att['exam_kind'],
+                    'course_code'    => $att['course_code'],
+                    'course_name'    => $att['course_name'],
+                    'section_no'     => $att['section_no'],
+                    'attempt_no'     => (int)$att['attempt_no'],
+                    'attempt_status' => $att['attempt_status'],
+                    'started_at'     => $att['started_at'],
+                    'submitted_at'   => $att['submitted_at'],
+                    'score'          => $scoreVal,
+                    'max_score'      => $maxVal,
+                    'pending_manual' => $pendingManual,
+                    'is_score_final' => $isFinal,
                 ],
                 'items' => $items,
             ],
@@ -944,8 +862,7 @@ final class MeModel
                 u.display_name AS author_name
             FROM announcements an
             LEFT JOIN users u ON u.id_users = an.created_by
-            WHERE an.target_role IN ('student', 'all')
-               OR an.target_role IS NULL
+            WHERE LOWER(TRIM(COALESCE(an.target_role, 'all'))) IN ('student', 'all')
             ORDER BY an.created_at DESC, an.id_announcements DESC
             LIMIT {$safeLimit}
         ");
@@ -1097,63 +1014,20 @@ final class MeModel
     }
 
     /**
-     * ประเมินการเปิดเผยคะแนนและเฉลยตาม show_answer ของชุดข้อสอบ
-     * @return array{can_view: bool, reason: string}
+     * ประเมินการแสดงผลคะแนนสอบสำหรับนิสิต (ไม่ผูกกับ show_answer เพื่อกันเฉลยรั่ว)
+     * @return array{is_submitted: bool, pending_manual: int, is_score_final: bool}
      */
-    private function evaluateAnswerVisibility(array $row): array
+    private function evaluateScoreVisibility(array $row, int $pendingManual): array
     {
-        $policy = strtolower(trim((string)($row['show_answer'] ?? 'never')));
-        $nowTs  = time();
-        $status = (string)($row['attempt_status'] ?? '');
-        $isFinished = in_array($status, ['submitted', 'auto_submitted'], true);
+        $status      = (string)($row['attempt_status'] ?? '');
+        $isSubmitted = in_array($status, ['submitted', 'auto_submitted'], true);
+        $isFinal     = $isSubmitted && ($pendingManual === 0);
 
-        if (!$isFinished) {
-            return [
-                'can_view' => false,
-                'reason'   => 'attempt_not_submitted',
-            ];
-        }
-
-        return match ($policy) {
-            'after_submit' => [
-                'can_view' => true,
-                'reason'   => 'after_submit',
-            ],
-            'after_close' => (function () use ($row, $nowTs): array {
-                $maxGrantClose   = $row['max_grant_close_at'] ?? null;
-                $maxGrantCloseTs = !empty($maxGrantClose) ? strtotime((string)$maxGrantClose) : false;
-
-                if ($maxGrantCloseTs !== false && $nowTs < $maxGrantCloseTs) {
-                    return [
-                        'can_view' => false,
-                        'reason'   => 'waiting_grant_close',
-                    ];
-                }
-
-                $examStatus  = (string)($row['exam_status'] ?? '');
-                $examCloseAt = $row['exam_close_at'] ?? null;
-                $examCloseTs = !empty($examCloseAt) ? strtotime((string)$examCloseAt) : false;
-
-                $closed = ($examStatus === 'closed')
-                    || ($examCloseTs !== false && $nowTs >= $examCloseTs);
-
-                return [
-                    'can_view' => $closed,
-                    'reason'   => $closed ? 'after_close' : 'waiting_exam_close',
-                ];
-            })(),
-            'after_announce' => (function () use ($row): array {
-                $announced = in_array((string)($row['exam_status'] ?? ''), ['closed', 'archived'], true);
-                return [
-                    'can_view' => $announced,
-                    'reason'   => $announced ? 'after_announce' : 'waiting_announcement',
-                ];
-            })(),
-            default => [
-                'can_view' => false,
-                'reason'   => 'hidden_by_policy',
-            ],
-        };
+        return [
+            'is_submitted'   => $isSubmitted,
+            'pending_manual' => $pendingManual,
+            'is_score_final' => $isFinal,
+        ];
     }
 
     private function getInstructorsBySectionIds(array $sectionIds): array
