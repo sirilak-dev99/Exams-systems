@@ -94,7 +94,8 @@ final class StudentRegistryService
         int $enrollmentId,
         int $academicTermId,
         array $incomingCoursePairs,
-        bool $dryRun = true
+        bool $dryRun = true,
+        bool $useTransaction = true
     ): array {
         // ดึงรายวิชาที่ลงทะเบียนอยู่ปัจจุบันในเทอมนี้
         $stmtCurr = $this->db->prepare("
@@ -182,7 +183,9 @@ final class StudentRegistryService
             return ['error' => [404, 'ENROLLMENT_NOT_FOUND', 'ไม่พบข้อมูลการลงทะเบียนหลักสูตร']];
         }
 
-        $this->db->beginTransaction();
+        if ($useTransaction) {
+            $this->db->beginTransaction();
+        }
         try {
             $stmtAdd = $this->db->prepare("
                 INSERT INTO course_members (
@@ -216,7 +219,9 @@ final class StudentRegistryService
                 $stmtDrop->execute([':cm_id' => (int)$d['id_course_members']]);
             }
 
-            $this->db->commit();
+            if ($useTransaction) {
+                $this->db->commit();
+            }
 
             return [
                 'data' => [
@@ -229,7 +234,7 @@ final class StudentRegistryService
                 ],
             ];
         } catch (Throwable $e) {
-            if ($this->db->inTransaction()) {
+            if ($useTransaction && $this->db->inTransaction()) {
                 $this->db->rollBack();
             }
             throw $e;
@@ -261,7 +266,7 @@ final class StudentRegistryService
                 JOIN course_offerings co ON co.id_course_offerings = cm.course_offerings_id
                 JOIN courses c ON c.id_courses = co.courses_id
                 WHERE cm.user_id = :uid
-                  AND cm.enrollment_status = 'enrolled'
+                    AND cm.enrollment_status = 'enrolled'
             ";
             $params = [':uid' => (int)$existingUser['id_users']];
             if ($academicTermId !== null) {

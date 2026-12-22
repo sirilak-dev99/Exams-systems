@@ -67,6 +67,10 @@ final class ReportStatisticsModel
                 att.id_attempts,
                 att.attempt_no,
                 att.status AS attempt_status,
+                att.raw_score,
+                att.score,
+                COALESCE(g.grant_type, 'normal') AS grant_type,
+                COALESCE(g.score_cap_policy, 'full') AS score_cap_policy,
                 att.score,
                 COALESCE(att.max_score, eq_max.max_score, 0) AS max_score,
                 att.submitted_at,
@@ -102,6 +106,8 @@ final class ReportStatisticsModel
                             a2.attempt_no DESC
                 LIMIT 1
             )
+            LEFT JOIN exam_eligibility_grants g
+                ON g.id_exam_eligibility_grants = att.exam_eligibility_grant_id
             WHERE ee.exams_id = :eid
         ";
         $params = [
@@ -125,6 +131,10 @@ final class ReportStatisticsModel
         foreach ($allRows as &$r) {
             $r['switch_count']   = (int)($r['switch_count'] ?? 0);
             $r['answered_count'] = (int)($r['answered_count'] ?? 0);
+            $r['is_makeup'] = in_array((string)($r['grant_type'] ?? 'normal'), ['make_up', 'late'], true);
+            $r['raw_score'] = $r['raw_score'] !== null
+                ? round((float)$r['raw_score'], 2)
+                : ($r['score'] !== null ? round((float)$r['score'], 2) : null);
             $attStatus = $r['attempt_status'] ?? null;
             if ($attStatus === 'submitted' || $attStatus === 'auto_submitted') {
                 $r['participation_status'] = 'submitted';
@@ -620,6 +630,7 @@ final class ReportStatisticsModel
                 sections_id,
                 run_no,
                 attempt_selection_mode,
+                include_makeup_attempts,
                 r_method,
                 sample_size,
                 max_score_val,
@@ -629,11 +640,7 @@ final class ReportStatisticsModel
                 reliability_kr20,
                 reliability_cronbach_alpha,
                 is_current,
-                calculated_at,
-                run_no,
-                attempt_selection_mode,
-                include_makeup_attempts,
-                r_method
+                calculated_at
             FROM exam_statistics
             WHERE exams_id = :eid
             ORDER BY run_no DESC, id_exam_statistics DESC
