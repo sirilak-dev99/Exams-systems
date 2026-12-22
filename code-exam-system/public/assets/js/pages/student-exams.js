@@ -49,6 +49,7 @@
                 return x;
             });
             if (!exams.length) {
+                renderKpis();
                 $('seFilter').hidden = true;
                 S.empty(list, {
                     icon: 'clip',
@@ -153,7 +154,31 @@
         return c;
     }
 
+    function renderKpis() {
+        tabs.forEach(function (t) {
+            var n = exams.filter(function (x) { return !t[2] || t[2].indexOf(x._state) !== -1; }).length;
+            var b = document.querySelector('[data-kpi-n="' + t[0] + '"]');
+            if (b) {
+                b.textContent = n + ' ชุด';
+            }
+        });
+    }
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-kpi]'), function (a) {
+        a.addEventListener('click', function (e) {
+            if (!exams.length) {
+                return;
+            }
+            e.preventDefault();
+            tab = a.dataset.kpi;
+            renderTabs(countBy());
+            render();
+            $('seMain').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    });
+
     function renderTabs(count) {
+        renderKpis();
         var box = $('seTabs');
         box.textContent = '';
         box.hidden = false;
@@ -368,51 +393,51 @@
             return;
         }
         shown.forEach(function (x) {
-            var card = el('article', 'stu-exam stu-exam--' + x._state);
-            var body = el('div', 'stu-exam__body');
-            var top = el('div', 'stu-exam__top');
-            top.appendChild(badge(S.examLabels[x._state], x._state));
+            var card = el('li', 'home-card se-card se-card--' + x._state);
+            var open = S.parseSql(x.open_at);
+            var date = el('span', 'se-card__date');
+            date.setAttribute('aria-hidden', 'true');
+            date.appendChild(el('b', '', open ? String(open.getDate()) : '—'));
+            date.appendChild(el('span', '', open ? S.dateText(x.open_at, { year: false }).replace(/^\d+\s*/, '') : ''));
+            card.appendChild(date);
+            var body = el('div', 'home-card__text');
+            var top = el('div', 'se-card__chips');
+            var chipMod = { in_progress: 'live', open: 'live', upcoming: 'soon', done: 'done', missed: 'warn' }[x._state] || 'soon';
+            top.appendChild(el('span', 'home-chip home-chip--' + chipMod, S.examLabels[x._state]));
             if (x.kind) {
-                top.appendChild(badge(S.kindLabels[x.kind] || x.kind));
+                top.appendChild(el('span', 'home-chip se-card__kind', S.kindLabels[x.kind] || x.kind));
             }
             if (x.grant && grantLabels[x.grant.grant_type]) {
-                top.appendChild(badge(grantLabels[x.grant.grant_type], 'grant'));
+                top.appendChild(el('span', 'home-chip home-chip--info', grantLabels[x.grant.grant_type]));
             }
             body.appendChild(top);
-            body.appendChild(el('h3', 'stu-exam__title', x.title));
-            body.appendChild(el('p', 'stu-exam__course', [x.course_code, x.course_name].filter(Boolean).join(' ') + (x.section_no ? ' · กลุ่ม ' + x.section_no : '')));
-            var meta = el('ul', 'stu-exam__meta');
-            var m1 = el('li');
-            m1.appendChild(S.icon('calendar', 18));
-            m1.appendChild(el('span', '', S.rangeText(x.open_at, x.close_at)));
-            meta.appendChild(m1);
-            var facts = [];
+            body.appendChild(el('h3', 'home-card__title', x.title));
+            body.appendChild(el('span', 'home-card__sub', [x.course_code, x.course_name].filter(Boolean).join(' ') + (x.section_no ? ' · กลุ่ม ' + x.section_no : '')));
+            var facts = [S.rangeText(x.open_at, x.close_at)];
             if (x.duration_min) {
                 facts.push(x.duration_min + ' นาที');
             }
             if (x.total_questions) {
                 facts.push(x.total_questions + ' ข้อ');
             }
-            facts.push('สอบไปแล้ว ' + (Number(x.attempts_used) || 0) + '/' + (Number(x.max_attempts) || 1) + ' ครั้ง');
-            var m2 = el('li');
-            m2.appendChild(S.icon('clip', 18));
-            m2.appendChild(el('span', '', facts.join(' · ')));
-            meta.appendChild(m2);
-            body.appendChild(meta);
-            var flags = el('div', 'stu-exam__flags');
+            facts.push('สอบแล้ว ' + (Number(x.attempts_used) || 0) + '/' + (Number(x.max_attempts) || 1) + ' ครั้ง');
+            body.appendChild(el('span', 'home-card__sub se-card__facts', facts.join(' · ')));
+            var flags = el('div', 'se-card__flags');
             if (Number(x.require_exam_code) === 1) {
-                var f1 = badge('ใช้รหัสเข้าสอบจากผู้คุมสอบ', 'flag');
+                var f1 = el('span', 'se-flag', 'ใช้รหัสเข้าสอบจากผู้คุมสอบ');
                 f1.insertBefore(S.icon('lock', 14), f1.firstChild);
                 flags.appendChild(f1);
             }
             if (Number(x.require_location_consent) === 1) {
-                flags.appendChild(badge('ขอใช้ตำแหน่ง GPS ระหว่างสอบ', 'flag'));
+                var f2 = el('span', 'se-flag', 'ขอใช้ตำแหน่ง GPS ระหว่างสอบ');
+                f2.insertBefore(S.icon('shield', 14), f2.firstChild);
+                flags.appendChild(f2);
             }
             if (flags.children.length) {
                 body.appendChild(flags);
             }
             card.appendChild(body);
-            var side = el('div', 'stu-exam__side');
+            var side = el('div', 'se-card__side');
             side.appendChild(action(x));
             card.appendChild(side);
             list.appendChild(card);

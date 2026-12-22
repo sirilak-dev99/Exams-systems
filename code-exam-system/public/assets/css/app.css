@@ -35110,3 +35110,177 @@ fieldset.field > legend {
     width: 100%;
   }
 }
+
+/* ---------- การสอบของนิสิต: แบบเดียวกับหน้าหลัก ---------- */
+
+.se-layout {
+  margin-top: 0;
+  align-items: start;
+}
+
+.se-layout .stu-layout__main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.se-sec .se-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 16px 20px;
+  border: 0;
+  border-bottom: 1px solid var(--c-line-2);
+  border-radius: 0;
+  background: #F7F9FC;
+  box-shadow: none;
+}
+
+.se-sec .se-filter[hidden] {
+  display: none;
+}
+
+.se-sec .se-filter__row {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.se-list > .empty,
+.se-list > .stu-skeleton,
+.se-list > .alert {
+  margin: 16px 20px;
+}
+
+.se-card {
+  align-items: flex-start;
+  box-shadow: inset 4px 0 0 transparent;
+}
+
+.se-card--open,
+.se-card--in_progress {
+  background: #F1FAF4;
+  box-shadow: inset 4px 0 0 #15803D;
+}
+
+.se-card--upcoming {
+  box-shadow: inset 4px 0 0 var(--c-primary);
+}
+
+.se-card__date {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  background: var(--c-primary);
+  color: #FFF;
+  line-height: 1.1;
+}
+
+.se-card__date b {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.se-card__date span {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: .9;
+}
+
+.se-card--open .se-card__date,
+.se-card--in_progress .se-card__date {
+  background: #15803D;
+}
+
+.se-card--done .se-card__date,
+.se-card--missed .se-card__date {
+  background: #64748B;
+}
+
+.se-card__chips,
+.se-card__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.se-card__flags {
+  margin-top: 4px;
+}
+
+.se-card__kind {
+  background: #EEF2F7;
+  color: var(--c-text-2);
+}
+
+.home-chip--done {
+  background: #E2E8F0;
+  color: #334155;
+}
+
+.se-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--c-warning-bg);
+  color: var(--c-warning);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.se-card__side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  align-self: center;
+}
+
+.se-card__side .btn {
+  min-width: 120px;
+}
+
+.se-steps-card .se-steps {
+  margin: 0;
+  padding: 16px 20px 18px;
+}
+
+.mu-card .mu-list {
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  .se-card {
+    flex-wrap: wrap;
+  }
+
+  .se-card__date {
+    width: 52px;
+    height: 52px;
+  }
+
+  .se-card__date b {
+    font-size: 18px;
+  }
+
+  .se-card__side {
+    flex: 1 1 100%;
+    align-items: stretch;
+  }
+
+  .se-card__side .btn {
+    width: 100%;
+  }
+}

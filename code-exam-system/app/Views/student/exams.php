@@ -215,43 +215,58 @@ require dirname(__DIR__) . '/includes/header.php';
 </div>
 <?php else: ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
-<?php $banner = [
-    'id' => 'seTitle',
-    'icon' => 'clip',
-    'title' => 'การสอบ',
-    'text' => 'ชุดสอบในรายวิชาที่ลงทะเบียน ทั้งที่เปิดให้เข้าสอบ กำหนดการที่จะมาถึง และการสอบที่ทำไปแล้ว',
-]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
+<?php
+$seKpi = fn (string $tab, string $icon, string $label): string =>
+    '<li><a href="#seMain" data-kpi="' . $tab . '"><span class="home-kpi__icon" aria-hidden="true">' . ui_icon($icon, 20) . '</span>'
+    . '<span class="home-kpi__text"><b data-kpi-n="' . $tab . '">—</b><span>' . Security::escape($label) . '</span></span></a></li>';
+?>
+<section class="home-head" aria-labelledby="seTitle">
+    <div class="home-head__text">
+        <h1 id="seTitle">การสอบ</h1>
+        <p class="home-head__date"><?= ui_icon('clip', 18) ?><span>ชุดสอบในรายวิชาที่ลงทะเบียน ทั้งที่เปิดให้เข้าสอบ กำหนดการที่จะมาถึง และการสอบที่ทำไปแล้ว</span></p>
+    </div>
+    <ul class="home-kpis" aria-label="สรุปการสอบ">
+        <?= $seKpi('now', 'play', 'สอบได้ตอนนี้') ?>
+        <?= $seKpi('upcoming', 'calendar', 'กำลังจะเปิด') ?>
+        <?= $seKpi('past', 'check', 'ปิดแล้ว') ?>
+        <?= $seKpi('all', 'clip', 'ชุดสอบทั้งหมด') ?>
+    </ul>
+</section>
 
-<div class="stu-layout">
+<div class="stu-layout se-layout">
     <?php /* ---------- รายการ ---------- */ ?>
-    <section class="stu-layout__main" aria-labelledby="seListTitle">
-        <h2 class="sr-only" id="seListTitle">รายการชุดสอบ</h2>
-        <div class="card card--flush se-filter" id="seFilter" role="search" aria-label="ค้นหาการสอบ" hidden>
-            <div class="stu-tabs se-tabs" id="seTabs" role="group" aria-label="กรองตามสถานะ" hidden></div>
-            <div class="qb-filters se-filter__row">
-                <label class="qb-filter" for="seCourse">
-                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('book', 22) ?></span>
-                    <span class="qb-filter__text"><b>รายวิชาที่ลงทะเบียน</b><select id="seCourse"><option value="">ทุกรายวิชา</option></select></span>
-                </label>
-                <label class="qb-search se-filter__q">
-                    <?= ui_icon('search', 20) ?>
-                    <span class="sr-only">ค้นหาการสอบ</span>
-                    <input type="search" id="seSearch" placeholder="ชื่อชุดสอบ รหัสวิชา หรือชื่อวิชา" autocomplete="off">
-                </label>
+    <div class="stu-layout__main">
+        <section class="home-sec se-sec" id="seMain" aria-labelledby="seListTitle">
+            <div class="home-sec__head">
+                <h2 id="seListTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('clip', 18) ?></span>รายการชุดสอบ</h2>
             </div>
-        </div>
-        <div class="stu-list" id="seList" aria-live="polite"></div>
+            <div class="se-filter" id="seFilter" role="search" aria-label="ค้นหาการสอบ" hidden>
+                <div class="stu-tabs se-tabs" id="seTabs" role="group" aria-label="กรองตามสถานะ" hidden></div>
+                <div class="qb-filters se-filter__row">
+                    <label class="qb-filter" for="seCourse">
+                        <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('book', 22) ?></span>
+                        <span class="qb-filter__text"><b>รายวิชาที่ลงทะเบียน</b><select id="seCourse"><option value="">ทุกรายวิชา</option></select></span>
+                    </label>
+                    <label class="qb-search se-filter__q">
+                        <?= ui_icon('search', 20) ?>
+                        <span class="sr-only">ค้นหาการสอบ</span>
+                        <input type="search" id="seSearch" placeholder="ชื่อชุดสอบ รหัสวิชา หรือชื่อวิชา" autocomplete="off">
+                    </label>
+                </div>
+            </div>
+            <ul class="home-cards se-list" id="seList" aria-live="polite"></ul>
+        </section>
 
         <?php /* ---------- คำร้องขอสอบซ่อม ---------- */ ?>
-        <section class="card card--flush mu-card" id="seReqCard" aria-labelledby="seReqTitle" hidden>
-            <div class="card__head ex-head se-head"><h2 id="seReqTitle"><?= ui_icon('file', 22) ?> คำร้องขอสอบซ่อมของฉัน</h2></div>
+        <section class="home-sec mu-card" id="seReqCard" aria-labelledby="seReqTitle" hidden>
+            <div class="home-sec__head"><h2 id="seReqTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('file', 18) ?></span>คำร้องขอสอบซ่อมของฉัน</h2></div>
             <ul class="mu-list" id="seReqList" aria-live="polite"></ul>
         </section>
-    </section>
+    </div>
 
     <?php /* ---------- ขั้นตอนเข้าสอบ ---------- */ ?>
-    <aside class="card card--flush stu-steps" aria-labelledby="seStepsTitle">
-        <div class="card__head ex-head se-head"><h2 id="seStepsTitle"><?= ui_icon('shield', 22) ?> ก่อนเข้าสอบ</h2></div>
+    <aside class="home-sec se-steps-card" aria-labelledby="seStepsTitle">
+        <div class="home-sec__head"><h2 id="seStepsTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('shield', 18) ?></span>ก่อนเข้าสอบ</h2></div>
         <ol class="se-steps">
             <li>เข้าสอบได้เฉพาะช่วงเวลาที่เปิด</li>
             <li>ชุดที่ใช้รหัส ขอรหัสจากผู้คุมสอบ</li>
