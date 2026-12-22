@@ -761,8 +761,8 @@ final class AdminUserRoleModel
         $impact = [
             'teaching_sections'  => $countQuery("SELECT COUNT(*) FROM section_staff WHERE user_id = :uid"),
             'created_exams'      => $countQuery("SELECT COUNT(*) FROM exams WHERE created_by = :uid AND deleted_at IS NULL"),
-            'created_questions'  => $countQuery("SELECT COUNT(*) FROM questions WHERE created_by = :uid AND deleted_at IS NULL"),
-            'grading_assignments'=> $countQuery("SELECT COUNT(*) FROM exam_grading_assignments WHERE grader_id = :uid"),
+            'created_questions'  => $countQuery("SELECT COUNT(DISTINCT questions_id) FROM question_versions WHERE created_by = :uid"),
+            'grading_assignments'=> $countQuery("SELECT COUNT(*) FROM grading_assignments WHERE grader_id = :uid"),
             'enrollments'        => $countQuery("SELECT COUNT(*) FROM student_program_enrollments WHERE users_id = :uid"),
             'course_memberships' => $countQuery("SELECT COUNT(*) FROM course_members WHERE user_id = :uid"),
             'attempts'           => $countQuery("SELECT COUNT(*) FROM attempts WHERE users_id = :uid"),
