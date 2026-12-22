@@ -32772,3 +32772,534 @@ button.qb-act[aria-expanded="true"] {
     padding: 12px;
   }
 }
+
+/* ==================== 116. ระบบชิ้นส่วน — ใช้ร่วมทุกหน้า (ดูตัวอย่างที่ /?view=ui) ==================== */
+
+:root {
+  --ctl-h: 44px;
+  --ctl-line: #CBD5E1;
+  --ctl-line-hover: #94A3B8;
+  --pad-modal: 24px;
+}
+
+/* ---------- ฟอร์ม ---------- */
+
+.field {
+  gap: 6px;
+}
+
+.field__label {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.field__hint {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--c-muted);
+}
+
+.field__error {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.input,
+.select,
+.textarea {
+  min-height: var(--ctl-h);
+  font-size: 16px;
+  border: 1px solid var(--ctl-line);
+  border-radius: var(--radius);
+  background-color: var(--c-surface);
+}
+
+.textarea {
+  padding: 10px 14px;
+  line-height: 1.6;
+}
+
+.input:hover,
+.select:hover,
+.textarea:hover {
+  border-color: var(--ctl-line-hover);
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  border-color: var(--c-primary);
+  box-shadow: 0 0 0 3px rgba(47, 95, 150, .18);
+}
+
+.input:disabled,
+.select:disabled,
+.textarea:disabled,
+.input[readonly] {
+  background-color: #F8FAFC;
+  color: var(--c-muted);
+}
+
+.form-grid {
+  gap: 16px 20px;
+}
+
+.form-stack {
+  gap: 16px;
+}
+
+/* ---------- หัวข้อย่อยในฟอร์ม ---------- */
+
+.form-section,
+.au-sec,
+.sheet__section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-section + .form-section,
+.au-sec + .au-sec,
+.sheet__section + .sheet__section {
+  padding-top: 18px;
+  border-top: 1px solid var(--c-line);
+}
+
+.form-section__head,
+.sheet__section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.form-section__num,
+.au-sec__no {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.au-sec__title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.form-section__hint,
+.au-sec__hint {
+  margin: -6px 0 0;
+  font-size: 13.5px;
+  color: var(--c-muted);
+}
+
+/* ---------- การ์ดตัวเลือก ---------- */
+
+.choice-card,
+.pick,
+.pc-act,
+.sr-export__format,
+.pp-choice,
+.au-role {
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius);
+  background: var(--c-surface);
+  box-shadow: none;
+  transition: border-color .15s, background-color .15s, box-shadow .15s;
+}
+
+.choice-card:hover,
+.pick:hover,
+.pc-act:hover,
+.sr-export__format:hover,
+.pp-choice:hover,
+.au-role:hover {
+  border-color: var(--ctl-line-hover);
+  background: var(--c-surface);
+}
+
+.choice-card:has(input:checked),
+.pick:has(input:checked),
+.pc-act:has(input:checked),
+.sr-export__format:has(input:checked),
+.pp-choice:has(input:checked),
+.au-role:has(input:checked) {
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
+  box-shadow: inset 0 0 0 1px var(--c-primary);
+}
+
+.pc-act--danger:has(input:checked) {
+  border-color: var(--c-danger);
+  background: var(--c-danger-bg);
+  box-shadow: inset 0 0 0 1px var(--c-danger);
+}
+
+.choice-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+}
+
+.choice-card input {
+  flex: none;
+  margin: 3px 0 0;
+  accent-color: var(--c-primary);
+}
+
+.choice-card b {
+  display: block;
+  font-size: 15px;
+  color: var(--c-ink);
+}
+
+.choice-card small {
+  display: block;
+  font-size: 13.5px;
+  color: var(--c-muted);
+}
+
+.choice-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.pick__icon,
+.au-role__icon {
+  border-radius: var(--radius);
+}
+
+/* ---------- กล่องเนื้อหา: card และ ed-panel แบบเดียวกัน ---------- */
+
+.card,
+.ed-panel {
+  padding: 20px 24px;
+  gap: 16px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: var(--shadow);
+}
+
+.card--flush,
+.ed-panel--flush {
+  padding: 0;
+  gap: 0;
+}
+
+.card--flush > .card__head,
+.ed-panel--flush > .ed-panel__head {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.card__head h2,
+.ed-panel h2,
+.ed-panel__head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--c-ink);
+}
+
+.card__head p,
+.ed-panel__head p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+/* ---------- สถานะว่าง ---------- */
+
+.empty {
+  padding: 40px 20px;
+  gap: 4px;
+  color: var(--c-muted);
+  font-size: 14.5px;
+}
+
+.empty svg {
+  color: #94A3B8;
+  margin-bottom: 8px;
+}
+
+.empty b {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.as-empty,
+.stu-empty {
+  margin: 0;
+  padding: 20px;
+  border: 1px dashed var(--ctl-line);
+  border-radius: var(--radius);
+  background: #F8FAFC;
+  color: var(--c-muted);
+  font-size: 14.5px;
+  text-align: center;
+}
+
+/* ---------- popup ---------- */
+
+.modal {
+  padding: 24px;
+  background: rgba(15, 23, 42, .5);
+}
+
+.modal__box {
+  max-width: 600px;
+  max-height: calc(100vh - 48px);
+  padding: 0 var(--pad-modal);
+  gap: 16px;
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.modal__box--sm {
+  max-width: 460px;
+}
+
+.modal__box--lg {
+  max-width: 880px;
+}
+
+.modal__head,
+.sheet__head,
+.qver__head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 calc(var(--pad-modal) * -1);
+  padding: 18px var(--pad-modal) 16px;
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-surface);
+}
+
+.modal__head h2,
+.sheet__head h2,
+.qver__head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--c-ink);
+}
+
+.modal__head p,
+.modal__head .muted,
+.sheet__head p,
+.qver__head p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--c-muted);
+}
+
+.modal__head .grow > h2 {
+  flex: none;
+}
+
+.modal__close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin: -2px -6px 0 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--c-muted);
+  font-size: 16px;
+}
+
+.modal__close:hover {
+  background: var(--c-line-2);
+  color: var(--c-ink);
+}
+
+.modal__foot,
+.sheet__foot,
+.qver__foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: auto calc(var(--pad-modal) * -1) 0;
+  padding: 14px var(--pad-modal);
+  border-top: 1px solid var(--c-line);
+  background: #F8FAFC;
+}
+
+.modal__foot--split {
+  justify-content: space-between;
+}
+
+.modal__box > :first-child:not(.modal__head) {
+  margin-top: var(--pad-modal);
+}
+
+.modal__box > :last-child:not(.modal__foot):not(:has(> .modal__foot)) {
+  margin-bottom: var(--pad-modal);
+}
+
+.modal__box > form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+/* ---------- popup ที่มีโครงของตัวเอง ---------- */
+
+.modal__box.sheet,
+.modal__box.qvh {
+  padding: 0;
+  gap: 0;
+}
+
+.modal__box.sheet > :first-child,
+.modal__box.qvh > :first-child {
+  margin-top: 0;
+}
+
+.sheet__head,
+.qver__head {
+  margin: 0;
+}
+
+.sheet__foot,
+.qver__foot {
+  margin: 0;
+}
+
+.sheet__body,
+.qvh__body {
+  padding: 20px var(--pad-modal);
+}
+
+.sheet__icon,
+.qver__icon {
+  border-radius: var(--radius);
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+}
+
+/* ---------- กล่องยืนยัน ---------- */
+
+.ui-confirm,
+.ui-prompt {
+  gap: 10px;
+}
+
+.ui-confirm h2,
+.ui-prompt h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.ui-confirm p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--c-text-2);
+}
+
+.ui-confirm__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+}
+
+.ui-confirm.is-danger .ui-confirm__icon {
+  background: var(--c-danger-bg);
+  color: var(--c-danger);
+}
+
+.ui-confirm .modal__foot,
+.ui-prompt .modal__foot {
+  margin-top: 14px;
+}
+
+@media (max-width: 600px) {
+  .modal {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal__box,
+  .modal__box--sm,
+  .modal__box--lg {
+    max-width: none;
+    max-height: 92vh;
+    border-radius: 14px 14px 0 0;
+    --pad-modal: 18px;
+  }
+
+  .modal__foot .btn {
+    flex: 1 1 auto;
+  }
+}
+
+.au-sec + .au-sec {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.au-sec {
+  border-bottom-color: var(--c-line);
+}
+
+.sheet__section-head .form-section__num {
+  width: 24px;
+  height: 24px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+  font-size: 13px;
+}
+
+/* ---------- หน้าคู่มือชิ้นส่วน ---------- */
+
+.sg {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sg-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}

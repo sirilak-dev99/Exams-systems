@@ -24,6 +24,10 @@ if ($homeView === 'teachers' && $isStaffHome) {
     require __DIR__ . '/admin/users.php';
     return;
 }
+if ($homeView === 'ui' && $isStaffHome) {
+    require __DIR__ . '/admin/styleguide.php';
+    return;
+}
 if ($homeView === 'results' && $isStaffHome) {
     require __DIR__ . '/reports/tracking.php';
     return;

@@ -1,6 +1,6 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle  = 'ประชาสัมพันธ์';
+$crumbTitle  = 'ข่าวประกาศ';
 $pageScripts = ['/js/pages/admin-news.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
