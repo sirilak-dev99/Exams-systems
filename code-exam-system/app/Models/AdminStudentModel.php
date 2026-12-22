@@ -51,7 +51,6 @@ final class AdminStudentModel
                 pv.version_no,
                 p.id_programs,
                 p.code AS program_code,
-                p.name AS program_name
                 p.name AS program_name,
                 (
                     SELECT COUNT(*)

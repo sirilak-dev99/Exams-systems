@@ -144,6 +144,16 @@ final class CourseModel
             $params[':group_id'] = (int)$filters['course_groups_id'];
         }
 
+        if (!empty($filters['program_versions_id']) && ctype_digit((string)$filters['program_versions_id'])) {
+            $sql .= " AND EXISTS (
+                SELECT 1
+                FROM program_version_courses pvc
+                WHERE pvc.courses_id = c.id_courses
+                    AND pvc.program_versions_id = :pv_id
+            )";
+            $params[':pv_id'] = (int)$filters['program_versions_id'];
+        }
+
         if (!empty($filters['q'])) {
             $kw = '%' . trim((string)$filters['q']) . '%';
             $sql .= " AND (c.code LIKE :q_code OR c.name LIKE :q_name)";
