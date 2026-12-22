@@ -648,13 +648,14 @@
 
     // ---------- ปุ่มล้างตัวกรอง ----------
     function filterReset(box) {
-        if (box.dataset.resetReady) {
+        var own = '.qb-reset, .cm-reset, .ad-clear, .sr-filters__clear, [id$="Reset"], [id$="Clear"]';
+        if (box.dataset.resetReady || box.querySelector(own) || (box.parentElement && box.parentElement.querySelector(own))) {
             return;
         }
         box.dataset.resetReady = '1';
         var btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'btn btn--ghost btn--sm qb-reset';
+        btn.className = 'btn btn--ghost btn--sm qb-autoreset';
         btn.textContent = 'ล้างตัวกรอง';
         btn.hidden = true;
         box.appendChild(btn);
@@ -663,14 +664,21 @@
                 return !f.disabled && !f.closest('[hidden]');
             });
         }
+        function base(f) {
+            if (f.tagName !== 'SELECT') {
+                return f.defaultValue || '';
+            }
+            var d = Array.prototype.filter.call(f.options, function (o) { return o.defaultSelected; })[0] || f.options[0];
+            return d ? d.value : '';
+        }
         function sync() {
-            btn.hidden = !fields().some(function (f) { return f.value.trim() !== ''; });
+            btn.hidden = !fields().some(function (f) { return f.value !== base(f); });
         }
         box.addEventListener('input', sync);
         box.addEventListener('change', sync);
         btn.addEventListener('click', function () {
-            var changed = fields().filter(function (f) { return f.value !== ''; });
-            changed.forEach(function (f) { f.value = ''; });
+            var changed = fields().filter(function (f) { return f.value !== base(f); });
+            changed.forEach(function (f) { f.value = base(f); });
             if (changed.length) {
                 var last = changed[changed.length - 1];
                 last.dispatchEvent(new Event(last.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));

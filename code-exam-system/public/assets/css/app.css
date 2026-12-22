@@ -34627,7 +34627,7 @@ a.home-card__title:hover {
 
 /* ---------- ปุ่มล้างตัวกรอง ---------- */
 
-.qb-reset {
+.qb-autoreset {
   flex: none;
   min-height: 40px;
   color: var(--c-primary);
@@ -34676,4 +34676,33 @@ fieldset.field {
 fieldset.field > legend {
   margin-bottom: 8px;
   padding: 0;
+}
+
+/* ---------- คลังข้อสอบ: ตารางพอดีจอ ---------- */
+
+.qb-table td,
+.qb-table th {
+  padding-right: 10px;
+  padding-left: 10px;
+}
+
+.qb-table .qb-table__text {
+  min-width: 200px;
+  max-width: 320px;
+}
+
+.qb-table .qb-table__where {
+  min-width: 120px;
+}
+
+.qb-table .qb-act {
+  width: 38px;
+  height: 38px;
+  margin: 0 1px;
+}
+
+/* ---------- รายงาน: สรุป 4 ช่องเป็นแถวละ 2 หรือ 4 ---------- */
+
+.sr .sr-sum:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 }
