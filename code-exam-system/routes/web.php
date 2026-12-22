@@ -254,6 +254,9 @@ $router->post('/me/avatar/delete', [MeController::class, 'deleteAvatar']);
 // กลุ่ม API จัดการผู้ใช้ บทบาท และสิทธิ์ฝั่งแอดมิน (Admin Users & Roles API)
 $router->get('/api/admin/users', [AdminUserRoleController::class, 'userIndex']);
 $router->post('/api/admin/users', [AdminUserRoleController::class, 'userStore']);
+$router->post('/api/admin/users/bulk-action', [AdminUserRoleController::class, 'bulkAction']);
+$router->get('/api/admin/users/{id}/role-impact', [AdminUserRoleController::class, 'roleImpact']);
+$router->post('/api/admin/users/{id}/reset-password', [AdminUserRoleController::class, 'resetPassword']);
 $router->post('/api/admin/users/{id}', [AdminUserRoleController::class, 'userUpdate']);
 $router->post('/api/admin/users/{id}/toggle-active', [AdminUserRoleController::class, 'userToggleActive']);
 $router->post('/api/admin/users/{id}/delete', [AdminUserRoleController::class, 'userDestroy']);
