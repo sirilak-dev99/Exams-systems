@@ -35860,3 +35860,10 @@ fieldset.field > legend {
     margin-left: 0;
   }
 }
+
+/* ---------- เพิ่มข้อสอบ: แผงด้านขวาอยู่กับที่ ---------- */
+
+.qf-side {
+  position: static;
+  top: auto;
+}
