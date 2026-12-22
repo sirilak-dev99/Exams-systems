@@ -34879,3 +34879,16 @@ fieldset.field > legend {
   color: var(--c-primary);
   font-weight: 700;
 }
+
+/* ---------- หน้าหลัก: งานรอตรวจเป็นสีเหลือง ---------- */
+
+.home-chip--info {
+  background: #FFE38F;
+  color: #5C4300;
+  box-shadow: inset 0 0 0 1px #F2C94C;
+}
+
+.home-card--info .home-card__icon {
+  background: #FFE38F;
+  color: #7A5A00;
+}
