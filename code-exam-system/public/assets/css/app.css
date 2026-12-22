@@ -17736,6 +17736,10 @@ input[type="radio"] {
   .home-exam {
     flex-wrap: wrap;
   }
+
+  .home-exam__text {
+    flex: 1 1 100%;
+  }
 }
 
 /* ==================== 79. ดูเนื้อหาฉบับข้อสอบ — question versions ==================== */
@@ -33582,5 +33586,330 @@ button.qb-act[aria-expanded="true"] {
 @media (max-width: 700px) {
   #importCourses .is-defaults {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== 117. หน้าหลักทุกบทบาท — หัวเพจ › สิ่งที่ต้องทำ › ตัวเลขสรุป › เนื้อหาหลัก ==================== */
+
+.home-head {
+  margin-bottom: 4px;
+}
+
+.home-head .greet__text p {
+  margin: 4px 0 0;
+}
+
+.home-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-primary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.home-more:hover {
+  text-decoration: underline;
+}
+
+.home-more svg {
+  flex: none;
+}
+
+/* ---------- สิ่งที่ต้องทำ ---------- */
+
+.home-todo__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.home-todo__item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--c-line);
+}
+
+.home-todo__item:first-child {
+  border-top: 0;
+}
+
+.home-todo__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--c-primary);
+}
+
+.home-todo__item--live .home-todo__dot {
+  background: var(--c-success);
+  box-shadow: 0 0 0 4px var(--c-success-bg);
+}
+
+.home-todo__item--warn .home-todo__dot {
+  background: var(--c-warning);
+  box-shadow: 0 0 0 4px var(--c-warning-bg);
+}
+
+.home-todo__item--info .home-todo__dot {
+  box-shadow: 0 0 0 4px var(--c-primary-soft);
+}
+
+.home-todo__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-todo__text b {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--c-ink);
+  overflow-wrap: anywhere;
+}
+
+.home-todo__text span {
+  font-size: 13.5px;
+  color: var(--c-muted);
+}
+
+.home-todo__item .btn {
+  flex: none;
+}
+
+.home-todo__none,
+.home-todo__wait {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 18px 24px;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.home-todo__none b {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--c-success);
+}
+
+.home-todo .stu-list {
+  padding: 16px 24px;
+}
+
+/* ---------- ตัวเลขสรุป ---------- */
+
+.home-stats {
+  margin: 0;
+}
+
+/* ---------- เนื้อหาหลัก ---------- */
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.home-grid__main,
+.home-grid__side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.home-grid .card--flush > .card__head {
+  padding: 14px 20px;
+}
+
+.home-grid .card__head h2,
+.home-todo .card__head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16.5px;
+}
+
+.home-grid .card__head svg:not(.home-more svg),
+.home-todo .card__head h2 svg {
+  display: none;
+}
+
+.home-exams__list {
+  margin: 0;
+  padding: 4px 20px 12px;
+}
+
+/* ---------- ข่าวประกาศ ---------- */
+
+.home-news .dash-list {
+  margin: 0;
+  padding: 4px 20px 12px;
+}
+
+.home-news .dash-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+  border-top: 1px solid var(--c-line);
+}
+
+.home-news .dash-list li:first-child {
+  border-top: 0;
+}
+
+.home-news .dash-list b,
+.home-news .dash-list b a {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-ink);
+  text-decoration: none;
+}
+
+.home-news .dash-list b a:hover {
+  color: var(--c-primary);
+  text-decoration: underline;
+}
+
+.home-news .dash-list span {
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+.home-news__empty,
+.home-news__one {
+  margin: 0;
+  padding: 14px 20px;
+}
+
+.home-news__empty {
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.home-news__one {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-news__title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-ink);
+  text-decoration: none;
+}
+
+.home-news__title:hover {
+  color: var(--c-primary);
+  text-decoration: underline;
+}
+
+.home-news__meta {
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+@media (max-width: 1000px) {
+  .home-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .home-todo__item {
+    flex-wrap: wrap;
+    padding: 12px 16px;
+  }
+
+  .home-todo__item .btn {
+    margin-left: 24px;
+  }
+}
+
+.home-stats.cs-tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.home-grid .dash-live__stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.home-grid .dash-live__cols {
+  grid-template-columns: 1fr;
+}
+
+@media (max-width: 900px) {
+  .home-stats.cs-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---------- การ์ดรายวิชาและเนื้อหาบนหน้าหลัก ---------- */
+
+.home-grid .course-card,
+.home-grid .content-card {
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+
+.home-grid .course-card__img {
+  min-height: 0;
+  padding: 14px 16px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+}
+
+.home-grid .course-card__code {
+  color: var(--c-ink);
+}
+
+.home-grid .course-card__icon,
+.home-grid .content-card__icon {
+  background: var(--c-surface);
+  color: var(--c-primary);
+  box-shadow: none;
+}
+
+.home-grid .content-card__img {
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+}
+
+.home-grid .content-card__img::after {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .home-todo__item {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr);
+    align-items: start;
+    gap: 6px 12px;
+  }
+
+  .home-todo__dot {
+    margin-top: 7px;
+  }
+
+  .home-todo__item .btn {
+    grid-column: 2;
+    justify-self: start;
+    margin-left: 0;
+  }
+
+  .home-exam {
+    flex-wrap: wrap;
   }
 }

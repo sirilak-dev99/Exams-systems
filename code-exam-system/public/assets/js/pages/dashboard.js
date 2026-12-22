@@ -24,6 +24,68 @@
     }
 
 
+    function setStat(id, value, sub) {
+        var v = document.getElementById(id);
+        var t = document.getElementById(id + 'Sub');
+        if (v) {
+            v.textContent = value;
+        }
+        if (t) {
+            t.textContent = sub || '';
+        }
+    }
+
+    // ---------- สิ่งที่ต้องทำ ----------
+    function makeTodo(list, sources) {
+        var items = [];
+        var left = sources;
+        function draw() {
+            list.textContent = '';
+            list.removeAttribute('aria-busy');
+            if (!items.length) {
+                var none = el('li', 'home-todo__none');
+                none.appendChild(el('b', '', 'ไม่มีงานค้าง'));
+                none.appendChild(el('span', '', 'เรื่องที่ต้องทำจะแสดงที่นี่เมื่อมี'));
+                list.appendChild(none);
+                return;
+            }
+            items.sort(function (a, b) { return a.rank - b.rank; }).forEach(function (it) {
+                var li = el('li', 'home-todo__item home-todo__item--' + it.tone);
+                var dot = el('span', 'home-todo__dot');
+                dot.setAttribute('aria-hidden', 'true');
+                li.appendChild(dot);
+                var text = el('div', 'home-todo__text');
+                text.appendChild(el('b', '', it.title));
+                if (it.sub) {
+                    text.appendChild(el('span', '', it.sub));
+                }
+                li.appendChild(text);
+                var go = el('a', 'btn btn--sm ' + (it.primary ? 'btn--primary' : 'btn--secondary'), it.action);
+                go.href = Api.url(it.href);
+                li.appendChild(go);
+                list.appendChild(li);
+            });
+        }
+        return {
+            add: function (more) {
+                items = items.concat(more || []);
+                left -= 1;
+                if (left <= 0) {
+                    draw();
+                }
+            }
+        };
+    }
+
+    var examsPromise = null;
+
+    function examsReq() {
+        if (!examsPromise) {
+            examsPromise = Api.get('/exams');
+        }
+        return examsPromise;
+    }
+
     function timeLabel(value) {
         var d = new Date(String(value).replace(' ', 'T'));
         if (isNaN(d)) {
@@ -70,6 +132,27 @@
     return;
 
     function loadAdmin() {
+        var todoList = q('#homeTodo');
+        var todo = todoList ? makeTodo(todoList, q('#dashLive') ? 2 : 1) : { add: function () {} };
+
+        termReady.then(function () {
+            var out = [];
+            if (!activeTerm) {
+                out.push({ rank: 1, tone: 'warn', title: 'ยังไม่ได้กำหนดภาคการศึกษาปัจจุบัน', sub: 'การเปิดสอนและการสอบต้องอ้างอิงภาคการศึกษาปัจจุบัน', action: 'กำหนดภาค', href: '/academic-terms', primary: true });
+            } else {
+                var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(activeTerm.end_date || ''));
+                if (m) {
+                    var end = new Date(+m[1], +m[2] - 1, +m[3]);
+                    var now = new Date();
+                    var days = Math.ceil((end - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+                    if (days >= 0 && days <= 30) {
+                        out.push({ rank: 3, tone: 'info', title: 'ภาค ' + activeTerm.term_no + '/' + activeTerm.academic_year + ' จะสิ้นสุดใน ' + days + ' วัน', sub: 'เตรียมเพิ่มภาคถัดไปและเปิดรายวิชา', action: 'จัดการภาค', href: '/academic-terms' });
+                    }
+                }
+            }
+            todo.add(out);
+        }, function () { todo.add([]); });
+
         // ---------- ตัวเลขสรุป ----------
         var targetLabels = { all: 'ทุกคน', student: 'นิสิต', teacher: 'อาจารย์', academic_staff: 'เจ้าหน้าที่วิชาการ', admin: 'ผู้ดูแลระบบ' };
         var thMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -111,6 +194,7 @@
         if (q('#dashLive')) {
             Api.get('/api/admin/dashboard/overview').then(function (res) {
                 if (!res.ok) {
+                    todo.add([]);
                     return;
                 }
                 var o = res.data || {};
@@ -119,6 +203,14 @@
                 var sec = o.security || {};
                 var live = o.live_exams || [];
                 var num = function (v) { return (Number(v) || 0).toLocaleString('th-TH'); };
+                var found = [];
+                if (live.length) {
+                    found.push({ rank: 1, tone: 'live', title: 'มีการสอบกำลังดำเนินอยู่ ' + num(live.length) + ' ชุด', sub: 'กำลังทำข้อสอบ ' + num(sec.active_attempts_now) + ' คน', action: 'ติดตาม', href: '/?view=results', primary: true });
+                }
+                if (Number(sec.failed_logins_24h) > 0 && Api.can('system.settings')) {
+                    found.push({ rank: 2, tone: 'warn', title: 'เข้าระบบไม่สำเร็จ ' + num(sec.failed_logins_24h) + ' ครั้งใน 24 ชั่วโมง', sub: 'ตรวจว่ามีบัญชีใดถูกลองรหัสผ่านซ้ำหรือไม่', action: 'ตรวจสอบ', href: '/admin/settings?view=logins' });
+                }
+                todo.add(found);
                 q('#dlActive').textContent = num(sec.active_attempts_now) + ' คน';
                 q('#dlOpen').textContent = num(live.length) + ' ชุด';
                 q('#dlExams').textContent = num((+ex.draft || 0) + (+ex.published || 0) + (+ex.closed || 0) + (+ex.archived || 0));
@@ -533,14 +625,84 @@
         if (homeCourses && !homeCourses.dataset.filled && Api.can('course.view')) {
             loadTeaching();
         }
-        var box = document.getElementById('homeAnnounce');
-        if (box && !box.dataset.filled) {
-            loadAnnounce(box);
+        var news = document.getElementById('homeNewsList');
+        if (news) {
+            loadNews(news);
         }
         var examList = document.getElementById('homeExamList');
         if (examList) {
             loadExams(examList);
         }
+        if (document.getElementById('homeTodo') && !q('#adminTiles')) {
+            loadTeacherHome();
+        }
+    }
+
+    // ---------- อาจารย์: สิ่งที่ต้องทำและตัวเลขสรุป ----------
+    function loadTeacherHome() {
+        var todo = makeTodo(document.getElementById('homeTodo'), 2);
+        var num = function (v) { return (Number(v) || 0).toLocaleString('th-TH'); };
+        examsReq().then(function (res) {
+            var out = [];
+            var exams = res.ok ? res.data.exams || [] : [];
+            var now = new Date();
+            var limit = new Date(now.getTime() + 7 * 24 * 3600 * 1000);
+            var pub = 0;
+            var draft = 0;
+            var soon = 0;
+            exams.forEach(function (e) {
+                var open = sqlDate(e.open_at);
+                var close = sqlDate(e.close_at);
+                pub += e.status === 'published' ? 1 : 0;
+                draft += e.status === 'draft' ? 1 : 0;
+                if (e.status === 'published' && open && close && close > now && open <= limit) {
+                    soon += 1;
+                    if (open <= now) {
+                        out.push({ rank: 1, tone: 'live', title: 'กำลังสอบ: ' + e.title, sub: whenText(open, close, now), action: 'คุมสอบ', href: '/exams?proctor=' + encodeURIComponent(e.id_exams), primary: true });
+                    }
+                }
+                if (e.status === 'draft' && open && open > now && open <= limit) {
+                    out.push({ rank: 3, tone: 'warn', title: 'ยังไม่เผยแพร่: ' + e.title, sub: 'กำหนดเปิดสอบ ' + whenText(open, close || open, now), action: 'เปิดดู', href: '/exams?exam=' + encodeURIComponent(e.id_exams) });
+                }
+            });
+            setStat('thStExam', res.ok ? num(exams.length) + ' ชุด' : '—', res.ok ? 'เผยแพร่ ' + num(pub) + ' · ร่าง ' + num(draft) : 'โหลดไม่สำเร็จ');
+            setStat('thStSoon', res.ok ? num(soon) + ' ชุด' : '—', soon ? 'นับรวมที่กำลังสอบอยู่' : 'ไม่มีกำหนดสอบ');
+            todo.add(out);
+        });
+        Api.get('/me/grading-summary').then(function (res) {
+            var rows = (res.ok ? res.data.exams || [] : []).filter(function (x) { return Number(x.pending_answers_count) > 0; });
+            var total = rows.reduce(function (n, x) { return n + (Number(x.pending_answers_count) || 0); }, 0);
+            setStat('thStGrade', num(total) + ' คำตอบ', rows.length ? 'ใน ' + num(rows.length) + ' ชุดสอบ' : 'ไม่มีงานค้าง');
+            todo.add(rows.slice(0, 3).map(function (x) {
+                var mine = Number(x.assigned_to_me_count) || 0;
+                return { rank: 2, tone: 'info', title: 'ตรวจคำตอบ: ' + x.exam_title, sub: 'ค้าง ' + num(x.pending_answers_count) + ' คำตอบ' + (mine ? ' · มอบให้คุณ ' + num(mine) : ''), action: 'ตรวจ', href: '/exams?view=grading&exam=' + encodeURIComponent(x.id_exams) };
+            }));
+        });
+    }
+
+    // ---------- ข่าวประกาศ ----------
+    function loadNews(list) {
+        var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        Api.get('/announcements').then(function (res) {
+            var items = res.ok ? (res.data.announcements || []).slice() : [];
+            items.sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
+            list.textContent = '';
+            if (!items.length) {
+                list.appendChild(el('li', 'dash-list__empty', res.ok ? 'ยังไม่มีประกาศ' : 'โหลดประกาศไม่สำเร็จ'));
+                return;
+            }
+            items.slice(0, 4).forEach(function (a) {
+                var li = el('li');
+                var link = el('a', '', a.title);
+                link.href = Api.url('/?view=news');
+                li.appendChild(el('b')).appendChild(link);
+                var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(a.created_at || ''));
+                if (m) {
+                    li.appendChild(el('span', '', Number(m[3]) + ' ' + months[Number(m[2]) - 1] + ' ' + (Number(m[1]) + 543)));
+                }
+                list.appendChild(li);
+            });
+        });
     }
 
     // ---------- การสอบวันนี้และที่ใกล้ถึง ----------
@@ -566,7 +728,7 @@
     }
 
     function loadExams(list) {
-        Api.get('/exams').then(function (res) {
+        examsReq().then(function (res) {
             list.textContent = '';
             if (!res.ok) {
                 list.appendChild(el('li', 'muted', 'โหลดชุดสอบไม่สำเร็จ'));
@@ -600,82 +762,6 @@
                 }
                 list.appendChild(li);
             });
-        });
-    }
-
-    // ---------- ประกาศสำคัญ ----------
-    function loadAnnounce(box) {
-        Api.get('/announcements').then(function (res) {
-            var items = res.ok ? (res.data.announcements || []).slice() : [];
-            items.sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
-            var body = box.querySelector('.announce__body');
-            if (!items.length || !body) {
-                return;
-            }
-            var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-            var date = el('span', 'announce__date');
-            var dateText = el('span', '');
-            date.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>';
-            date.appendChild(dateText);
-            box.appendChild(date);
-            var at = 0;
-            var pos = null;
-            var prev = null;
-            var next = null;
-
-            // ---------- แสดงประกาศทีละรายการ ----------
-            function show() {
-                var a = items[at];
-                body.textContent = '';
-                var link = el('a', '');
-                link.href = Api.url('/?view=news');
-                link.appendChild(el('b', '', a.title));
-                body.appendChild(link);
-                var text = String(a.content || '').replace(/\s+/g, ' ').trim();
-                if (text) {
-                    body.appendChild(el('span', '', text.length > 140 ? text.slice(0, 140) + '…' : text));
-                }
-                var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(a.created_at || ''));
-                date.hidden = !m;
-                dateText.textContent = m ? Number(m[3]) + ' ' + months[Number(m[2]) - 1] + ' ' + (Number(m[1]) + 543) : '';
-                if (pos) {
-                    pos.textContent = (at + 1) + ' / ' + items.length;
-                    prev.disabled = at === 0;
-                    next.disabled = at === items.length - 1;
-                }
-            }
-
-            var tools = el('div', 'announce__tools');
-            if (items.length > 1) {
-                var pager = el('div', 'announce__pager');
-                pager.setAttribute('role', 'group');
-                pager.setAttribute('aria-label', 'เลื่อนดูประกาศ');
-                var arrow = function (d) {
-                    return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
-                };
-                prev = el('button', 'qb-act qb-act--mini');
-                prev.type = 'button';
-                prev.setAttribute('aria-label', 'ประกาศก่อนหน้า (ใหม่กว่า)');
-                prev.innerHTML = arrow('M15 6l-6 6 6 6');
-                next = el('button', 'qb-act qb-act--mini');
-                next.type = 'button';
-                next.setAttribute('aria-label', 'ประกาศถัดไป (เก่ากว่า)');
-                next.innerHTML = arrow('M9 6l6 6-6 6');
-                pos = el('span', 'announce__pos');
-                pos.setAttribute('aria-live', 'polite');
-                prev.addEventListener('click', function () { at = Math.max(0, at - 1); show(); });
-                next.addEventListener('click', function () { at = Math.min(items.length - 1, at + 1); show(); });
-                pager.appendChild(prev);
-                pager.appendChild(pos);
-                pager.appendChild(next);
-                tools.appendChild(pager);
-            }
-            var all = el('a', 'home-more', 'ประกาศทั้งหมด (' + items.length + ')');
-            all.href = Api.url('/?view=news');
-            all.insertAdjacentHTML('beforeend', '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');
-            tools.appendChild(all);
-            box.appendChild(tools);
-            show();
         });
     }
 
@@ -727,6 +813,8 @@
             rows = (rows || []).filter(Boolean).sort(function (a, b) {
                 return (b.current ? 1 : 0) - (a.current ? 1 : 0) || String(a.o.course_code).localeCompare(String(b.o.course_code));
             });
+            var current = rows.filter(function (row) { return row.current; }).length;
+            setStat('thStCourse', rows.length + ' วิชา', rows.length ? (current ? 'ภาคปัจจุบัน ' + current + ' วิชา' : 'ไม่มีวิชาในภาคปัจจุบัน') : 'ยังไม่มีรายวิชา');
             if (!rows.length) {
                 homeEmpty(homeCourses, 'ยังไม่มีรายวิชาที่สอน', 'เมื่อเจ้าหน้าที่วิชาการเพิ่มคุณเป็นผู้สอนในกลุ่มเรียน รายวิชาจะแสดงที่นี่');
                 if (homeContents && !homeContents.dataset.filled) {

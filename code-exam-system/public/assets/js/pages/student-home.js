@@ -164,6 +164,9 @@
             $('shNoticeTitle').href = Api.url('/student/news#news-' + encodeURIComponent(a.id_announcements));
             $('shNoticeDate').textContent = S.dateText(a.created_at, { day: true }) + (list.length > 1 ? ' · มีประกาศอีก ' + (list.length - 1) + ' เรื่อง' : '');
             $('shNotice').hidden = false;
+            if ($('shNoticeEmpty')) {
+                $('shNoticeEmpty').hidden = true;
+            }
         });
     }
 
