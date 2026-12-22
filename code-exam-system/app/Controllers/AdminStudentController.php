@@ -583,7 +583,7 @@ final class AdminStudentController extends Controller
     // GET /api/admin/students/lookup?student_code=66160157&academic_terms_id=1
     public function lookup(): void
     {
-        Security::requirePermission('user.view');
+        $this->requireStudentAdminAccess();
 
         $studentCode = trim((string)($_GET['student_code'] ?? ''));
         $termId = isset($_GET['academic_terms_id']) && $_GET['academic_terms_id'] !== ''
@@ -605,7 +605,7 @@ final class AdminStudentController extends Controller
     // POST /api/admin/students/{id}/sync-courses
     public function syncCourses(int|string $id): void
     {
-        Security::requirePermission('user.manage');
+        $this->requireStudentAdminAccess();
         $this->verifyCsrfIfWeb();
 
         $userId = $this->parsePositiveId($id);
@@ -653,35 +653,58 @@ final class AdminStudentController extends Controller
         $userIds = $this->parseIdArray($input['user_ids'] ?? null);
 
         if (!in_array($action, ['deactivate', 'activate', 'change_year_level'], true)) {
-            $this->json(422, null, ['code' => 'INVALID_ACTION', 'message' => 'action ต้องเป็น deactivate, activate หรือ change_year_level']);
+            $this->json(422, null, [
+                'code'    => 'INVALID_ACTION',
+                'message' => 'action ต้องเป็น deactivate, activate หรือ change_year_level',
+            ]);
             return;
         }
 
         if ($userIds === null || $userIds === []) {
-            $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'กรุณาระบุ user_ids อย่างน้อย 1 คน']);
+            $this->json(422, null, [
+                'code'    => 'VALIDATION_ERROR',
+                'message' => 'กรุณาระบุ user_ids อย่างน้อย 1 คน',
+            ]);
             return;
         }
 
-        $userIds = array_values(array_unique($userIds));
-        $db = Database::getConnection();
+        $userIds      = array_values(array_unique($userIds));
+        $db           = Database::getConnection();
         $placeholders = implode(',', array_fill(0, count($userIds), '?'));
-        $affected = 0;
+        $affected     = 0;
+        $auditMeta    = ['user_ids' => $userIds];
 
         if ($action === 'deactivate' || $action === 'activate') {
             $activeVal = $action === 'activate' ? 1 : 0;
-            $stmt = $db->prepare("UPDATE users SET active = ? WHERE id_users IN ({$placeholders}) AND deleted_at IS NULL");
+            $stmt = $db->prepare("
+                UPDATE users
+                SET active = ?
+                WHERE id_users IN ({$placeholders})
+                    AND deleted_at IS NULL
+            ");
             $stmt->execute(array_merge([$activeVal], $userIds));
             $affected = $stmt->rowCount();
         } elseif ($action === 'change_year_level') {
             $targetYear = $this->parsePositiveId($input['to_year_level'] ?? null);
             if ($targetYear === null || $targetYear < 1 || $targetYear > 8) {
-                $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'to_year_level ต้องอยู่ระหว่าง 1 ถึง 8']);
+                $this->json(422, null, [
+                    'code'    => 'VALIDATION_ERROR',
+                    'message' => 'to_year_level ต้องอยู่ระหว่าง 1 ถึง 8',
+                ]);
                 return;
             }
-            $stmt = $db->prepare("UPDATE student_program_enrollments SET current_year_level = ? WHERE users_id IN ({$placeholders}) AND status = 'studying'");
+            $stmt = $db->prepare("
+                UPDATE student_program_enrollments
+                SET current_year_level = ?
+                WHERE users_id IN ({$placeholders})
+                    AND status = 'studying'
+            ");
             $stmt->execute(array_merge([$targetYear], $userIds));
             $affected = $stmt->rowCount();
+            $auditMeta['to_year_level'] = $targetYear;
         }
+
+        $auditMeta['affected_count'] = $affected;
 
         $this->auditModel->record(
             $actorId,
@@ -689,12 +712,17 @@ final class AdminStudentController extends Controller
             'users',
             null,
             null,
-            ['user_ids' => $userIds, 'affected' => $affected],
+            $auditMeta,
             'จัดการข้อมูลนิสิตแบบหลายคน (' . $action . ')',
             $this->clientIp(),
             $this->clientUserAgent()
         );
 
-        $this->json(200, ['action' => $action, 'affected_count' => $affected, 'user_ids' => $userIds], null);
+        $this->json(200, [
+            'action'         => $action,
+            'affected_count' => $affected,
+            'user_ids'       => $userIds,
+        ], null);
     }
+
 }

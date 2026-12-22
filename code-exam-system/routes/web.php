@@ -278,6 +278,7 @@ $router->get('/api/admin/students', [AdminStudentController::class, 'index']);
 $router->get('/api/admin/students/lookup', [AdminStudentController::class, 'lookup']); // <--- วางตรงนี้
 $router->get('/api/admin/students/promotion-batches', [AdminStudentController::class, 'promotionBatches']);
 $router->post('/api/admin/students/promote', [AdminStudentController::class, 'promoteBatch']);
+$router->post('/api/admin/students/bulk-action', [AdminStudentController::class, 'bulkAction']);
 $router->get('/api/admin/students/{id}', [AdminStudentController::class, 'show']);
 $router->post('/api/admin/students/{id}/sync-courses', [AdminStudentController::class, 'syncCourses']); // <--- วางตรงนี้
 $router->post('/api/admin/students/{id}/enrollments', [AdminStudentController::class, 'storeEnrollment']);
