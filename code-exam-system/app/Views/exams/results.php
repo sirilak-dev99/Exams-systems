@@ -1,6 +1,6 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle  = 'ผลสอบและรายงาน';
+$crumbTitle  = 'ผลสอบ';
 $pageTitle   = $crumbTitle;
 $pageScripts = ['/js/pages/report-charts.js', '/js/pages/results-home.js'];
 require dirname(__DIR__) . '/includes/header.php';

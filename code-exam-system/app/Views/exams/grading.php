@@ -1,7 +1,7 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $gqTab       = (isset($_GET['manage']) || ($_GET['tab'] ?? '') === 'manage') ? 'manage' : 'mine';
-$crumbTitle  = 'งานตรวจของฉัน';
+$crumbTitle  = 'งานตรวจ';
 $pageTitle   = $crumbTitle;
 $pageScripts = [$gqTab === 'manage' ? '/js/pages/grading-manage.js' : '/js/pages/grading-queue.js'];
 require dirname(__DIR__) . '/includes/header.php';

@@ -24,7 +24,7 @@ $secNo = $teachersMode ? 0 : 1;
     <?php $banner = $teachersMode ? [
         'id'      => 'auTitle',
         'icon'    => 'user',
-        'title'   => 'จัดการข้อมูลอาจารย์',
+        'title'   => 'อาจารย์',
         'text'    => 'เพิ่มอาจารย์ทีละคนผ่านฟอร์ม แก้ไขข้อมูล และเปิดหรือปิดการใช้งานบัญชี',
         'actions' => '<button class="btn btn--primary" type="button" id="auNew">+ เพิ่มอาจารย์</button>',
     ] : [

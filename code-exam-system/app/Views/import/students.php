@@ -22,7 +22,7 @@ $thisYear = (int)date('Y') + 543;
 ?>
 <div class="iq" id="importStudents" data-max-mb="<?= (int)$maxImportMb ?>">
     <?php /* ---------- หัวข้อ ---------- */ ?>
-    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/admin/students">← จัดการนิสิต</a> › นำเข้ารายชื่อนิสิต</nav>
+    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/admin/students">← นิสิต</a> › นำเข้ารายชื่อนิสิต</nav>
     <section class="ed-panel task-head">
         <div class="ed-hero__top">
             <div class="ed-hero__text">

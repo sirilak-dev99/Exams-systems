@@ -1,6 +1,6 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle  = 'จัดการชุดสอบ';
+$crumbTitle  = 'ชุดสอบ';
 $pageTitle   = 'คุมสอบ';
 $pageScripts = ['/js/pages/exam-proctor.js'];
 require dirname(__DIR__) . '/includes/header.php';
@@ -8,7 +8,7 @@ require dirname(__DIR__) . '/includes/header.php';
 $examId = (int)($_GET['proctor'] ?? 0);
 ?>
 <div class="pc" id="examProctor" data-exam="<?= $examId ?>">
-    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams">← จัดการชุดสอบ</a> › <span id="pcCrumb">คุมสอบ</span></nav>
+    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams">← ชุดสอบ</a> › <span id="pcCrumb">คุมสอบ</span></nav>
     <div class="alert alert--danger" id="pcError" role="alert" hidden><b></b></div>
 
     <div id="pcBody" hidden>

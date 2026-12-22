@@ -1,7 +1,7 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle  = 'ติดตามผลการสอบ';
-$pageTitle   = 'ติดตามผลการสอบ';
+$crumbTitle  = 'ผลสอบ';
+$pageTitle   = 'ผลสอบ';
 $pageScripts = ['/js/pages/tracking.js'];
 require dirname(__DIR__) . '/includes/header.php';
 ?>
@@ -11,7 +11,7 @@ require dirname(__DIR__) . '/includes/header.php';
         <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
         <span class="dash-hero__icon" aria-hidden="true"><svg width="64" height="64" viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="9" rx="1" fill="currentColor"/><rect x="10" y="6" width="4" height="15" rx="1" fill="currentColor"/><rect x="17" y="9" width="4" height="12" rx="1" fill="currentColor"/></svg></span>
         <div class="greet__text">
-            <h1 id="tkTitle">ติดตามผลการสอบ</h1>
+            <h1 id="tkTitle">ผลสอบ</h1>
             <p><?= Security::hasPermission('student.track') ? 'ภาพรวมการสอบของทุกรายวิชา และรายชื่อนิสิตที่ต้องติดตาม · ไม่แสดงคะแนนรายบุคคล' : 'ภาพรวมการสอบของทุกรายวิชา ไม่แสดงรายชื่อหรือคะแนนของนิสิต' ?></p>
         </div>
     </section>

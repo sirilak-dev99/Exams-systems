@@ -1,6 +1,6 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle  = 'ผลสอบและรายงาน';
+$crumbTitle  = 'ผลสอบ';
 $pageTitle   = 'รายงานผลสอบ';
 $pageScripts = ['/js/pages/report-charts.js', '/js/pages/exam-report.js', '/js/pages/exam-written.js'];
 require dirname(__DIR__) . '/includes/header.php';
@@ -17,7 +17,7 @@ $tabs = [
 ];
 ?>
 <div class="cv er" id="examReport" data-exam="<?= $examId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-bloom='<?= Security::escape(json_encode($bloomLevels, JSON_UNESCAPED_UNICODE)) ?>'>
-    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams?view=results">← ผลสอบและรายงาน</a> › <span id="erCrumb">รายงานผลสอบ</span></nav>
+    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams?view=results">← ผลสอบ</a> › <span id="erCrumb">รายงานผลสอบ</span></nav>
     <div class="alert alert--danger" id="erError" role="alert" hidden><b></b></div>
 
     <div id="erBody" hidden>
@@ -44,7 +44,7 @@ $tabs = [
 
         <?php /* ---------- แถบแท็บ ติดด้านบน ---------- */ ?>
         <div class="er-dock" id="erDock">
-            <div class="cv-tabbar" id="erTabbar">
+            <div class="cv-tabbar cv-tabbar--line" id="erTabbar">
                 <button class="cv-tabbar__nav cv-tabbar__nav--prev" type="button" data-scroll="-1" aria-label="เลื่อนแท็บไปทางซ้าย" tabindex="-1" hidden><?= ui_icon('chev', 18) ?></button>
                 <div class="cv-tabs" role="tablist" aria-label="รายงานผลสอบ" id="erTabs">
                     <?php foreach ($tabs as $key => [$label, $icon]): ?>

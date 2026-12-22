@@ -1,6 +1,6 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle  = 'ผลการสอบ';
+$crumbTitle  = 'ผลสอบ';
 $pageScripts = ['/js/student.js', '/js/pages/student-results.js'];
 require dirname(__DIR__) . '/includes/header.php';
 ?>
@@ -10,7 +10,7 @@ require dirname(__DIR__) . '/includes/header.php';
         <?php $banner = [
             'id' => 'srTitle',
             'icon' => 'chart',
-            'title' => 'ผลการสอบ',
+            'title' => 'ผลสอบ',
             'text' => 'คะแนนของการสอบที่ส่งแล้ว คะแนนและเฉลยจะแสดงตามเวลาที่อาจารย์กำหนด',
         ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
 

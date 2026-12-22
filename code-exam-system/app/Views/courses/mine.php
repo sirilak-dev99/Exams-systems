@@ -1,7 +1,7 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle  = 'จัดการรายวิชา';
-$pageTitle   = 'จัดการรายวิชา';
+$crumbTitle  = 'รายวิชา';
+$pageTitle   = 'รายวิชา';
 $pageScripts = ['/js/pages/courses-mine.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
@@ -16,11 +16,11 @@ $filters = [
 <?php $scopeAll = Security::hasAnyRole(['admin', 'academic_staff']); ?>
 <div id="myCourses" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-scope="<?= $scopeAll ? 'all' : 'mine' ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
-    <section class="greet hub-hero" aria-label="จัดการรายวิชา">
+    <section class="greet hub-hero" aria-label="รายวิชา">
         <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
         <span class="dash-hero__icon"><svg width="72" height="72" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 5c2.9-1.6 6-1.6 9 .3V20.5c-3-1.9-6.1-1.9-9-.3z" fill="currentColor"/><path d="M21.5 5c-2.9-1.6-6-1.6-9 .3V20.5c3-1.9 6.1-1.9 9-.3z" fill="currentColor"/></svg></span>
         <div class="greet__text">
-            <h1>จัดการรายวิชา</h1>
+            <h1>รายวิชา</h1>
             <p><?= $scopeAll ? 'ดูแลรายวิชาที่เปิดสอนทั้งหมด และจัดการข้อมูลที่เกี่ยวข้อง' : 'ดูแลรายวิชาที่ท่านรับผิดชอบ และจัดการข้อมูลที่เกี่ยวข้อง' ?></p>
         </div>
     </section>

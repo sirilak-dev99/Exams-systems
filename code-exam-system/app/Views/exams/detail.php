@@ -1,6 +1,6 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle  = 'จัดการชุดสอบ';
+$crumbTitle  = 'ชุดสอบ';
 $pageTitle   = 'รายละเอียดชุดสอบ';
 $pageScripts = ['/js/pages/exam-detail.js', '/js/pages/exam-codes.js'];
 require dirname(__DIR__) . '/includes/header.php';
@@ -18,7 +18,7 @@ $bloomLevels = [
 ?>
 <div class="ed" id="examDetail" data-exam="<?= $examId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-user-name="<?= Security::escape((string)($authUser['display_name'] ?? '')) ?>" data-bloom='<?= Security::escape(json_encode($bloomLevels, JSON_UNESCAPED_UNICODE)) ?>'>
     <?php /* ---------- เส้นทาง ---------- */ ?>
-    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams">← จัดการชุดสอบ</a> › <span id="edCrumb">รายละเอียดชุดสอบ</span></nav>
+    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams">← ชุดสอบ</a> › <span id="edCrumb">รายละเอียดชุดสอบ</span></nav>
 
     <div class="alert alert--danger" id="edError" role="alert" hidden><b></b></div>
     <div class="alert alert--warning" id="edAnnounce" role="status" hidden><?= ui_icon('bell', 22) ?><div><b>หมดเวลาสอบแล้ว แต่นิสิตยังไม่เห็นผลสอบ</b><span>ชุดสอบนี้ตั้งให้แสดงผลเมื่ออาจารย์ประกาศผล กด "ปิดการสอบ" เมื่อพร้อมประกาศผล นิสิตจะเห็นคะแนนทันทีที่ปิด</span></div></div>

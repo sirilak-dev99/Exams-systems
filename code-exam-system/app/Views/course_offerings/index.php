@@ -1,7 +1,7 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $courseOfferings = $courseOfferings ?? [];
-$crumbTitle  = Security::hasPermission('program.manage') ? 'หลักสูตรและรายวิชา' : 'จัดการรายวิชา';
+$crumbTitle  = Security::hasPermission('program.manage') ? 'หลักสูตรและรายวิชา' : 'รายวิชา';
 $pageScripts = ['/js/pages/course-offerings.js', '/js/pages/offering-manage.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
@@ -47,7 +47,7 @@ $percent = function ($value): string {
     <?php if (Security::hasPermission('program.manage')): ?>
         <a href="<?= Security::escape($appUrl) ?>/programs">หลักสูตรและรายวิชา</a> ›
     <?php else: ?>
-        <a href="<?= Security::escape($appUrl) ?>/courses">จัดการรายวิชา</a> ›
+        <a href="<?= Security::escape($appUrl) ?>/courses">รายวิชา</a> ›
     <?php endif; ?>
     <a href="<?= Security::escape($courseUrl) ?>"><?= Security::escape((string)$detail['course_code'] . ' ' . (string)$detail['course_name']) ?></a> ›
     <span aria-current="page">กลุ่มเรียนและผู้สอน</span>

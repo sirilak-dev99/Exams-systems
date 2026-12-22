@@ -19,7 +19,7 @@ foreach ($catalogTabs as [$href, , , $can]) {
 <?php /* ---------- หัวข้อ ---------- */ ?>
 <?php $banner = Security::hasPermission('program.manage')
     ? ['id' => 'catTitle', 'icon' => 'school', 'title' => 'หลักสูตรและรายวิชา', 'text' => 'ทุกหลักสูตรของคณะ · เปิดภาคการศึกษา จัดรายวิชา กลุ่มเรียน และผู้สอน']
-    : ['id' => 'catTitle', 'icon' => 'book', 'title' => 'จัดการรายวิชา', 'text' => 'ภาคการศึกษา และรายวิชาที่เปิดสอนในแต่ละภาค'];
+    : ['id' => 'catTitle', 'icon' => 'book', 'title' => 'รายวิชา', 'text' => 'ภาคการศึกษา และรายวิชาที่เปิดสอนในแต่ละภาค'];
 $banner['actions'] = $catalogActions ?? '';
 require __DIR__ . '/page-banner.php';
 unset($catalogActions); ?>

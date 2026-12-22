@@ -1,6 +1,6 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle  = 'จัดการชุดสอบ';
+$crumbTitle  = 'ชุดสอบ';
 $pageTitle   = 'จัดชุดสอบ';
 $pageScripts = ['/js/pages/exam-builder.js'];
 require dirname(__DIR__) . '/includes/header.php';

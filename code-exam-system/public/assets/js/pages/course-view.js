@@ -215,12 +215,17 @@
         back.href = Api.url(last[0]);
         back.querySelector('span').textContent = links.length > 1 ? 'กลับไปกลุ่มวิชา' : 'กลับไปหลักสูตร';
         box.textContent = '';
+        var at = box.closest('li') || box;
+        Array.prototype.slice.call(document.querySelectorAll('[data-crumb-extra]')).forEach(function (n) { n.remove(); });
         links.forEach(function (l) {
-            box.appendChild(document.createTextNode(' › '));
+            var li = document.createElement('li');
+            li.setAttribute('data-crumb-extra', '');
             var a = document.createElement('a');
             a.href = Api.url(l[0]);
             a.textContent = l[1];
-            box.appendChild(a);
+            li.appendChild(a);
+            at.parentNode.insertBefore(li, at.nextSibling);
+            at = li;
         });
     }
 

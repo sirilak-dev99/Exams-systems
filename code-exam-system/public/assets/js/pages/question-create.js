@@ -97,10 +97,10 @@
         returnTo = '';
     }
     if (returnTo) {
-        var trailLink = document.querySelector('.qf-trail a');
+        var trailLink = document.querySelector('[data-crumbs] li:nth-child(2) a');
         if (trailLink) {
             trailLink.href = Api.url(returnTo);
-            trailLink.textContent = '← กลับไปหน้าคุมสอบ';
+            trailLink.textContent = 'คุมสอบ';
         }
     }
     var editScenario = null;

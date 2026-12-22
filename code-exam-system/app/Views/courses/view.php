@@ -1,7 +1,7 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $isAcademic  = Security::hasPermission('program.manage');
-$crumbTitle  = $isAcademic ? 'หลักสูตรและรายวิชา' : 'จัดการรายวิชา';
+$crumbTitle  = $isAcademic ? 'หลักสูตรและรายวิชา' : 'รายวิชา';
 $pageTitle   = 'รายละเอียดรายวิชา';
 $pageScripts = ['/js/enroll-dialog.js', '/js/pages/course-view.js'];
 require dirname(__DIR__) . '/includes/header.php';
@@ -24,7 +24,7 @@ if (Security::hasPermission('exam.manage')) {
 }
 ?>
 <div class="cv" id="courseView" data-offering="<?= $offeringId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
-    <nav class="qf-trail" aria-label="ตำแหน่ง"><?php if ($isAcademic): ?><a href="<?= Security::escape($appUrl) ?>/programs">หลักสูตรและรายวิชา</a><span id="cvCrumbPath"></span><?php else: ?><a href="<?= Security::escape($appUrl) ?>/courses">จัดการรายวิชา</a><?php endif; ?> › <span id="cvCrumb">รายละเอียดรายวิชา</span></nav>
+    <nav class="qf-trail" aria-label="ตำแหน่ง"><?php if ($isAcademic): ?><a href="<?= Security::escape($appUrl) ?>/programs">หลักสูตรและรายวิชา</a><span id="cvCrumbPath"></span><?php else: ?><a href="<?= Security::escape($appUrl) ?>/courses">รายวิชา</a><?php endif; ?> › <span id="cvCrumb">รายละเอียดรายวิชา</span></nav>
     <div class="alert alert--danger" id="cvError" role="alert" hidden><b></b></div>
 
     <div class="alert alert--warning" id="cvOutsider" role="status" hidden>

@@ -1,6 +1,6 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle  = 'ข่าวประชาสัมพันธ์';
+$crumbTitle  = 'ข่าวประกาศ';
 $pageScripts = ['/js/student.js', '/js/pages/student-news.js'];
 require dirname(__DIR__) . '/includes/header.php';
 ?>
@@ -9,7 +9,7 @@ require dirname(__DIR__) . '/includes/header.php';
     <?php $banner = [
         'id' => 'snTitle',
         'icon' => 'news',
-        'title' => 'ข่าวประชาสัมพันธ์',
+        'title' => 'ข่าวประกาศ',
         'text' => 'ข่าวและประกาศจากคณะ เช่น ตารางสอบ แนวทางการสอบ และการปิดปรับปรุงระบบ',
     ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
 

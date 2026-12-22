@@ -1,6 +1,6 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle  = 'จัดการนิสิต';
+$crumbTitle  = 'นิสิต';
 $pageScripts = ['/js/enroll-dialog.js', '/js/pages/admin-students.js', '/js/pages/admin-registry.js'];
 require dirname(__DIR__) . '/includes/header.php';
 $canManage   = Security::hasPermission('user.manage') || Security::hasAnyRole(['academic_staff']);
@@ -11,7 +11,7 @@ $canImport   = Security::hasPermission('user.manage');
     <?php $banner = [
         'id'      => 'asTitle',
         'icon'    => 'users',
-        'title'   => 'จัดการนิสิต',
+        'title'   => 'นิสิต',
         'text'    => $canManage ? 'ทะเบียนนิสิต ชั้นปี การจบการศึกษา และรายชื่อในแต่ละรายวิชา' : 'เลือกภาคการศึกษาและรายวิชาเพื่อดูรายชื่อนิสิต',
     ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
 

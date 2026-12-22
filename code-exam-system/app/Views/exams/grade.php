@@ -1,6 +1,6 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle  = 'งานตรวจของฉัน';
+$crumbTitle  = 'งานตรวจ';
 $pageTitle   = 'ตรวจข้อเขียน';
 $pageScripts = ['/js/pages/exam-grading.js'];
 require dirname(__DIR__) . '/includes/header.php';
@@ -8,7 +8,7 @@ require dirname(__DIR__) . '/includes/header.php';
 $examId = (int)($_GET['exam'] ?? 0);
 ?>
 <div class="cv gw" id="gradeWork" data-exam="<?= $examId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
-    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams?view=grading">← งานตรวจของฉัน</a> › <span id="gwCrumb">ตรวจข้อเขียน</span></nav>
+    <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams?view=grading">← งานตรวจ</a> › <span id="gwCrumb">ตรวจข้อเขียน</span></nav>
 
     <?php /* ---------- หัวหน้า ---------- */ ?>
     <section class="ed-panel gw-head">

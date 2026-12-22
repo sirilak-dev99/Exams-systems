@@ -1,6 +1,6 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle = 'การสอบของฉัน';
+$crumbTitle = 'การสอบ';
 $examId     = (int)($_GET['exam'] ?? 0);
 if ($examId > 0) {
     $pageScripts = ['/js/pages/exam-player.js'];
@@ -12,7 +12,7 @@ require dirname(__DIR__) . '/includes/header.php';
 <?php if ($examId > 0): ?>
 <?php /* ---------- หน้าทำข้อสอบ ---------- */ ?>
 <div class="xp" id="examPlayer" data-exam="<?= $examId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
-    <nav class="qf-trail" aria-label="ตำแหน่ง" id="xpTrail"><a href="<?= Security::escape($appUrl) ?>/student/exams">← การสอบของฉัน</a> › <span>ชุดสอบหมายเลข <?= $examId ?></span></nav>
+    <nav class="qf-trail" aria-label="ตำแหน่ง" id="xpTrail"><a href="<?= Security::escape($appUrl) ?>/student/exams">← การสอบ</a> › <span>ชุดสอบหมายเลข <?= $examId ?></span></nav>
     <div class="alert alert--danger" id="xpError" role="alert" hidden><b></b></div>
 
     <?php /* ---------- กำลังโหลด ---------- */ ?>
@@ -218,7 +218,7 @@ require dirname(__DIR__) . '/includes/header.php';
 <?php $banner = [
     'id' => 'seTitle',
     'icon' => 'clip',
-    'title' => 'การสอบของฉัน',
+    'title' => 'การสอบ',
     'text' => 'ชุดสอบในรายวิชาที่ลงทะเบียน ทั้งที่เปิดให้เข้าสอบ กำหนดการที่จะมาถึง และการสอบที่ทำไปแล้ว',
 ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
 

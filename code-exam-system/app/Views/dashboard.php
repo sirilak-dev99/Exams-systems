@@ -7,7 +7,7 @@ $isStaffHome = array_intersect($userRoles, ['admin', 'academic_staff']) && !arra
 // ---------- หน้าย่อย ----------
 $homeView = (string)($_GET['view'] ?? '');
 if ($homeView === 'news' && array_intersect($userRoles, ['teacher'])) {
-    $pageTitle = 'ข่าวประชาสัมพันธ์';
+    $pageTitle = 'ข่าวประกาศ';
     require __DIR__ . '/student/news.php';
     return;
 }

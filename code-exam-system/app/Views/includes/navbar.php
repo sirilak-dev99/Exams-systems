@@ -12,26 +12,26 @@ if ($isStaff && !$isTeacher) {
     $navGroups['งานวิชาการ'] = [
         ['หน้าหลัก',           'home',   '/',         'dashboard',      []],
         ['หลักสูตรและรายวิชา', 'school', '/programs', 'programs/index', $catalog],
-        ['จัดการนิสิต',         'users',  '/admin/students', 'admin/students', []],
-        ['จัดการอาจารย์',       'user',   '/?view=teachers', 'admin/users', []],
-        ['ติดตามผลการสอบ',     'chart',  '/?view=results', 'exams/results', []],
+        ['นิสิต',               'users',  '/admin/students', 'admin/students', []],
+        ['อาจารย์',             'user',   '/?view=teachers', 'admin/users', []],
+        ['ผลสอบ',              'chart',  '/?view=results', 'exams/results', []],
         ['รายงาน',             'list',   '/?view=reports', 'reports/system', []],
-        ['ประชาสัมพันธ์',       'news',   '/admin/news',     'admin/news',     []],
+        ['ข่าวประกาศ',          'news',   '/admin/news',     'admin/news',     []],
     ];
 } else {
     $navGroups[''] = [['หน้าหลัก', 'home', '/', 'dashboard', []]];
     if ($isTeacher) {
-        $navGroups[''][] = ['จัดการรายวิชา',   'book',  '/courses',          'courses/index',    ['/academic-terms', '/course-offerings']];
+        $navGroups[''][] = ['รายวิชา',        'book',  '/courses',          'courses/index',    ['/academic-terms', '/course-offerings']];
         $navGroups[''][] = ['คลังข้อสอบ',      'bank',  '/questions',        'questions/index',  ['/questions/create']];
-        $navGroups[''][] = ['จัดการชุดสอบ',    'clip',  '/exams',            'exams/create',     ['/exams/create']];
-        $navGroups[''][] = ['ผลสอบและรายงาน', 'chart', '/exams?view=results', 'exams/results', []];
-        $navGroups[''][] = ['งานตรวจของฉัน',  'pencil', '/exams?view=grading', 'exams/grading', []];
-        $navGroups[''][] = ['ข่าวประชาสัมพันธ์', 'news', '/?view=news', 'student/news', []];
+        $navGroups[''][] = ['ชุดสอบ',         'clip',  '/exams',            'exams/create',     ['/exams/create']];
+        $navGroups[''][] = ['ผลสอบ',          'chart', '/exams?view=results', 'exams/results', []];
+        $navGroups[''][] = ['งานตรวจ',        'pencil', '/exams?view=grading', 'exams/grading', []];
+        $navGroups[''][] = ['ข่าวประกาศ', 'news', '/?view=news', 'student/news', []];
     } else {
-        $navGroups[''][] = ['รายวิชาของฉัน',     'book',  '/student/courses', 'student/courses', []];
-        $navGroups[''][] = ['การสอบของฉัน',     'clip',  '/student/exams',   'student/exams',   []];
-        $navGroups[''][] = ['ผลการสอบ',         'chart', '/student/results', 'student/results', []];
-        $navGroups[''][] = ['ข่าวประชาสัมพันธ์', 'news',  '/student/news',    'student/news',    []];
+        $navGroups[''][] = ['รายวิชา',          'book',  '/student/courses', 'student/courses', []];
+        $navGroups[''][] = ['การสอบ',           'clip',  '/student/exams',   'student/exams',   []];
+        $navGroups[''][] = ['ผลสอบ',            'chart', '/student/results', 'student/results', []];
+        $navGroups[''][] = ['ข่าวประกาศ',        'news',  '/student/news',    'student/news',    []];
     }
 }
 if ($isAdmin) {
