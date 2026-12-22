@@ -46,6 +46,8 @@ final class AdminUserRoleModel
             WHERE u.deleted_at IS NULL
         ";
 
+        $params = [];
+
         if ($allowedRoles !== null && $allowedRoles !== []) {
             $inParts = [];
             foreach (array_values($allowedRoles) as $idx => $ar) {
@@ -55,8 +57,6 @@ final class AdminUserRoleModel
             }
             $sql .= " AND r.name IN (" . implode(',', $inParts) . ")";
         }
-
-        $params = [];
 
         if ($search !== null && $search !== '') {
             $sql .= " AND (u.email LIKE :q_email OR u.student_code LIKE :q_code OR u.staff_code LIKE :q_staff OR u.display_name LIKE :q_name)";
@@ -128,7 +128,8 @@ final class AdminUserRoleModel
         ?string $search = null,
         ?string $roleName = null,
         ?int $active = null,
-        ?string $department = null
+        ?string $department = null,
+        ?array $allowedRoles = null
     ): int {
         $sql = "
             SELECT COUNT(DISTINCT u.id_users)
@@ -138,9 +139,17 @@ final class AdminUserRoleModel
             WHERE u.deleted_at IS NULL
         ";
 
-        
-
         $params = [];
+
+        if ($allowedRoles !== null && $allowedRoles !== []) {
+            $inParts = [];
+            foreach (array_values($allowedRoles) as $idx => $ar) {
+                $key = ':allowed_role_' . $idx;
+                $inParts[] = $key;
+                $params[$key] = $ar;
+            }
+            $sql .= " AND r.name IN (" . implode(',', $inParts) . ")";
+        }
 
         if ($search !== null && $search !== '') {
             $sql .= " AND (u.email LIKE :q_email OR u.student_code LIKE :q_code OR u.staff_code LIKE :q_staff OR u.display_name LIKE :q_name)";
@@ -458,7 +467,12 @@ final class AdminUserRoleModel
      */
     public function syncUserRoles(int $userId, array $roleIds, int $actorUserId): array
     {
-        $this->db->beginTransaction();
+        $startedTx = false;
+        if (!$this->db->inTransaction()) {
+            $this->db->beginTransaction();
+            $startedTx = true;
+        }
+
         try {
             $stmtLock = $this->db->prepare("
                 SELECT id_users
@@ -470,14 +484,18 @@ final class AdminUserRoleModel
             ");
             $stmtLock->execute([':id' => $userId]);
             if (!$stmtLock->fetchColumn()) {
-                $this->db->rollBack();
+                if ($startedTx && $this->db->inTransaction()) {
+                    $this->db->rollBack();
+                }
                 return ['error' => [404, 'USER_NOT_FOUND', 'ไม่พบข้อมูลผู้ใช้งาน']];
             }
 
             $uniqueRoleIds = array_values(array_unique($roleIds));
             $invalidRoles = $this->findInvalidRoleIds($uniqueRoleIds);
             if ($invalidRoles !== []) {
-                $this->db->rollBack();
+                if ($startedTx && $this->db->inTransaction()) {
+                    $this->db->rollBack();
+                }
                 return ['error' => [422, 'INVALID_ROLE_ID', 'พบรหัสบทบาทที่ไม่มีอยู่ในระบบ: ' . implode(',', $invalidRoles)]];
             }
             $adminRoleId = $this->findRoleIdByName('admin');
@@ -488,7 +506,9 @@ final class AdminUserRoleModel
                 $wantsAdmin     = in_array($adminRoleId, $uniqueRoleIds, true);
 
                 if ($hadAdmin || $wantsAdmin) {
-                    $this->db->rollBack();
+                    if ($startedTx && $this->db->inTransaction()) {
+                        $this->db->rollBack();
+                    }
                     return ['error' => [403, 'FORBIDDEN_ADMIN_ROLE', 'เฉพาะผู้ดูแลระบบ (admin) เท่านั้นที่สามารถจัดการบทบาท admin ได้']];
                 }
             }
@@ -497,7 +517,9 @@ final class AdminUserRoleModel
             if ($userId === $actorUserId) {
                 $adminRoleId = $this->findRoleIdByName('admin');
                 if ($adminRoleId !== null && !in_array($adminRoleId, $uniqueRoleIds, true)) {
-                    $this->db->rollBack();
+                    if ($startedTx && $this->db->inTransaction()) {
+                        $this->db->rollBack();
+                    }
                     return ['error' => [422, 'CANNOT_REMOVE_OWN_ADMIN_ROLE', 'ไม่สามารถถอดบทบาท admin ออกจากบัญชีของตนเองได้']];
                 }
             }
@@ -515,11 +537,13 @@ final class AdminUserRoleModel
                 }
             }
 
-            $this->db->commit();
+            if ($startedTx && $this->db->inTransaction()) {
+                $this->db->commit();
+            }
 
             return ['data' => ['user' => $this->findUserById($userId)]];
         } catch (Throwable $e) {
-            if ($this->db->inTransaction()) {
+            if ($startedTx && $this->db->inTransaction()) {
                 $this->db->rollBack();
             }
             throw $e;

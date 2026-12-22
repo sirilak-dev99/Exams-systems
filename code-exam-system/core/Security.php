@@ -183,6 +183,11 @@ final class Security
                 'message' => $message,
             ],
         ], JSON_UNESCAPED_UNICODE);
+
+        if (defined('PHPUNIT_COMPOSER_INSTALL') && isset($GLOBALS['__phpunit_exit_handler']) && is_callable($GLOBALS['__phpunit_exit_handler'])) {
+            ($GLOBALS['__phpunit_exit_handler'])($statusCode);
+        }
+
         exit;
     }
 
@@ -193,7 +198,7 @@ final class Security
                 self::sendJsonError(401, 'UNAUTHORIZED', 'กรุณาเข้าสู่ระบบก่อนใช้งาน');
             }
             $base = function_exists('env') ? rtrim((string)env('APP_URL', ''), '/') : '';
-            $target =$redirectTo ?? ($base !== '' ?$base . '/login' : '/login');
+            $target = $redirectTo ?? ($base !== '' ? $base . '/login' : '/login');
             header('Location: ' . $target);
             exit;
         }
