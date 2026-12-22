@@ -34706,3 +34706,176 @@ fieldset.field > legend {
 .sr .sr-sum:has(> :nth-child(4):last-child) {
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 }
+
+/* ==================== 118. สีเด่นชัด — พื้นเข้มขึ้น การ์ดลอยเด่น สีสถานะชัด ==================== */
+
+:root {
+  --c-bg: #E6ECF3;
+  --c-line: #D2DCE8;
+  --c-line-2: #E8EDF4;
+  --c-text-2: #2E3F57;
+  --c-muted: #4C5B70;
+  --c-primary-soft: #DFEAF8;
+  --c-primary-line: #A7C2E6;
+  --c-success: #0F5A2E;
+  --c-success-bg: #D2F0DC;
+  --c-success-line: #8FD1A5;
+  --c-warning: #6E3F00;
+  --c-warning-bg: #FFE6B8;
+  --c-warning-line: #EDB55A;
+  --c-danger: #A61B10;
+  --c-danger-bg: #FDDCD8;
+  --c-danger-line: #EFA29B;
+  --c-info-bg: #DCE8FF;
+  --c-neutral-bg: #E2E8F0;
+  --c-neutral-line: #C3CCD8;
+  --ctl-line: #B6C3D3;
+  --ctl-line-hover: #7F90A6;
+  --shadow: 0 1px 2px rgba(15, 23, 42, .08), 0 4px 14px rgba(15, 23, 42, .07);
+}
+
+/* ---------- เมนูซ้าย: รายการที่เลือกเป็นสีทึบ ---------- */
+
+.sidebar {
+  border-right-color: var(--c-line);
+  box-shadow: 1px 0 0 rgba(15, 23, 42, .04);
+}
+
+.nav__link[aria-current] {
+  background: var(--c-primary);
+  color: #FFF;
+  box-shadow: 0 2px 6px rgba(47, 95, 150, .3);
+}
+
+.nav__link[aria-current] svg {
+  color: #FFF;
+}
+
+.nav__link:hover:not([aria-current]) {
+  background: var(--c-primary-soft);
+  color: var(--c-primary-dark);
+}
+
+.topbar {
+  box-shadow: 0 1px 0 var(--c-line);
+}
+
+/* ---------- การ์ดและหัวการ์ด ---------- */
+
+.card,
+.ed-panel,
+.qb-stat,
+.ed-stats > div {
+  border-color: var(--c-line);
+  box-shadow: var(--shadow);
+}
+
+.card__head {
+  border-bottom: 1px solid var(--c-line);
+}
+
+/* ---------- ไอคอนตัวเลขสรุปเป็นสีทึบ ---------- */
+
+.cs-tile,
+.cs-tile--blue,
+.cs-tile--sky,
+.cs-tile--sun {
+  --tile-icon: var(--c-primary);
+  --tile-ink: #FFF;
+}
+
+.cs-tile__icon {
+  background: var(--c-primary);
+  color: #FFF;
+}
+
+.qb-stat__icon {
+  background: var(--c-primary);
+  color: #FFF;
+}
+
+.qb-stat--ok .qb-stat__icon {
+  background: #15803D;
+  color: #FFF;
+}
+
+.home-kpi__icon,
+.home-sec__icon {
+  background: var(--c-primary);
+  color: #FFF;
+}
+
+.home-kpis .is-warn .home-kpi__icon {
+  background: #C2410C;
+  color: #FFF;
+}
+
+.home-head {
+  background:
+    radial-gradient(circle at 85% 10%, rgba(127, 168, 214, .35) 0, rgba(127, 168, 214, 0) 40%),
+    linear-gradient(120deg, #1F3A5F 0%, #2F5F96 65%, #3A6CA6 100%);
+  box-shadow: 0 6px 20px rgba(31, 58, 95, .25);
+}
+
+.home-head::after {
+  border-color: rgba(255, 255, 255, .06);
+}
+
+.home-head h1 {
+  color: #FFF;
+  background-image: linear-gradient(var(--c-sun), var(--c-sun));
+}
+
+.home-head__date,
+.home-head__date svg {
+  color: #DCE7F5;
+}
+
+.home-sec,
+.home-timeline,
+.home-kpis a {
+  box-shadow: var(--shadow);
+}
+
+.home-sec {
+  border: 1px solid var(--c-line);
+}
+
+.home-cards--soft .home-card {
+  background: #EEF3F9;
+}
+
+/* ---------- ตาราง: หัวตารางเข้มขึ้น ---------- */
+
+.qb-table th,
+.table th {
+  background: #E3EAF3;
+  color: var(--c-ink);
+}
+
+.table tbody tr:hover {
+  background: #F2F6FB;
+}
+
+.table-foot {
+  background: #F2F6FB;
+}
+
+/* ---------- ตัวกรองและช่องกรอก ---------- */
+
+.qb-filter,
+.qb-search {
+  border-color: var(--ctl-line);
+}
+
+.qb-search {
+  background: #F2F6FB;
+}
+
+/* ---------- แท็บ: แท็บที่เลือกชัดขึ้น ---------- */
+
+.cv-tabbar [aria-selected="true"],
+.cat-tabs [aria-current="page"] {
+  color: var(--c-primary);
+  font-weight: 700;
+}
