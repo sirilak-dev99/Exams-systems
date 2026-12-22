@@ -22,14 +22,7 @@ $importColumns = [
 <div class="iq" id="importCourses" data-max-mb="<?= (int)$maxImportMb ?>">
     <?php /* ---------- หัวข้อ ---------- */ ?>
     <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/import">← นำเข้าข้อมูล</a> › นำเข้ารายวิชา</nav>
-    <section class="ed-panel task-head">
-        <div class="ed-hero__top">
-            <div class="ed-hero__text">
-                <h1>นำเข้ารายวิชาจาก Excel</h1>
-                <p class="iq-sub">เพิ่มรายวิชาหลายรายการพร้อมกัน · ผูกเข้าแผนการเรียนของหลักสูตรได้ในไฟล์เดียว · รหัสวิชาที่มีอยู่แล้วจะไม่ถูกทับ ถ้าระบุหลักสูตรจะผูกวิชาเดิมเข้าหลักสูตรนั้นให้</p>
-            </div>
-        </div>
-    </section>
+    <?php $banner = ['id' => 'icTitle', 'icon' => 'upload', 'title' => 'นำเข้ารายวิชาจาก Excel', 'text' => 'เพิ่มรายวิชาหลายรายการพร้อมกันและผูกเข้าแผนการเรียนของหลักสูตรได้ในไฟล์เดียว รหัสวิชาที่มีอยู่แล้วจะไม่ถูกทับ']; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
 
     <?php if (!$canManage): ?>
         <div class="alert" role="note"><?= ui_icon('lock', 22) ?><div><b>บัญชีนี้ไม่มีสิทธิ์จัดการรายวิชา</b><span>การนำเข้ารายวิชาต้องใช้สิทธิ์ "จัดการรายวิชา" กรุณาติดต่อผู้ดูแลระบบ</span></div></div>
@@ -45,7 +38,9 @@ $importColumns = [
     <?php /* ---------- ขั้นที่ 1 ---------- */ ?>
     <div class="iq-layout" id="icPick">
         <section class="ed-panel iq-main">
-            <h2>1. ค่าเริ่มต้น (ใช้กับแถวที่เว้นคอลัมน์นั้นไว้)</h2>
+            <div class="form-section">
+            <h3 class="form-section__head"><span class="form-section__num" aria-hidden="true">1</span>ค่าเริ่มต้น</h3>
+            <p class="form-section__hint">ใช้กับแถวที่เว้นคอลัมน์นั้นไว้ในไฟล์</p>
             <div class="is-defaults">
                 <div class="field">
                     <label class="field__label" for="icPv">หลักสูตร</label>
@@ -56,23 +51,26 @@ $importColumns = [
                     <select class="select" id="icGroup"><option value="">ไม่กำหนด (ระบุในไฟล์)</option></select>
                 </div>
             </div>
-            <p class="qf-hint">แถวที่ไม่มีหลักสูตรจะสร้างเฉพาะรายวิชา ไม่ผูกแผนการเรียน และรหัสวิชาที่มีอยู่แล้วจะถูกข้าม</p>
-            <hr class="iq-hr">
-            <h2>2. เลือกไฟล์รายวิชา</h2>
+            <p class="field__hint">แถวที่ไม่มีหลักสูตรจะสร้างเฉพาะรายวิชา ไม่ผูกแผนการเรียน และรหัสวิชาที่มีอยู่แล้วจะถูกข้าม</p>
+            </div>
+            <div class="form-section">
+            <h3 class="form-section__head"><span class="form-section__num" aria-hidden="true">2</span>เลือกไฟล์รายวิชา</h3>
             <label class="iq-drop" id="icDrop" for="icFile">
                 <?= ui_icon('upload', 36) ?>
                 <b>ลากไฟล์มาวางตรงนี้</b>
                 <span class="muted">หรือ</span>
-                <span class="btn btn--primary">เลือกไฟล์จากเครื่อง</span>
-                <span class="qf-hint">Excel (.xlsx) หรือ .csv · ใช้ชีตแรก · ไม่เกิน <?= (int)$maxImportMb ?> MB</span>
+                <span class="btn btn--secondary">เลือกไฟล์จากเครื่อง</span>
+                <span class="field__hint">Excel (.xlsx) หรือ .csv · ใช้ชีตแรก · ไม่เกิน <?= (int)$maxImportMb ?> MB</span>
                 <input type="file" id="icFile" accept=".xlsx,.csv" class="sr-only">
             </label>
             <p class="iq-progress" id="icProgress" aria-live="polite"></p>
+            </div>
         </section>
 
         <aside class="ed-panel iq-example" aria-labelledby="icExTitle">
-            <h2 id="icExTitle">รูปแบบคอลัมน์ในไฟล์</h2>
-            <p class="muted">แถวแรกเป็นหัวคอลัมน์ ใช้ชื่อภาษาอังกฤษตามนี้</p>
+            <h2 id="icExTitle">รูปแบบไฟล์</h2>
+            <p class="field__hint">แถวแรกเป็นหัวคอลัมน์ ใช้ชื่อภาษาอังกฤษตามนี้ เริ่มจากไฟล์ตัวอย่างจะง่ายที่สุด</p>
+            <a class="btn btn--secondary btn--block" href="<?= Security::escape($appUrl) ?>/api/import/courses/template" download><?= ui_icon('file', 18) ?> ดาวน์โหลดไฟล์ตัวอย่าง (.csv)</a>
             <dl class="iq-cols">
                 <?php foreach ($importColumns as [$col, $label, $required]): ?>
                     <div>
@@ -83,7 +81,6 @@ $importColumns = [
             </dl>
             <h3 class="is-pv-title">รหัสฉบับหลักสูตร (program_versions_id)</h3>
             <ul class="is-pv-list" id="icPvList" aria-live="polite"><li class="muted">กำลังโหลด…</li></ul>
-            <a class="btn btn--secondary btn--block" href="<?= Security::escape($appUrl) ?>/api/import/courses/template" download><?= ui_icon('file', 18) ?> ดาวน์โหลดไฟล์ตัวอย่าง (.csv)</a>
         </aside>
     </div>
 
@@ -91,7 +88,7 @@ $importColumns = [
     <section class="ed-panel ed-panel--flush" id="icReview" hidden aria-labelledby="icReviewTitle">
         <div class="ed-panel__head">
             <div>
-                <h2 id="icReviewTitle">ตรวจก่อนนำเข้า</h2>
+                <h2 id="icReviewTitle">ผลการตรวจไฟล์</h2>
                 <p id="icReviewSub"></p>
             </div>
             <button class="btn btn--ghost btn--sm" type="button" id="icBack">← เลือกไฟล์ใหม่</button>

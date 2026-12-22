@@ -10,17 +10,7 @@ $bloomLevels = ['remember' => 'จำ', 'understand' => 'เข้าใจ', 'a
 <div class="iq" id="importQuestions" data-max-mb="<?= (int)$maxImportMb ?>" data-bloom='<?= Security::escape(json_encode($bloomLevels, JSON_UNESCAPED_UNICODE)) ?>'>
     <?php /* ---------- หัวข้อ ---------- */ ?>
     <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/questions">← คลังข้อสอบ</a> › เพิ่มข้อสอบจากไฟล์</nav>
-    <section class="ed-panel task-head">
-        <div class="ed-hero__top">
-            <div class="ed-hero__text">
-                <h1>เพิ่มข้อสอบจากไฟล์ Word / Excel</h1>
-                <p class="iq-sub">ข้อสอบเข้าคลังเป็น "ร่าง" นิสิตยังไม่เห็น · มีแค่ 1–2 ข้อ พิมพ์ทีละข้อจะเร็วกว่า</p>
-            </div>
-            <div class="ed-hero__actions">
-                <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/questions/create"><?= ui_icon('pencil', 18) ?> พิมพ์ทีละข้อ</a>
-            </div>
-        </div>
-    </section>
+    <?php $banner = ['id' => 'iqTitle', 'icon' => 'upload', 'title' => 'เพิ่มข้อสอบจากไฟล์ Word / Excel', 'text' => 'ข้อสอบเข้าคลังเป็นร่าง นิสิตยังไม่เห็น ถ้ามีแค่ 1–2 ข้อ พิมพ์ทีละข้อจะเร็วกว่า', 'actions' => '<a class="btn btn--secondary" href="' . Security::escape($appUrl) . '/questions/create">' . ui_icon('pencil', 18) . ' พิมพ์ทีละข้อ</a>']; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
 
     <ol class="iq-steps" aria-label="ขั้นตอน">
         <li id="iqStep1" class="is-current"><span>1</span> เลือกไฟล์</li>
@@ -32,22 +22,25 @@ $bloomLevels = ['remember' => 'จำ', 'understand' => 'เข้าใจ', 'a
     <?php /* ---------- ขั้นที่ 1 ---------- */ ?>
     <div class="iq-layout" id="iqPick">
         <section class="ed-panel iq-main">
-            <div class="iq-row-head"><h2>1. ข้อสอบในไฟล์เป็นของวิชาไหน</h2><span class="iq-remember" id="iqRemember" hidden>✓ เติมจากครั้งล่าสุดให้แล้ว</span></div>
+            <div class="form-section">
+            <div class="iq-row-head"><h3 class="form-section__head"><span class="form-section__num" aria-hidden="true">1</span>ข้อสอบในไฟล์เป็นของวิชาไหน</h3><span class="iq-remember" id="iqRemember" hidden>✓ เติมจากครั้งล่าสุดให้แล้ว</span></div>
             <div class="qf-grid">
                 <div class="field"><label class="field__label" for="iqCourse">วิชา</label><select class="select" id="iqCourse" aria-describedby="iqCourseError"><option value="">กำลังโหลด…</option></select><span class="field__error" id="iqCourseError" hidden></span></div>
                 <div class="field"><label class="field__label" for="iqChapter">บทหลัก</label><select class="select" id="iqChapter" disabled><option value="">เลือกวิชาก่อน</option></select></div>
             </div>
-            <hr class="iq-hr">
-            <h2>2. เลือกไฟล์ข้อสอบ</h2>
+            </div>
+            <div class="form-section">
+            <h3 class="form-section__head"><span class="form-section__num" aria-hidden="true">2</span>เลือกไฟล์ข้อสอบ</h3>
             <label class="iq-drop" id="iqDrop" for="iqFile">
                 <?= ui_icon('upload', 36) ?>
                 <b>ลากไฟล์มาวางตรงนี้</b>
                 <span class="muted">หรือ</span>
-                <span class="btn btn--primary">เลือกไฟล์จากเครื่อง</span>
-                <span class="qf-hint">ไฟล์ Word (.docx) หรือ Excel (.xlsx) · ไม่เกิน <?= (int)$maxImportMb ?> MB · นำเข้าได้ครั้งละไม่เกิน 500 ข้อ</span>
+                <span class="btn btn--secondary">เลือกไฟล์จากเครื่อง</span>
+                <span class="field__hint">ไฟล์ Word (.docx) หรือ Excel (.xlsx) · ไม่เกิน <?= (int)$maxImportMb ?> MB · นำเข้าได้ครั้งละไม่เกิน 500 ข้อ</span>
                 <input type="file" id="iqFile" accept=".docx,.xlsx,.csv" class="sr-only">
             </label>
             <p class="iq-progress" id="iqProgress" aria-live="polite"></p>
+            </div>
         </section>
 
         <aside class="ed-panel iq-example" aria-labelledby="iqExTitle">
@@ -93,7 +86,7 @@ $bloomLevels = ['remember' => 'จำ', 'understand' => 'เข้าใจ', 'a
     <section class="ed-panel ed-panel--flush" id="iqReview" hidden aria-labelledby="iqReviewTitle">
         <div class="ed-panel__head">
             <div>
-                <h2 id="iqReviewTitle">ตรวจก่อนบันทึก</h2>
+                <h2 id="iqReviewTitle">ผลการตรวจไฟล์</h2>
                 <p id="iqReviewSub"></p>
             </div>
             <button class="btn btn--ghost btn--sm" type="button" id="iqBack">← เลือกไฟล์ใหม่</button>

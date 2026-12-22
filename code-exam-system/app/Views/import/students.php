@@ -23,14 +23,7 @@ $thisYear = (int)date('Y') + 543;
 <div class="iq" id="importStudents" data-max-mb="<?= (int)$maxImportMb ?>">
     <?php /* ---------- หัวข้อ ---------- */ ?>
     <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/admin/students">← นิสิต</a> › นำเข้ารายชื่อนิสิต</nav>
-    <section class="ed-panel task-head">
-        <div class="ed-hero__top">
-            <div class="ed-hero__text">
-                <h1>นำเข้ารายชื่อนิสิตจาก Excel</h1>
-                <p class="iq-sub">สร้างบัญชีนิสิตและลงทะเบียนเข้าหลักสูตรครั้งละหลายคน · ระบบตรวจไฟล์ก่อนบันทึก · อีเมลหรือรหัสนิสิตที่มีอยู่แล้วหรือซ้ำในไฟล์จะถูกข้าม ไม่ทับข้อมูลเดิม</p>
-            </div>
-        </div>
-    </section>
+    <?php $banner = ['id' => 'isTitle', 'icon' => 'upload', 'title' => 'นำเข้ารายชื่อนิสิตจาก Excel', 'text' => 'สร้างบัญชีนิสิตและลงทะเบียนเข้าหลักสูตรครั้งละหลายคน ระบบตรวจไฟล์ก่อนบันทึก อีเมลหรือรหัสนิสิตที่มีอยู่แล้วจะถูกข้าม ไม่ทับข้อมูลเดิม']; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
 
     <?php if (!$canManage): ?>
         <div class="alert" role="note"><?= ui_icon('lock', 22) ?><div><b>บัญชีนี้ไม่มีสิทธิ์จัดการผู้ใช้</b><span>การนำเข้านิสิตต้องใช้สิทธิ์ "จัดการผู้ใช้" กรุณาติดต่อผู้ดูแลระบบ</span></div></div>
@@ -46,7 +39,9 @@ $thisYear = (int)date('Y') + 543;
     <?php /* ---------- ขั้นที่ 1 ---------- */ ?>
     <div class="iq-layout" id="isPick">
         <section class="ed-panel iq-main">
-            <h2>1. ค่าเริ่มต้น (ใช้กับแถวที่เว้นคอลัมน์นั้นไว้)</h2>
+            <div class="form-section">
+            <h3 class="form-section__head"><span class="form-section__num" aria-hidden="true">1</span>ค่าเริ่มต้น</h3>
+            <p class="form-section__hint">ใช้กับแถวที่เว้นคอลัมน์นั้นไว้ในไฟล์</p>
             <div class="is-defaults">
                 <div class="field">
                     <label class="field__label" for="isPv">หลักสูตร</label>
@@ -57,24 +52,27 @@ $thisYear = (int)date('Y') + 543;
                     <input class="input" type="number" id="isYear" min="2500" max="2700" step="1" inputmode="numeric" value="<?= $thisYear ?>">
                 </div>
             </div>
-            <p class="qf-hint">ถ้าไม่กรอกปีที่เข้าศึกษา ระบบใช้ปี พ.ศ. ปัจจุบัน · แถวที่ไม่มีหลักสูตรจะสร้างเฉพาะบัญชี ไม่บันทึกปีที่เข้า ชั้นปี และวันที่เริ่มเรียน</p>
-            <p class="qf-hint">แถวที่เว้นรหัสผ่านไว้ ระบบจะสุ่มรหัสผ่านชั่วคราวให้ และแสดงครั้งเดียวหลังนำเข้าเสร็จ</p>
-            <hr class="iq-hr">
-            <h2>2. เลือกไฟล์รายชื่อ</h2>
+            <p class="field__hint">ถ้าไม่กรอกปีที่เข้าศึกษา ระบบใช้ปี พ.ศ. ปัจจุบัน · แถวที่ไม่มีหลักสูตรจะสร้างเฉพาะบัญชี ไม่บันทึกปีที่เข้า ชั้นปี และวันที่เริ่มเรียน</p>
+            <p class="field__hint">แถวที่เว้นรหัสผ่านไว้ ระบบจะสุ่มรหัสผ่านชั่วคราวให้ และแสดงครั้งเดียวหลังนำเข้าเสร็จ</p>
+            </div>
+            <div class="form-section">
+            <h3 class="form-section__head"><span class="form-section__num" aria-hidden="true">2</span>เลือกไฟล์รายชื่อ</h3>
             <label class="iq-drop" id="isDrop" for="isFile">
                 <?= ui_icon('upload', 36) ?>
                 <b>ลากไฟล์มาวางตรงนี้</b>
                 <span class="muted">หรือ</span>
-                <span class="btn btn--primary">เลือกไฟล์จากเครื่อง</span>
-                <span class="qf-hint">Excel (.xlsx) หรือ .csv · ใช้ชีตแรก · ไม่เกิน <?= (int)$maxImportMb ?> MB</span>
+                <span class="btn btn--secondary">เลือกไฟล์จากเครื่อง</span>
+                <span class="field__hint">Excel (.xlsx) หรือ .csv · ใช้ชีตแรก · ไม่เกิน <?= (int)$maxImportMb ?> MB</span>
                 <input type="file" id="isFile" accept=".xlsx,.csv" class="sr-only">
             </label>
             <p class="iq-progress" id="isProgress" aria-live="polite"></p>
+            </div>
         </section>
 
         <aside class="ed-panel iq-example" aria-labelledby="isExTitle">
-            <h2 id="isExTitle">รูปแบบคอลัมน์ในไฟล์</h2>
-            <p class="muted">แถวแรกเป็นหัวคอลัมน์ ใช้ชื่อภาษาอังกฤษตามนี้</p>
+            <h2 id="isExTitle">รูปแบบไฟล์</h2>
+            <p class="field__hint">แถวแรกเป็นหัวคอลัมน์ ใช้ชื่อภาษาอังกฤษตามนี้ เริ่มจากไฟล์ตัวอย่างจะง่ายที่สุด</p>
+            <a class="btn btn--secondary btn--block" id="isTemplate" href="#"><?= ui_icon('file', 18) ?> ดาวน์โหลดไฟล์ตัวอย่าง (.csv)</a>
             <dl class="iq-cols">
                 <?php foreach ($importColumns as [$col, $th, $label, $required]): ?>
                     <div>
@@ -85,7 +83,6 @@ $thisYear = (int)date('Y') + 543;
             </dl>
             <h3 class="is-pv-title">รหัสฉบับหลักสูตร (program_versions_id)</h3>
             <ul class="is-pv-list" id="isPvList" aria-live="polite"><li class="muted">กำลังโหลด…</li></ul>
-            <a class="btn btn--secondary btn--block" id="isTemplate" href="#"><?= ui_icon('file', 18) ?> ดาวน์โหลดไฟล์ตัวอย่าง (.csv)</a>
         </aside>
     </div>
 

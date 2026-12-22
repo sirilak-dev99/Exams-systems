@@ -33303,3 +33303,284 @@ button.qb-act[aria-expanded="true"] {
   align-items: center;
   gap: 10px;
 }
+
+/* ---------- ขั้นตอน ---------- */
+
+.iq-steps {
+  gap: 0;
+  align-items: center;
+  padding: 14px 20px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+}
+
+.iq-steps li {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--c-muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.iq-steps li + li::before {
+  content: "";
+  width: 56px;
+  height: 2px;
+  margin: 0 14px;
+  border-radius: 2px;
+  background: var(--c-line);
+}
+
+.iq-steps li span {
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid var(--ctl-line);
+  background: var(--c-surface);
+  color: var(--c-muted);
+  font-size: 14px;
+}
+
+.iq-steps li.is-current {
+  background: transparent;
+  color: var(--c-ink);
+}
+
+.iq-steps li.is-current span {
+  border-color: var(--c-primary);
+  background: var(--c-primary);
+  color: #FFF;
+}
+
+.iq-steps li.is-done {
+  background: transparent;
+  color: var(--c-text);
+}
+
+.iq-steps li.is-done span {
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+}
+
+.iq-steps li.is-done span::before {
+  font-size: 14px;
+}
+
+.iq-steps li.is-done + li::before {
+  background: var(--c-primary);
+}
+
+/* ---------- ขั้นที่ 1 ---------- */
+
+.iq-layout {
+  gap: 20px;
+}
+
+.iq-main {
+  gap: 20px;
+}
+
+.iq-main .form-section .field__hint {
+  margin: 0;
+}
+
+.iq-row-head {
+  align-items: center;
+}
+
+.is-defaults {
+  gap: 16px 20px;
+}
+
+.iq-example {
+  gap: 12px;
+}
+
+.iq-example h2 {
+  font-size: 17px;
+}
+
+/* ---------- พื้นที่วางไฟล์ ---------- */
+
+.iq-drop {
+  gap: 6px;
+  padding: 28px 20px;
+  border: 1.5px dashed var(--ctl-line-hover);
+  border-radius: var(--radius-lg);
+  background: #F8FAFC;
+  color: var(--c-muted);
+  transition: border-color .15s, background-color .15s;
+}
+
+.iq-drop > svg {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  margin-bottom: 4px;
+  border-radius: 999px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+}
+
+.iq-drop b {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.iq-drop .btn {
+  margin: 2px 0 4px;
+}
+
+.iq-drop:hover,
+.iq-drop.is-over {
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
+}
+
+.iq-drop:focus-within {
+  outline: 3px solid rgba(47, 95, 150, .35);
+  outline-offset: 2px;
+}
+
+.iq-progress:empty {
+  display: none;
+}
+
+/* ---------- รูปแบบคอลัมน์ ---------- */
+
+.iq-cols {
+  margin: 4px 0 0;
+  border-radius: var(--radius);
+}
+
+.iq-cols > div {
+  padding: 10px 12px;
+  border-top-color: var(--c-line);
+}
+
+.iq-cols code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--c-line-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.iq-cols__req {
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.iq-cols__th {
+  flex-basis: auto;
+  font-size: 13.5px;
+}
+
+.iq-cols dd {
+  margin-top: 2px;
+  font-size: 13.5px;
+  color: var(--c-muted);
+}
+
+.is-pv-title {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+/* ---------- ขั้นที่ 2 ---------- */
+
+.iq-save {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  gap: 10px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--c-line);
+  background: #F8FAFC;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.iq-save .grow {
+  font-size: 13.5px;
+  color: var(--c-muted);
+}
+
+.iq-table tr.is-bad td {
+  background: #FEF6F6;
+}
+
+@media (max-width: 700px) {
+  .iq-steps {
+    padding: 12px 14px;
+  }
+
+  .iq-steps li + li::before {
+    width: 24px;
+    margin: 0 8px;
+  }
+
+  .iq-save .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* ---------- ตัวสลับแบบปุ่มกลุ่ม ---------- */
+
+.iq-tabs.cv-tabbar,
+.gq-seg.cv-tabbar {
+  padding: 4px;
+  gap: 4px;
+  border-radius: var(--radius);
+  background: var(--c-line-2);
+  box-shadow: none;
+}
+
+.iq-tabs.cv-tabbar button,
+.gq-seg.cv-tabbar span {
+  min-height: 38px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.iq-tabs.cv-tabbar svg,
+.gq-seg.cv-tabbar svg {
+  color: var(--c-muted);
+}
+
+.iq-tabs.cv-tabbar button:hover,
+.gq-seg.cv-tabbar span:hover {
+  background: rgba(255, 255, 255, .6);
+  color: var(--c-ink);
+}
+
+.iq-tabs.cv-tabbar button[aria-selected="true"],
+.gq-seg.cv-tabbar input:checked + span {
+  background: var(--c-surface);
+  color: var(--c-primary);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .12);
+}
+
+.iq-tabs.cv-tabbar button[aria-selected="true"] svg,
+.gq-seg.cv-tabbar input:checked + span svg {
+  color: var(--c-primary);
+}
+
+#importCourses .is-defaults {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 700px) {
+  #importCourses .is-defaults {
+    grid-template-columns: 1fr;
+  }
+}
