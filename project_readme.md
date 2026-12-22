@@ -1,15 +1,15 @@
 # ระบบจัดการคลังข้อสอบและทดสอบออนไลน์กลางของคณะ (Exam System)
 
-ระบบเว็บแอปพลิเคชันและ Hybrid JSON API สำหรับจัดการหลักสูตร คลังข้อสอบ การจัดสอบออนไลน์ การยืนยันพิกัดระหว่างสอบ การควบคุมห้องสอบ การตรวจข้อสอบ และการออกรายงานสถิติ พัฒนาด้วย **PHP 8.x (Custom MVC Pattern)** และ **MySQL / MariaDB (Schema v5)** บนสภาพแวดล้อมพัฒนา **XAMPP (Apache + MySQL)**
+ระบบเว็บแอปพลิเคชันและ Hybrid JSON API สำหรับจัดการหลักสูตร คลังข้อสอบ การจัดสอบออนไลน์ การยืนยันพิกัดระหว่างสอบ การควบคุมห้องสอบ การตรวจข้อสอบ การคำนวณชั้นปี/การลงเรียนซ้ำ และการออกรายงานสถิติ พัฒนาด้วย **PHP 8.x (Custom MVC Pattern)** และ **MySQL / MariaDB (Schema v6)** บนสภาพแวดล้อมพัฒนา **XAMPP (Apache + MySQL)**
 
 ---
 
 ## สภาพแวดล้อมและเทคโนโลยีที่ใช้ (Tech Stack)
 - **Backend:** PHP 8.x (Custom MVC, PDO Prepared Statements, Hybrid HTML View & JSON API)
-- **Database:** MySQL / MariaDB (XAMPP) ชื่อฐานข้อมูล `exam_system` (Schema v5)
+- **Database:** MySQL / MariaDB (XAMPP) ชื่อฐานข้อมูล `exam_system` (Schema v6)
 - **Web Server:** Apache (XAMPP) พร้อมเปิดใช้งาน `mod_rewrite` ผ่าน `.htaccess`
 - **Frontend:** PHP Views (HTML/CSS/JS) + Flatpickr (รูปแบบเวลา 24 ชั่วโมง)
-- **Testing:** Postman Integration Test Suites + Concurrency & Idempotency Load Test
+- **Testing:** PHPUnit + Postman Integration Test Suites + Concurrency & Idempotency Load Test
 - **Timezone:** `Asia/Bangkok` (+07:00)
 
 ---
@@ -83,6 +83,7 @@ code-exam-system/
 │   │   ├── LocationConsentModel.php
 │   │   ├── MakeUpRequestModel.php
 │   │   ├── MeModel.php
+│   │   ├── NotificationModel.php
 │   │   ├── PasswordResetModel.php
 │   │   ├── ProgramModel.php
 │   │   ├── ProgramVersionCourseModel.php
@@ -90,7 +91,10 @@ code-exam-system/
 │   │   ├── QuestionScenarioModel.php
 │   │   ├── ReportStatisticsModel.php
 │   │   ├── SectionMemberModel.php
+│   │   ├── SystemSettingModel.php
 │   │   └── UserModel.php
+│   ├── Services/             # Business Logic กลางที่ใช้ร่วมกันหลาย Controller
+│   │   └── AcademicProgressionService.php
 │   └── Views/                # หน้าจอแสดงผล (HTML + PHP) แยกตามโมดูล
 │       ├── dashboard.php
 │       ├── auth/login.php
@@ -99,7 +103,7 @@ code-exam-system/
 │       └── includes/ (header.php, footer.php)
 ├── config/                   # ไฟล์ตั้งค่าระบบและฐานข้อมูล (app.php, database.php, env.php)
 ├── core/                     # คลาสแกนกลาง (App, Controller, CronLock, Database, Logger, Mailer, Router, Security)
-├── database/                 # โครงสร้างฐานข้อมูล v5.2 (exam_system_db2-v5.2.sql) และ seed_test_data.php
+├── database/                 # โครงสร้างฐานข้อมูล v6 (exam_system_db2-v6.sql) และ seed_test_data.php
 ├── logs/                     # ไฟล์ Log การทำงานและ Error (ไม่ commit ขึ้น Git)
 ├── public/                   # Document Root (index.php, .htaccess, assets/)
 ├── routes/web.php            # กำหนดเส้นทาง URL (GET / POST) ทั้งหมดของระบบ
@@ -150,14 +154,19 @@ MAIL_FROM_NAME="ระบบสอบกลางคณะ"
 
 > **ข้อควรระวัง:** ห้าม commit ไฟล์ `.env`, รหัสผ่านจริง, ข้อมูล SMTP จริง, ไฟล์เทสต์ชั่วคราว หรือข้อมูลผู้ใช้จริงขึ้น Git โดยเด็ดขาด และตรวจสอบว่า PHP CLI เปิดใช้งาน `pdo_mysql`
 
-### 3. ติดตั้งฐานข้อมูล (`exam_system` v5) และข้อมูลจำลอง (Seed)
-1. นำเข้า (Import) ไฟล์โครงสร้างฐานข้อมูล `database/exam_system_db2-v5.2.sql` ลงในฐานข้อมูล `exam_system`
+### 3. ติดตั้งฐานข้อมูล (`exam_system` v6) และข้อมูลจำลอง (Seed)
+1. นำเข้า (Import) ไฟล์โครงสร้างฐานข้อมูล `database/exam_system_db2-v6.sql` ลงในฐานข้อมูล `exam_system` (และ `exam_system_test` สำหรับรัน PHPUnit)
 2. รันสคริปต์สร้างข้อมูลจำลองผ่าน Terminal (รองรับการรันซ้ำโดยไม่สร้างข้อมูลซ้ำ):
    ```bash
    php database/seed_test_data.php
    ```
-3. **ข้อกำหนดสำคัญของ Schema v5:**
+3. **ข้อกำหนดสำคัญของ Schema v6:**
    - สถานะของ `attempts` ใช้ตาม `chk_attempt_status` (`in_progress`, `submitted`, `expired`, `cancelled`, `auto_submitted`)
+   - ตาราง `users` มีคอลัมน์ข้อมูลอาจารย์/บุคลากร (`staff_code`, `academic_title`, `department`)
+   - ตาราง `program_versions` มีคอลัมน์เก็บไฟล์เล่มหลักสูตร (`document_file_name`, `document_file_path`, `document_uploaded_at`)
+   - ตาราง `program_version_courses` มี `is_required` (`1` = วิชาบังคับใช้เช็กจบ, `0` = วิชาเลือก)
+   - ตาราง `student_year_level_histories` มี `source` (`manual` / `auto`) และ `auto_term_key` (`GENERATED ALWAYS AS STORED`) พร้อม Unique Index `uq_sylh_auto_enroll_term` กัน Job เลื่อนชั้นอัตโนมัติรันซ้ำในเทอมเดียวกัน (แต่แอดมินยังแก้ `manual` ได้หลายครั้ง)
+   - ตาราง `course_members` มี `result` (`pending`, `passed`, `failed`) และ `result_calculated_at` พร้อม `idx_cm_enrollment_result`
    - ตาราง `programs` มีคอลัมน์ `duration_years` (`1..8`, ค่าเริ่มต้น `4`) และมีตาราง `student_graduation_batches` รวมถึง `notifications`
    - รหัสระดับพุทธิพิสัย (`bloom_levels.code`) ใช้รหัส 3 ตัวอักษร (`REM`, `UND`, `APP`, `ANA`, `EVA`, `CRE`) และ `ttl_minutes` ใน `exam_access_codes` เป็น `GENERATED ALWAYS AS STORED`
 
@@ -212,7 +221,7 @@ php scripts/backup_database.php --dry-run
 
 ## ระบบความปลอดภัย ความเสถียร และสิทธิ์การเข้าถึง
 
-- **Authentication & Rate Limiting:** รองรับการเข้าสู่ระบบด้วย `email` หรือ `student_code` คู่กับรหัสผ่าน (เฉพาะบัญชีที่ `active = 1` และ `deleted_at IS NULL`) จำกัดการเข้าสู่ระบบผิด **5 ครั้ง ภายใน 5 นาที** (`429 TOO_MANY_ATTEMPTS`) พร้อมบันทึก `login_attempt_logs`
+- **Authentication & Rate Limiting:** รองรับการเข้าสู่ระบบด้วย `email` หรือ `student_code` คู่กับรหัสผ่าน (เฉพาะบัญชีที่ `active = 1` และ `deleted_at IS NULL`) จำกัดการเข้าสู่ระบบผิดตามค่า `system_settings` พร้อมบันทึก `login_attempt_logs`
 - **Session, CSRF & RBAC:** ใช้ `session_regenerate_id(true)` หลังล็อกอิน ตรวจ `csrf_token` ในคำขอเว็บแบบ `POST` และตรวจสิทธิ์ราย Action ด้วย `Security::requirePermission(...)` ร่วมกับ `assertCanAccessExamId(...)`
 - **Idempotency & Concurrency:** รองรับ Header `Idempotency-Key` ในการบันทึกคำตอบและส่งข้อสอบ เพื่อกันคำขอซ้ำจากเครือข่ายหรือการกดซ้ำ พร้อม Transaction และ Row-level Lock (`FOR UPDATE`)
 
@@ -234,41 +243,69 @@ git push -u origin feature/your-feature-name
 ```
 
 ## สถานะการพัฒนา
-- [x] โครงสร้างโปรเจกต์ MVC, Hybrid View/JSON API และฐานข้อมูล `exam_system` v5 พร้อม `seed_test_data.php`
+- [x] โครงสร้างโปรเจกต์ MVC, Hybrid View/JSON API และฐานข้อมูล `exam_system` **v6** พร้อม `seed_test_data.php`
 - [x] ระบบ Login / Logout, Session, CSRF, Permission-based RBAC และ Rate Limiting
 - [x] ระบบหลักสูตร รายวิชา กลุ่มเรียน บทเรียน แนวคิด ผลการเรียนรู้ (LO) และเนื้อหาการเรียน
+- [x] ระบบไฟล์เล่มหลักสูตร (`program_versions`), นำเข้าแผนการเรียน Excel/CSV และ `POST /programs/full`
 - [x] ระบบคลังข้อสอบ เวอร์ชันข้อสอบ Blueprint สุ่มข้อสอบ กำหนดเวลา เผยแพร่ สิทธิ์สอบ/Grant และรหัสเข้าสอบ
-- [x] ระบบยืนยันพิกัด GPS ระหว่างสอบ การควบคุมห้องสอบ (`force_exit`, `pause`, `resume`, `extend_time`, `close_early`) และการปิดชุดสอบ
+- [x] ระบบยืนยันพิกัด GPS ระหว่างสอบ การควบคุมห้องสอบ และปิดชุดสอบ
 - [x] ระบบเข้าสอบ Autosave กู้คืนการเชื่อมต่อ ส่งข้อสอบ (`submitted` / `auto_submitted`) `Idempotency-Key` และการตรวจคะแนน (Objective & Rubric)
+- [x] ระบบหัวหน้ารายวิชาจัดการผู้สอนร่วม, จัดการอาจารย์สำหรับนักวิชาการ และติดตามผลสอบแยกรายวิชา
+- [x] ระบบชั้นปีอัตโนมัติ การลงเรียนซ้ำ (`is_retake` / `attempt_no`) และ API ความก้าวหน้านิสิต
 - [x] ระบบแจ้งเตือน เปลี่ยนรหัสผ่าน รายงานสถิติ ส่งออกไฟล์ Audit Logs Admin APIs และสคริปต์ CLI พร้อม `CronLock`
 
-## ประวัติการอัปเดตระบบ (15 ธันวาคม 2569)
+---
 
-### 1. ระบบตั้งค่าส่วนกลาง (`SystemSettingModel` & `AdminSettingController`)
+## ประวัติการอัปเดตระบบ
+
+### อัปเดต 21 ธันวาคม 2569 (Schema v6 & ฟีเจอร์ชุดใหม่)
+
+#### 1. หัวหน้ารายวิชาเพิ่มผู้สอนร่วม (`SectionMemberController` & `SectionMemberModel`)
+- เปิดสิทธิ์ให้ `coordinator` เพิ่ม/เปลี่ยนบทบาท/ลบผู้สอนในกลุ่มเรียนของตัวเองได้ (รองรับ `apply_to_all_sections: true`)
+- เพิ่มกฎกันลบหรือลดบทบาท `coordinator` คนสุดท้ายของกลุ่มเรียน (ตอบ `409 LAST_COORDINATOR`)
+- บันทึก Audit Log ทุกการเพิ่ม เปลี่ยน และลบผู้สอน (`ADD_SECTION_STAFF`, `UPDATE_SECTION_STAFF_ROLE`, `DELETE_SECTION_STAFF`)
+- เพิ่ม `GET /teachers/search?q=` ให้หัวหน้ารายวิชาค้นหาอาจารย์ได้โดยไม่ต้องมีสิทธิ์ `user.manage`
+
+#### 2. ชั้นปีอัตโนมัติ การลงเรียนซ้ำ และความก้าวหน้านิสิต (`AcademicProgressionService`)
+- อัปเกรดฐานข้อมูลเป็น **v6** (`exam_system_db2-v6.sql`) เพิ่ม:
+  - `program_version_courses.is_required`
+  - `student_year_level_histories.source` (`manual` / `auto`) + `auto_term_key` + `UNIQUE uq_sylh_auto_enroll_term`
+  - `course_members.result` (`pending`, `passed`, `failed`) + `result_calculated_at`
+- เชื่อม `CourseOfferingController::update()` ให้คำนวณผลรายวิชาทันทีเมื่อเปลี่ยนสถานะเป็น `completed` (ข้ามนิสิตที่ยังมีข้อสอบอัตนัยรอตรวจ)
+- เชื่อม `AcademicTermController::update()` ให้เก็บตกคำนวณผลรายวิชาและเลื่อนชั้นปีอัตโนมัติเมื่อปิดภาคเรียน (`archived`, นับเฉพาะ `term_no IN (1, 2)` และสถานะ `studying`)
+- ปรับ `POST /api/admin/students/promote` และ `/graduate` ให้เป็น **Manual Override เฉพาะ `admin` / `super_admin`** และบังคับกรอกเหตุผล (`note`)
+- เพิ่มการส่ง `result`, `attempt_no`, `is_retake` ใน `GET /sections/{id}/members`
+- เพิ่ม Endpoint ความก้าวหน้า: `GET /api/admin/students/{id}/progress` และ `GET /me/progress`
+- เพิ่มตัวกรอง `attempt_type` (`all` / `first` / `retake`) ใน `exam-summary` และ `at-risk-students`
+
+#### 3. จัดการอาจารย์และติดตามผลสอบแยกรายวิชา
+- เพิ่มคอลัมน์ `academic_title`, `staff_code`, `department` ในตาราง `users` และเปิดให้ `academic_staff` สร้าง/แก้/ปิดใช้งานบัญชีได้เฉพาะ role `teacher`
+- เพิ่มตัวกรอง `courses_id` และ `course_offerings_id` ใน `exam-summary` และ `at-risk-students` พร้อมเปิดสิทธิ์ `exam-summary` ให้ `teacher` (เห็นเฉพาะวิชาที่สอน)
+- เพิ่ม `GET /api/reports/tracking-courses` สำหรับ dropdown รายวิชาตามสิทธิ์
+
+#### 4. ไฟล์เล่มหลักสูตร นำเข้าแผนการเรียน และสร้างหลักสูตรแบบ Transaction เดียว
+- เพิ่มคอลัมน์ `document_file_name`, `document_file_path`, `document_uploaded_at` ใน `program_versions`
+- เพิ่ม Endpoint ไฟล์เล่มหลักสูตร: `POST /program-versions/{id}/document`, `GET /program-versions/{id}/document`, `POST /program-versions/{id}/document/delete`
+- อัปเกรด `POST /api/import/courses` ให้รับ `program_versions_id`, `year_level`, `semester_no`, `is_required` เพื่อผูกรายวิชาเข้าแผนการเรียนได้ทันที
+- เพิ่ม `POST /programs/full` สำหรับสร้างหลักสูตร + รุ่นหลักสูตร + ผูกรายวิชาทั้งหมดใน Transaction เดียว
+
+---
+
+### อัปเดต 15 ธันวาคม 2569
+
+#### 1. ระบบตั้งค่าส่วนกลาง (`SystemSettingModel` & `AdminSettingController`)
 - เพิ่ม API `GET /api/admin/settings` และ `POST /api/admin/settings` สำหรับผู้มีสิทธิ์ `system.settings`
 - ตรวจสอบความถูกต้องและช่วงค่า (`min`–`max`) แบบ All-or-Nothing หากค่าใดผิดจะไม่บันทึกค่าอื่นเลย และคืนสถานะ `422` พร้อมระบุคีย์ที่มีปัญหา
 - บันทึกประวัติการเปลี่ยนแปลงลง `audit_logs` พร้อมค่าเดิม ค่าใหม่ เหตุผล และผู้แก้ไขล่าสุด (`updated_by`, `updated_at`)
-- เชื่อมค่าตั้งค่าระบบจริงเข้ากับ:
-  - การจำกัดการล็อกอินผิดพลาด (`login_rate_window_min`, `login_rate_threshold`)
-  - เวลาออกจากระบบอัตโนมัติเมื่อไม่ใช้งาน (`idle_timeout_min`)
-  - อายุลิงก์รีเซ็ตรหัสผ่าน (`password_reset_ttl_min`)
-  - ค่าเริ่มต้นของชุดข้อสอบ (`default_pass_percent`, `default_max_attempts`, `default_grace_period_min`)
-  - ขนาดไฟล์นำเข้าสูงสุด (`max_import_file_mb`)
+- เชื่อมค่าตั้งค่าระบบจริงเข้ากับ Rate Limit, `idle_timeout_min`, `password_reset_ttl_min`, ค่าเริ่มต้นชุดข้อสอบ และ `max_import_file_mb`
 
-### 2. ระบบแจ้งเตือนและสรุปงานรอตรวจ (`NotificationModel`, `MeController` & `GradingController`)
+#### 2. ระบบแจ้งเตือนและสรุปงานรอตรวจ (`NotificationModel`, `MeController` & `GradingController`)
 - รวมแจ้งเตือนการส่งคำตอบให้เหลือ 1 รายการต่อชุดสอบ (ขณะยังไม่ถูกอ่าน) และแสดงรหัสนิสิต/ชื่อพร้อมชื่อชุดข้อสอบแทน `#id`
-- เพิ่มการแจ้งเตือนฝั่งผู้สอนและนิสิตให้ครอบคลุม:
-  - **ผู้สอน:** ได้รับมอบหมายงานตรวจข้อสอบอัตนัย, ชุดสอบใกล้เปิด/ใกล้ปิด, และแจ้งเตือนเมื่อนิสิตสลับหน้าจอผิดปกติ
-  - **นิสิต:** มีชุดสอบใหม่, มีประกาศใหม่, ผลการพิจารณาคำร้องขอสอบซ่อม, และประกาศผลสอบแล้ว
-- เคลียร์แจ้งเตือนที่จัดการแล้วเป็นสถานะอ่านแล้วอัตโนมัติ (เช่น คำร้องขอสอบซ่อมที่พิจารณาแล้ว)
-- เพิ่ม Endpoint `POST /me/notifications/read-all` สำหรับอ่านแจ้งเตือนทั้งหมด และ `GET /me/grading-summary` สำหรับสรุปงานรอตรวจรวมทุกชุดสอบในคำขอเดียว
+- เพิ่มการแจ้งเตือนฝั่งผู้สอนและนิสิตให้ครอบคลุม พร้อมเคลียร์แจ้งเตือนที่จัดการแล้วเป็นสถานะอ่านแล้วอัตโนมัติ
+- เพิ่ม Endpoint `POST /me/notifications/read-all` และ `GET /me/grading-summary`
 
-### 3. การควบคุมสิทธิ์ รายงาน และความปลอดภัย
+#### 3. การควบคุมสิทธิ์ รายงาน และความปลอดภัย
 - จำกัดการสร้าง/แก้ไข/เปลี่ยนบทบาทผู้ใช้และแก้ไขสิทธิ์บทบาทให้เฉพาะผู้ดูแลระบบ (`admin`)
 - เพิ่มสิทธิ์ `student.track` ให้ `admin` เรียกดูรายงานนิสิตที่ต้องติดตาม (`at-risk-students`) ได้
 - ปรับรายงานสรุปผลสอบและกลุ่มเสี่ยงให้ไม่นับรอบสอบที่ยังมีข้อสอบอัตนัยรอตรวจ (`pending_manual > 0`)
-- จำกัดการล็อกอินผิดพลาดเฉพาะคู่บัญชีและ IP เพื่อป้องกันผลกระทบต่อผู้สอบอื่นที่ใช้เครือข่ายเดียวกัน
-- เพิ่มเส้นทาง `GET /reset-password` เพื่อเปลี่ยนเส้นทางไปยังหน้าล็อกอินพร้อมโทเค็นรีเซ็ต และเปิดให้ผู้คุมสอบดู `proctor-status` พร้อมนับจำนวนการสลับหน้าจอทั้งหมด
-
-### 4. ฐานข้อมูล
-- อัปเดตสคริปต์ฐานข้อมูลเป็น `exam_system_db2-v5.2.sql` และเพิ่มข้อมูลตั้งต้นใน `system_settings` ครบทั้ง 8 รายการ
+- จำกัดการล็อกอินผิดพลาดเฉพาะคู่บัญชีและ IP และเพิ่มเส้นทาง `GET /reset-password`

@@ -20,11 +20,12 @@ final class AdminUserRoleController extends Controller
             return;
         }
 
-        $search   = isset($_GET['q']) ? trim((string)$_GET['q']) : null;
-        $roleName = isset($_GET['role']) && trim((string)$_GET['role']) !== '' ? trim((string)$_GET['role']) : null;
+        $search     = isset($_GET['q']) ? trim((string)$_GET['q']) : null;
+        $roleName   = isset($_GET['role']) && trim((string)$_GET['role']) !== '' ? trim((string)$_GET['role']) : null;
         $department = isset($_GET['department']) && trim((string)$_GET['department']) !== ''
             ? trim((string)$_GET['department'])
             : null;
+        $sort       = isset($_GET['sort']) ? trim((string)$_GET['sort']) : 'newest';
 
         $active = null;
         if (isset($_GET['active']) && $_GET['active'] !== '') {
@@ -39,12 +40,27 @@ final class AdminUserRoleController extends Controller
             }
         }
 
-        $limit  = isset($_GET['limit']) && is_numeric($_GET['limit']) ? max(1, min(200, (int)$_GET['limit'])) : 50;
-        $offset = isset($_GET['offset']) && is_numeric($_GET['offset']) ? max(0, (int)$_GET['offset']) : 0;
+        $perPage = isset($_GET['per_page']) && is_numeric($_GET['per_page'])
+            ? max(1, min(200, (int)$_GET['per_page']))
+            : (isset($_GET['limit']) && is_numeric($_GET['limit']) ? max(1, min(200, (int)$_GET['limit'])) : 50);
 
-        $users = $this->model->listUsers($search, $roleName, $active, $limit, $offset, $department);
+        $page = isset($_GET['page']) && is_numeric($_GET['page'])
+            ? max(1, (int)$_GET['page'])
+            : 1;
 
-        $this->json(200, ['users' => $users], null);
+        $offset = isset($_GET['offset']) && is_numeric($_GET['offset']) && !isset($_GET['page'])
+            ? max(0, (int)$_GET['offset'])
+            : ($page - 1) * $perPage;
+
+        $users = $this->model->listUsers($search, $roleName, $active, $perPage, $offset, $department, $sort);
+        $total = $this->model->countUsers($search, $roleName, $active, $department);
+
+        $this->json(200, [
+            'users'    => $users,
+            'total'    => $total,
+            'page'     => $page,
+            'per_page' => $perPage,
+        ], null);
     }
 
     // POST /api/admin/users
@@ -167,11 +183,14 @@ final class AdminUserRoleController extends Controller
             $createdUserId !== null ? (int)$createdUserId : null,
             null,
             [
-                'email'        => $email,
-                'student_code' => $studentCode,
-                'display_name' => $displayName,
-                'active'       => $active ? 1 : 0,
-                'role_ids'     => $roleIds,
+                'email'          => $email,
+                'student_code'   => $studentCode,
+                'staff_code'     => $staffCode,
+                'display_name'   => $displayName,
+                'academic_title' => $academicTitle,
+                'department'     => $department,
+                'active'         => $active ? 1 : 0,
+                'role_ids'       => $roleIds,
             ],
             'สร้างบัญชีผู้ใช้งานใหม่ในระบบ',
             $this->clientIp(),
@@ -259,10 +278,13 @@ final class AdminUserRoleController extends Controller
         }
 
         $oldValues = [
-            'email'        => $existing['email'] ?? null,
-            'student_code' => $existing['student_code'] ?? null,
-            'display_name' => $existing['display_name'] ?? null,
-            'active'       => isset($existing['active']) ? (int)(bool)$existing['active'] : null,
+            'email'          => $existing['email'] ?? null,
+            'student_code'   => $existing['student_code'] ?? null,
+            'staff_code'     => $existing['staff_code'] ?? null,
+            'display_name'   => $existing['display_name'] ?? null,
+            'academic_title' => $existing['academic_title'] ?? null,
+            'department'     => $existing['department'] ?? null,
+            'active'         => isset($existing['active']) ? (int)(bool)$existing['active'] : null,
         ];
 
         $result = $this->model->updateUser($userId, [
@@ -291,7 +313,10 @@ final class AdminUserRoleController extends Controller
             [
                 'email'            => $email,
                 'student_code'     => $studentCode,
+                'staff_code'       => $staffCode,
                 'display_name'     => $displayName,
+                'academic_title'   => $academicTitle,
+                'department'       => $department,
                 'active'           => $active ? 1 : 0,
                 'password_changed' => $password !== null,
             ],
