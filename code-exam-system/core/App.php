@@ -26,6 +26,7 @@ spl_autoload_register(function (string $class): void {
         $baseDir . '/core/' . $class . '.php',
         $baseDir . '/app/Controllers/' . $class . '.php',
         $baseDir . '/app/Models/' . $class . '.php',
+        $baseDir . '/app/Services/' . $class . '.php',
     ];
 
     foreach ($paths as $file) {
