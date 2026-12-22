@@ -34633,3 +34633,47 @@ a.home-card__title:hover {
   color: var(--c-primary);
   font-weight: 600;
 }
+
+/* ---------- ตั้งค่าการคำนวณสถิติ ---------- */
+
+.er-calc__modes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.er-calc__makeup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--c-primary-soft);
+}
+
+.er-calc__makeup p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.er-calc__makeup .er-calc__wait {
+  color: var(--c-muted);
+  font-style: italic;
+}
+
+@media (max-width: 600px) {
+  .er-calc__modes {
+    grid-template-columns: 1fr;
+  }
+}
+
+fieldset.field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset.field > legend {
+  margin-bottom: 8px;
+  padding: 0;
+}

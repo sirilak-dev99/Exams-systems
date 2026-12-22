@@ -235,4 +235,37 @@ $tabs = [
         </div>
     </div>
 </div>
+<?php /* ---------- ตั้งค่าการคำนวณสถิติ ---------- */ ?>
+<div class="modal" id="erCalcModal" role="dialog" aria-modal="true" aria-labelledby="erCalcTitle">
+    <form class="modal__box modal__box--md" id="erCalcForm" novalidate>
+        <div class="modal__head">
+            <h2 id="erCalcTitle">คำนวณสถิติข้อสอบ (P, R, KR-20)</h2>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <fieldset class="field">
+            <legend class="field__label">นับครั้งไหนของนิสิตแต่ละคน</legend>
+            <div class="choice-cards er-calc__modes">
+                <label class="choice-card"><input type="radio" name="erMode" value="latest" checked><span><b>ครั้งล่าสุด</b><small>นิสิตที่สอบซ่อม ใช้ผลสอบซ่อม</small></span></label>
+                <label class="choice-card"><input type="radio" name="erMode" value="first"><span><b>ครั้งแรก</b><small>ไม่นับผลสอบซ่อม ใช้ผลรอบแรกของทุกคน</small></span></label>
+                <label class="choice-card"><input type="radio" name="erMode" value="highest_score"><span><b>ครั้งที่คะแนนสูงสุด</b><small>เลือกครั้งที่ดีที่สุดของแต่ละคน</small></span></label>
+                <label class="choice-card"><input type="radio" name="erMode" value="all"><span><b>ทุกครั้งที่สอบ</b><small>นับรอบแรกและรอบสอบซ่อมรวมกัน</small></span></label>
+            </div>
+        </fieldset>
+        <div class="field">
+            <label class="field__label" for="erCalcSection">กลุ่มเรียน</label>
+            <select class="select" id="erCalcSection"><option value="">ทุกกลุ่มรวมกัน</option></select>
+        </div>
+        <div class="er-calc__makeup">
+            <b>ผลสอบซ่อม</b>
+            <p>ระบบนำผลสอบซ่อมมาคำนวณร่วมกับผลรอบแรกเสมอ ยกเว้นเลือก "ครั้งแรก"</p>
+            <p class="er-calc__wait">ปรับคะแนนสอบซ่อม (เช่น ให้ครึ่งหนึ่ง หรือไม่เกินเกณฑ์ผ่าน) · รอข้อมูลจากระบบ</p>
+        </div>
+        <p class="field__error" id="erCalcError" role="alert" hidden></p>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit" id="erCalcGo">คำนวณ</button>
+        </div>
+    </form>
+</div>
+
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

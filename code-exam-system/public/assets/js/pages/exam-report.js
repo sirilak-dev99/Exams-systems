@@ -543,6 +543,7 @@
             $('erRunTitle').textContent = 'รอบคำนวณที่ ' + runNo + (Number(st.is_current) ? ' (รอบหลัก)' : '') + ' · คำนวณเมื่อ ' + fullDate(st.calculated_at || st.completed_at);
             $('erRunMeta').textContent = [{ first: 'ใช้ครั้งแรกของแต่ละคน', latest: 'ใช้ครั้งล่าสุดของแต่ละคน', highest_score: 'ใช้ครั้งที่คะแนนสูงสุด', all: 'ใช้ทุกครั้งที่สอบ' }[st.attempt_selection_mode] || 'ใช้ครั้งล่าสุดของแต่ละคน',
                 'r แบบ ' + (st.r_method === 'point_biserial' ? 'Point-biserial' : st.r_method === 'upper_lower' ? 'กลุ่มสูง-ต่ำ' : 'กลุ่มสูง-ต่ำ และ Point-biserial'),
+                st.attempt_selection_mode === 'first' ? 'ไม่นับผลสอบซ่อม' : Number(st.include_makeup_attempts) === 0 ? 'ไม่รวมผลสอบซ่อม' : 'รวมผลสอบซ่อม',
                 'ผู้สอบ ' + (st.sample_size || 0) + ' คน'].filter(Boolean).join(' · ');
         }
         var kr = st && st.reliability_kr20 !== null ? Number(st.reliability_kr20) : null;
@@ -736,18 +737,43 @@
         });
     });
 
+    // ---------- ตั้งค่าแล้วคำนวณ ----------
+    var calcDialog = UI.modal($('erCalcModal'));
+
     $('erCalc').addEventListener('click', function () {
-        var btn = this;
-        btn.disabled = true;
-        btn.textContent = 'กำลังคำนวณ…';
-        setAlert($('erError'), '');
-        Api.post('/exams/' + encodeURIComponent(examId) + '/statistics/calculate', {}).then(function (res) {
+        var sec = $('erCalcSection');
+        if (sec.options.length === 1) {
+            (d.detail.sections || []).forEach(function (s) { sec.appendChild(option(s.sections_id, 'กลุ่ม ' + s.section_no)); });
+        }
+        sec.closest('.field').hidden = (d.detail.sections || []).length < 2;
+        var st = d.stats && d.stats.statistics;
+        var mode = st && st.attempt_selection_mode ? st.attempt_selection_mode : 'latest';
+        var pick = $('erCalcForm').querySelector('input[name="erMode"][value="' + mode + '"]');
+        if (pick) {
+            pick.checked = true;
+        }
+        $('erCalcError').hidden = true;
+        calcDialog.open(this, $('erCalcGo'));
+    });
+
+    $('erCalcForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var go = $('erCalcGo');
+        var body = { attempt_selection_mode: $('erCalcForm').querySelector('input[name="erMode"]:checked').value };
+        if ($('erCalcSection').value) {
+            body.sections_id = Number($('erCalcSection').value);
+        }
+        go.disabled = true;
+        go.textContent = 'กำลังคำนวณ…';
+        Api.post('/exams/' + encodeURIComponent(examId) + '/statistics/calculate', body).then(function (res) {
+            go.disabled = false;
+            go.textContent = 'คำนวณ';
             if (!res.ok) {
-                btn.disabled = false;
-                setAlert($('erError'), res.error.message);
-                renderAnalysis();
+                $('erCalcError').textContent = res.error.message;
+                $('erCalcError').hidden = false;
                 return;
             }
+            calcDialog.close();
             load().then(function () {
                 UI.toast('คำนวณสถิติแล้ว');
                 selectTab('analysis', false);
