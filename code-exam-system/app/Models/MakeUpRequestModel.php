@@ -454,28 +454,30 @@ final class MakeUpRequestModel
             $closeAt        = $grantOptions['close_at'] ?? null;
             $maxAttempts    = $grantOptions['max_attempts'] ?? 1;
             $gracePeriodMin = $grantOptions['grace_period_min'] ?? null;
+            $scoreCapPolicy = $grantOptions['score_cap_policy'] ?? 'full';
             $reason         = $grantOptions['reason'] ?? ($reviewNote ?: 'อนุมัติคำร้องขอสอบซ่อม #' . $requestId);
 
             $stmtGrant = $this->db->prepare("
                 INSERT INTO exam_eligibility_grants (
                     exam_eligibilities_id, grant_type, status,
-                    open_at, close_at, max_attempts, grace_period_min,
+                    open_at, close_at, max_attempts, grace_period_min, score_cap_policy,
                     grant_source, reason, approved_by, approved_at, created_at
                 ) VALUES (
                     :elig_id, :grant_type, 'active',
-                    :open_at, :close_at, :max_attempts, :grace_min,
+                    :open_at, :close_at, :max_attempts, :grace_min, :score_cap_policy,
                     'request', :reason, :approved_by, NOW(), NOW()
                 )
             ");
             $stmtGrant->execute([
-                ':elig_id'     => $targetEligibilityId,
-                ':grant_type'  => $grantType,
-                ':open_at'     => $openAt,
-                ':close_at'    => $closeAt,
-                ':max_attempts' => $maxAttempts,
-                ':grace_min'   => $gracePeriodMin,
-                ':reason'      => $reason,
-                ':approved_by' => $reviewerId,
+                ':elig_id'          => $targetEligibilityId,
+                ':grant_type'       => $grantType,
+                ':open_at'          => $openAt,
+                ':close_at'         => $closeAt,
+                ':max_attempts'     => $maxAttempts,
+                ':grace_min'        => $gracePeriodMin,
+                ':score_cap_policy' => $scoreCapPolicy,
+                ':reason'           => $reason,
+                ':approved_by'      => $reviewerId,
             ]);
 
             $grantId = (int)$this->db->lastInsertId();
