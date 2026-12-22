@@ -138,9 +138,9 @@ final class AcademicProgressionService
             return ['promoted' => 0, 'skipped' => 0, 'error' => 'TERM_NOT_FOUND'];
         }
 
-        // ซัมเมอร์ (term_no = 3) ไม่นับในการเลื่อนชั้นปี
-        if (!in_array((int)$term['term_no'], [1, 2], true)) {
-            return ['promoted' => 0, 'skipped' => 0, 'note' => 'SUMMER_TERM_IGNORED'];
+        // เลื่อนชั้นปีปีละครั้งเมื่อปิดภาค 2 (สิ้นปีการศึกษา) ภาค 1 และซัมเมอร์ไม่เลื่อน
+        if ((int)$term['term_no'] !== 2) {
+            return ['promoted' => 0, 'skipped' => 0, 'note' => 'NOT_END_OF_ACADEMIC_YEAR'];
         }
 
         $stmtEnrollments = $this->db->prepare("
