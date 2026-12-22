@@ -187,7 +187,24 @@
     });
 
     // ---------- รายการ ----------
+    function renderKpis() {
+        if (target || $('anSearch').value.trim()) {
+            return;
+        }
+        var by = function (role) { return items.filter(function (a) { return a.target_role === role || !a.target_role || a.target_role === 'all'; }).length; };
+        var set = function (id, text) { $(id).textContent = text; };
+        set('anKpiAll', items.length + ' ข่าว');
+        set('anKpiStudent', by('student') + ' ข่าว');
+        set('anKpiStudentSub', 'รวมข่าวที่ส่งถึงทุกคน');
+        set('anKpiTeacher', by('teacher') + ' ข่าว');
+        set('anKpiTeacherSub', 'รวมข่าวที่ส่งถึงทุกคน');
+        var last = items[0] ? parseSql(items[0].created_at) : null;
+        set('anKpiLast', last ? last.getDate() + ' ' + months[last.getMonth()] : '—');
+        set('anKpiLastSub', items[0] && items[0].author_name ? 'โดย ' + items[0].author_name : '');
+    }
+
     function render() {
+        renderKpis();
         var list = $('anList');
         list.textContent = '';
         $('anCount').textContent = items.length ? items.length + ' ข่าว' : '';

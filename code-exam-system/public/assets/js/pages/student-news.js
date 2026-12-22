@@ -48,13 +48,13 @@
         var withFiles = news.filter(function (a) { return (a.attachments || []).some(function (f) { return f.file_url; }); }).length;
         var last = news[0];
         stat('snAll', news.length + ' เรื่อง');
+        stat('snAllSub', 'จากคณะและผู้ดูแลระบบ');
         stat('snNew', fresh + ' เรื่อง');
         stat('snNewSub', fresh ? 'มีประกาศใหม่ที่ยังไม่ควรพลาด' : 'ไม่มีประกาศใหม่ในสัปดาห์นี้');
         stat('snFiles', withFiles + ' เรื่อง');
         stat('snFilesSub', withFiles ? 'กดชื่อไฟล์เพื่อเปิดดู' : 'ยังไม่มีประกาศที่แนบไฟล์');
         stat('snLast', last ? S.dateText(last.created_at, { year: false }) : '—');
         stat('snLastSub', last && last.created_by_name ? 'โดย ' + last.created_by_name : '');
-        document.getElementById('snStats').hidden = false;
     }
 
     function renderList() {

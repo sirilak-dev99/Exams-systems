@@ -8,31 +8,40 @@ $canManageNews = Security::hasAnyRole(['admin', 'super_admin', 'academic_staff']
 ?>
 <div class="rh an-page" id="adminNews" data-manage="<?= $canManageNews ? '1' : '0' ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
-    <section class="greet hub-hero" aria-labelledby="anTitle">
-        <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
-        <span class="dash-hero__icon" aria-hidden="true"><?= ui_icon('news', 64) ?></span>
-        <div class="greet__text">
-            <h1 id="anTitle">ข่าวประกาศ</h1>
-            <p>สร้างและเผยแพร่ข่าวให้นิสิต อาจารย์ หรือทุกคนในระบบ</p>
+    <?php
+    $anKpi = fn (string $id, string $icon, string $label): string =>
+        '<li><a href="#anSec"><span class="home-kpi__icon" aria-hidden="true">' . ui_icon($icon, 20) . '</span>'
+        . '<span class="home-kpi__text"><b id="' . $id . '">—</b><span>' . Security::escape($label) . '</span><small class="home-kpi__sub" id="' . $id . 'Sub"></small></span></a></li>';
+    ?>
+    <section class="home-head nw-head" aria-labelledby="anTitle">
+        <div class="nw-head__top">
+            <div class="home-head__text">
+                <h1 id="anTitle">ข่าวประกาศ</h1>
+                <p class="home-head__date"><?= ui_icon('news', 18) ?><span>สร้างและเผยแพร่ข่าวให้นิสิต อาจารย์ หรือทุกคนในระบบ</span></p>
+            </div>
+            <button class="btn slc-head__btn nw-head__btn" type="button" id="anNew">+ สร้างข่าว</button>
         </div>
-        <div class="hub-hero__actions">
-            <button class="btn btn--primary" type="button" id="anNew">+ สร้างข่าว</button>
-        </div>
+        <ul class="home-kpis" aria-label="สรุปข่าว">
+            <?= $anKpi('anKpiAll', 'news', 'ข่าวทั้งหมด') ?>
+            <?= $anKpi('anKpiStudent', 'school', 'ส่งถึงนิสิต') ?>
+            <?= $anKpi('anKpiTeacher', 'users', 'ส่งถึงอาจารย์') ?>
+            <?= $anKpi('anKpiLast', 'calendar', 'ข่าวล่าสุด') ?>
+        </ul>
     </section>
 
     <div class="alert alert--danger" id="anError" role="alert" hidden><b></b></div>
 
     <?php /* ---------- รายการ ---------- */ ?>
-    <section class="card card--flush an-card" aria-labelledby="anListTitle">
-        <div class="card__head an-card__head">
-            <h2 id="anListTitle"><?= ui_icon('news', 24) ?> รายการข่าว</h2>
-            <span class="an-count" id="anCount" aria-live="polite"></span>
+    <section class="home-sec nw-sec an-card" id="anSec" aria-labelledby="anListTitle">
+        <div class="home-sec__head">
+            <h2 id="anListTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('news', 18) ?></span>รายการข่าว</h2>
+            <span class="muted" id="anCount" aria-live="polite"></span>
         </div>
-        <div class="an-tools" id="anTools">
+        <div class="an-tools nw-bar" id="anTools">
             <div class="an-seg" id="anTabs" role="group" aria-label="กรองตามผู้รับ"></div>
             <label class="qb-search an-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาข่าว</span><input id="anSearch" type="search" placeholder="ค้นหาหัวข้อหรือเนื้อหา" autocomplete="off"></label>
         </div>
-        <div class="an-list" id="anList" aria-live="polite"></div>
+        <div class="an-list nw-list" id="anList" aria-live="polite"></div>
     </section>
 </div>
 
