@@ -415,10 +415,10 @@
                     var demote = values.status === 'active' ? otherActive.map(function (t) {
                         return Api.post('/academic-terms/' + encodeURIComponent(t.id_academic_terms), { status: 'archived' }, { quiet: 'success' });
                     }) : [];
-                    return Promise.all(demote).then(function () {
+                    return Promise.all(demote).then(function (done) {
                         setBusy(btn, false);
                         dialog.close();
-                        UI.toast((editing ? 'บันทึก' : 'เพิ่ม') + 'ภาค ' + values.term_no + '/' + values.academic_year + ' แล้ว');
+                        UI.toast((editing ? 'บันทึก' : 'เพิ่ม') + 'ภาค ' + values.term_no + '/' + values.academic_year + ' แล้ว' + promotedText([res].concat(done)));
                         return reload();
                     });
                 });
@@ -456,7 +456,7 @@
                         }
                         Api.post('/academic-terms/' + encodeURIComponent(t.id_academic_terms), { status: 'archived' }, { quiet: 'success' }).then(function (r) {
                             if (r.ok) {
-                                UI.toast('เปลี่ยน' + label(t) + ' เป็นจัดเก็บแล้ว');
+                                UI.toast('เปลี่ยน' + label(t) + ' เป็นจัดเก็บแล้ว' + promotedText([r]));
                             }
                             reload();
                         });
@@ -466,6 +466,15 @@
                 }
             });
         });
+    }
+
+    // ---------- ผลเลื่อนชั้นปีเมื่อปิดภาค 2 ----------
+    function promotedText(list) {
+        var n = list.reduce(function (sum, r) {
+            var p = r && r.ok && r.data && r.data.progression && r.data.progression.promotion;
+            return sum + (p && p.promoted ? Number(p.promoted) : 0);
+        }, 0);
+        return n ? ' · เลื่อนชั้นปีนิสิต ' + n + ' คนอัตโนมัติ' : '';
     }
 
     fillYears();

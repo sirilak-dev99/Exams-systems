@@ -19,6 +19,11 @@ if ($homeView === 'reports' && $isStaffHome) {
     require __DIR__ . '/reports/system.php';
     return;
 }
+if ($homeView === 'teachers' && $isStaffHome) {
+    $usersMode = 'teachers';
+    require __DIR__ . '/admin/users.php';
+    return;
+}
 if ($homeView === 'results' && $isStaffHome) {
     require __DIR__ . '/reports/tracking.php';
     return;

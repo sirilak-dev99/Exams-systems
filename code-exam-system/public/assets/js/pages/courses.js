@@ -264,7 +264,7 @@
                 var ul = el('ul', 'course-bindings');
                 found.forEach(function (f) {
                     var li = el('li');
-                    var pl = el('a', 'course-cell__link', f.program.code + ' ' + f.program.name);
+                    var pl = el('a', 'course-cell__link', Api.programLabel(f.program.code, f.program.name));
                     pl.href = Api.url('/programs?program=' + encodeURIComponent(f.program.id_programs) + '&group=' + encodeURIComponent(course.group_id));
                     li.appendChild(pl);
                     var where = ['รุ่น ' + f.version.version_no];
@@ -459,7 +459,7 @@
             sel.textContent = '';
             sel.appendChild(option('', list.length ? 'เลือกหลักสูตร' : 'ยังไม่มีหลักสูตร'));
             list.forEach(function (p) {
-                sel.appendChild(option(p.id_programs, p.code + ' ' + p.name));
+                sel.appendChild(option(p.id_programs, Api.programLabel(p.code, p.name)));
             });
         }, function (err) {
             sel.textContent = '';

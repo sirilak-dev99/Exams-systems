@@ -56,7 +56,7 @@
         return Promise.all(list.map(function (p) {
             return Api.get('/programs/' + encodeURIComponent(p.id_programs) + '/versions').then(function (v) {
                 return (v.ok ? v.data.versions || [] : []).map(function (ver) {
-                    return { id: ver.id_program_versions, label: p.code + ' ฉบับ ' + ver.version_no, name: p.name, status: ver.status };
+                    return { id: ver.id_program_versions, label: (p.code || p.name) + ' ฉบับ ' + ver.version_no, name: p.name, status: ver.status };
                 });
             });
         })).then(function (groups) {

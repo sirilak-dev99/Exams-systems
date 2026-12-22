@@ -136,7 +136,7 @@
         }
         var wrap = el('div', 'cg-programs');
         list.forEach(function (p) {
-            var a = el('a', 'cg-program', p.code);
+            var a = el('a', 'cg-program', p.code || p.name);
             a.href = groupUrl(p.id_programs, g.id_course_groups);
             a.title = p.name;
             a.setAttribute('aria-label', 'ดูกลุ่ม ' + g.name + ' ในหลักสูตร ' + p.name);
@@ -161,7 +161,7 @@
             var li = el('li');
             var a = el('a', 'cg-pick__item');
             a.href = groupUrl(p.id_programs, g.id_course_groups);
-            a.appendChild(el('b', '', p.code));
+            a.appendChild(el('b', '', p.code || p.name));
             a.appendChild(el('span', '', p.name));
             li.appendChild(a);
             ul.appendChild(li);

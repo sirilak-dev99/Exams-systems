@@ -460,6 +460,9 @@
         },
         can: function (code) { return permissions.indexOf(code) !== -1; },
         isAdmin: function () { return roles.indexOf('admin') !== -1 || roles.indexOf('super_admin') !== -1; },
+        programLabel: function (code, name) {
+            return [code, name].filter(function (x) { return x !== null && x !== undefined && String(x).trim() !== ''; }).join(' ');
+        },
         canManageStudents: function () { return permissions.indexOf('user.manage') !== -1 || roles.indexOf('academic_staff') !== -1; },
         get: function (path) { return request('GET', path); },
         post: function (path, body, opts) { return request('POST', path, body || {}, opts); },

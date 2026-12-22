@@ -157,7 +157,7 @@ $steps = [
                     <select class="select" id="pnSrcProgram">
                         <option value="">เลือกหลักสูตร</option>
                         <?php foreach ($programs as $p): ?>
-                            <option value="<?= (int)$p['id_programs'] ?>"><?= Security::escape((string)$p['code']) ?> · <?= Security::escape((string)$p['name']) ?></option>
+                            <option value="<?= (int)$p['id_programs'] ?>"><?= Security::escape(implode(' · ', array_filter([(string)($p['code'] ?? ''), (string)$p['name']], 'strlen'))) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>

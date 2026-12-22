@@ -315,7 +315,7 @@
         fact(dl, 'ชื่อวิชา', o.course_name);
         fact(dl, 'กลุ่มวิชา', data.course ? data.course.course_group_name : '—');
         if (data.program) {
-            fact(dl, 'หลักสูตร', data.program.program.name + ' (' + data.program.program.code + ')');
+            fact(dl, 'หลักสูตร', data.program.program.name + (data.program.program.code ? ' (' + data.program.program.code + ')' : ''));
             fact(dl, 'ฉบับหลักสูตร', 'ฉบับที่ ' + data.program.version.version_no + (data.program.version.effective_from ? ' · ใช้ตั้งแต่ ' + thaiDay(data.program.version.effective_from) : ''));
         }
         fact(dl, 'อยู่ในหลักสูตร', b ? [b.year_level ? 'ชั้นปีที่ ' + b.year_level : null, b.semester_no ? 'ภาคที่ ' + b.semester_no : null].filter(Boolean).join(' · ') || 'ไม่ระบุ' : '—');

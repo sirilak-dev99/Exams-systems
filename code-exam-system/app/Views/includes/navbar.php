@@ -13,6 +13,7 @@ if ($isStaff && !$isTeacher) {
         ['หน้าหลัก',           'home',   '/',         'dashboard',      []],
         ['หลักสูตรและรายวิชา', 'school', '/programs', 'programs/index', $catalog],
         ['จัดการนิสิต',         'users',  '/admin/students', 'admin/students', []],
+        ['จัดการอาจารย์',       'user',   '/?view=teachers', 'admin/users', []],
         ['ติดตามผลการสอบ',     'chart',  '/?view=results', 'exams/results', []],
         ['รายงาน',             'list',   '/?view=reports', 'reports/system', []],
         ['ประชาสัมพันธ์',       'news',   '/admin/news',     'admin/news',     []],
@@ -51,7 +52,7 @@ if ($basePath !== '' && str_starts_with($currentPath, $basePath)) {
 if ($currentPath === '/admin/settings' && in_array($_GET['view'] ?? '', ['audit', 'logins'], true)) {
     $currentPath = '/admin/settings?view=' . $_GET['view'];
 }
-if ($currentPath === '/' && in_array($_GET['view'] ?? '', ['news', 'results', 'profile', 'reports'], true)) {
+if ($currentPath === '/' && in_array($_GET['view'] ?? '', ['news', 'results', 'profile', 'reports', 'teachers'], true)) {
     $currentPath = '/?view=' . $_GET['view'];
 }
 if ($currentPath === '/exams' && ($_GET['view'] ?? '') === 'grading') {

@@ -80,7 +80,7 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
                     <tbody id="programRows">
                         <?php foreach ($programs as $p): ?>
                             <tr data-program-row="<?= (int)$p['id_programs'] ?>" data-status="<?= Security::escape((string)$p['status']) ?>">
-                                <td class="nowrap"><span class="cat-code"><?= Security::escape((string)$p['code']) ?></span></td>
+                                <td class="nowrap"><span class="cat-code"><?= Security::escape((string)($p['code'] ?? '') !== '' ? (string)$p['code'] : '—') ?></span></td>
                                 <td class="course-cell"><a class="course-cell__link" href="<?= Security::escape($detailUrl((int)$p['id_programs'])) ?>"><?= Security::escape((string)$p['name']) ?></a><small><?= (int)$p['versions_count'] ?> ฉบับ</small></td>
                                 <td class="nowrap" data-cell="version"><?= (int)$p['versions_count'] ? '…' : '<span class="muted">ยังไม่มีฉบับ</span>' ?></td>
                                 <td class="num nowrap" data-cell="courses"><?= (int)$p['versions_count'] ? '…' : '—' ?></td>
@@ -122,7 +122,7 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
                 <span class="pg-detail__icon" aria-hidden="true"><?= ui_icon('school', 28) ?></span>
                 <div class="pg-detail__title">
                     <h1 id="programTitle"><?= Security::escape((string)$selected['name']) ?></h1>
-                    <p><span class="badge badge--<?= $selected['status'] === 'active' ? 'active' : Security::escape((string)$selected['status']) ?>"><?= Security::escape($statusLabels[$selected['status']] ?? (string)$selected['status']) ?></span> รหัสหลักสูตร <b><?= Security::escape((string)$selected['code']) ?></b></p>
+                    <p><span class="badge badge--<?= $selected['status'] === 'active' ? 'active' : Security::escape((string)$selected['status']) ?>"><?= Security::escape($statusLabels[$selected['status']] ?? (string)$selected['status']) ?></span><?php if ((string)($selected['code'] ?? '') !== ''): ?> รหัสหลักสูตร <b><?= Security::escape((string)$selected['code']) ?></b><?php endif; ?></p>
                 </div>
                 <button class="btn btn--secondary pg-detail__edit" type="button" id="programEditBtn"><?= ui_icon('pencil', 18) ?> แก้ไขหลักสูตร</button>
             </div>
@@ -317,8 +317,6 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
                 </table>
             </div>
             <div class="modal__foot">
-                <a class="btn btn--primary" id="cohGraduate" hidden>บันทึกจบการศึกษา</a>
-                <a class="btn btn--primary" id="cohPromote" hidden></a>
                 <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
             </div>
         </div>

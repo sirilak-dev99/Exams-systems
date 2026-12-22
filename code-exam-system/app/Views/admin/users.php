@@ -1,31 +1,58 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
-$crumbTitle  = 'ผู้ใช้และสิทธิ์';
-$pageScripts = ['/js/user-summary.js', '/js/pages/admin-users.js'];
+$teachersMode = ($usersMode ?? '') === 'teachers';
+$crumbTitle  = $teachersMode ? 'จัดการอาจารย์' : 'ผู้ใช้และสิทธิ์';
+$pageScripts = $teachersMode ? ['/js/pages/admin-users.js'] : ['/js/user-summary.js', '/js/pages/admin-users.js'];
 require dirname(__DIR__) . '/includes/header.php';
+
+// ---------- หมวดผู้ใช้: [role, ชื่อ] ----------
+$roleTabs = [
+    ''               => 'ทั้งหมด',
+    'teacher'        => 'อาจารย์',
+    'academic_staff' => 'นักวิชาการ',
+    'student'        => 'นิสิต',
+    'admin'          => 'ผู้ดูแลระบบ',
+];
+$roleTab = (string)($_GET['role'] ?? '');
+if (!array_key_exists($roleTab, $roleTabs)) {
+    $roleTab = '';
+}
+$secNo = $teachersMode ? 0 : 1;
 ?>
-<div class="at-page" id="adminUsers" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
+<div class="at-page" id="adminUsers" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-mode="<?= $teachersMode ? 'teachers' : '' ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
-    <?php $banner = [
+    <?php $banner = $teachersMode ? [
+        'id'      => 'auTitle',
+        'icon'    => 'user',
+        'title'   => 'จัดการข้อมูลอาจารย์',
+        'text'    => 'เพิ่มอาจารย์ทีละคนผ่านฟอร์ม แก้ไขข้อมูล และเปิดหรือปิดการใช้งานบัญชี',
+        'actions' => '<button class="btn btn--primary" type="button" id="auNew">+ เพิ่มอาจารย์</button>',
+    ] : [
         'id'      => 'auTitle',
         'icon'    => 'shield',
         'title'   => 'ผู้ใช้และสิทธิ์',
-        'text'    => 'บัญชีผู้ใช้ บทบาท และการเปิดหรือปิดการใช้งาน',
+        'text'    => 'บัญชีผู้ใช้ทุกบทบาท แยกตามหมวด อาจารย์ นักวิชาการ และนิสิต',
         'actions' => '<button class="btn btn--primary" type="button" id="auNew">+ เพิ่มผู้ใช้</button>',
     ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
 
-    <?php require dirname(__DIR__) . '/includes/user-summary.php'; ?>
+    <?php if (!$teachersMode): ?>
+        <?php require dirname(__DIR__) . '/includes/user-summary.php'; ?>
+    <?php endif; ?>
 
     <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
     <div class="cat-card as-card">
-        <nav class="cv-tabbar cat-tabbar cat-tabbar--formal" aria-label="ผู้ใช้และสิทธิ์">
+        <?php if (!$teachersMode): ?>
+        <nav class="cv-tabbar cat-tabbar cat-tabbar--formal" aria-label="หมวดผู้ใช้">
             <div class="cv-tabs cat-tabs">
-                <a href="<?= Security::escape($appUrl) ?>/admin/users" aria-current="page"><?= ui_icon('users', 18) ?><span>ผู้ใช้</span></a>
+                <?php foreach ($roleTabs as $key => $label): ?>
+                    <a href="<?= Security::escape($appUrl . '/admin/users' . ($key !== '' ? '?role=' . $key : '')) ?>"<?= $key === $roleTab ? ' aria-current="page"' : '' ?>><?= ui_icon($key === '' ? 'users' : ($key === 'student' ? 'school' : ($key === 'admin' ? 'shield' : 'user')), 18) ?><span><?= Security::escape($label) ?></span></a>
+                <?php endforeach; ?>
                 <a href="<?= Security::escape($appUrl) ?>/admin/roles"><?= ui_icon('shield', 18) ?><span>บทบาทและสิทธิ์</span></a>
             </div>
         </nav>
+        <?php endif; ?>
         <section class="card qb-filters" role="search" aria-label="ตัวกรองผู้ใช้">
-            <label class="qb-filter" for="auRole">
+            <label class="qb-filter" for="auRole" hidden>
                 <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('shield', 22) ?></span>
                 <span class="qb-filter__text"><b>บทบาท</b><select id="auRole"><option value="">ทุกบทบาท</option></select></span>
             </label>
@@ -60,7 +87,7 @@ require dirname(__DIR__) . '/includes/header.php';
     <?php /* ---------- รายการ ---------- */ ?>
     <section class="card card--flush" aria-labelledby="auListTitle">
         <div class="card__head ex-head">
-            <h2 id="auListTitle"><?= ui_icon('users', 24) ?> รายชื่อผู้ใช้</h2>
+            <h2 id="auListTitle"><?= ui_icon('users', 24) ?> <?= $teachersMode ? 'รายชื่ออาจารย์' : 'รายชื่อผู้ใช้' ?></h2>
         </div>
         <div class="table-wrap">
             <table class="table qb-table au-table">
@@ -96,7 +123,7 @@ require dirname(__DIR__) . '/includes/header.php';
         </div>
         <div class="alert alert--danger" id="auFormError" role="alert" hidden><b></b></div>
         <?php /* ---------- บทบาท ---------- */ ?>
-        <fieldset class="au-sec" aria-describedby="fRolesError">
+        <fieldset class="au-sec" aria-describedby="fRolesError"<?= $teachersMode ? ' hidden' : '' ?>>
             <legend class="au-sec__title"><span class="au-sec__no" aria-hidden="true">1</span>บทบาท<span class="req">*</span></legend>
             <p class="au-sec__hint">เลือกได้มากกว่า 1 บทบาท · ช่องที่ต้องกรอกจะเปลี่ยนตามบทบาท</p>
             <div class="au-roles__list" id="fRoles"></div>
@@ -104,7 +131,7 @@ require dirname(__DIR__) . '/includes/header.php';
         </fieldset>
         <?php /* ---------- ข้อมูลบัญชี ---------- */ ?>
         <fieldset class="au-sec">
-            <legend class="au-sec__title"><span class="au-sec__no" aria-hidden="true">2</span>ข้อมูลบัญชี</legend>
+            <legend class="au-sec__title"><span class="au-sec__no" aria-hidden="true"><?= $secNo + 1 ?></span>ข้อมูลบัญชี</legend>
             <div class="form-grid">
                 <div class="field span-2">
                     <label class="field__label" for="fName">ชื่อ–นามสกุล<span class="req">*</span></label>
@@ -142,7 +169,7 @@ require dirname(__DIR__) . '/includes/header.php';
         </fieldset>
         <?php /* ---------- การเข้าสู่ระบบ ---------- */ ?>
         <fieldset class="au-sec">
-            <legend class="au-sec__title"><span class="au-sec__no" aria-hidden="true">3</span>การเข้าสู่ระบบ</legend>
+            <legend class="au-sec__title"><span class="au-sec__no" aria-hidden="true"><?= $secNo + 2 ?></span>การเข้าสู่ระบบ</legend>
             <div class="au-seg" role="radiogroup" aria-label="รหัสผ่าน">
                 <label class="au-seg__opt"><input type="radio" name="passMode" value="auto" checked><span id="fPassAutoText">ให้ระบบสุ่มรหัสผ่าน</span></label>
                 <label class="au-seg__opt"><input type="radio" name="passMode" value="set"><span id="fPassSetText">ตั้งรหัสผ่านเอง</span></label>

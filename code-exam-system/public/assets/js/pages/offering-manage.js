@@ -95,7 +95,7 @@
             }
 
             var active = programs.filter(function (p) { return p.status !== 'archived'; });
-            fill(progSel, active.map(function (p) { return option(p.id_programs, p.code + ' ' + p.name); }), active.length ? 'เลือกหลักสูตร' : 'ยังไม่มีหลักสูตร');
+            fill(progSel, active.map(function (p) { return option(p.id_programs, Api.programLabel(p.code, p.name)); }), active.length ? 'เลือกหลักสูตร' : 'ยังไม่มีหลักสูตร');
             if (active.length === 1) {
                 progSel.value = active[0].id_programs;
                 return loadVersions();

@@ -1217,6 +1217,9 @@
             note.textContent = 'มีนิสิตเข้าสอบแล้ว จึงแก้รายการข้อสอบไม่ได้ (เปลี่ยนข้อได้ที่หน้าคุมสอบ)';
         }
         $('ebFix').hidden = !short.length || lockQuestions;
+        if (short.length && !lockQuestions) {
+            $('ebGridMore').open = true;
+        }
         $('ebQNoteBox').hidden = !note.textContent;
 
         var start = startDate();
@@ -1284,6 +1287,7 @@
             } else if (publish && !checkedSections().length) {
                 add($('ebSections').querySelector('input') || offeringSel, 'เลือกกลุ่มเรียนอย่างน้อย 1 กลุ่มก่อนเปิดสอบ', 'toast');
             }
+        } else if (n === STEPS) {
             if ($('ebTitle').value.trim() === '') {
                 add($('ebTitle'), 'กรุณาตั้งชื่อชุดสอบ', 'field');
             }
@@ -1430,7 +1434,6 @@
             [1, 'รายวิชา', o ? o.course_code + ' ' + o.course_name + ' · ' + o.term_no + '/' + o.academic_year : 'ยังไม่ได้เลือก'],
             [1, 'ประเภทการสอบ', kindTitle[radio('kind')] || '—'],
             [1, 'กลุ่มเรียน', secs.length ? 'กลุ่ม ' + secs.map(function (s) { return s.section_no; }).join(', ') : 'ยังไม่ได้เลือก'],
-            [1, 'ชื่อชุดสอบ', $('ebTitle').value.trim() || 'ยังไม่ได้ตั้งชื่อ'],
             [2, 'วันและเวลา', $('ebTValue').textContent],
             [3, 'ผู้มีสิทธิ์สอบ', $('ebWValue').textContent],
             [4, 'กติกา', $('ebAValue').textContent],
@@ -1450,7 +1453,7 @@
         });
         var issues = [];
         if (canPublish) {
-            for (var n = 1; n < STEPS; n++) {
+            for (var n = 1; n <= STEPS; n++) {
                 issues = issues.concat(issuesOf(n, true));
             }
         }
@@ -1507,7 +1510,7 @@
     function validate(publish) {
         clearErrors();
         var all = [];
-        for (var n = 1; n < STEPS; n++) {
+        for (var n = 1; n <= STEPS; n++) {
             all = all.concat(issuesOf(n, publish));
         }
         showIssues(all);

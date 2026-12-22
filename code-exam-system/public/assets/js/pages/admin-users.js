@@ -8,6 +8,9 @@
 
     // ---------- ข้อความ ----------
     var me = root.dataset.user;
+    var teachersOnly = root.dataset.mode === 'teachers';
+    var canAll = Api.isAdmin();
+    var noun = teachersOnly ? 'อาจารย์' : 'ผู้ใช้';
     var roleLabels = { student: 'นิสิต', teacher: 'อาจารย์ผู้สอน', academic_staff: 'เจ้าหน้าที่วิชาการ', admin: 'ผู้ดูแลระบบ' };
     var roleHints = {
         student: 'เข้าสอบและดูผลสอบของตัวเอง',
@@ -126,8 +129,9 @@
 
     function query() {
         var p = new URLSearchParams();
-        if ($('auRole').value) {
-            p.set('role', $('auRole').value);
+        var role = teachersOnly ? 'teacher' : $('auRole').value;
+        if (role) {
+            p.set('role', role);
         }
         if ($('auActive').value) {
             p.set('active', $('auActive').value);
@@ -245,6 +249,11 @@
         return t && String(u.display_name || '').indexOf(t) !== 0 ? t + ' ' + u.display_name : u.display_name;
     }
 
+    function teacherOnly(u) {
+        var names = (u.roles || []).map(function (r) { return r.name; });
+        return names.length === 1 && names[0] === 'teacher';
+    }
+
     // ---------- ตาราง ----------
     function renderRows(failed) {
         var body = $('auRows');
@@ -256,8 +265,8 @@
             td0.colSpan = 6;
             var e = el('div', 'empty empty--sm');
             var filtered = $('auSearch').value.trim() || $('auRole').value || $('auActive').value;
-            e.appendChild(el('b', '', failed ? 'ยังแสดงรายชื่อไม่ได้' : filtered ? 'ไม่พบผู้ใช้ตามที่ค้นหา' : 'ยังไม่มีผู้ใช้'));
-            e.appendChild(el('span', 'muted', failed ? 'กด "ลองอีกครั้ง" หรือแจ้งผู้ดูแลระบบถ้ายังไม่หาย' : filtered ? 'ลองเปลี่ยนคำค้นหรือตัวกรอง' : 'กด "+ เพิ่มผู้ใช้" เพื่อเริ่ม'));
+            e.appendChild(el('b', '', failed ? 'ยังแสดงรายชื่อไม่ได้' : filtered ? 'ไม่พบ' + noun + 'ตามที่ค้นหา' : 'ยังไม่มี' + noun));
+            e.appendChild(el('span', 'muted', failed ? 'กด "ลองอีกครั้ง" หรือแจ้งผู้ดูแลระบบถ้ายังไม่หาย' : filtered ? 'ลองเปลี่ยนคำค้นหรือตัวกรอง' : 'กด "+ เพิ่ม' + noun + '" เพื่อเริ่ม'));
             td0.appendChild(e);
             tr0.appendChild(td0);
             body.appendChild(tr0);
@@ -289,6 +298,12 @@
             tr.appendChild(st);
             tr.appendChild(el('td', 'nowrap', dateText(u.created_at)));
             var act = el('td', 'qb-actions');
+            if (!canAll && !teacherOnly(u)) {
+                act.appendChild(el('span', 'au-me', 'แก้ไขได้เฉพาะผู้ดูแลระบบ'));
+                tr.appendChild(act);
+                body.appendChild(tr);
+                return;
+            }
             var edit = iconButton('', 'pencil', 'แก้ไข ' + u.display_name);
             edit.dataset.edit = u.id_users;
             act.appendChild(edit);
@@ -434,8 +449,8 @@
         editing = u || null;
         form.reset();
         clearErrors();
-        $('auModalTitle').textContent = u ? 'แก้ไขผู้ใช้' : 'เพิ่มผู้ใช้';
-        $('auModalSub').textContent = u ? u.email : 'สร้างบัญชีและกำหนดบทบาทในระบบ';
+        $('auModalTitle').textContent = u ? 'แก้ไขข้อมูล' + noun : 'เพิ่ม' + noun;
+        $('auModalSub').textContent = u ? u.email : teachersOnly ? 'สร้างบัญชีอาจารย์ผู้สอนทีละคน' : 'สร้างบัญชีและกำหนดบทบาทในระบบ';
         $('fName').value = u ? u.display_name : '';
         $('fEmail').value = u ? u.email : '';
         $('fCode').value = u && u.student_code ? u.student_code : '';
@@ -455,13 +470,14 @@
             var role = roles.filter(function (r) { return String(r.id_roles) === x.value; })[0];
             x.disabled = !!(mine && role && role.name === 'admin');
         });
-        if (!u && $('auRole').value) {
-            var want = roles.filter(function (r) { return r.name === $('auRole').value; })[0];
+        var wantRole = teachersOnly ? 'teacher' : $('auRole').value;
+        if (!u && wantRole) {
+            var want = roles.filter(function (r) { return r.name === wantRole; })[0];
             form.querySelectorAll('input[name="role"]').forEach(function (x) { x.checked = want && x.value === String(want.id_roles); });
         }
         syncStaffBox();
         syncPass();
-        $('auDelete').hidden = !u || !!mine;
+        $('auDelete').hidden = !u || !!mine || !canAll;
         dialog.open(trigger, u ? $('fName') : form.querySelector('input[name="role"]:not(:disabled)'));
     }
 
@@ -604,7 +620,7 @@
                 delete body.active;
             }
             job = Api.post('/api/admin/users/' + id, body).then(function (res) {
-                if (!res.ok || roleIds.slice().sort().join(',') === before) {
+                if (!res.ok || teachersOnly || roleIds.slice().sort().join(',') === before) {
                     return res;
                 }
                 return Api.post('/api/admin/users/' + id + '/roles', { role_ids: roleIds });
@@ -622,7 +638,7 @@
             if (temp) {
                 showTempPassword(name, body.email, temp);
             } else {
-                UI.toast(editing ? 'บันทึกข้อมูล ' + name + ' แล้ว' : 'เพิ่มผู้ใช้ ' + name + ' แล้ว');
+                UI.toast(editing ? 'บันทึกข้อมูล ' + name + ' แล้ว' : 'เพิ่ม' + noun + ' ' + name + ' แล้ว');
             }
             loadUsers();
             loadRoles().then(loadStats);
