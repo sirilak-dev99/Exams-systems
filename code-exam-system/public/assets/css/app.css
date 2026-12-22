@@ -35284,3 +35284,73 @@ fieldset.field > legend {
     width: 100%;
   }
 }
+
+/* ---------- ผลสอบของนิสิต: แบบเดียวกับหน้าหลัก ---------- */
+
+.home-kpi__text .home-kpi__sub {
+  font-size: 12.5px;
+  color: var(--c-muted);
+}
+
+.home-kpi__sub:empty {
+  display: none;
+}
+
+.srn-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--c-line-2);
+  background: var(--c-info-bg);
+  color: var(--c-info);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.srn-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.sr-card {
+  align-items: center;
+}
+
+.sr-card--pass .se-card__date {
+  background: #15803D;
+}
+
+.sr-card--fail .se-card__date {
+  background: #C2410C;
+}
+
+.sr-card--wait .se-card__date {
+  background: #64748B;
+}
+
+.sr-card .stu-score {
+  flex: none;
+  margin: 0;
+}
+
+.sr-card.is-flash {
+  box-shadow: inset 4px 0 0 var(--c-primary), 0 0 0 3px var(--c-primary-line);
+  animation: sr-flash 1.6s ease-out 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sr-card.is-flash {
+    animation: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .sr-card {
+    flex-wrap: wrap;
+  }
+
+  .sr-card .stu-score {
+    flex: 1 1 100%;
+  }
+}

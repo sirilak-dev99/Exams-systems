@@ -109,8 +109,20 @@
         $('srPassSub').textContent = st.fail ? 'ยังไม่ผ่าน ' + st.fail + ' ครั้ง' : st.pass ? 'ผ่านเกณฑ์ทุกครั้ง' : 'ยังไม่มีผลที่เทียบเกณฑ์';
         $('srWait').textContent = st.wait + ' ครั้ง';
         $('srWaitSub').textContent = !st.wait ? 'ประกาศผลครบแล้ว' : pending ? 'รอตรวจข้อเขียน ' + pending + ' ครั้ง' : 'รออาจารย์ประกาศผล';
-        $('srStats').hidden = false;
     }
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-kpi]'), function (a) {
+        a.addEventListener('click', function (e) {
+            if (!rows.length) {
+                return;
+            }
+            e.preventDefault();
+            tab = a.dataset.kpi;
+            renderTabs();
+            renderList();
+            $('srSec').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    });
 
     function fillCourses() {
         var sel = $('srCourse');
@@ -180,22 +192,30 @@
     });
 
     function resultCard(x) {
-        var card = el('article', 'stu-result');
+        var st = stateOf(x);
+        var card = el('li', 'home-card sr-card sr-card--' + st);
         card.dataset.attempt = x.id_attempts;
-        var body = el('div', 'stu-result__body');
-        var top = el('div', 'stu-exam__top');
+        var sent = S.parseSql(x.submitted_at);
+        var date = el('span', 'se-card__date');
+        date.setAttribute('aria-hidden', 'true');
+        date.appendChild(el('b', '', sent ? String(sent.getDate()) : '—'));
+        date.appendChild(el('span', '', sent ? S.dateText(x.submitted_at, { year: false }).replace(/^\d+\s*/, '') : ''));
+        card.appendChild(date);
+        var body = el('div', 'home-card__text');
+        var top = el('div', 'se-card__chips');
+        var stLabel = { pass: ['ผ่านเกณฑ์', 'live'], fail: ['ยังไม่ผ่านเกณฑ์', 'warn'], wait: ['รอผล', 'info'], none: ['ประกาศคะแนนแล้ว', 'soon'] }[st];
+        top.appendChild(el('span', 'home-chip home-chip--' + stLabel[1], stLabel[0]));
         if (x.kind) {
-            top.appendChild(el('span', 'stu-pill', S.kindLabels[x.kind] || x.kind));
+            top.appendChild(el('span', 'home-chip se-card__kind', S.kindLabels[x.kind] || x.kind));
         }
         if (Number(x.attempt_no) > 1) {
-            top.appendChild(el('span', 'stu-pill', 'ครั้งที่ ' + x.attempt_no));
+            top.appendChild(el('span', 'home-chip se-card__kind', 'ครั้งที่ ' + x.attempt_no));
         }
         body.appendChild(top);
-        body.appendChild(el('h3', 'stu-exam__title', x.exam_title));
-        body.appendChild(el('p', 'stu-exam__course', [x.course_code, x.course_name].filter(Boolean).join(' ')));
-        body.appendChild(el('p', 'stu-result__when', 'ส่งเมื่อ ' + S.dateText(x.submitted_at, { day: true, time: true })));
+        body.appendChild(el('h3', 'home-card__title', x.exam_title));
+        body.appendChild(el('span', 'home-card__sub', [x.course_code, x.course_name].filter(Boolean).join(' ')));
+        body.appendChild(el('span', 'home-card__sub', 'ส่งเมื่อ ' + S.dateText(x.submitted_at, { day: true, time: true })));
         card.appendChild(body);
-
         var score = el('div', 'stu-score');
         if (x.score_visible && x.total_score !== null && x.total_score !== undefined) {
             var pct = x.percent !== null && x.percent !== undefined ? Number(x.percent) : (Number(x.max_score) ? Number(x.total_score) / Number(x.max_score) * 100 : 0);
@@ -210,9 +230,6 @@
             var txt = el('div', 'stu-score__text');
             txt.appendChild(el('b', '', S.num(x.total_score) + ' / ' + S.num(x.max_score)));
             txt.appendChild(el('span', '', 'คะแนน'));
-            if (pass !== null) {
-                txt.appendChild(el('span', 'stu-pill stu-pill--' + (pass ? 'done' : 'missed'), pass ? 'ผ่านเกณฑ์' : 'ยังไม่ผ่านเกณฑ์'));
-            }
             score.appendChild(txt);
         } else {
             score.classList.add('is-wait');
