@@ -273,7 +273,16 @@ final class NotificationModel
                     e.title AS exam_title,
                     e.show_answer,
                     e.status AS exam_status,
-                    e.close_at,
+                    e.close_at AS exam_close_at,
+                    (
+                        SELECT MAX(COALESCE(g.close_at, ee.custom_close_at))
+                        FROM exam_eligibilities ee
+                        LEFT JOIN exam_eligibility_grants g
+                            ON g.exam_eligibilities_id = ee.id_exam_eligibilities
+                            AND g.status = 'active'
+                        WHERE ee.exams_id = e.id_exams
+                            AND ee.status = 'eligible'
+                    ) AS max_grant_close_at,
                     c.code AS course_code,
                     (
                         SELECT COUNT(*)
@@ -281,9 +290,9 @@ final class NotificationModel
                         JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
                         JOIN questions q ON q.id_questions = eq.questions_id
                         WHERE aa.attempts_id = a.id_attempts
-                          AND q.type IN ('short_answer', 'essay', 'matching')
-                          AND aa.score IS NULL
-                          AND TRIM(COALESCE(aa.answer_text, '')) <> ''
+                            AND q.type IN ('short_answer', 'essay', 'matching')
+                            AND aa.score IS NULL
+                            AND TRIM(COALESCE(aa.answer_text, '')) <> ''
                     ) AS pending_manual
                 FROM attempts a
                 JOIN exams e ON e.id_exams = a.exams_id
@@ -294,25 +303,12 @@ final class NotificationModel
             $stmt->execute([':aid' => $attemptId]);
             $row = $stmt->fetch();
 
-            if (!$row || !in_array((string)$row['attempt_status'], ['submitted', 'auto_submitted'], true)) {
-                return;
-            }
-            if ((int)$row['pending_manual'] > 0) {
+            if (!$row) {
                 return;
             }
 
-            $policy     = (string)($row['show_answer'] ?? 'never');
-            $examStatus = (string)($row['exam_status'] ?? '');
-            $closeTs    = !empty($row['close_at']) ? strtotime((string)$row['close_at']) : false;
-
-            $canSee = match ($policy) {
-                'after_submit'   => true,
-                'after_close'    => ($examStatus === 'closed') || ($closeTs !== false && time() >= $closeTs),
-                'after_announce' => in_array($examStatus, ['closed', 'archived'], true),
-                default          => false,
-            };
-
-            if (!$canSee) {
+            $scoreVis = MeModel::evaluateScoreVisibilityPolicy($row, (int)($row['pending_manual'] ?? 0));
+            if (!$scoreVis['score_visible']) {
                 return;
             }
 
@@ -326,7 +322,7 @@ final class NotificationModel
                 $studentId,
                 'exam_results_announced',
                 'ประกาศผลสอบแล้ว: ' . $examLabel,
-                'สามารถตรวจสอบคะแนนและรายละเอียดผลสอบของชุดข้อสอบนี้ได้แล้ว',
+                'สามารถตรวจสอบคะแนนสอบของชุดข้อสอบนี้ได้แล้ว',
                 '/student/results',
                 'attempts',
                 $attemptId

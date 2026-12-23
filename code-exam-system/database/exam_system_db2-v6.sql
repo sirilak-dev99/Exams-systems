@@ -1,5 +1,5 @@
 -- MySQL Workbench Forward Engineering v15
--- exam_system_db2-v6 (Updated)
+-- exam_system_db2-v6 (Updated + class_schedules)
 -- การเปลี่ยนแปลงใน v6 (ชั้นปีอัตโนมัติ + การลงเรียนซ้ำ + สรุปผลรายวิชา):
 --   1) program_version_courses.is_required (1 = วิชาบังคับใช้เช็กจบ, 0 = วิชาเลือก)
 --   2) student_year_level_histories.source (manual/auto) + auto_term_key + UNIQUE uq_sylh_auto_enroll_term
@@ -357,6 +357,41 @@ CREATE TABLE IF NOT EXISTS `sections` (
     CONSTRAINT `chk_sections_section_no_not_empty` CHECK (
         CHAR_LENGTH(TRIM(`section_no`)) > 0
     )
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
+
+-- -----------------------------------------------------
+-- Table `class_schedules` (ตารางเรียนของกลุ่มเรียน)
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS `class_schedules` (
+    `id_class_schedules` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `course_offerings_id` INT UNSIGNED NOT NULL,
+    `sections_id` INT UNSIGNED NOT NULL,
+    `day_of_week` TINYINT UNSIGNED NOT NULL COMMENT '1=Mon .. 7=Sun',
+    `start_time` TIME NOT NULL,
+    `end_time` TIME NOT NULL,
+    `room` VARCHAR(100) NULL DEFAULT NULL,
+    `building` VARCHAR(100) NULL DEFAULT NULL,
+    `schedule_type` ENUM('lecture', 'lab', 'exam', 'makeup') NOT NULL DEFAULT 'lecture',
+    `note` VARCHAR(255) NULL DEFAULT NULL,
+    `created_by` INT UNSIGNED NULL DEFAULT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `deleted_at` DATETIME NULL DEFAULT NULL,
+    PRIMARY KEY (`id_class_schedules`),
+    INDEX `idx_cs_section` (`sections_id` ASC, `day_of_week` ASC),
+    INDEX `idx_cs_offering` (`course_offerings_id` ASC),
+    INDEX `idx_cs_created_by` (`created_by` ASC),
+    CONSTRAINT `fk_cs_offering`
+        FOREIGN KEY (`course_offerings_id`) REFERENCES `course_offerings` (`id_course_offerings`)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_cs_section`
+        FOREIGN KEY (`sections_id`) REFERENCES `sections` (`id_sections`)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT `fk_cs_created_by`
+        FOREIGN KEY (`created_by`) REFERENCES `users` (`id_users`)
+        ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT `chk_cs_day_of_week` CHECK (`day_of_week` BETWEEN 1 AND 7),
+    CONSTRAINT `chk_cs_time_range` CHECK (`end_time` > `start_time`)
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
 -- -----------------------------------------------------

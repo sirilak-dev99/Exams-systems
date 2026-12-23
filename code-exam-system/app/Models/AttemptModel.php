@@ -1145,8 +1145,16 @@ final class AttemptModel
         }
 
         $finalStatus   = $isAutoSubmit ? 'auto_submitted' : 'submitted';
-        $finalScore    = round($totalScore, 2);
+        $rawScore      = round($totalScore, 2);
         $finalMaxScore = round($totalMaxScore, 2);
+
+        $capMeta    = ScoreCapService::resolvePolicyForAttempt($this->db, $attempt);
+        $finalScore = ScoreCapService::applyScoreCap(
+            $rawScore,
+            $finalMaxScore,
+            $capMeta['score_cap_policy'],
+            $capMeta['pass_percent']
+        );
 
         $effectiveIp = $isAutoSubmit ? null : $ipAddress;
         $effectiveUa = $isAutoSubmit ? null : $userAgent;
@@ -1155,6 +1163,7 @@ final class AttemptModel
             UPDATE attempts
             SET status = :status,
                 submitted_at = :submitted_at,
+                raw_score = :raw_score,
                 score = :score,
                 max_score = :max_score,
                 ip_address = COALESCE(:ip, ip_address),
@@ -1163,6 +1172,7 @@ final class AttemptModel
         ")->execute([
             ':status'       => $finalStatus,
             ':submitted_at' => $nowStr,
+            ':raw_score'    => $rawScore,
             ':score'        => $finalScore,
             ':max_score'    => $finalMaxScore,
             ':ip'           => $effectiveIp,
@@ -1192,6 +1202,7 @@ final class AttemptModel
             'status'     => $finalStatus,
             'score'      => $finalScore,
             'max_score'  => $finalMaxScore,
+            'raw_score' => $rawScore,
         ];
     }
 
