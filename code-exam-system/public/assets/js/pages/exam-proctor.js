@@ -74,6 +74,7 @@
     var students = [];
     var codes = [];
     var filter = '';
+    var kpis = Array.prototype.slice.call(root.querySelectorAll('[data-pc-st]'));
     var lastLoad = null;
     var lastSig = null;
     var away = {};
@@ -484,6 +485,7 @@
             + (students.length ? ' (' + Math.round(count.submitted / students.length * 100) + '%)' : '')
             + (count.in_progress ? ' · กำลังทำอยู่ ' + count.in_progress + ' คน' : '');
 
+        kpis.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.pcSt === filter)); });
         var chips = $('pcChips');
         chips.textContent = '';
         [['', 'ทั้งหมด', students.length], ['in_progress', 'กำลังทำ', count.in_progress], ['not_taken', 'ยังไม่เข้าสอบ', count.not_taken], ['submitted', 'ส่งแล้ว', count.submitted]].forEach(function (c) {
@@ -552,6 +554,7 @@
                 act.appendChild(cb);
             }
             tr.appendChild(act);
+            Array.prototype.forEach.call(tr.cells, function (c) { c.classList.toggle('is-none', c.textContent === '—' || (c.textContent === '' && !c.children.length)); });
             body.appendChild(tr);
         });
         $('pcCount').textContent = 'แสดง ' + list.length + ' จาก ' + students.length + ' คน';
@@ -577,6 +580,14 @@
         }
         return td;
     }
+
+    kpis.forEach(function (b) {
+        b.addEventListener('click', function () {
+            filter = b.dataset.pcSt;
+            renderRows();
+            $('pcListCard').scrollIntoView({ block: 'start', behavior: 'smooth' });
+        });
+    });
 
     $('pcChips').addEventListener('click', function (e) {
         var b = e.target.closest('[data-st]');

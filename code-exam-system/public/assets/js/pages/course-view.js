@@ -8,10 +8,11 @@
 
     // ---------- ข้อความ ----------
     var offeringId = root.dataset.offering;
+    var teacherView = root.dataset.view === 'teacher';
     var statusLabels = { open: 'เปิดสอน', completed: 'สิ้นสุดภาค', closed: 'ปิดแล้ว', archived: 'จัดเก็บแล้ว' };
     var statusClass = { open: 'published', completed: 'live', closed: 'archived' };
     var roleLabels = { coordinator: 'ผู้ประสานงานรายวิชา', teacher: 'อาจารย์ผู้สอน', assistant: 'ผู้ช่วยสอน' };
-    var enrollLabels = { enrolled: 'ลงทะเบียน', dropped: 'ถอน' };
+    var enrollLabels = { enrolled: 'ลงทะเบียน', completed: 'เรียนจบแล้ว', dropped: 'ถอน' };
     var contentTypes = { text: 'ข้อความ', file: 'ไฟล์', video: 'วิดีโอ', link: 'ลิงก์', mixed: 'หลายรูปแบบ' };
     var contentStatus = { draft: 'ร่าง', published: 'เผยแพร่', archived: 'เก็บถาวร' };
     var qStatus = { draft: 'ฉบับร่าง', published: 'เผยแพร่', archived: 'เก็บถาวร' };
@@ -55,6 +56,15 @@
 
     function cell(tr, text, className) {
         tr.appendChild(el('td', className || '', text));
+    }
+
+    function labelCells(body) {
+        var heads = body.closest('table').querySelectorAll('thead th');
+        Array.prototype.forEach.call(body.rows, function (tr) {
+            if (tr.cells.length === heads.length) {
+                Array.prototype.forEach.call(tr.cells, function (td, i) { td.dataset.label = heads[i].textContent; });
+            }
+        });
     }
 
     function badge(cls, text) {
@@ -196,7 +206,7 @@
 
     // ---------- วาดหน้า ----------
     function enrolled(s) {
-        return s.members.filter(function (m) { return m.enrollment_status === 'enrolled' && !m.dropped_at; });
+        return s.members.filter(function (m) { return m.enrollment_status !== 'dropped' && !m.dropped_at; });
     }
 
     function renderCrumbPath(o) {
@@ -234,6 +244,9 @@
         var title = o.course_code + ' ' + o.course_name;
         document.title = title + ' · ' + document.title.split('·').slice(1).join('·').trim();
         $('cvBody').hidden = false;
+        if ($('cvHero')) {
+            $('cvHero').hidden = false;
+        }
         $('cvCrumb').textContent = title;
         renderCrumbPath(o);
         $('cvTitle').textContent = title;
@@ -252,8 +265,16 @@
         $('cvStatTopics').textContent = data.concepts.length;
         var outsider = isOutsider();
         $('cvOutsider').hidden = !outsider;
+        if (teacherView && outsider) {
+            $('cvStatStudents').textContent = '—';
+            if ($('cvManage')) {
+                $('cvManage').hidden = true;
+            }
+        }
         $('cvStatTopicsLabel').textContent = 'หัวข้อหลัก · ' + (data.subsLocked ? 'หัวข้อรองดูได้เฉพาะผู้สอน' : subs + ' หัวข้อรอง');
-        $('cvStatBank').textContent = Api.can('question.manage') && !outsider ? data.questions.length : '—';
+        if ($('cvStatBank')) {
+            $('cvStatBank').textContent = Api.can('question.manage') && !outsider ? data.questions.length : '—';
+        }
 
         var manageUrl = Api.url('/course-offerings?offering=' + encodeURIComponent(o.id_course_offerings));
         document.querySelectorAll('[data-manage]').forEach(function (a) {
@@ -280,9 +301,42 @@
         if ($('cvExams')) {
             renderExams();
         }
+        renderQuick();
         selectTab((window.location.hash || '').replace('#', '') || 'overview', false);
         focusContent();
     }
+
+    // ---------- ทางลัดและตัวเลขบนแบนเนอร์ ----------
+    function renderQuick() {
+        var box = $('cvQuick');
+        if (!box) {
+            return;
+        }
+        var shown = 0;
+        box.querySelectorAll('[data-quick]').forEach(function (a) {
+            var source = $(a.dataset.quick);
+            a.hidden = !source || source.hidden;
+            if (!a.hidden) {
+                shown += 1;
+                if (source.href) {
+                    a.href = source.href;
+                }
+            }
+        });
+        box.hidden = !shown;
+    }
+
+    root.addEventListener('click', function (e) {
+        var link = e.target.closest('[data-goto]');
+        if (!link) {
+            return;
+        }
+        e.preventDefault();
+        selectTab(link.dataset.goto, true);
+        if (link.dataset.quick) {
+            $(link.dataset.quick).click();
+        }
+    });
 
     // ---------- เปิดจากหน้าหลัก: ชี้เนื้อหาที่เลือก ----------
     function focusContent() {
@@ -311,21 +365,39 @@
         dl.appendChild(item);
     }
 
+    function coordinatorNames() {
+        var names = [];
+        data.sections.forEach(function (s) {
+            s.staff.forEach(function (p) {
+                if (p.staff_role === 'coordinator' && names.indexOf(p.display_name) === -1) {
+                    names.push(p.display_name);
+                }
+            });
+        });
+        return names.join(', ');
+    }
+
     function renderOverview() {
         var o = data.offering;
         var b = data.binding;
         var dl = $('cvFacts');
         dl.textContent = '';
-        fact(dl, 'รหัสวิชา', o.course_code);
-        fact(dl, 'ชื่อวิชา', o.course_name);
+        if (!teacherView) {
+            fact(dl, 'รหัสวิชา', o.course_code);
+            fact(dl, 'ชื่อวิชา', o.course_name);
+        }
         fact(dl, 'กลุ่มวิชา', data.course ? data.course.course_group_name : '—');
         if (data.program) {
             fact(dl, 'หลักสูตร', data.program.program.name + (data.program.program.code ? ' (' + data.program.program.code + ')' : ''));
             fact(dl, 'ฉบับหลักสูตร', 'ฉบับที่ ' + data.program.version.version_no + (data.program.version.effective_from ? ' · ใช้ตั้งแต่ ' + thaiDay(data.program.version.effective_from) : ''));
         }
         fact(dl, 'อยู่ในหลักสูตร', b ? [b.year_level ? 'ชั้นปีที่ ' + b.year_level : null, b.semester_no ? 'ภาคที่ ' + b.semester_no : null].filter(Boolean).join(' · ') || 'ไม่ระบุ' : '—');
-        fact(dl, 'ปีการศึกษา / ภาค', o.academic_year + ' / ภาค ' + o.term_no);
-        fact(dl, 'สถานะการเปิดสอน', statusLabels[o.status] || o.status);
+        if (teacherView) {
+            fact(dl, 'ผู้ประสานงานรายวิชา', coordinatorNames());
+        } else {
+            fact(dl, 'ปีการศึกษา / ภาค', o.academic_year + ' / ภาค ' + o.term_no);
+            fact(dl, 'สถานะการเปิดสอน', statusLabels[o.status] || o.status);
+        }
         fact(dl, 'เกณฑ์ผ่านของภาคนี้', o.pass_percent !== null && o.pass_percent !== undefined ? Number(o.pass_percent) + '%' : 'ไม่ระบุ');
     }
 
@@ -349,6 +421,7 @@
             cell(tr, roleLabels[r.p.staff_role] || r.p.staff_role);
             body.appendChild(tr);
         });
+        labelCells(body);
     }
 
     function renderSections(manageUrl) {
@@ -381,6 +454,7 @@
             tr.appendChild(td);
             body.appendChild(tr);
         });
+        labelCells(body);
     }
 
     function refreshStudents() {
@@ -473,7 +547,7 @@
                 cell(tr, r.m.email || '', 'muted');
                 cell(tr, r.s.section_no);
                 var td = el('td');
-                td.appendChild(badge(status === 'enrolled' ? 'published' : 'archived', enrollLabels[status] || status));
+                td.appendChild(badge(status === 'enrolled' ? 'published' : status === 'completed' ? 'live' : 'archived', enrollLabels[status] || status));
                 tr.appendChild(td);
                 if (canManage) {
                     var act = el('td', 'center');
@@ -485,6 +559,7 @@
                 body.appendChild(tr);
             });
         }
+        labelCells(body);
         $('cvStuCount').textContent = 'แสดง ' + list.length + ' จาก ' + all.length + ' คน';
     }
 
@@ -693,6 +768,7 @@
             tr.appendChild(act);
             body.appendChild(tr);
         });
+        labelCells(body);
     }
 
     function actButton(icon, title, name, data, danger) {
@@ -737,6 +813,7 @@
                 body.appendChild(tr);
             });
         }
+        labelCells(body);
         $('cvBankCount').textContent = 'แสดง ' + list.length + ' จาก ' + data.questions.length + ' ข้อ · กดรหัสเพื่อดูข้อสอบ';
     }
 
@@ -785,12 +862,16 @@
             tr.appendChild(act);
             body.appendChild(tr);
         });
+        labelCells(body);
     }
 
     // ---------- แท็บ ----------
     var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-tab]'));
 
     function selectTab(key, focus) {
+        if (teacherView && key === 'staff') {
+            key = 'sections';
+        }
         var target = tabs.filter(function (t) { return t.dataset.tab === key; })[0] || tabs[0];
         var prev = tabs.filter(function (t) { return t.getAttribute('aria-selected') === 'true'; })[0];
         var changed = !!prev && prev !== target;

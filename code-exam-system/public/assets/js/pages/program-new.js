@@ -829,7 +829,7 @@
 
     function renderSummary() {
         var r = refresh();
-        $('pnSumName').textContent = $('pCode').value.trim().toUpperCase() + ' · ' + $('pName').value.trim() + ' (ฉบับที่ ' + $('pVersionNo').value + ')';
+        $('pnSumName').textContent = [$('pCode').value.trim().toUpperCase(), $('pName').value.trim()].filter(Boolean).join(' · ') + ' (ฉบับที่ ' + $('pVersionNo').value + ')';
         $('pnSumRows').textContent = r.filled.length;
         $('pnSumNew').textContent = r.filled.filter(function (tr) { return !tr.dataset.courseId; }).length;
         $('pnSumNoYear').textContent = r.noYear;
@@ -859,10 +859,6 @@
         if (!$('pName').value.trim()) {
             setFieldError($('pName'), 'กรุณากรอกชื่อหลักสูตร');
             invalid.push($('pName'));
-        }
-        if (!$('pCode').value.trim()) {
-            setFieldError($('pCode'), 'กรุณากรอกรหัสหลักสูตร');
-            invalid.push($('pCode'));
         }
         var dur = Number($('pDuration').value);
         if (!Number.isInteger(dur) || dur < 1 || dur > 8) {
@@ -922,7 +918,7 @@
     function infoOk() {
         var dur = Number($('pDuration').value);
         var ver = Number($('pVersionNo').value);
-        return !!($('pName').value.trim() && $('pCode').value.trim() && Number.isInteger(dur) && dur >= 1 && dur <= 8 && Number.isInteger(ver) && ver >= 1);
+        return !!($('pName').value.trim() && Number.isInteger(dur) && dur >= 1 && dur <= 8 && Number.isInteger(ver) && ver >= 1);
     }
 
     function stepState(k, r) {

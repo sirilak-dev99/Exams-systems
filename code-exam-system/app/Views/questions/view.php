@@ -42,7 +42,6 @@ $questionId = (int)($_GET['view'] ?? 0);
                     <h2 id="qvATitle">เฉลยและคำอธิบาย</h2>
                     <p id="qvAnswer"></p>
                     <p class="qv-explain" id="qvExplain"></p>
-                    <p class="qf-hint" id="qvVisible"></p>
                 </section>
 
                 <?php /* ---------- ประวัติการใช้ ---------- */ ?>

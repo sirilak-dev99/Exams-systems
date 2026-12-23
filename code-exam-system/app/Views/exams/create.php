@@ -50,7 +50,7 @@ $statusFilters = [
     'archived'  => 'เก็บถาวร',
 ];
 $showAnswerLabels = [
-    'never'          => 'ไม่แสดงเฉลย',
+    'never'          => 'ไม่แสดงคะแนน',
     'after_submit'   => 'หลังส่งข้อสอบ',
     'after_close'    => 'หลังปิดการสอบ',
     'after_announce' => 'หลังประกาศผล',
@@ -62,28 +62,41 @@ $filters = [
     ['exStatus', 'tag',      'สถานะ',        $statusFilters],
 ];
 $stats = [
-    ['all',       'file',   'ชุดสอบทั้งหมด', ''],
-    ['draft',     'pencil', 'ฉบับร่าง',      ''],
-    ['published', 'check',  'เผยแพร่',       'qb-stat--ok'],
-    ['closed',    'lock',   'ปิดการสอบ',     ''],
+    ['all',    'clip',   'ชุดสอบทั้งหมด', ''],
+    ['live',   'users',  'กำลังสอบ',      'qb-stat--ok'],
+    ['draft',  'pencil', 'ฉบับร่าง',      ''],
+    ['closed', 'lock',   'ปิดการสอบ',     ''],
 ];
 ?>
 <?php /* ---------- แบนเนอร์ ---------- */ ?>
-<section class="greet hub-hero" aria-label="ชุดสอบ">
-    <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
-    <span class="dash-hero__icon"><svg width="72" height="72" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2.5h6a1 1 0 0 1 1 1V5h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2V3.5a1 1 0 0 1 1-1z" fill="currentColor"/><path d="m8 13.5 3 3 5-6" stroke="#FFFFFF" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-    <div class="greet__text">
-        <h1>ชุดสอบ</h1>
-        <p>สร้าง เปิดสอบ และติดตามการสอบในรายวิชาที่รับผิดชอบ · ใช้ "คัดลอกจากชุดสอบเดิม" เพื่อเปิดสอบซ้ำในภาคใหม่</p>
+<section class="home-head nw-head" aria-labelledby="exTitle">
+    <div class="nw-head__top">
+        <div class="home-head__text">
+            <h1 id="exTitle">ชุดสอบ</h1>
+            <p class="home-head__date"><?= ui_icon('clip', 18) ?><span>สร้าง เปิดสอบ และติดตามการสอบในรายวิชาที่รับผิดชอบ</span></p>
+        </div>
+        <div class="qbk-actions">
+            <a class="btn slc-head__btn" id="examNewBtn" href="<?= Security::escape($appUrl) ?>/exams/create">+ สร้างชุดสอบ</a>
+            <button class="btn qbk-ghost" type="button" id="examCopyBtn"><?= ui_icon('copy', 18) ?> คัดลอกจากชุดสอบเดิม</button>
+        </div>
     </div>
-    <div class="hub-hero__actions">
-        <a class="btn btn--primary" id="examNewBtn" href="<?= Security::escape($appUrl) ?>/exams/create">+ สร้างชุดสอบ</a>
-        <button class="btn btn--secondary" type="button" id="examCopyBtn"><?= ui_icon('copy', 20) ?> คัดลอกจากชุดสอบเดิม</button>
-    </div>
+    <ul class="home-kpis qbk-kpis" aria-label="สรุปจำนวนชุดสอบ · กดเพื่อกรองตามสถานะ">
+        <?php foreach ($stats as [$key, $icon, $label, $mod]): ?>
+            <li><button class="qbk-kpi <?= $mod ?>" type="button" data-stat-filter="<?= $key === 'all' ? '' : $key ?>">
+                <span class="home-kpi__icon" aria-hidden="true"><?= ui_icon($icon, 20) ?></span>
+                <span class="home-kpi__text"><b><span data-stat="<?= $key ?>">—</span> ชุด</b><span><?= Security::escape($label) ?></span></span>
+            </button></li>
+        <?php endforeach; ?>
+    </ul>
 </section>
 
+<section class="home-sec qbk-sec" id="exRoundsCard" aria-labelledby="exListTitle">
+<div class="home-sec__head">
+    <h2 id="exListTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('clip', 18) ?></span>รายการชุดสอบ</h2>
+</div>
+
 <?php /* ---------- ตัวกรอง ---------- */ ?>
-<section class="card qb-filters" aria-label="ตัวกรองชุดสอบ">
+<div class="card qb-filters qbk-filters" role="search" aria-label="ตัวกรองชุดสอบ">
     <?php foreach ($filters as [$id, $icon, $label, $options]): ?>
         <label class="qb-filter" for="<?= $id ?>">
             <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon($icon, 22) ?></span>
@@ -103,21 +116,10 @@ $stats = [
         <span class="sr-only">ค้นหาชุดสอบ</span>
         <input type="search" id="exSearch" placeholder="ค้นหาชื่อชุดสอบ" autocomplete="off">
     </label>
-</section>
-
-<?php /* ---------- สรุป ---------- */ ?>
-<section class="card qb-stats" aria-label="สรุปจำนวนชุดสอบ">
-    <?php foreach ($stats as [$key, $icon, $label, $mod]): ?>
-        <div class="qb-stat <?= $mod ?>">
-            <span class="qb-stat__icon" aria-hidden="true"><?= ui_icon($icon, 24) ?></span>
-            <span><small><?= Security::escape($label) ?></small><b><span data-stat="<?= $key ?>">—</span> ชุด</b></span>
-        </div>
-    <?php endforeach; ?>
-</section>
+    <button class="btn btn--secondary qb-reset" type="button" id="exReset" hidden><?= ui_icon('refresh', 18) ?> ล้างตัวกรอง</button>
+</div>
 
 <?php /* ---------- รายการ ---------- */ ?>
-<section class="card card--flush" id="exRoundsCard">
-    <div class="card__head ex-head"><h2><?= ui_icon('list', 24) ?> รายการการสอบ</h2></div>
     <div class="table-wrap">
         <table class="table qb-table">
             <thead>
@@ -143,7 +145,7 @@ $stats = [
     <div class="ex-legend">
         <b>ปุ่มในคอลัมน์จัดการ:</b>
         <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('eye', 16) ?></i> ดูรายละเอียด</span>
-        <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('pencil', 16) ?></i> แก้ไข (เฉพาะฉบับร่าง)</span>
+        <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('pencil', 16) ?></i> แก้ไข</span>
         <span><i class="qb-act qb-act--mini" aria-hidden="true"><?= ui_icon('more', 16) ?></i> เผยแพร่ · ปิดการสอบ · ดูผลสอบ · คัดลอก · ลบ</span>
     </div>
 </section>

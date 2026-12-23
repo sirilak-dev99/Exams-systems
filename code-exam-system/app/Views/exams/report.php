@@ -15,6 +15,13 @@ $tabs = [
     'grade'    => ['ข้อเขียน', 'pencil'],
     'export'   => ['ส่งออกรายงาน', 'upload'],
 ];
+$kpis = [
+    ['erStatSent',     'check',    'ส่งคำตอบ',        'erStatSentLabel'],
+    ['erStatProgress', 'users',    'กำลังทำอยู่',     ''],
+    ['erStatMean',     'chart',    'คะแนนเฉลี่ย',     'erStatMeanLabel'],
+    ['erStatRange',    'list',     'สูงสุด / ต่ำสุด', ''],
+    ['erStatPass',     'school',   'ผ่านเกณฑ์',       'erStatPassLabel'],
+];
 ?>
 <div class="cv er" id="examReport" data-exam="<?= $examId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-bloom='<?= Security::escape(json_encode($bloomLevels, JSON_UNESCAPED_UNICODE)) ?>'>
     <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams?view=results">← ผลสอบ</a> › <span id="erCrumb">รายงานผลสอบ</span></nav>
@@ -22,25 +29,26 @@ $tabs = [
 
     <div id="erBody" hidden>
         <?php /* ---------- หัวรายงาน ---------- */ ?>
-        <section class="ed-panel cv-hero">
-            <div class="ed-hero__top">
-                <div class="ed-hero__text">
-                    <h1><span id="erTitle"></span> <span class="badge" id="erStatus"></span></h1>
-                    <p id="erMeta"></p>
+        <header class="home-head cv-hero ed-banner er-banner">
+            <div class="cv-hero__top">
+                <div class="home-head__text">
+                    <h1 id="erTitle"></h1>
+                    <p class="home-head__date"><span class="badge" id="erStatus"></span> <span id="erMeta"></span></p>
                 </div>
-                <div class="ed-hero__actions">
-                    <a class="btn btn--secondary" id="erDetail" href="#"><?= ui_icon('eye', 18) ?> รายละเอียดชุดสอบ</a>
-                    <button class="btn btn--primary" type="button" data-goto="export"><?= ui_icon('upload', 18) ?> ส่งออก</button>
+                <div class="qbk-actions">
+                    <button class="btn slc-head__btn" type="button" data-goto="export"><?= ui_icon('upload', 18) ?> ส่งออก</button>
+                    <a class="btn qbk-ghost" id="erDetail" href="#"><?= ui_icon('eye', 18) ?> รายละเอียดชุดสอบ</a>
                 </div>
             </div>
-            <div class="ed-stats er-stats">
-                <div><b id="erStatSent">—</b><span id="erStatSentLabel">ส่งคำตอบ</span></div>
-                <div><b id="erStatProgress">—</b><span>กำลังทำอยู่</span></div>
-                <div><b id="erStatMean">—</b><span id="erStatMeanLabel">คะแนนเฉลี่ย</span></div>
-                <div><b id="erStatRange">—</b><span>สูงสุด / ต่ำสุด</span></div>
-                <div><b id="erStatPass">—</b><span id="erStatPassLabel">ผ่านเกณฑ์</span></div>
-            </div>
-        </section>
+            <ul class="home-kpis" aria-label="สรุปผลสอบ">
+                <?php foreach ($kpis as [$id, $icon, $label, $labelId]): ?>
+                    <li><div class="qbk-kpi rh-kpi">
+                        <span class="home-kpi__icon" aria-hidden="true"><?= ui_icon($icon, 20) ?></span>
+                        <span class="home-kpi__text"><b id="<?= $id ?>">—</b><span<?= $labelId ? ' id="' . $labelId . '"' : '' ?>><?= Security::escape($label) ?></span></span>
+                    </div></li>
+                <?php endforeach; ?>
+            </ul>
+        </header>
 
         <?php /* ---------- แถบแท็บ ติดด้านบน ---------- */ ?>
         <div class="er-dock" id="erDock">

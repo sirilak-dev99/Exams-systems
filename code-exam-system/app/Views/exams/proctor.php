@@ -6,6 +6,12 @@ $pageScripts = ['/js/pages/exam-proctor.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 $examId = (int)($_GET['proctor'] ?? 0);
+$kpis = [
+    ['in_progress', 'pcLive', 'play',  'กำลังทำ',      ''],
+    ['submitted',   'pcDone', 'check', 'ส่งแล้ว',      'qb-stat--ok'],
+    ['not_taken',   'pcWait', 'clip',  'ยังไม่เข้าสอบ', ''],
+    ['',            'pcAll',  'users', 'มีสิทธิ์สอบ',   ''],
+];
 ?>
 <div class="pc" id="examProctor" data-exam="<?= $examId ?>">
     <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams">← ชุดสอบ</a> › <span id="pcCrumb">คุมสอบ</span></nav>
@@ -13,40 +19,45 @@ $examId = (int)($_GET['proctor'] ?? 0);
 
     <div id="pcBody" hidden>
         <?php /* ---------- แบนเนอร์ ---------- */ ?>
-        <section class="greet pc-hero" aria-labelledby="pcTitle">
-            <svg class="pc-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
-            <span class="pc-hero__icon" aria-hidden="true"><?= ui_icon('shield', 36) ?></span>
-            <div class="pc-hero__text">
-                <span class="pc-eyebrow">ห้องคุมสอบ <span class="badge" id="pcStatus"></span></span>
-                <h1 id="pcTitle">คุมสอบ</h1>
-                <ul class="pc-meta" id="pcMeta" aria-label="รายละเอียดการสอบ"></ul>
+        <header class="home-head nw-head rh-banner pc-banner" aria-labelledby="pcTitle">
+            <div class="nw-head__top">
+                <div class="home-head__text">
+                    <h1 id="pcTitle">คุมสอบ</h1>
+                    <p class="home-head__date"><?= ui_icon('shield', 18) ?><span>ห้องคุมสอบ</span> <span class="badge" id="pcStatus"></span></p>
+                    <ul class="pc-meta" id="pcMeta" aria-label="รายละเอียดการสอบ"></ul>
+                </div>
+                <div class="pc-clock" id="pcClockBox" role="timer" aria-live="off">
+                    <span id="pcClockLabel">เวลาสอบ</span>
+                    <b id="pcClock">—</b>
+                    <small id="pcWindow"></small>
+                </div>
             </div>
-            <div class="pc-clock" id="pcClockBox" role="timer" aria-live="off">
-                <span id="pcClockLabel">เวลาสอบ</span>
-                <b id="pcClock">—</b>
-                <small id="pcWindow"></small>
-            </div>
-        </section>
+            <ul class="home-kpis" aria-label="สรุปผู้เข้าสอบ · กดเพื่อกรองรายชื่อ">
+                <?php foreach ($kpis as [$st, $id, $icon, $label, $mod]): ?>
+                    <li><button class="qbk-kpi <?= $mod ?>" type="button" data-pc-st="<?= $st ?>">
+                        <span class="home-kpi__icon" aria-hidden="true"><?= ui_icon($icon, 20) ?></span>
+                        <span class="home-kpi__text"><b id="<?= $id ?>">0</b><span><?= Security::escape($label) ?></span></span>
+                    </button></li>
+                <?php endforeach; ?>
+            </ul>
+        </header>
 
         <div class="pc-grid">
             <?php /* ---------- รหัสเข้าสอบ ---------- */ ?>
-            <section class="card pc-code" id="pcCodeBox" aria-labelledby="pcCodeTitle">
-                <div class="pc-card__head">
-                    <span class="pc-card__icon" aria-hidden="true"><?= ui_icon('lock', 22) ?></span>
-                    <div class="grow">
-                        <h2 id="pcCodeTitle">รหัสเข้าสอบ</h2>
-                        <p>แจ้งรหัสนี้ให้นิสิตในห้องสอบ ใช้ทั้งตอนเริ่มสอบและตอนกลับเข้าสอบ</p>
-                    </div>
-                    <button class="btn btn--primary" type="button" id="pcNewCode"><?= ui_icon('refresh', 18) ?> สร้างรหัสใหม่</button>
+            <section class="home-sec pc-code" id="pcCodeBox" aria-labelledby="pcCodeTitle">
+                <div class="home-sec__head">
+                    <h2 id="pcCodeTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('lock', 18) ?></span>รหัสเข้าสอบ</h2>
+                    <button class="btn btn--primary btn--sm" type="button" id="pcNewCode"><?= ui_icon('refresh', 18) ?> สร้างรหัสใหม่</button>
                 </div>
+                <p class="pc-code__hint">แจ้งรหัสนี้ให้นิสิตในห้องสอบ ใช้ทั้งตอนเริ่มสอบและตอนกลับเข้าสอบ</p>
                 <div class="pc-code__list" id="pcCodes" aria-live="polite"></div>
             </section>
 
             <?php /* ---------- เครื่องมือ ---------- */ ?>
-            <section class="card pc-tools-card" aria-labelledby="pcToolsTitle">
-                <div class="pc-card__head">
-                    <span class="pc-card__icon" aria-hidden="true"><?= ui_icon('gear', 22) ?></span>
-                    <h2 id="pcToolsTitle" class="grow">เครื่องมือผู้คุมสอบ</h2>
+            <section class="home-sec pc-tools-card" aria-labelledby="pcToolsTitle">
+                <div class="home-sec__head">
+                    <h2 id="pcToolsTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('gear', 18) ?></span>เครื่องมือผู้คุมสอบ</h2>
+                    <button class="btn btn--danger btn--sm" type="button" id="pcClose"><?= ui_icon('lock', 18) ?> ปิดการสอบ</button>
                 </div>
                 <div class="pc-tools-list">
                     <button class="pc-tool" type="button" id="pcLink"><?= ui_icon('link', 20) ?><span><b>คัดลอกลิงก์เข้าสอบ</b><small>ส่งให้นิสิตเปิดเข้าห้องสอบ</small></span></button>
@@ -54,32 +65,21 @@ $examId = (int)($_GET['proctor'] ?? 0);
                     <button class="pc-tool" type="button" id="pcFixOpen"><?= ui_icon('pencil', 20) ?><span><b>แก้ข้อสอบระหว่างสอบ</b><small>เปลี่ยนเป็นฉบับใหม่ ใช้กับทุกคนทันที</small></span></button>
                     <a class="pc-tool" id="pcDetail" href="#"><?= ui_icon('eye', 20) ?><span><b>รายละเอียดชุดสอบ</b><small>เงื่อนไข ข้อสอบ และสิทธิ์สอบ</small></span></a>
                 </div>
-                <button class="btn btn--danger btn--block" type="button" id="pcClose"><?= ui_icon('lock', 18) ?> ปิดการสอบ</button>
             </section>
         </div>
 
-        <?php /* ---------- ตัวเลขสรุป ---------- */ ?>
-        <section class="card pc-stats" aria-label="สรุปผู้เข้าสอบ">
-            <div class="pc-stats__row">
-                <div class="qb-stat pc-stat--live"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('play', 24) ?></span><div><small>กำลังทำ</small><b id="pcLive">0</b></div></div>
-                <div class="qb-stat qb-stat--ok"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('check', 24) ?></span><div><small>ส่งแล้ว</small><b id="pcDone">0</b></div></div>
-                <div class="qb-stat pc-stat--wait"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('clip', 24) ?></span><div><small>ยังไม่เข้าสอบ</small><b id="pcWait">0</b></div></div>
-                <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('users', 24) ?></span><div><small>มีสิทธิ์สอบ</small><b id="pcAll">0</b></div></div>
-            </div>
-            <div class="pc-progress">
-                <div class="pc-progress__bar" aria-hidden="true"><span class="pc-progress__done" id="pcBarDone"></span><span class="pc-progress__live" id="pcBarLive"></span></div>
-                <span id="pcProgressText">ส่งแล้ว 0 จาก 0 คน</span>
-            </div>
-        </section>
-
         <?php /* ---------- รายชื่อนิสิต ---------- */ ?>
-        <section class="ed-panel ed-panel--flush" aria-labelledby="pcListTitle">
-            <div class="ed-panel__head">
-                <h2 id="pcListTitle">นิสิตในห้องสอบ</h2>
+        <section class="home-sec qbk-sec" id="pcListCard" aria-labelledby="pcListTitle">
+            <div class="home-sec__head">
+                <h2 id="pcListTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('users', 18) ?></span>นิสิตในห้องสอบ</h2>
                 <div class="pc-tools">
                     <select class="select" id="pcSection" aria-label="กลุ่มเรียน"><option value="">ทุกกลุ่ม</option></select>
                     <input class="input" type="search" id="pcSearch" placeholder="ค้นหาชื่อหรือรหัสนิสิต" aria-label="ค้นหานิสิต">
                 </div>
+            </div>
+            <div class="pc-progress">
+                <div class="pc-progress__bar" aria-hidden="true"><span class="pc-progress__done" id="pcBarDone"></span><span class="pc-progress__live" id="pcBarLive"></span></div>
+                <span id="pcProgressText">ส่งแล้ว 0 จาก 0 คน</span>
             </div>
             <div class="qf-chips er-chips" id="pcChips" role="group" aria-label="กรองตามสถานะ"></div>
             <div class="table-wrap">
@@ -93,15 +93,17 @@ $examId = (int)($_GET['proctor'] ?? 0);
         <p class="qf-hint" id="pcFoot">ข้อมูลในหน้านี้อัปเดตเองทุก 10 วินาที</p>
 
         <?php /* ---------- ประวัติแก้ข้อสอบ ---------- */ ?>
-        <section class="ed-panel" aria-labelledby="pcEvTitle">
-            <h2 id="pcEvTitle">ประวัติการสั่งการระหว่างสอบ</h2>
+        <div class="pc-grid">
+        <section class="home-sec" aria-labelledby="pcEvTitle">
+            <div class="home-sec__head"><h2 id="pcEvTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('bolt', 18) ?></span>ประวัติการสั่งการ</h2></div>
             <ul class="er-history" id="pcEvents" aria-live="polite"></ul>
         </section>
 
-        <section class="ed-panel" aria-labelledby="pcRelTitle">
-            <h2 id="pcRelTitle">ประวัติการแก้ข้อสอบระหว่างสอบ</h2>
+        <section class="home-sec" aria-labelledby="pcRelTitle">
+            <div class="home-sec__head"><h2 id="pcRelTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('pencil', 18) ?></span>ประวัติการแก้ข้อสอบ</h2></div>
             <ul class="er-history" id="pcReleases"></ul>
         </section>
+        </div>
     </div>
 </div>
 

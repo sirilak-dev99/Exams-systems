@@ -63,9 +63,9 @@ $steps = [
             </div>
             <div class="pn-grid">
                 <div class="field">
-                    <label class="field__label" for="pCode">รหัสหลักสูตร<span class="req">*</span></label>
+                    <label class="field__label" for="pCode">รหัสหลักสูตร <small>(ไม่บังคับ)</small></label>
                     <input class="input input--code" id="pCode" maxlength="20" autocomplete="off" placeholder="เช่น BNS" aria-describedby="pCodeHint pCodeError">
-                    <span class="field__hint" id="pCodeHint">ไม่ซ้ำกับหลักสูตรอื่น</span>
+                    <span class="field__hint" id="pCodeHint">เว้นว่างได้ ถ้ากรอกต้องไม่ซ้ำกับหลักสูตรอื่น</span>
                     <span class="field__error" id="pCodeError" hidden></span>
                 </div>
                 <div class="field">

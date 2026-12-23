@@ -511,7 +511,9 @@
             a.seen = detail ? (detail.score_versions || []).length : 0;
             var crit = detail && detail.rubric_details && detail.rubric_details.length
                 ? detail.rubric_details.map(function (r) { return { name: r.criterion_name, max: Number(r.max_score), score: Number(r.score_given), comments: r.comments || '' }; })
-                : savedCriteria(q.text, a.max);
+                : a.score !== null
+                    ? [{ name: 'คะแนนรวม', max: a.max, score: Number(a.score), comments: '' }]
+                    : savedCriteria(q.text, a.max);
             renderCrit(crit);
             lockForm();
             $('grComment').value = crit[0] && crit[0].comments ? crit[0].comments : '';

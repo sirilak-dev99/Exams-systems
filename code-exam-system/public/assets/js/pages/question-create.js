@@ -1,6 +1,8 @@
 (function () {
     'use strict';
 
+    var studentVisible = 1;
+
     var form = document.getElementById('questionForm');
     if (!window.Api || !form) {
         return;
@@ -830,7 +832,7 @@
                 manual_max_score: type === 'essay' ? Number($('qMaxScore').value) : null,
                 scoring_logic: type === 'multiple_choice' ? $('qScoring').value : 'all_or_nothing',
                 shuffle_options: (type === 'multiple_choice' || type === 'matching') && $('qShuffle').checked ? 1 : 0,
-                student_visible: $('qVisible').checked ? 1 : 0,
+                student_visible: studentVisible,
                 status: status
             });
         }).then(function (res) {
@@ -938,7 +940,7 @@
             }
             setIfOption($('qScoring'), q.scoring_logic);
             $('qShuffle').checked = Number(q.shuffle_options) === 1;
-            $('qVisible').checked = Number(q.student_visible) === 1;
+            studentVisible = Number(q.student_visible) === 1 ? 1 : 0;
             if (q.scenario_id) {
                 editScenario = { id: q.scenario_id, order: q.scenario_sort_order || 1 };
                 setRadio('scenarioMode', 'old');

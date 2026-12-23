@@ -38,7 +38,7 @@ $steps = [
     1 => ['รายวิชาและกลุ่มผู้เข้าสอบ', 'เลือกวิชา ประเภทการสอบ และกลุ่มเรียนที่จะสอบ'],
     2 => ['วันและเวลาสอบ', 'กำหนดวันสอบ เวลาเริ่ม เวลาทำข้อสอบ และเวลาปิดรับคำตอบ'],
     3 => ['ผู้มีสิทธิ์สอบ', 'ให้ทุกคนในกลุ่มที่เลือกสอบ หรือเลือกรายคน'],
-    4 => ['กติกาการสอบ', 'จำนวนครั้งที่สอบได้ รหัสเข้าสอบ การสลับข้อ และการแสดงเฉลย'],
+    4 => ['กติกาการสอบ', 'จำนวนครั้งที่สอบได้ รหัสเข้าสอบ การสลับข้อ และการแสดงคะแนน'],
     5 => ['ข้อสอบในชุด', 'ให้ระบบสุ่มจากคลัง หรือเลือกข้อสอบเอง'],
     6 => ['รายละเอียดชุดสอบและยืนยัน', 'ตั้งชื่อชุดสอบ แล้วทบทวนทุกอย่างก่อนบันทึก กด "แก้" เพื่อกลับไปแก้ขั้นนั้น'],
 ];
@@ -48,11 +48,14 @@ $steps = [
     <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams">← ชุดสอบ</a> › <span id="ebCrumb">จัดชุดสอบ</span></nav>
 
     <div id="ebMain">
-        <section class="ed-panel task-head">
-            <div class="ed-hero__top">
-                <div class="ed-hero__text">
+        <section class="home-head nw-head" aria-labelledby="ebHeading">
+            <div class="nw-head__top">
+                <div class="home-head__text">
                     <h1 id="ebHeading">จัดชุดสอบ</h1>
-                    <p id="ebIntro">ระบบเตรียมค่าเริ่มต้นจากรายวิชาให้แล้ว · ตรวจทีละขั้นแล้วกด <b>ถัดไป</b> จนถึงหน้าสรุป</p>
+                    <p class="home-head__date"><?= ui_icon('clip', 18) ?><span id="ebIntro">ระบบเตรียมค่าเริ่มต้นจากรายวิชาให้แล้ว · ตรวจทีละขั้นแล้วกด ถัดไป จนถึงหน้าสรุป</span></p>
+                </div>
+                <div class="qbk-actions">
+                    <a class="btn qbk-ghost" href="<?= Security::escape($appUrl) ?>/exams"><?= ui_icon('clip', 18) ?> กลับไปหน้าชุดสอบ</a>
                 </div>
             </div>
         </section>
@@ -66,6 +69,7 @@ $steps = [
         </div>
 
         <?php /* ---------- ขั้นตอน ---------- */ ?>
+        <div class="home-sec eb-sheet">
         <nav class="eb-steps" id="ebStepsNav" aria-label="ขั้นตอนการจัดชุดสอบ">
             <ol class="eb-steps__list">
                 <?php foreach ($steps as $no => [$stepTitle, $stepDesc]): ?>
@@ -104,12 +108,12 @@ $steps = [
             <div class="eb-set">
                 <div class="eb-set__label">
                     <span class="eb-set__name" id="ebKindName">ประเภทการสอบ</span>
-                    <span class="eb-set__hint">ระบบตั้งเวลาและจำนวนข้อเริ่มต้นให้ตามประเภทนี้</span>
+                    <span class="eb-set__hint">ระบบเติมเวลาและจำนวนข้อให้ก่อน แก้เองได้ในขั้นถัดไป</span>
                 </div>
                 <div class="eb-set__ctl">
-                    <div class="qf-chips" role="radiogroup" aria-labelledby="ebKindName">
+                    <div class="eb-kinds" role="radiogroup" aria-labelledby="ebKindName">
                         <?php foreach ($kindLabels as $value => $label): ?>
-                            <label class="qf-chip"><input type="radio" name="kind" value="<?= $value ?>"<?= $value === 'quiz' ? ' checked' : '' ?>><span><?= Security::escape($label) ?></span></label>
+                            <label class="eb-kind"><input type="radio" name="kind" value="<?= $value ?>"<?= $value === 'quiz' ? ' checked' : '' ?>><span class="eb-kind__box"><b><?= Security::escape($label) ?></b><small data-kind-default="<?= $value ?>"></small></span></label>
                         <?php endforeach; ?>
                     </div>
                 </div>
@@ -117,10 +121,10 @@ $steps = [
             <div class="eb-set" id="ebSectionsLabel" hidden>
                 <div class="eb-set__label">
                     <span class="eb-set__name" id="ebSectionsName">กลุ่มเรียนที่สอบ</span>
-                    <span class="eb-set__hint">กดเพื่อเลือกหรือเอาออก · เลือกได้หลายกลุ่ม</span>
+                    <span class="eb-set__hint">เลือกได้หลายกลุ่ม</span>
                 </div>
                 <div class="eb-set__ctl">
-                    <div class="qf-chips" id="ebSections" role="group" aria-labelledby="ebSectionsName"></div>
+                    <div class="qf-chips eb-secs" id="ebSections" role="group" aria-labelledby="ebSectionsName"></div>
                 </div>
             </div>
         </section>
@@ -202,9 +206,9 @@ $steps = [
                         <span class="eb-set__hint">ตัดสิทธิ์รายคนได้ภายหลัง เช่น ลาป่วย</span>
                     </div>
                     <div class="eb-set__ctl">
-                        <div class="qf-chips" role="radiogroup" aria-labelledby="ebWhoName">
-                            <label class="qf-chip"><input type="radio" name="who" value="all" checked><span>ทุกคนในกลุ่มที่เลือก</span></label>
-                            <label class="qf-chip"><input type="radio" name="who" value="some"><span>เลือกรายคน</span></label>
+                        <div class="eb-kinds eb-kinds--two" role="radiogroup" aria-labelledby="ebWhoName">
+                            <label class="eb-kind"><input type="radio" name="who" value="all" checked><span class="eb-kind__box"><b>ทุกคนในกลุ่มที่เลือก</b><small>ให้สิทธิ์ทั้งกลุ่มเรียน</small></span></label>
+                            <label class="eb-kind"><input type="radio" name="who" value="some"><span class="eb-kind__box"><b>เลือกรายคน</b><small>ติ๊กเลือกจากรายชื่อนิสิต</small></span></label>
                         </div>
                         <div class="eb-roster" id="ebPeopleBox" hidden>
                             <div class="eb-roster__bar">
@@ -218,6 +222,20 @@ $steps = [
                         </div>
                     </div>
                 </div>
+                <div class="eb-set" id="ebCapSet" hidden>
+                    <div class="eb-set__label">
+                        <span class="eb-set__name" id="ebCapName">คะแนนสอบซ่อมที่ได้สูงสุด</span>
+                        <span class="eb-set__hint">ใช้กับนิสิตทุกคนในรอบสอบซ่อมนี้</span>
+                    </div>
+                    <div class="eb-set__ctl">
+                        <div class="qf-chips" role="radiogroup" aria-labelledby="ebCapName" aria-describedby="ebCapHint">
+                            <label class="qf-chip"><input type="radio" name="cap" value="full" checked><span>ตามที่ทำได้จริง</span></label>
+                            <label class="qf-chip"><input type="radio" name="cap" value="half"><span>ไม่เกินครึ่งของคะแนนเต็ม</span></label>
+                            <label class="qf-chip"><input type="radio" name="cap" value="pass_threshold"><span>ไม่เกินเกณฑ์ผ่าน</span></label>
+                        </div>
+                        <span class="qf-hint" id="ebCapHint" aria-live="polite"></span>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -229,7 +247,7 @@ $steps = [
             <div class="eb-card__row">
                 <span class="eb-card__icon" aria-hidden="true">✓</span>
                 <div class="eb-card__text">
-                    <span id="ebALabel">กติกาการสอบและการแสดงเฉลย</span>
+                    <span id="ebALabel">กติกาการสอบและการแสดงคะแนน</span>
                     <b id="ebAValue">—</b>
                     <span id="ebANote"></span>
                 </div>
@@ -305,8 +323,8 @@ $steps = [
                 <h3 class="eb-group">หลังสอบ</h3>
                 <div class="eb-set">
                     <div class="eb-set__label">
-                        <span class="eb-set__name" id="ebShowName">แสดงเฉลยให้นิสิต</span>
-                        <span class="eb-set__hint">นิสิตเห็นคะแนนเสมอหลังประกาศผล</span>
+                        <span class="eb-set__name" id="ebShowName">แสดงคะแนนให้นิสิต</span>
+                        <span class="eb-set__hint">นิสิตเห็นเฉพาะคะแนนที่ได้และคะแนนเต็ม ไม่เห็นคำตอบหรือเฉลย</span>
                     </div>
                     <div class="eb-set__ctl">
                         <div class="qf-chips" role="radiogroup" aria-labelledby="ebShowName">
@@ -314,7 +332,6 @@ $steps = [
                                 <label class="qf-chip"><input type="radio" name="show" value="<?= $value ?>"<?= $value === 'after_announce' ? ' checked' : '' ?>><span><?= Security::escape($label) ?></span></label>
                             <?php endforeach; ?>
                         </div>
-                        <span class="qf-hint">ข้อที่ปิด "ให้นิสิตเห็น" ในคลังจะไม่แสดงเฉลย</span>
                     </div>
                 </div>
             </div>
@@ -461,6 +478,7 @@ $steps = [
             <button class="btn btn--primary btn--lg" type="button" id="ebNext">ถัดไป</button>
             <button class="btn btn--primary btn--lg" type="button" id="ebPublish" hidden>เปิดสอบ</button>
         </section>
+        </div>
     </div>
 
     <?php /* ---------- เสร็จแล้ว ---------- */ ?>

@@ -215,9 +215,9 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
                         </div>
                         <div class="form-grid">
                             <div class="field">
-                                <label class="field__label" for="sCode">รหัสหลักสูตร<span class="req">*</span></label>
-                                <input class="input input--code" id="sCode" name="code" maxlength="20" required value="<?= Security::escape((string)$selected['code']) ?>" aria-describedby="sCodeHint sCodeError">
-                                <span class="field__hint" id="sCodeHint">ไม่ซ้ำกับหลักสูตรอื่น</span>
+                                <label class="field__label" for="sCode">รหัสหลักสูตร <small>(ไม่บังคับ)</small></label>
+                                <input class="input input--code" id="sCode" name="code" maxlength="20" value="<?= Security::escape((string)$selected['code']) ?>" aria-describedby="sCodeHint sCodeError">
+                                <span class="field__hint" id="sCodeHint">เว้นว่างได้ ถ้ากรอกต้องไม่ซ้ำกับหลักสูตรอื่น</span>
                                 <span class="field__error" id="sCodeError" hidden></span>
                             </div>
                             <div class="field">

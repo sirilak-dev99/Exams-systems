@@ -67,13 +67,24 @@ $filters = [
     </section>
 </div>
 
-<?php /* ---------- เมนูเพิ่มเติม ---------- */ ?>
-<div class="ex-menu" id="cmMenu" role="menu" hidden>
-    <a role="menuitem" data-go="bank" href="#"><?= ui_icon('bank', 18) ?> ข้อสอบของวิชานี้</a>
-    <a role="menuitem" data-go="exams" href="#"><?= ui_icon('clip', 18) ?> ชุดสอบของวิชานี้</a>
-    <a role="menuitem" data-go="contents" href="#"><?= ui_icon('file', 18) ?> เนื้อหาการเรียน</a>
-    <a role="menuitem" data-go="export" href="#"><?= ui_icon('users', 18) ?> ส่งออกรายชื่อนิสิต (CSV)</a>
-    <a role="menuitem" data-go="create" href="#"><?= ui_icon('file-plus', 18) ?> สร้างชุดสอบให้วิชานี้</a>
+<?php /* ---------- เมนูจัดการ ---------- */ ?>
+<div class="ex-menu cm-menu" id="cmMenu" role="menu" aria-label="จัดการรายวิชา" hidden>
+    <div class="cm-menu__group" role="group" aria-labelledby="cmMenuStudents">
+        <span class="cm-menu__title" id="cmMenuStudents">นิสิต</span>
+        <a role="menuitem" data-go="students" href="#"><?= ui_icon('users', 18) ?> รายชื่อนิสิต</a>
+        <a role="menuitem" data-go="export" href="#"><?= ui_icon('download', 18) ?> ส่งออกรายชื่อ (CSV)</a>
+    </div>
+    <div class="cm-menu__group" role="group" aria-labelledby="cmMenuContents">
+        <span class="cm-menu__title" id="cmMenuContents">เนื้อหา</span>
+        <a role="menuitem" data-go="contents" href="#"><?= ui_icon('file', 18) ?> ดูเนื้อหาการเรียน</a>
+        <a role="menuitem" data-go="edit" href="#"><?= ui_icon('pencil', 18) ?> จัดการเนื้อหารายวิชา</a>
+    </div>
+    <div class="cm-menu__group" role="group" aria-labelledby="cmMenuExams">
+        <span class="cm-menu__title" id="cmMenuExams">การสอบ</span>
+        <a role="menuitem" data-go="bank" href="#"><?= ui_icon('bank', 18) ?> ข้อสอบของวิชานี้</a>
+        <a role="menuitem" data-go="exams" href="#"><?= ui_icon('clip', 18) ?> ชุดสอบของวิชานี้</a>
+        <a role="menuitem" data-go="create" href="#"><?= ui_icon('file-plus', 18) ?> สร้างชุดสอบ</a>
+    </div>
 </div>
 
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

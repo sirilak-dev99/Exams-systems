@@ -16,6 +16,15 @@ $tabs = [
     'topics'   => ['หัวข้อหลักและหัวข้อรอง', 'list'],
     'contents' => ['เนื้อหาการเรียน', 'file'],
 ];
+if (!$isAcademic) {
+    $tabs = [
+        'overview' => ['ภาพรวม', 'home'],
+        'students' => ['นิสิต', 'users'],
+        'sections' => ['กลุ่มเรียนและผู้สอน', 'layers'],
+        'topics'   => ['หัวข้อและบทเรียน', 'list'],
+        'contents' => ['เนื้อหา', 'file'],
+    ];
+}
 if (Security::hasPermission('question.manage')) {
     $tabs['bank'] = ['ข้อสอบ', 'bank'];
 }
@@ -23,7 +32,7 @@ if (Security::hasPermission('exam.manage')) {
     $tabs['exams'] = ['ชุดสอบ', 'clip'];
 }
 ?>
-<div class="cv" id="courseView" data-offering="<?= $offeringId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
+<div class="cv<?= $isAcademic ? '' : ' cv--teacher' ?>" id="courseView" data-view="<?= $isAcademic ? 'academic' : 'teacher' ?>" data-offering="<?= $offeringId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
     <nav class="qf-trail" aria-label="ตำแหน่ง"><?php if ($isAcademic): ?><a href="<?= Security::escape($appUrl) ?>/programs">หลักสูตรและรายวิชา</a><span id="cvCrumbPath"></span><?php else: ?><a href="<?= Security::escape($appUrl) ?>/courses">รายวิชา</a><?php endif; ?> › <span id="cvCrumb">รายละเอียดรายวิชา</span></nav>
     <div class="alert alert--danger" id="cvError" role="alert" hidden><b></b></div>
 
@@ -32,8 +41,37 @@ if (Security::hasPermission('exam.manage')) {
         <div><b>คุณไม่ได้เป็นผู้สอนรายวิชานี้ · ดูได้อย่างเดียว</b><span>หัวข้อรอง ข้อสอบในคลัง และชุดสอบ แสดงเฉพาะผู้สอนรายวิชา หากต้องสอนรายวิชานี้ ให้ติดต่อเจ้าหน้าที่วิชาการเพื่อเพิ่มชื่อเป็นผู้สอน</span></div>
     </div>
 
+    <?php if (!$isAcademic): ?>
+        <?php /* ---------- แบนเนอร์ของอาจารย์ ---------- */ ?>
+        <?php
+        $cvKpi = fn (string $tab, string $id, string $icon, string $label, string $labelId = ''): string =>
+            '<li><a href="#' . $tab . '" data-goto="' . $tab . '"><span class="home-kpi__icon" aria-hidden="true">' . ui_icon($icon, 20) . '</span>'
+            . '<span class="home-kpi__text"><b id="' . $id . '">—</b><span' . ($labelId !== '' ? ' id="' . $labelId . '"' : '') . '>' . Security::escape($label) . '</span></span></a></li>';
+        ?>
+        <header class="home-head cv-hero" id="cvHero" hidden>
+            <div class="cv-hero__top">
+                <div class="home-head__text">
+                    <h1 id="cvTitle"></h1>
+                    <p class="home-head__date"><span class="badge" id="cvStatus"></span> <span id="cvMeta"></span></p>
+                </div>
+                <?php if (Security::hasAnyRole(['teacher'])): ?>
+                    <a class="btn btn--secondary" id="cvManage" href="<?= Security::escape($appUrl) ?>/courses?edit=<?= $offeringId ?>"><?= ui_icon('pencil', 18) ?> จัดการเนื้อหารายวิชา</a>
+                <?php elseif (Security::hasPermission('course.manage')): ?>
+                    <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/courses?edit=<?= $offeringId ?>"><?= ui_icon('list', 18) ?> เกณฑ์ผ่านและเนื้อหา (ดูอย่างเดียว)</a>
+                <?php endif; ?>
+            </div>
+            <ul class="home-kpis" aria-label="สรุปรายวิชา">
+                <?= $cvKpi('students', 'cvStatStudents', 'users', 'นิสิต') ?>
+                <?= $cvKpi('sections', 'cvStatSections', 'layers', 'กลุ่มเรียน') ?>
+                <?= $cvKpi('topics', 'cvStatTopics', 'list', 'หัวข้อหลัก', 'cvStatTopicsLabel') ?>
+                <?php if (isset($tabs['bank'])): ?><?= $cvKpi('bank', 'cvStatBank', 'bank', 'ข้อสอบในคลัง') ?><?php endif; ?>
+            </ul>
+        </header>
+    <?php endif; ?>
+
     <div id="cvBody" class="card card--flush pg-sheet cv-sheet" hidden>
         <?php /* ---------- หัวรายวิชา ---------- */ ?>
+        <?php if ($isAcademic): ?>
         <header class="pg-detail">
             <div class="pg-detail__top">
                 <a class="pg-detail__back" id="cvBack" href="<?= Security::escape($appUrl) ?><?= $isAcademic ? '/programs' : '/courses' ?>"><?= ui_icon('chev', 18) ?> <span><?= $isAcademic ? 'กลับไปหลักสูตรและรายวิชา' : 'กลับไปจัดการรายวิชา' ?></span></a>
@@ -58,6 +96,7 @@ if (Security::hasPermission('exam.manage')) {
                 <div><dt>ข้อสอบในคลัง</dt><dd id="cvStatBank">—</dd></div>
             </dl>
         </header>
+        <?php endif; ?>
 
         <div class="cv-tabbar cv-tabbar--line" id="cvTabbar">
             <button class="cv-tabbar__nav cv-tabbar__nav--prev" type="button" data-scroll="-1" aria-label="เลื่อนแท็บไปทางซ้าย" tabindex="-1" hidden><?= ui_icon('chev', 18) ?></button>
@@ -71,21 +110,40 @@ if (Security::hasPermission('exam.manage')) {
 
         <?php /* ---------- ภาพรวม ---------- */ ?>
         <section class="ed-panel" role="tabpanel" id="cvPanel-overview" aria-labelledby="cvTab-overview" hidden>
+            <?php if (!$isAcademic): ?>
+                <div class="cv-quick" id="cvQuick" hidden>
+                    <h2>ทางลัด</h2>
+                    <div class="cv-quick__list">
+                        <a href="#contents" data-quick="cvCNew" data-goto="contents" hidden><?= ui_icon('file', 20) ?><span><b>เพิ่มเนื้อหา</b><small>เอกสาร วิดีโอ หรือลิงก์</small></span></a>
+                        <a href="#bank" data-quick="cvBankNew" hidden><?= ui_icon('bank', 20) ?><span><b>เพิ่มข้อสอบ</b><small>ลงคลังข้อสอบของวิชานี้</small></span></a>
+                        <a href="#exams" data-quick="cvExamNew" hidden><?= ui_icon('file-plus', 20) ?><span><b>สร้างชุดสอบ</b><small>สำหรับภาคการศึกษานี้</small></span></a>
+                    </div>
+                </div>
+                <h2 class="cv-facts__title">ข้อมูลรายวิชา</h2>
+            <?php endif; ?>
             <dl class="cv-facts" id="cvFacts"></dl>
             <p class="qf-hint">รหัส ชื่อ กลุ่มวิชา กลุ่มเรียน และผู้สอน จัดโดยงานวิชาการ · บท หัวข้อ และเนื้อหาการเรียน แก้ได้โดยอาจารย์ผู้สอนวิชานี้</p>
         </section>
 
         <?php /* ---------- ผู้สอน ---------- */ ?>
+        <?php if ($isAcademic): ?>
         <section class="ed-panel ed-panel--flush" role="tabpanel" id="cvPanel-staff" aria-labelledby="cvTab-staff" hidden>
             <div class="ed-panel__head"><h2 id="cvStaffTitle">ผู้สอนในรายวิชา</h2><a class="btn btn--secondary btn--sm" data-manage href="#" hidden>จัดการกลุ่มเรียนและผู้สอน</a></div>
             <div class="table-wrap"><table class="table"><thead><tr><th scope="col">ชื่อ</th><th scope="col">อีเมล</th><th scope="col">กลุ่มเรียน</th><th scope="col">บทบาท</th></tr></thead><tbody id="cvStaff"></tbody></table></div>
         </section>
+        <?php endif; ?>
 
         <?php /* ---------- กลุ่มเรียน ---------- */ ?>
         <section class="ed-panel ed-panel--flush" role="tabpanel" id="cvPanel-sections" aria-labelledby="cvTab-sections" hidden>
             <div class="ed-panel__head"><h2 id="cvSecTitle">กลุ่มเรียน</h2><a class="btn btn--secondary btn--sm" data-manage href="#" hidden>จัดการกลุ่มเรียนและผู้สอน</a></div>
             <div class="table-wrap"><table class="table"><thead><tr><th scope="col">กลุ่มเรียน</th><th scope="col">ผู้สอน</th><th scope="col" class="center">ลงทะเบียน</th><th scope="col" class="center">ถอน</th><th scope="col" class="center">จัดการ</th></tr></thead><tbody id="cvSections"></tbody></table></div>
+            <?php if ($isAcademic): ?>
             <p class="qf-hint cv-note">เพิ่มกลุ่มเรียนและผู้สอนที่ "จัดการกลุ่มเรียนและผู้สอน" · ลงทะเบียนนิสิตที่แท็บ "นิสิต" (งานวิชาการหรือแอดมิน)</p>
+            <?php else: ?>
+            <p class="qf-hint cv-note">งานวิชาการเป็นผู้ลงทะเบียนและถอนนิสิต</p>
+            <div class="ed-panel__head cv-staffhead"><h2 id="cvStaffTitle">ผู้สอนในรายวิชา</h2></div>
+            <div class="table-wrap"><table class="table"><thead><tr><th scope="col">ชื่อ</th><th scope="col">อีเมล</th><th scope="col">กลุ่มเรียน</th><th scope="col">บทบาท</th></tr></thead><tbody id="cvStaff"></tbody></table></div>
+            <?php endif; ?>
         </section>
 
         <?php /* ---------- นิสิต ---------- */ ?>
@@ -94,7 +152,7 @@ if (Security::hasPermission('exam.manage')) {
                 <button class="btn btn--primary btn--sm cv-enroll" type="button" id="cvEnroll" hidden><?= ui_icon('users', 16) ?> ลงทะเบียนนิสิต</button>
                 <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="cvStuSearch" placeholder="ค้นหารหัสหรือชื่อนิสิต" autocomplete="off"></label>
                 <label class="cv-select"><span>กลุ่ม</span><select class="select" id="cvStuSection"><option value="">ทุกกลุ่ม</option></select></label>
-                <label class="cv-select"><span>สถานะ</span><select class="select" id="cvStuStatus"><option value="">ทั้งหมด</option><option value="enrolled">ลงทะเบียน</option><option value="dropped">ถอน</option></select></label>
+                <label class="cv-select"><span>สถานะ</span><select class="select" id="cvStuStatus"><option value="">ทั้งหมด</option><option value="enrolled">ลงทะเบียน</option><option value="completed">เรียนจบแล้ว</option><option value="dropped">ถอน</option></select></label>
             </div>
             <div class="table-wrap"><table class="table"><thead><tr><th scope="col">รหัสนิสิต</th><th scope="col">ชื่อ-สกุล</th><th scope="col">อีเมล</th><th scope="col">กลุ่ม</th><th scope="col">สถานะการลงทะเบียน</th><?php if (Security::hasPermission('course.manage')): ?><th scope="col" class="center">จัดการ</th><?php endif; ?></tr></thead><tbody id="cvStudents"></tbody></table></div>
             <div class="ex-foot"><span id="cvStuCount" aria-live="polite"></span></div>

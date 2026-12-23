@@ -7,21 +7,48 @@ $pageScripts = [$gqTab === 'manage' ? '/js/pages/grading-manage.js' : '/js/pages
 require dirname(__DIR__) . '/includes/header.php';
 
 $gqStatus = ['wait' => 'รอตรวจ', 'doing' => 'กำลังตรวจ', 'done' => 'ตรวจครบแล้ว', '' => 'ทั้งหมด'];
+$gqKpis   = $gqTab === 'manage'
+    ? [
+        ['gmStatAll',  'file',  'คำตอบข้อเขียน',   null, ''],
+        ['gmStatNone', 'users', 'ยังไม่มีผู้ตรวจ', null, ''],
+        ['gmStatWait', 'inbox', 'รอตรวจ',          null, ''],
+        ['gmStatDone', 'check', 'ตรวจแล้ว',        null, 'qb-stat--ok'],
+    ]
+    : [
+        ['gqWait',  'inbox',  'รอตรวจ',        'wait',  ''],
+        ['gqDoing', 'pencil', 'กำลังตรวจ',     'doing', ''],
+        ['gqDone',  'check',  'ตรวจแล้ว',      'done',  'qb-stat--ok'],
+        ['gqExams', 'clip',   'ชุดสอบที่มีงาน', '',      ''],
+    ];
 $gmShow   = ['all' => 'ทั้งหมด', 'open' => 'ยังไม่ได้ตรวจ', 'none' => 'ยังไม่มีผู้ตรวจ'];
 ?>
 <div class="gq" id="gradingQueue" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
-    <section class="greet hub-hero" aria-label="<?= Security::escape($pageTitle) ?>">
-        <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
-        <span class="dash-hero__icon" aria-hidden="true"><?= ui_icon('pencil', 64) ?></span>
-        <div class="greet__text">
-            <h1><?= Security::escape($pageTitle) ?></h1>
-            <p>ตรวจคำตอบข้อเขียนที่ได้รับมอบหมาย และแบ่งงานตรวจให้อาจารย์ในรายวิชา · ระบบซ่อนชื่อนิสิตระหว่างตรวจ</p>
+    <section class="home-head nw-head rh-banner" aria-labelledby="gqTitle">
+        <div class="nw-head__top">
+            <div class="home-head__text">
+                <h1 id="gqTitle"><?= Security::escape($pageTitle) ?></h1>
+                <p class="home-head__date"><?= ui_icon('pencil', 18) ?><span>ตรวจคำตอบข้อเขียนที่ได้รับมอบหมาย และแบ่งงานตรวจให้อาจารย์ในรายวิชา · ระบบซ่อนชื่อนิสิตระหว่างตรวจ</span></p>
+            </div>
         </div>
+        <ul class="home-kpis" aria-label="<?= $gqTab === 'manage' ? 'สรุปงานตรวจของชุดสอบ' : 'สรุปงานตรวจของฉัน · กดเพื่อกรองตามสถานะ' ?>">
+            <?php foreach ($gqKpis as [$id, $icon, $label, $filter, $mod]): ?>
+                <li>
+                    <?php if ($filter === null): ?>
+                        <div class="qbk-kpi rh-kpi <?= $mod ?>">
+                    <?php else: ?>
+                        <button class="qbk-kpi <?= $mod ?>" type="button" data-gq-status="<?= $filter ?>">
+                    <?php endif; ?>
+                        <span class="home-kpi__icon" aria-hidden="true"><?= ui_icon($icon, 20) ?></span>
+                        <span class="home-kpi__text"><b id="<?= $id ?>">—</b><span><?= Security::escape($label) ?></span></span>
+                    <?= $filter === null ? '</div>' : '</button>' ?>
+                </li>
+            <?php endforeach; ?>
+        </ul>
     </section>
 
     <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
-    <section class="card gq-toolbar" aria-label="มุมมองและตัวกรองงานตรวจ">
+    <section class="home-sec qbk-sec gq-toolbar" id="gqSheet" aria-label="<?= $gqTab === 'manage' ? 'จัดการผู้ตรวจ' : 'งานตรวจของฉัน' ?>">
         <nav class="cv-tabbar cat-tabbar gq-toolbar__tabs" aria-label="มุมมองงานตรวจ">
             <div class="cv-tabs cat-tabs">
                 <a href="<?= Security::escape($appUrl) ?>/exams?view=grading"<?= $gqTab === 'mine' ? ' aria-current="page"' : '' ?>><?= ui_icon('inbox', 18) ?><span>งานของฉัน</span></a>
@@ -45,6 +72,25 @@ $gmShow   = ['all' => 'ทั้งหมด', 'open' => 'ยังไม่ไ�
                 </label>
                 <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาชุดสอบหรือโจทย์</span><input type="search" id="gqSearch" placeholder="ค้นหาชุดสอบหรือโจทย์" autocomplete="off"></label>
             </div>
+            <div class="alert alert--danger" id="gqError" role="alert" hidden><b></b></div>
+
+            <?php /* ---------- รายการงาน ---------- */ ?>
+            <div class="table-wrap">
+                <table class="table qb-table gq-table gq-mine">
+                    <thead>
+                        <tr>
+                            <th scope="col">ชุดสอบ</th>
+                            <th scope="col">ความคืบหน้า</th>
+                            <th scope="col" class="center">ค้างตรวจ</th>
+                            <th scope="col">รอมาแล้ว</th>
+                            <th scope="col">สถานะ</th>
+                            <th scope="col" class="center">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="gqRows"><tr><td colspan="6"><div class="empty"><b id="gqProgress">กำลังโหลดงานตรวจ…</b></div></td></tr></tbody>
+                </table>
+            </div>
+            <div class="ex-foot"><span id="gqCount" aria-live="polite"></span><span class="muted">ระบบสร้างงานตรวจเมื่อนิสิตส่งข้อสอบที่มีข้ออัตนัย ตอบสั้น หรือจับคู่</span></div>
         <?php else: ?>
             <div class="qb-filters gq-toolbar__filters" role="group" aria-label="เลือกชุดสอบ">
                 <label class="qb-filter gm-exam" for="gmExam">
@@ -68,37 +114,6 @@ $gmShow   = ['all' => 'ทั้งหมด', 'open' => 'ยังไม่ไ�
     </section>
 
     <?php if ($gqTab === 'mine'): ?>
-        <?php /* ---------- สรุป ---------- */ ?>
-        <section class="card qb-stats" aria-label="สรุปงานตรวจของฉัน">
-            <div class="qb-stat rh-stat--warn"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('inbox', 24) ?></span><span><small>รอตรวจ</small><b id="gqWait">—</b></span></div>
-            <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('pencil', 24) ?></span><span><small>กำลังตรวจ</small><b id="gqDoing">—</b></span></div>
-            <div class="qb-stat qb-stat--ok"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('check', 24) ?></span><span><small>ตรวจแล้ว</small><b id="gqDone">—</b></span></div>
-            <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('clip', 24) ?></span><span><small>ชุดสอบที่มีงาน</small><b id="gqExams">—</b></span></div>
-        </section>
-
-        <div class="alert alert--danger" id="gqError" role="alert" hidden><b></b></div>
-
-        <?php /* ---------- รายการงาน ---------- */ ?>
-        <section class="card card--flush" aria-labelledby="gqListTitle">
-            <div class="card__head ex-head"><h2 id="gqListTitle"><?= ui_icon('file', 24) ?> รายการงานตรวจ</h2></div>
-            <div class="table-wrap">
-                <table class="table qb-table gq-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">ชุดสอบ</th>
-                            <th scope="col">ความคืบหน้า</th>
-                            <th scope="col" class="center">ค้างตรวจ</th>
-                            <th scope="col">รอมาแล้ว</th>
-                            <th scope="col">สถานะ</th>
-                            <th scope="col" class="center">จัดการ</th>
-                        </tr>
-                    </thead>
-                    <tbody id="gqRows"><tr><td colspan="6"><div class="empty"><b id="gqProgress">กำลังโหลดงานตรวจ…</b></div></td></tr></tbody>
-                </table>
-            </div>
-            <div class="ex-foot"><span id="gqCount" aria-live="polite"></span><span class="muted">ระบบสร้างงานตรวจเมื่อนิสิตส่งข้อสอบที่มีข้ออัตนัย ตอบสั้น หรือจับคู่</span></div>
-        </section>
-
         <?php /* ---------- หน้าต่างรายละเอียดงานตรวจ ---------- */ ?>
         <div class="modal" id="gdModal" role="dialog" aria-modal="true" aria-labelledby="gdTitle">
             <div class="modal__box modal__box--lg">
@@ -133,21 +148,13 @@ $gmShow   = ['all' => 'ทั้งหมด', 'open' => 'ยังไม่ไ�
             </div>
         </div>
     <?php else: ?>
-        <?php /* ---------- สรุป ---------- */ ?>
-        <section class="card qb-stats" aria-label="สรุปงานตรวจของชุดสอบ">
-            <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('file', 24) ?></span><span><small>คำตอบข้อเขียน</small><b id="gmStatAll">—</b></span></div>
-            <div class="qb-stat rh-stat--warn"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('users', 24) ?></span><span><small>ยังไม่มีผู้ตรวจ</small><b id="gmStatNone">—</b></span></div>
-            <div class="qb-stat"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('inbox', 24) ?></span><span><small>รอตรวจ</small><b id="gmStatWait">—</b></span></div>
-            <div class="qb-stat qb-stat--ok"><span class="qb-stat__icon" aria-hidden="true"><?= ui_icon('check', 24) ?></span><span><small>ตรวจแล้ว</small><b id="gmStatDone">—</b></span></div>
-        </section>
-
         <div class="alert alert--danger" id="gmError" role="alert" hidden><b></b></div>
         <div id="gmEmpty"></div>
 
         <div class="gm-body" id="gmBody" hidden>
             <?php /* ---------- ผู้ตรวจ ---------- */ ?>
-            <section class="card card--flush" aria-labelledby="gmGradersHead">
-                <div class="card__head ex-head"><h2 id="gmGradersHead"><?= ui_icon('users', 24) ?> ความคืบหน้าแยกตามผู้ตรวจ</h2></div>
+            <section class="home-sec qbk-sec" aria-labelledby="gmGradersHead">
+                <div class="home-sec__head"><h2 id="gmGradersHead"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('users', 18) ?></span>ความคืบหน้าแยกตามผู้ตรวจ</h2></div>
                 <div class="table-wrap">
                     <table class="table qb-table gq-table">
                         <thead><tr><th scope="col">ผู้ตรวจ</th><th scope="col" class="center">ได้รับมอบหมาย</th><th scope="col" class="center">ตรวจแล้ว</th><th scope="col" class="center">ค้างตรวจ</th><th scope="col">ความคืบหน้า</th></tr></thead>
@@ -157,10 +164,10 @@ $gmShow   = ['all' => 'ทั้งหมด', 'open' => 'ยังไม่ไ�
             </section>
 
             <?php /* ---------- คำตอบ ---------- */ ?>
-            <section class="card card--flush" aria-labelledby="gmAnsHead">
-                <div class="card__head ex-head gm-ans-head">
+            <section class="home-sec qbk-sec" aria-labelledby="gmAnsHead">
+                <div class="home-sec__head gm-ans-head">
                     <div>
-                        <h2 id="gmAnsHead"><?= ui_icon('file', 24) ?> คำตอบข้อเขียน</h2>
+                        <h2 id="gmAnsHead"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('file', 18) ?></span>คำตอบข้อเขียน</h2>
                         <p class="muted" id="gmCount" aria-live="polite">ติ๊กเลือกคำตอบที่ต้องการ แล้วกดมอบหมายผู้ตรวจ · คำตอบที่ตรวจแล้วเลือกไม่ได้</p>
                     </div>
                     <div class="gm-ans-head__actions">

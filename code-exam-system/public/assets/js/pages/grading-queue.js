@@ -20,6 +20,8 @@
     var courses = {};
     var open = {};
 
+    var kpis = Array.prototype.slice.call(root.querySelectorAll('[data-gq-status]'));
+
     // ---------- ตัวช่วย ----------
     function $(id) {
         return document.getElementById(id);
@@ -261,6 +263,7 @@
             Object.keys(total).forEach(function (k) { total[k] += g.counts[k]; });
         });
         $('gqWait').textContent = total.wait;
+        $('gqWait').closest('.qbk-kpi').classList.toggle('is-warn', total.wait > 0);
         $('gqDoing').textContent = total.doing;
         $('gqDone').textContent = total.done;
         $('gqExams').textContent = groups.length;
@@ -270,6 +273,7 @@
         });
 
         var st = $('gqStatus').value;
+        kpis.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.gqStatus === st)); });
         var course = $('gqCourse').value;
         var q = $('gqSearch').value.trim().toLowerCase();
         var shown = groups.filter(function (g) {
@@ -376,6 +380,14 @@
         tr.appendChild(act);
         return tr;
     }
+
+    // ---------- กล่องสรุปกดกรองสถานะ ----------
+    kpis.forEach(function (b) {
+        b.addEventListener('click', function () {
+            $('gqStatus').value = b.dataset.gqStatus;
+            $('gqStatus').dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    });
 
     // ---------- หน้าต่างรายละเอียดงานตรวจ ----------
     var detailDialog = UI.modal($('gdModal'));

@@ -8,7 +8,7 @@
     // ---------- ข้อความ ----------
     var kindLabels   = { quiz: 'Quiz เก็บคะแนน', midterm: 'กลางภาค', final: 'ปลายภาค', pre_post: 'Pre/Post-test' };
     var statusLabels = { live: 'กำลังสอบ', ended: 'หมดเวลาสอบ', published: 'เผยแพร่', draft: 'ฉบับร่าง', closed: 'ปิดการสอบ', archived: 'เก็บถาวร' };
-    var showLabels   = { never: 'ไม่แสดงเฉลย', after_submit: 'หลังส่งข้อสอบ', after_close: 'หลังปิดการสอบ', after_announce: 'หลังประกาศผล' };
+    var showLabels   = { never: 'ไม่แสดงคะแนน', after_submit: 'หลังส่งข้อสอบ', after_close: 'หลังปิดการสอบ', after_announce: 'หลังประกาศผล' };
     var missingLabels = {
         NO_QUESTIONS: 'ยังไม่มีข้อสอบในชุด',
         NO_SECTIONS: 'ยังไม่ได้เลือกกลุ่มเรียน',
@@ -226,15 +226,31 @@
 
     // ---------- สรุป ----------
     function renderStats() {
-        var count = { all: exams.length, draft: 0, published: 0, closed: 0 };
+        var count = { all: exams.length };
         exams.forEach(function (e) {
-            var s = statusOf(e) === 'live' ? 'published' : e.status;
+            var s = statusOf(e);
             count[s] = (count[s] || 0) + 1;
         });
         document.querySelectorAll('[data-stat]').forEach(function (n) {
             n.textContent = (count[n.dataset.stat] || 0).toLocaleString('th-TH');
         });
     }
+
+    document.querySelectorAll('[data-stat-filter]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            filters.status.value = b.dataset.statFilter;
+            page = 1;
+            render();
+        });
+    });
+
+    $('exReset').addEventListener('click', function () {
+        Object.keys(filters).forEach(function (k) { filters[k].value = ''; });
+        search.value = '';
+        page = 1;
+        render();
+        search.focus();
+    });
 
     // ---------- ตาราง ----------
     function matches(e) {
@@ -257,6 +273,10 @@
     }
 
     function render() {
+        document.querySelectorAll('[data-stat-filter]').forEach(function (b) {
+            b.setAttribute('aria-pressed', String(b.dataset.statFilter === filters.status.value));
+        });
+        $('exReset').hidden = search.value.trim() === '' && !Object.keys(filters).some(function (k) { return filters[k].value !== ''; });
         var list = exams.filter(matches);
         var pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
         page = Math.min(page, pages);
@@ -279,10 +299,14 @@
             tr.appendChild(el('td', 'exam-title', e.title)).classList.add('ex-title');
 
             var course = el('td', 'ex-course');
-            course.appendChild(el('span', '', o ? o.course_code + ' ' + o.course_name : '—'));
+            course.appendChild(el('b', '', o ? o.course_code : '—'));
+            if (o) {
+                course.appendChild(el('span', '', o.course_name));
+            }
             var secs = sections[e.id_exams];
-            if (secs && secs.length) {
-                course.appendChild(el('small', '', 'กลุ่ม ' + secs.map(function (s) { return s.section_no; }).join(', ')));
+            var meta = [o ? 'ภาค ' + o.term_no + '/' + o.academic_year : '', secs && secs.length ? 'กลุ่ม ' + secs.map(function (s) { return s.section_no; }).join(', ') : ''].filter(Boolean);
+            if (meta.length) {
+                course.appendChild(el('small', '', meta.join(' · ')));
             }
             tr.appendChild(course);
 

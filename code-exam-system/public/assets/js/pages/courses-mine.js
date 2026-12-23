@@ -13,10 +13,7 @@
     var statusClass = { open: 'published', completed: 'live', closed: 'archived' };
     var roleLabels = { coordinator: 'ผู้ประสานงานรายวิชา', teacher: 'ผู้สอน', assistant: 'ผู้ช่วยสอน' };
     var icons = {
-        eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-        users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M22 20a7 7 0 0 0-4-6.3"/>',
-        gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
-        more: '<circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/>'
+        chev: '<path d="m6 9 6 6 6-6"/>'
     };
     var PAGE_SIZE = 10;
 
@@ -44,8 +41,8 @@
 
     function svg(name) {
         var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        s.setAttribute('width', '20');
-        s.setAttribute('height', '20');
+        s.setAttribute('width', '16');
+        s.setAttribute('height', '16');
         s.setAttribute('viewBox', '0 0 24 24');
         s.setAttribute('fill', 'none');
         s.setAttribute('stroke', 'currentColor');
@@ -112,7 +109,7 @@
                             Api.get('/sections/' + encodeURIComponent(sec.id_sections) + '/members')
                         ]).then(function (x) {
                             sec.staff = x[0].ok ? x[0].data.staff || [] : [];
-                            sec.members = (x[1].ok ? x[1].data.members || [] : []).filter(function (m) { return m.enrollment_status === 'enrolled' && !m.dropped_at; });
+                            sec.members = (x[1].ok ? x[1].data.members || [] : []).filter(function (m) { return m.enrollment_status !== 'dropped' && !m.dropped_at; });
                             return sec;
                         });
                     })).then(function (secs) {
@@ -208,21 +205,15 @@
     });
 
     // ---------- ตาราง ----------
-    function actionLink(name, label, href) {
-        var a = el('a', 'qb-act');
-        a.href = href;
-        a.setAttribute('aria-label', label);
-        a.title = label.split(' ')[0];
-        a.appendChild(svg(name));
-        return a;
-    }
-
-    function actionButton(name, label, attrs) {
-        var b = el('button', 'qb-act');
+    function manageButton(id, label) {
+        var b = el('button', 'btn btn--secondary btn--sm cm-manage', 'จัดการ');
         b.type = 'button';
-        b.setAttribute('aria-label', label);
-        Object.keys(attrs).forEach(function (k) { b.setAttribute(k, attrs[k]); });
-        b.appendChild(svg(name));
+        b.setAttribute('aria-label', 'จัดการ ' + label);
+        b.setAttribute('data-more', id);
+        b.setAttribute('aria-haspopup', 'menu');
+        b.setAttribute('aria-controls', 'cmMenu');
+        b.setAttribute('aria-expanded', 'false');
+        b.appendChild(svg('chev'));
         return b;
     }
 
@@ -270,15 +261,11 @@
             li.appendChild(text);
 
             var actions = el('div', 'cm-card__actions');
-            var go = el('a', 'btn btn--primary btn--sm', 'เปิดรายวิชา');
+            var go = el('a', 'btn btn--primary btn--sm', 'ดูรายละเอียด');
             go.href = detailUrl;
-            go.setAttribute('aria-label', 'เปิดรายวิชา ' + label);
+            go.setAttribute('aria-label', 'ดูรายละเอียด ' + label);
             actions.appendChild(go);
-            actions.appendChild(actionLink('users', 'รายชื่อนิสิต ' + label, Api.url('/courses?offering=' + encodeURIComponent(o.id_course_offerings) + '#students')));
-            if (r.role) {
-                actions.appendChild(actionLink('gear', 'จัดการเนื้อหารายวิชา ' + label, Api.url('/courses?edit=' + encodeURIComponent(o.id_course_offerings))));
-            }
-            actions.appendChild(actionButton('more', 'เมนูเพิ่มเติม ' + label, { 'data-more': o.id_course_offerings, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }));
+            actions.appendChild(manageButton(o.id_course_offerings, label));
             li.appendChild(actions);
             body.appendChild(li);
         });
@@ -313,7 +300,7 @@
         return rows.filter(function (r) { return String(r.offering.id_course_offerings) === String(id); })[0];
     }
 
-    // ---------- เมนูเพิ่มเติม ----------
+    // ---------- เมนูจัดการ ----------
     var menu = $('cmMenu');
     var menuTrigger = null;
     var menuRow = null;
@@ -363,6 +350,10 @@
         menu.querySelector('[data-go="bank"]').href = Api.url('/questions?course=' + encodeURIComponent(o.courses_id));
         menu.querySelector('[data-go="exams"]').href = Api.url('/exams?course=' + encodeURIComponent(o.courses_id));
         menu.querySelector('[data-go="contents"]').href = Api.url('/courses?offering=' + encodeURIComponent(o.id_course_offerings) + '#contents');
+        menu.querySelector('[data-go="students"]').href = Api.url('/courses?offering=' + encodeURIComponent(o.id_course_offerings) + '#students');
+        var edit = menu.querySelector('[data-go="edit"]');
+        edit.href = Api.url('/courses?edit=' + encodeURIComponent(o.id_course_offerings));
+        edit.hidden = !r.role;
         menuRow = r;
         var create = menu.querySelector('[data-go="create"]');
         create.href = Api.url('/exams/create?offering=' + encodeURIComponent(o.id_course_offerings));
@@ -370,7 +361,7 @@
         menu.hidden = false;
         var rect = trigger.getBoundingClientRect();
         var top = rect.bottom + window.scrollY + 6;
-        if (rect.bottom + menu.offsetHeight + 12 > window.innerHeight) {
+        if (rect.bottom + menu.offsetHeight + 12 > window.innerHeight && rect.top > menu.offsetHeight + 80) {
             top = rect.top + window.scrollY - menu.offsetHeight - 6;
         }
         menu.style.top = top + 'px';

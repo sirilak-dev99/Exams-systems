@@ -61,6 +61,7 @@
         });
         $('gmStatAll').textContent = list.length ? n.all : '—';
         $('gmStatNone').textContent = list.length ? n.none : '—';
+        $('gmStatNone').closest('.qbk-kpi').classList.toggle('is-warn', n.none > 0);
         $('gmStatWait').textContent = list.length ? n.wait : '—';
         $('gmStatDone').textContent = list.length ? n.done : '—';
     }

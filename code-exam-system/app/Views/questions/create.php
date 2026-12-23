@@ -197,7 +197,6 @@ $scenarioNew = ($_GET['scenario'] ?? '') === 'new' && empty($_GET['edit']);
         <?php /* ---------- ตัวเลือกเพิ่มเติม ---------- */ ?>
         <div class="qf-checks">
             <label class="qf-check" id="qShuffleField"><input type="checkbox" id="qShuffle" checked>สลับลำดับตัวเลือกให้นิสิตแต่ละคน</label>
-            <label class="qf-check"><input type="checkbox" id="qVisible" checked>ให้นิสิตเห็นข้อนี้และคำอธิบายเฉลยได้ (ตามการแสดงเฉลยที่ตั้งในชุดสอบ)</label>
         </div>
 
         <?php /* ---------- ปุ่ม ---------- */ ?>

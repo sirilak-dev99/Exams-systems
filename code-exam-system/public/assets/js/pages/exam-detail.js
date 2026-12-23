@@ -12,7 +12,7 @@
     var bloomCodes = Object.keys(bloom);
     var kindLabels = { quiz: 'Quiz เก็บคะแนน', midterm: 'กลางภาค', final: 'ปลายภาค', pre_post: 'Pre/Post-test' };
     var statusLabels = { live: 'กำลังสอบ', ended: 'หมดเวลาสอบ', published: 'เผยแพร่', draft: 'ฉบับร่าง', closed: 'ปิดการสอบ', archived: 'เก็บถาวร' };
-    var showLabels = { never: 'ไม่แสดงเฉลย', after_submit: 'ทันทีหลังส่ง', after_close: 'หลังปิดการสอบ', after_announce: 'เมื่ออาจารย์ประกาศผล' };
+    var showLabels = { never: 'ไม่แสดงคะแนน', after_submit: 'ทันทีหลังส่ง', after_close: 'หลังปิดการสอบ', after_announce: 'เมื่ออาจารย์ประกาศผล' };
     var grantLabels = { normal: 'ปกติ', make_up: 'สอบซ่อม', late: 'สอบช้า', legacy: 'สอบย้อนหลัง' };
     var missingLabels = {
         NO_QUESTIONS: 'ยังไม่มีข้อสอบในชุด',
@@ -176,32 +176,163 @@
         });
     }
 
+    // ---------- แท็บ ----------
+    var tabList = $('edTabs');
+    var tabs = Array.prototype.slice.call(tabList.querySelectorAll('[data-tab]'));
+    var ink = el('span', 'cv-tabs__ink');
+    var tabsOpen = false;
+    var jumpToRequests = window.location.hash === '#edMuPanel';
+    ink.setAttribute('aria-hidden', 'true');
+    tabList.insertBefore(ink, tabList.firstChild);
+
+    function visibleTabs() {
+        return tabs.filter(function (t) { return !t.hidden; });
+    }
+
+    function currentTab() {
+        return tabs.filter(function (t) { return t.getAttribute('aria-selected') === 'true'; })[0];
+    }
+
+    function updateFade() {
+        var max = tabList.scrollWidth - tabList.clientWidth;
+        tabList.classList.toggle('is-fade-start', max > 1 && tabList.scrollLeft > 1);
+        tabList.classList.toggle('is-fade-end', max > 1 && tabList.scrollLeft < max - 1);
+    }
+
+    function moveInk() {
+        updateFade();
+        var t = currentTab();
+        if (t && t.offsetWidth) {
+            ink.style.width = t.offsetWidth + 'px';
+            ink.style.transform = 'translateX(' + t.offsetLeft + 'px)';
+            ink.classList.add('is-ready');
+        }
+    }
+
+    function selectTab(key, focus) {
+        if (key === 'edMuPanel') {
+            key = 'special';
+        }
+        var target = visibleTabs().filter(function (t) { return t.dataset.tab === key; })[0] || tabs[0];
+        tabs.forEach(function (t) {
+            var on = t === target;
+            t.setAttribute('aria-selected', String(on));
+            t.tabIndex = on ? 0 : -1;
+            $('edPanel-' + t.dataset.tab).hidden = !on;
+        });
+        moveInk();
+        if (target.offsetLeft < tabList.scrollLeft || target.offsetLeft + target.offsetWidth > tabList.scrollLeft + tabList.clientWidth) {
+            tabList.scrollLeft = target.offsetLeft - 24;
+        }
+        if (focus) {
+            target.focus({ preventScroll: true });
+        }
+        window.history.replaceState(null, '', window.location.pathname + window.location.search + (target === tabs[0] ? '' : '#' + target.dataset.tab));
+    }
+
+    function openTabs() {
+        if (tabsOpen) {
+            return;
+        }
+        tabsOpen = true;
+        wantedTab = window.location.hash.replace('#', '');
+        syncTabs();
+        selectTab(wantedTab, false);
+    }
+
+    var wantedTab = '';
+
+    function syncTabs() {
+        [['people', 'elPanel'], ['codes', 'ecPanel']].forEach(function (p) {
+            var tab = $('edTab-' + p[0]);
+            tab.hidden = $(p[1]).hidden;
+            if (tabsOpen && !tab.hidden && wantedTab === p[0] && currentTab()) {
+                wantedTab = '';
+                selectTab(p[0], false);
+            } else if (tab.hidden && tab.getAttribute('aria-selected') === 'true') {
+                selectTab('overview', false);
+            }
+        });
+        moveInk();
+    }
+
+    new MutationObserver(syncTabs).observe($('elPanel'), { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(syncTabs).observe($('ecPanel'), { attributes: true, attributeFilter: ['hidden'] });
+    window.addEventListener('resize', moveInk);
+    tabList.addEventListener('scroll', updateFade, { passive: true });
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(moveInk);
+    }
+    window.addEventListener('hashchange', function () { selectTab(window.location.hash.replace('#', ''), false); });
+
+    tabList.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-tab]');
+        if (t) {
+            wantedTab = '';
+            selectTab(t.dataset.tab, false);
+        }
+    });
+
+    tabList.addEventListener('keydown', function (e) {
+        var list = visibleTabs();
+        var i = list.indexOf(currentTab());
+        var next = { ArrowRight: (i + 1) % list.length, ArrowLeft: (i - 1 + list.length) % list.length, Home: 0, End: list.length - 1 }[e.key];
+        if (next !== undefined) {
+            e.preventDefault();
+            selectTab(list[next].dataset.tab, true);
+        }
+    });
+
+    root.querySelectorAll('[data-goto]').forEach(function (a) {
+        a.addEventListener('click', function (e) {
+            e.preventDefault();
+            selectTab(a.dataset.goto, true);
+        });
+    });
+
+    // ---------- หัวคอลัมน์ในตารางบนมือถือ ----------
+    ['elRows', 'edGrants', 'edQuestions', 'ecHistory'].forEach(function (id) {
+        var body = $(id);
+        var heads = body.closest('table').querySelectorAll('thead th');
+        new MutationObserver(function () {
+            Array.prototype.forEach.call(body.rows, function (tr) {
+                if (tr.cells.length === heads.length) {
+                    Array.prototype.forEach.call(tr.cells, function (td, i) { td.dataset.label = heads[i].textContent; });
+                }
+            });
+        }).observe(body, { childList: true });
+    });
+
     // ---------- วาดหน้า ----------
     function render(parent) {
         var x = detail.exam;
         var status = statusOf(x);
         document.title = x.title + ' · ' + document.title.split('·').slice(1).join('·').trim();
         $('edBody').hidden = false;
+        openTabs();
         $('edCrumb').textContent = x.title;
         $('edTitle').textContent = x.title;
         $('edStatus').className = 'badge ex-status--' + status;
         $('edStatus').textContent = statusLabels[status] || status;
-        var creator = String(x.created_by) === root.dataset.user ? root.dataset.userName : '';
-        var created = parseSql(x.created_at);
-        $('edMeta').textContent = 'ประเภท: ' + (kindLabels[x.kind] || x.kind)
-            + (creator ? ' · สร้างโดย ' + creator : '')
-            + (created ? ' เมื่อ ' + thaiDate(created) : '')
-            + (x.published_at ? ' · เผยแพร่เมื่อ ' + thaiDate(parseSql(x.published_at)) : '');
+        $('edMeta').textContent = [
+            kindLabels[x.kind] || x.kind,
+            offering ? offering.course_code + ' ' + offering.course_name + ' ' + offering.term_no + '/' + offering.academic_year : null,
+            x.open_at ? windowText(x.open_at, x.close_at) : null
+        ].filter(Boolean).join(' · ');
 
         $('edEdit').hidden = x.status === 'archived';
         $('edEdit').href = Api.url('/exams/create?edit=' + encodeURIComponent(x.id_exams));
         $('edProctor').hidden = x.status !== 'published';
         $('edProctor').href = Api.url('/exams?proctor=' + encodeURIComponent(x.id_exams));
+        $('edReport').hidden = x.status === 'draft';
+        $('edReport').href = Api.url('/exams?report=' + encodeURIComponent(x.id_exams));
+        $('edReport').className = 'btn ' + (x.status === 'published' ? 'qbk-ghost' : 'slc-head__btn');
         $('edCopy').href = Api.url('/exams/create?copy=' + encodeURIComponent(x.id_exams));
         $('edMakeup').hidden = x.status !== 'closed';
         $('edMakeup').href = Api.url('/exams/create?copy=' + encodeURIComponent(x.id_exams) + '&makeup=1');
         var primary = $('edPrimary');
         primary.hidden = x.status !== 'draft' && x.status !== 'published';
+        primary.className = 'btn ' + (x.status === 'published' ? 'qbk-ghost' : 'slc-head__btn');
         primary.dataset.act = x.status === 'published' ? 'close' : 'publish';
         primary.textContent = x.status === 'draft' ? '▷ เผยแพร่ชุดสอบ' : 'ปิดการสอบ';
         $('edAnnounce').hidden = !(status === 'ended' && x.show_answer === 'after_announce');
@@ -243,6 +374,11 @@
         addFact(dl, 'เปิดให้เริ่มสอบ', fullDateTime(x.open_at));
         addFact(dl, 'ปิดรับคำตอบ', fullDateTime(x.close_at));
         addFact(dl, 'เวลาทำข้อสอบ', x.duration_min + ' นาทีต่อคน');
+        var created = parseSql(x.created_at);
+        var published = parseSql(x.published_at);
+        var creator = String(x.created_by) === root.dataset.user ? ' โดย ' + root.dataset.userName : '';
+        addFact(dl, 'สร้างเมื่อ', created ? thaiDate(created) + creator : '—');
+        addFact(dl, 'เผยแพร่เมื่อ', published ? thaiDate(published) : 'ยังไม่ได้เผยแพร่');
         addFact(dl, 'ชุดต้นฉบับ', parent ? parent.title : (x.parent_exam_id ? 'ชุดสอบ #' + x.parent_exam_id : 'ไม่มี (ชุดใหม่)'));
     }
 
@@ -261,7 +397,7 @@
         addRule(dl, 'สลับลำดับข้อ', Number(x.shuffle_questions) === 1 ? 'สลับ (แต่ละคนได้ลำดับต่างกัน)' : 'ไม่สลับ');
         addRule(dl, 'จำนวนครั้งที่สอบได้', x.max_attempts + ' ครั้ง');
         addRule(dl, 'หมดเวลา', 'ส่งคำตอบอัตโนมัติ · ผ่อนผัน ' + x.grace_period_min + ' นาที');
-        addRule(dl, 'แสดงเฉลย', showLabels[x.show_answer] || 'ไม่ระบุ');
+        addRule(dl, 'แสดงคะแนนให้นิสิต', showLabels[x.show_answer] || 'ไม่ระบุ');
         addRule(dl, 'รหัสเข้าสอบ', Number(x.require_exam_code) === 1
             ? 'ต้องใช้ · หมดอายุใน ' + x.access_code_ttl_min + ' นาที' + (Number(x.require_code_on_resume) === 1 ? ' · ขอรหัสใหม่เมื่อกลับเข้าสอบ' : '')
             : 'ไม่ต้องใช้');
@@ -506,6 +642,9 @@
             tr.appendChild(who);
             var type = el('td');
             type.appendChild(el('span', 'qb-pill ed-grant--' + item.g.grant_type, grantLabels[item.g.grant_type] || item.g.grant_type));
+            if (capLabels[item.g.score_cap_policy]) {
+                type.appendChild(el('small', 'block muted', capLabels[item.g.score_cap_policy]));
+            }
             tr.appendChild(type);
             tr.appendChild(el('td', 'nowrap', windowText(item.g.open_at, item.g.close_at)));
             tr.appendChild(el('td', 'nowrap', item.g.max_attempts ? item.g.max_attempts + ' ครั้ง' : 'ตามชุดสอบ'));
@@ -1134,7 +1273,7 @@
         var x = detail.exam;
         var act = btn.dataset.act;
         var reveal = x.show_answer === 'after_announce' || x.show_answer === 'after_close'
-            ? '\nนิสิตจะเห็นคะแนนและเฉลยทันทีที่ปิด ตามที่ตั้งไว้ "' + (showLabels[x.show_answer] || x.show_answer) + '"'
+            ? '\nนิสิตจะเห็นคะแนนทันทีที่ปิด ตามที่ตั้งไว้ "' + (showLabels[x.show_answer] || x.show_answer) + '"'
             : '';
         (act === 'close' ? UI.ask('ปิดการสอบ "' + x.title + '"?\nนิสิตจะเข้าสอบชุดนี้ไม่ได้อีก · ชุดที่ปิดแล้วเปิดสอบอีกครั้งไม่ได้' + reveal) : Promise.resolve(true)).then(function (yes) {
             if (!yes) {
@@ -1161,11 +1300,49 @@
         });
     });
 
+    // ---------- เพดานคะแนนสอบซ่อม ----------
+    var capLabels = { half: 'คะแนนไม่เกินครึ่ง', pass_threshold: 'คะแนนไม่เกินเกณฑ์ผ่าน' };
+
+    function capValue(name) {
+        return document.querySelector('input[name="' + name + '"]:checked').value;
+    }
+
+    function renderCapHint(name, hintId) {
+        var policy = capValue(name);
+        var full = Number(detail.total_score) || 0;
+        var pass = offering && Number(offering.pass_percent) > 0 ? Number(offering.pass_percent) : 50;
+        var percent = policy === 'half' ? 50 : pass;
+        var top = Math.round(full * percent) / 100;
+        $(hintId).textContent = policy === 'full'
+            ? 'ได้ตามที่ทำได้จริง เหมือนนิสิตที่สอบรอบแรก'
+            : 'ได้ไม่เกิน ' + percent + '%' + (full ? ' คือ ' + top + ' จาก ' + full + ' คะแนน' : ' ของคะแนนเต็ม') + ' · ถ้าทำได้น้อยกว่านี้ จะได้ตามที่ทำได้จริง';
+    }
+
+    [['gCap', 'gCapHint'], ['muCap', 'muCapHint']].forEach(function (c) {
+        document.querySelectorAll('input[name="' + c[0] + '"]').forEach(function (i) {
+            i.addEventListener('change', function () { renderCapHint(c[0], c[1]); });
+        });
+    });
+
     // ---------- ให้สิทธิ์สอบพิเศษ ----------
     var grantForm = $('edGrantForm');
 
+    function isMakeUpGrant() {
+        return grantForm.querySelector('input[name="gType"]:checked').value === 'make_up';
+    }
+
+    function syncGrantCap() {
+        $('gCapField').hidden = !isMakeUpGrant();
+        renderCapHint('gCap', 'gCapHint');
+    }
+
+    grantForm.querySelectorAll('input[name="gType"]').forEach(function (i) {
+        i.addEventListener('change', syncGrantCap);
+    });
+
     $('edGrantNew').addEventListener('click', function () {
         grantForm.reset();
+        syncGrantCap();
         grantForm.querySelectorAll('[aria-invalid="true"]').forEach(function (n) { setFieldError(n, ''); });
         setAlert($('edGrantError'), '');
         var sel = $('gStudent');
@@ -1214,6 +1391,7 @@
         Api.post('/eligibilities/' + encodeURIComponent($('gStudent').value) + '/grants', {
             grant_type: grantForm.querySelector('input[name="gType"]:checked').value,
             grant_source: 'direct',
+            score_cap_policy: isMakeUpGrant() ? capValue('gCap') : 'full',
             open_at: toSql($('gOpen').value),
             close_at: toSql($('gClose').value),
             max_attempts: Number($('gAttempts').value),
@@ -1252,8 +1430,9 @@
             });
             renderMakeUps();
             var panel = $('edMuPanel');
-            if (!muJumped && window.location.hash === '#edMuPanel' && !panel.hidden) {
+            if (!muJumped && jumpToRequests && !panel.hidden) {
                 muJumped = true;
+                selectTab('special', false);
                 panel.setAttribute('tabindex', '-1');
                 panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 panel.focus({ preventScroll: true });
@@ -1267,6 +1446,17 @@
         panel.hidden = !muList.length;
         box.textContent = '';
         var pending = muList.filter(function (r) { return r.status === 'pending'; }).length;
+        var tab = $('edTab-special');
+        var dot = tab.querySelector('.ed-tabcount');
+        if (dot) {
+            dot.remove();
+        }
+        if (pending) {
+            dot = el('span', 'ed-tabcount', String(pending));
+            dot.appendChild(el('span', 'sr-only', ' คำร้องรอพิจารณา'));
+            tab.appendChild(dot);
+        }
+        moveInk();
         $('edMuSub').textContent = pending ? 'รอพิจารณา ' + pending + ' คำร้อง' : 'พิจารณาครบแล้ว';
         muList.forEach(function (r) {
             var stu = r.student || {};
@@ -1309,6 +1499,7 @@
         muCurrent = r;
         muDecision = decision;
         $('edMuForm').reset();
+        renderCapHint('muCap', 'muCapHint');
         setAlert($('edMuError'), '');
         ['muOpen', 'muClose', 'muNote'].forEach(function (id) { setFieldError($(id), ''); });
         var approve = decision === 'approved';
@@ -1351,6 +1542,7 @@
                 return;
             }
             body.grant_type = 'make_up';
+            body.score_cap_policy = capValue('muCap');
             body.open_at = toSql(o);
             body.close_at = toSql(c);
             body.max_attempts = 1;

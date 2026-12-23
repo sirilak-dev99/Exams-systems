@@ -312,15 +312,12 @@
         if (values.name === '') {
             setFieldError($('sName'), 'กรุณากรอกชื่อหลักสูตร');
         }
-        if (values.code === '') {
-            setFieldError($('sCode'), 'กรุณากรอกรหัสหลักสูตร');
-        }
         var badYears = !Number.isInteger(values.duration_years) || values.duration_years < 1 || values.duration_years > 8;
         if (badYears) {
             setFieldError($('sDuration'), 'ระยะเวลาหลักสูตรต้องอยู่ระหว่าง 1 ถึง 8 ปี');
         }
-        if (values.name === '' || values.code === '' || badYears) {
-            (values.name === '' ? $('sName') : values.code === '' ? $('sCode') : $('sDuration')).focus();
+        if (values.name === '' || badYears) {
+            (values.name === '' ? $('sName') : $('sDuration')).focus();
             return;
         }
 

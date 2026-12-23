@@ -155,7 +155,7 @@
                     Api.get('/sections/' + encodeURIComponent(s.id_sections) + '/members')
                 ]).then(function (r) {
                     s.staff = r[0].ok ? r[0].data.staff || [] : [];
-                    s.students = (r[1].ok ? r[1].data.members || [] : []).filter(function (m) { return m.enrollment_status === 'enrolled' && !m.dropped_at; }).length;
+                    s.students = (r[1].ok ? r[1].data.members || [] : []).filter(function (m) { return m.enrollment_status !== 'dropped' && !m.dropped_at; }).length;
                     return s;
                 });
             }));

@@ -8,7 +8,7 @@
 
     // ---------- ข้อความ ----------
     var statusLabels = { published: 'เปิดสอบ', live: 'กำลังสอบ', ended: 'หมดเวลาสอบ', closed: 'ปิดการสอบ', archived: 'เก็บถาวร' };
-    var PAGE_SIZE = 10;
+    var PAGE_SIZE = 5;
 
     // ---------- ตัวช่วย ----------
     function $(id) {
@@ -120,6 +120,14 @@
     $('rhSearch').addEventListener('input', function () { page = 1; render(); });
     $('rhExam').addEventListener('change', function () { renderSelected(findExam($('rhExam').value)); });
     $('rhLineRange').addEventListener('change', function () { renderLine(findExam($('rhExam').value)); });
+    $('rhReset').addEventListener('click', function () {
+        Object.keys(filters).forEach(function (k) { filters[k].value = ''; });
+        $('rhSearch').value = '';
+        page = 1;
+        render();
+        loadCourse();
+        $('rhSearch').focus();
+    });
     $('rhPrint').addEventListener('click', function () { window.print(); });
 
     function findExam(id) {
@@ -145,6 +153,7 @@
     // ---------- วาดหน้า ----------
     function render() {
         var list = exams.filter(matches);
+        $('rhReset').hidden = $('rhSearch').value.trim() === '' && !Object.keys(filters).some(function (k) { return filters[k].value; });
         renderList(list);
         var sel = $('rhExam');
         var keep = sel.value;
@@ -202,13 +211,13 @@
             var s = e.report && e.report.summary;
             var st = statusOf(e);
             var tr = el('tr');
-            var t = el('td');
+            var t = el('td', 'rh-title');
             t.appendChild(el('b', 'block', e.title));
             t.appendChild(el('small', 'muted', (e.offering ? e.offering.course_code + ' ' + e.offering.course_name : '') + (e.sections.length ? ' · กลุ่ม ' + e.sections.map(function (x) { return x.section_no; }).join(', ') : '')));
             tr.appendChild(t);
-            tr.appendChild(el('td', 'center nowrap', s ? s.submitted_count + ' / ' + s.eligible_count : '—'));
+            tr.appendChild(el('td', 'center nowrap rh-sent', s ? s.submitted_count + ' / ' + s.eligible_count : '—'));
             var avg = avgPercent(e);
-            tr.appendChild(el('td', 'center', avg === null ? '—' : fmt(avg) + '%'));
+            tr.appendChild(el('td', 'center rh-avg', avg === null ? '—' : fmt(avg) + '%'));
             var sc = el('td');
             sc.appendChild(el('span', 'badge ex-status--' + st, statusLabels[st] || st));
             tr.appendChild(sc);
@@ -245,7 +254,9 @@
         }
         $('rhNotTaken').textContent = s ? s.not_taken_count + ' คน' : '—';
         $('rhMean').textContent = s && s.mean_score !== null ? fmt(s.mean_score, 1) + ' / ' + Number(e.total_score) : '—';
-        $('rhNote').textContent = e ? 'ตัวเลขด้านบนเป็นของชุดสอบ "' + e.title + '"' + (e.offering ? ' · ' + e.offering.course_code : '') : '';
+        $('rhNote').textContent = '';
+        $('rhOpen').hidden = !e;
+        $('rhOpen').href = e ? Api.url('/exams?report=' + encodeURIComponent(e.id_exams)) : '#';
 
         renderLine(e);
         renderQuality(e);
@@ -278,7 +289,7 @@
             return x.participation_status === 'submitted' && x.percent !== null;
         }).map(function (x) { return Number(x.percent); }) : [];
         if (waiting) {
-            $('rhNote').textContent += ' · คะแนนเฉลี่ยยังไม่รวมข้อเขียนที่รอตรวจ ' + waiting + ' คน';
+            $('rhNote').textContent = 'คะแนนเฉลี่ยยังไม่รวมข้อเขียนที่รอตรวจ ' + waiting + ' คน';
         }
         if (!percents.length) {
             dist.textContent = '';
@@ -428,7 +439,7 @@
                 var row = el('tr');
                 row.appendChild(el('td', 'code nowrap', s.student_code || '—'));
                 row.appendChild(el('td', '', s.display_name));
-                row.appendChild(el('td', 'center', String(s.completed_exams || 0)));
+                row.appendChild(el('td', 'center rh-done', String(s.completed_exams || 0)));
                 row.appendChild(el('td', 'center nowrap', fmt(s.total_earned_score, 2).replace(/\.00$/, '') + ' / ' + fmt(s.total_max_score, 2).replace(/\.00$/, '')));
                 row.appendChild(el('td', 'center', pct(s) === null ? '—' : fmt(pct(s), 1) + '%'));
                 body.appendChild(row);

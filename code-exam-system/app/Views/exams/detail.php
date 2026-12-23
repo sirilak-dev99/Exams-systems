@@ -15,8 +15,21 @@ $bloomLevels = [
     'evaluate'   => 'ประเมินค่า',
     'create'     => 'สร้างสรรค์',
 ];
+$kpis = [
+    ['questions', 'edStatQ',      'bank',  'จำนวนข้อสอบ',   ''],
+    ['questions', 'edStatScore',  'check', 'คะแนนเต็ม',     'edStatPass'],
+    ['overview',  'edStatTime',   'calendar', 'ระยะเวลาสอบ', ''],
+    ['people',    'edStatPeople', 'users', 'ผู้มีสิทธิ์สอบ', ''],
+];
+$tabs = [
+    'overview'  => ['ภาพรวม', 'home'],
+    'questions' => ['ข้อสอบ', 'bank'],
+    'people'    => ['ผู้มีสิทธิ์สอบ', 'users'],
+    'special'   => ['สอบซ่อมและสิทธิ์พิเศษ', 'file-plus'],
+    'codes'     => ['รหัสเข้าสอบ', 'lock'],
+];
 ?>
-<div class="ed" id="examDetail" data-exam="<?= $examId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-user-name="<?= Security::escape((string)($authUser['display_name'] ?? '')) ?>" data-bloom='<?= Security::escape(json_encode($bloomLevels, JSON_UNESCAPED_UNICODE)) ?>'>
+<div class="ed cv--teacher" id="examDetail" data-exam="<?= $examId ?>" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-user-name="<?= Security::escape((string)($authUser['display_name'] ?? '')) ?>" data-bloom='<?= Security::escape(json_encode($bloomLevels, JSON_UNESCAPED_UNICODE)) ?>'>
     <?php /* ---------- เส้นทาง ---------- */ ?>
     <nav class="qf-trail" aria-label="ตำแหน่ง"><a href="<?= Security::escape($appUrl) ?>/exams">← ชุดสอบ</a> › <span id="edCrumb">รายละเอียดชุดสอบ</span></nav>
 
@@ -24,153 +37,177 @@ $bloomLevels = [
     <div class="alert alert--warning" id="edAnnounce" role="status" hidden><?= ui_icon('bell', 22) ?><div><b>หมดเวลาสอบแล้ว แต่นิสิตยังไม่เห็นผลสอบ</b><span>ชุดสอบนี้ตั้งให้แสดงผลเมื่ออาจารย์ประกาศผล กด "ปิดการสอบ" เมื่อพร้อมประกาศผล นิสิตจะเห็นคะแนนทันทีที่ปิด</span></div></div>
 
     <div id="edBody" hidden>
-        <?php /* ---------- หัวชุดสอบ ---------- */ ?>
-        <section class="ed-panel ed-hero">
-            <div class="ed-hero__top">
-                <div class="ed-hero__text">
-                    <h1><span id="edTitle"></span> <span class="badge" id="edStatus"></span></h1>
-                    <p id="edMeta"></p>
+        <?php /* ---------- แบนเนอร์ ---------- */ ?>
+        <header class="home-head cv-hero ed-banner">
+            <div class="cv-hero__top">
+                <div class="home-head__text">
+                    <h1 id="edTitle"></h1>
+                    <p class="home-head__date"><span class="badge" id="edStatus"></span> <span id="edMeta"></span></p>
                 </div>
-                <div class="ed-hero__actions">
-                    <a class="btn btn--secondary" id="edEdit" href="#" hidden><?= ui_icon('pencil', 18) ?> แก้ไข</a>
-                    <a class="btn btn--secondary" id="edProctor" href="#" hidden><?= ui_icon('users', 18) ?> คุมสอบ</a>
-                    <a class="btn btn--secondary" id="edCopy" href="#"><?= ui_icon('copy', 18) ?> คัดลอกชุดสอบ</a>
-                    <a class="btn btn--primary" id="edMakeup" href="#" hidden><?= ui_icon('file-plus', 18) ?> สร้างรอบสอบซ่อม</a>
-                    <button class="btn btn--primary" type="button" id="edPrimary" hidden></button>
+                <div class="qbk-actions">
+                    <button class="btn slc-head__btn" type="button" id="edPrimary" hidden></button>
+                    <a class="btn slc-head__btn" id="edProctor" href="#" hidden><?= ui_icon('users', 18) ?> คุมสอบ</a>
+                    <a class="btn slc-head__btn" id="edReport" href="#" hidden><?= ui_icon('chart', 18) ?> ดูผลสอบ</a>
+                    <a class="btn qbk-ghost" id="edMakeup" href="#" hidden><?= ui_icon('file-plus', 18) ?> สร้างรอบสอบซ่อม</a>
+                    <a class="btn qbk-ghost" id="edEdit" href="#" hidden><?= ui_icon('pencil', 18) ?> แก้ไข</a>
+                    <a class="btn qbk-ghost" id="edCopy" href="#"><?= ui_icon('copy', 18) ?> คัดลอก</a>
                 </div>
             </div>
-            <div class="ed-stats">
-                <div><b id="edStatQ">—</b><span>จำนวนข้อสอบ</span></div>
-                <div><b id="edStatScore">—</b><span id="edStatPass">คะแนนเต็ม</span></div>
-                <div><b id="edStatTime">—</b><span>ระยะเวลาสอบ</span></div>
-                <div><b id="edStatPeople">—</b><span>ผู้มีสิทธิ์สอบ</span></div>
-            </div>
-        </section>
+            <ul class="home-kpis" aria-label="สรุปชุดสอบ">
+                <?php foreach ($kpis as [$goto, $id, $icon, $label, $labelId]): ?>
+                    <li><a href="#<?= $goto ?>" data-goto="<?= $goto ?>">
+                        <span class="home-kpi__icon" aria-hidden="true"><?= ui_icon($icon, 20) ?></span>
+                        <span class="home-kpi__text"><b id="<?= $id ?>">—</b><span<?= $labelId ? ' id="' . $labelId . '"' : '' ?>><?= Security::escape($label) ?></span></span>
+                    </a></li>
+                <?php endforeach; ?>
+            </ul>
+        </header>
 
-        <?php /* ---------- รายวิชาและเงื่อนไข ---------- */ ?>
-        <div class="ed-two">
-            <section class="ed-panel" aria-labelledby="edInfoTitle">
-                <h2 id="edInfoTitle">รายวิชา กลุ่มเรียน และเวลา</h2>
-                <dl class="ed-facts" id="edFacts"></dl>
+        <?php /* ---------- แท็บ ---------- */ ?>
+        <div class="card card--flush pg-sheet cv-sheet ed-sheet">
+            <div class="cv-tabbar cv-tabbar--line">
+                <div class="cv-tabs" role="tablist" aria-label="ข้อมูลชุดสอบ" id="edTabs">
+                    <?php foreach ($tabs as $key => [$label, $icon]): ?>
+                        <button type="button" role="tab" id="edTab-<?= $key ?>" aria-controls="edPanel-<?= $key ?>" aria-selected="false" tabindex="-1" data-tab="<?= $key ?>"><?= ui_icon($icon, 18) ?><span><?= Security::escape($label) ?></span></button>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+
+            <section class="ed-tab" role="tabpanel" id="edPanel-overview" aria-labelledby="edTab-overview" hidden>
+                <?php /* ---------- รายวิชาและเงื่อนไข ---------- */ ?>
+                <div class="ed-two">
+                    <section class="ed-panel" aria-labelledby="edInfoTitle">
+                        <h2 id="edInfoTitle">รายวิชา กลุ่มเรียน และเวลา</h2>
+                        <dl class="ed-facts" id="edFacts"></dl>
+                    </section>
+                    <section class="ed-panel" aria-labelledby="edRuleTitle">
+                        <h2 id="edRuleTitle">เงื่อนไขการสอบ</h2>
+                        <dl class="ed-rules" id="edRules"></dl>
+                    </section>
+                </div>
             </section>
-            <section class="ed-panel" aria-labelledby="edRuleTitle">
-                <h2 id="edRuleTitle">เงื่อนไขการสอบ</h2>
-                <dl class="ed-rules" id="edRules"></dl>
+
+            <section class="ed-tab" role="tabpanel" id="edPanel-questions" aria-labelledby="edTab-questions" hidden>
+                <?php /* ---------- รายการข้อสอบ ---------- */ ?>
+                <section class="ed-panel ed-panel--flush" aria-labelledby="edQTitle">
+                    <div class="ed-panel__head">
+                        <div>
+                            <h2 id="edQTitle">รายการข้อสอบในชุด</h2>
+                            <p id="edQSub"></p>
+                        </div>
+                        <button class="btn btn--secondary" type="button" id="edPrint"><?= ui_icon('file', 18) ?> พิมพ์ชุดข้อสอบ</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="table ed-table">
+                            <thead><tr><th scope="col">ข้อ</th><th scope="col">รหัส</th><th scope="col">คำถาม</th><th scope="col">บท</th><th scope="col">ระดับ</th><th scope="col" class="center">คะแนน</th></tr></thead>
+                            <tbody id="edQuestions"></tbody>
+                        </table>
+                    </div>
+                    <div class="ex-foot">
+                        <span id="edQCount" aria-live="polite"></span>
+                        <nav class="pager" id="edPager" aria-label="เลือกหน้า"></nav>
+                    </div>
+                </section>
+
+                <?php /* ---------- ตารางบท × Bloom ---------- */ ?>
+                <section class="ed-panel ed-panel--flush" aria-labelledby="edBloomTitle">
+                    <div class="ed-panel__head">
+                        <div>
+                            <h2 id="edBloomTitle">จำนวนข้อตามบทและระดับ Bloom</h2>
+                            <p id="edBloomSub">นับจากข้อสอบที่อยู่ในชุดนี้</p>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="table ed-table ed-bloom">
+                            <thead><tr><th scope="col">บท</th><?php foreach ($bloomLevels as $label): ?><th scope="col" class="center"><?= Security::escape($label) ?></th><?php endforeach; ?><th scope="col" class="center">รวม</th></tr></thead>
+                            <tbody id="edBloom"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </section>
+
+            <section class="ed-tab" role="tabpanel" id="edPanel-people" aria-labelledby="edTab-people" hidden>
+                <?php /* ---------- ผู้มีสิทธิ์สอบ ---------- */ ?>
+                <section class="ed-panel ed-panel--flush" id="elPanel" aria-labelledby="elTitle" hidden>
+                    <div class="ed-panel__head">
+                        <div>
+                            <h2 id="elTitle">รายชื่อผู้มีสิทธิ์สอบ</h2>
+                            <p id="elSub"></p>
+                        </div>
+                        <div class="el-tools">
+                            <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="elSearch" placeholder="ค้นหารหัสหรือชื่อ" autocomplete="off"></label>
+                            <button class="btn btn--primary" type="button" id="elAddAll" hidden></button>
+                        </div>
+                    </div>
+                    <div class="el-filter" role="radiogroup" aria-label="กรองตามสถานะ" id="elFilter"></div>
+                    <div class="table-wrap">
+                        <table class="table ed-table">
+                            <thead><tr><th scope="col">รหัสนิสิต</th><th scope="col">ชื่อ-นามสกุล</th><th scope="col">กลุ่ม</th><th scope="col">สถานะ</th><th scope="col" class="center">จัดการ</th></tr></thead>
+                            <tbody id="elRows" aria-live="polite"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </section>
+
+            <section class="ed-tab" role="tabpanel" id="edPanel-special" aria-labelledby="edTab-special" hidden>
+                <?php /* ---------- สิทธิ์สอบพิเศษ ---------- */ ?>
+                <section class="ed-panel" id="edMuPanel" aria-labelledby="edMuTitle" hidden>
+                    <div class="iq-row-head"><h2 id="edMuTitle">คำร้องขอสอบซ่อม</h2><span class="muted" id="edMuSub"></span></div>
+                    <div class="mu-review" id="edMuList" aria-live="polite"></div>
+                </section>
+
+                <section class="ed-panel ed-panel--flush" aria-labelledby="edGrantTitle">
+                    <div class="ed-panel__head">
+                        <div>
+                            <h2 id="edGrantTitle">สิทธิ์สอบพิเศษ</h2>
+                            <p id="edGrantSub"></p>
+                        </div>
+                        <button class="btn btn--secondary" type="button" id="edGrantNew">+ ให้สิทธิ์สอบพิเศษ</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="table ed-table">
+                            <thead><tr><th scope="col">นิสิต</th><th scope="col">ประเภทสิทธิ์</th><th scope="col">ช่วงเวลาสอบ</th><th scope="col">สอบได้</th><th scope="col">เหตุผล · วันที่อนุมัติ</th><th scope="col" class="center">จัดการ</th></tr></thead>
+                            <tbody id="edGrants"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </section>
+
+            <section class="ed-tab" role="tabpanel" id="edPanel-codes" aria-labelledby="edTab-codes" hidden>
+                <?php /* ---------- รหัสเข้าสอบ ---------- */ ?>
+                <section class="ed-panel ec" id="ecPanel" aria-labelledby="ecTitle" hidden>
+                    <div class="ec-head">
+                        <div>
+                            <h2 id="ecTitle">รหัสเข้าสอบ</h2>
+                            <p class="muted" id="ecSub">นิสิตต้องกรอกรหัส 5 ตัวนี้ก่อนเริ่มทำข้อสอบ · สร้างรหัสใหม่จะยกเลิกรหัสเดิมของกลุ่มเดียวกันทันที</p>
+                        </div>
+                        <form class="ec-form" id="ecForm" novalidate>
+                            <div class="field">
+                                <label for="ecSection">ใช้กับ</label>
+                                <select class="select" id="ecSection"><option value="">ทุกกลุ่มเรียน</option></select>
+                            </div>
+                            <div class="field">
+                                <label for="ecTtl">อายุรหัส (นาที)</label>
+                                <input class="input" type="number" id="ecTtl" min="1" max="600" step="1" inputmode="numeric" aria-describedby="ecTtlError">
+                                <small class="field__error" id="ecTtlError" hidden></small>
+                            </div>
+                            <button class="btn btn--primary" type="submit" id="ecNew">สร้างรหัสใหม่</button>
+                        </form>
+                    </div>
+                    <div class="alert alert--danger" id="ecError" role="alert" hidden><b></b></div>
+                    <div class="ec-active" id="ecActive" aria-live="polite"></div>
+                    <details class="ec-history">
+                        <summary id="ecHistTitle">ประวัติรหัสเข้าสอบ</summary>
+                        <div class="table-wrap">
+                            <table class="table">
+                                <thead><tr><th scope="col">รหัส</th><th scope="col">กลุ่ม</th><th scope="col">ใช้ได้</th><th scope="col">สถานะ</th></tr></thead>
+                                <tbody id="ecHistory"></tbody>
+                            </table>
+                        </div>
+                    </details>
+                </section>
             </section>
         </div>
-
-        <?php /* ---------- ผู้มีสิทธิ์สอบ ---------- */ ?>
-        <section class="ed-panel ed-panel--flush" id="elPanel" aria-labelledby="elTitle" hidden>
-            <div class="ed-panel__head">
-                <div>
-                    <h2 id="elTitle">รายชื่อผู้มีสิทธิ์สอบ</h2>
-                    <p id="elSub"></p>
-                </div>
-                <div class="el-tools">
-                    <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="elSearch" placeholder="ค้นหารหัสหรือชื่อ" autocomplete="off"></label>
-                    <button class="btn btn--primary" type="button" id="elAddAll" hidden></button>
-                </div>
-            </div>
-            <div class="el-filter" role="radiogroup" aria-label="กรองตามสถานะ" id="elFilter"></div>
-            <div class="table-wrap">
-                <table class="table ed-table">
-                    <thead><tr><th scope="col">รหัสนิสิต</th><th scope="col">ชื่อ-นามสกุล</th><th scope="col">กลุ่ม</th><th scope="col">สถานะ</th><th scope="col" class="center">จัดการ</th></tr></thead>
-                    <tbody id="elRows" aria-live="polite"></tbody>
-                </table>
-            </div>
-        </section>
-
-        <?php /* ---------- รหัสเข้าสอบ ---------- */ ?>
-        <section class="ed-panel ec" id="ecPanel" aria-labelledby="ecTitle" hidden>
-            <div class="ec-head">
-                <div>
-                    <h2 id="ecTitle">รหัสเข้าสอบ</h2>
-                    <p class="muted" id="ecSub">นิสิตต้องกรอกรหัส 5 ตัวนี้ก่อนเริ่มทำข้อสอบ · สร้างรหัสใหม่จะยกเลิกรหัสเดิมของกลุ่มเดียวกันทันที</p>
-                </div>
-                <form class="ec-form" id="ecForm" novalidate>
-                    <div class="field">
-                        <label for="ecSection">ใช้กับ</label>
-                        <select class="select" id="ecSection"><option value="">ทุกกลุ่มเรียน</option></select>
-                    </div>
-                    <div class="field">
-                        <label for="ecTtl">อายุรหัส (นาที)</label>
-                        <input class="input" type="number" id="ecTtl" min="1" max="600" step="1" inputmode="numeric" aria-describedby="ecTtlError">
-                        <small class="field__error" id="ecTtlError" hidden></small>
-                    </div>
-                    <button class="btn btn--primary" type="submit" id="ecNew">สร้างรหัสใหม่</button>
-                </form>
-            </div>
-            <div class="alert alert--danger" id="ecError" role="alert" hidden><b></b></div>
-            <div class="ec-active" id="ecActive" aria-live="polite"></div>
-            <details class="ec-history">
-                <summary id="ecHistTitle">ประวัติรหัสเข้าสอบ</summary>
-                <div class="table-wrap">
-                    <table class="table">
-                        <thead><tr><th scope="col">รหัส</th><th scope="col">กลุ่ม</th><th scope="col">ใช้ได้</th><th scope="col">สถานะ</th></tr></thead>
-                        <tbody id="ecHistory"></tbody>
-                    </table>
-                </div>
-            </details>
-        </section>
-
-        <?php /* ---------- สิทธิ์สอบพิเศษ ---------- */ ?>
-        <section class="ed-panel" id="edMuPanel" aria-labelledby="edMuTitle" hidden>
-            <div class="iq-row-head"><h2 id="edMuTitle">คำร้องขอสอบซ่อม</h2><span class="muted" id="edMuSub"></span></div>
-            <div class="mu-review" id="edMuList" aria-live="polite"></div>
-        </section>
-
-        <section class="ed-panel ed-panel--flush" aria-labelledby="edGrantTitle">
-            <div class="ed-panel__head">
-                <div>
-                    <h2 id="edGrantTitle">สิทธิ์สอบพิเศษ</h2>
-                    <p id="edGrantSub"></p>
-                </div>
-                <button class="btn btn--secondary" type="button" id="edGrantNew">+ ให้สิทธิ์สอบพิเศษ</button>
-            </div>
-            <div class="table-wrap">
-                <table class="table ed-table">
-                    <thead><tr><th scope="col">นิสิต</th><th scope="col">ประเภทสิทธิ์</th><th scope="col">ช่วงเวลาสอบ</th><th scope="col">สอบได้</th><th scope="col">เหตุผล · วันที่อนุมัติ</th><th scope="col" class="center">จัดการ</th></tr></thead>
-                    <tbody id="edGrants"></tbody>
-                </table>
-            </div>
-        </section>
-
-        <?php /* ---------- ตารางบท × Bloom ---------- */ ?>
-        <section class="ed-panel ed-panel--flush" aria-labelledby="edBloomTitle">
-            <div class="ed-panel__head">
-                <div>
-                    <h2 id="edBloomTitle">จำนวนข้อตามบทและระดับ Bloom</h2>
-                    <p id="edBloomSub">นับจากข้อสอบที่อยู่ในชุดนี้</p>
-                </div>
-            </div>
-            <div class="table-wrap">
-                <table class="table ed-table ed-bloom">
-                    <thead><tr><th scope="col">บท</th><?php foreach ($bloomLevels as $label): ?><th scope="col" class="center"><?= Security::escape($label) ?></th><?php endforeach; ?><th scope="col" class="center">รวม</th></tr></thead>
-                    <tbody id="edBloom"></tbody>
-                </table>
-            </div>
-        </section>
-
-        <?php /* ---------- รายการข้อสอบ ---------- */ ?>
-        <section class="ed-panel ed-panel--flush" aria-labelledby="edQTitle">
-            <div class="ed-panel__head">
-                <div>
-                    <h2 id="edQTitle">รายการข้อสอบในชุด</h2>
-                    <p id="edQSub"></p>
-                </div>
-                <button class="btn btn--secondary" type="button" id="edPrint"><?= ui_icon('file', 18) ?> พิมพ์ชุดข้อสอบ</button>
-            </div>
-            <div class="table-wrap">
-                <table class="table ed-table">
-                    <thead><tr><th scope="col">ข้อ</th><th scope="col">รหัส</th><th scope="col">คำถาม</th><th scope="col">บท</th><th scope="col">ระดับ</th><th scope="col" class="center">คะแนน</th></tr></thead>
-                    <tbody id="edQuestions"></tbody>
-                </table>
-            </div>
-            <div class="ex-foot">
-                <span id="edQCount" aria-live="polite"></span>
-                <nav class="pager" id="edPager" aria-label="เลือกหน้า"></nav>
-            </div>
-        </section>
     </div>
 </div>
 
@@ -191,6 +228,15 @@ $bloomLevels = [
                 <div class="field"><label class="field__label" for="muOpen">เปิดให้สอบ<span class="req">*</span></label><input class="input" type="datetime-local" id="muOpen" aria-describedby="muOpenError"><span class="field__error" id="muOpenError" hidden></span></div>
                 <div class="field"><label class="field__label" for="muClose">ปิดรับคำตอบ<span class="req">*</span></label><input class="input" type="datetime-local" id="muClose" aria-describedby="muCloseError"><span class="field__error" id="muCloseError" hidden></span></div>
             </div>
+            <fieldset class="eb-field" id="muCapField">
+            <legend class="field__label">คะแนนสอบซ่อมที่ได้สูงสุด</legend>
+            <div class="qf-chips" aria-describedby="muCapHint">
+                <label class="qf-chip"><input type="radio" name="muCap" value="full" checked><span>ตามที่ทำได้จริง</span></label>
+                <label class="qf-chip"><input type="radio" name="muCap" value="half"><span>ไม่เกินครึ่งของคะแนนเต็ม</span></label>
+                <label class="qf-chip"><input type="radio" name="muCap" value="pass_threshold"><span>ไม่เกินเกณฑ์ผ่าน</span></label>
+            </div>
+            <p class="qf-hint" id="muCapHint" aria-live="polite"></p>
+        </fieldset>
         </div>
         <div class="field">
             <label class="field__label" for="muNote" id="muNoteLabel">หมายเหตุถึงนิสิต</label>
@@ -226,6 +272,15 @@ $bloomLevels = [
                 <label class="qf-chip"><input type="radio" name="gType" value="late"><span>สอบช้า</span></label>
                 <label class="qf-chip"><input type="radio" name="gType" value="legacy"><span>สอบย้อนหลัง</span></label>
             </div>
+        </fieldset>
+        <fieldset class="eb-field" id="gCapField">
+            <legend class="field__label">คะแนนสอบซ่อมที่ได้สูงสุด</legend>
+            <div class="qf-chips" aria-describedby="gCapHint">
+                <label class="qf-chip"><input type="radio" name="gCap" value="full" checked><span>ตามที่ทำได้จริง</span></label>
+                <label class="qf-chip"><input type="radio" name="gCap" value="half"><span>ไม่เกินครึ่งของคะแนนเต็ม</span></label>
+                <label class="qf-chip"><input type="radio" name="gCap" value="pass_threshold"><span>ไม่เกินเกณฑ์ผ่าน</span></label>
+            </div>
+            <p class="qf-hint" id="gCapHint" aria-live="polite"></p>
         </fieldset>
         <div class="form-grid">
             <div class="field"><label class="field__label" for="gOpen">เปิดให้สอบ</label><input class="input" type="datetime-local" id="gOpen" aria-describedby="gOpenError"><span class="field__error" id="gOpenError" hidden></span></div>

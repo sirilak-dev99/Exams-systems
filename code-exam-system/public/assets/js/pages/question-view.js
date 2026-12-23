@@ -230,7 +230,6 @@
         answer.appendChild(el('b', '', q.type === 'essay' ? 'แนวคำตอบ: ' : q.type === 'short_answer' ? 'คำตอบที่ยอมรับ: ' : q.type === 'matching' ? 'คู่ที่ถูก: ' : 'คำตอบที่ถูก: '));
         answer.appendChild(document.createTextNode(q.type === 'essay' ? 'ดูคำอธิบายด้านล่าง' : isPairs ? 'ตามคู่ในตารางด้านบน · นิสิตจะเห็นคอลัมน์ขวาแบบสลับลำดับ' : (correct.join(' · ') || '—')));
         $('qvExplain').textContent = q.explanation || 'ยังไม่มีคำอธิบายเฉลย';
-        $('qvVisible').textContent = 'ให้นิสิตเห็นข้อนี้และคำอธิบาย: ' + (Number(q.student_visible) === 1 ? 'เปิด · นิสิตเห็นเมื่อถึงเวลาแสดงเฉลยที่ตั้งในชุดสอบ' : 'ปิด');
 
         var dl = $('qvFacts');
         dl.textContent = '';
