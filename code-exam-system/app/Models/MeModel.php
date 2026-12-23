@@ -507,31 +507,33 @@ final class MeModel
         foreach ($rows as $r) {
             $pendingManual = (int)($r['pending_manual'] ?? 0);
             $scoreVis      = $this->evaluateScoreVisibility($r, $pendingManual);
-            $isFinal       = $scoreVis['is_score_final'];
+            $canView       = $scoreVis['score_visible'];
 
-            $scoreVal = ($isFinal && $r['score'] !== null) ? round((float)$r['score'], 2) : null;
-            $maxVal   = ($isFinal && $r['max_score'] !== null) ? round((float)$r['max_score'], 2) : null;
-            $percent  = ($isFinal && $scoreVal !== null && $maxVal !== null && $maxVal > 0)
+            $scoreVal = ($canView && $r['score'] !== null) ? round((float)$r['score'], 2) : null;
+            $maxVal   = ($canView && $r['max_score'] !== null) ? round((float)$r['max_score'], 2) : null;
+            $percent  = ($canView && $scoreVal !== null && $maxVal !== null && $maxVal > 0)
                 ? round(($scoreVal / $maxVal) * 100, 2)
                 : null;
 
             $results[] = [
-                'id_attempts'    => (int)$r['id_attempts'],
-                'exams_id'       => (int)$r['exams_id'],
-                'exam_title'     => $r['exam_title'],
-                'exam_kind'      => $r['exam_kind'],
-                'id_courses'     => (int)$r['id_courses'],
-                'course_code'    => $r['course_code'],
-                'course_name'    => $r['course_name'],
-                'section_no'     => $r['section_no'],
-                'attempt_no'     => (int)$r['attempt_no'],
-                'attempt_status' => $r['attempt_status'],
-                'submitted_at'   => $r['submitted_at'],
-                'score'          => $scoreVal,
-                'max_score'      => $maxVal,
-                'percent'        => $percent,
-                'pending_manual' => $pendingManual,
-                'is_score_final' => $isFinal,
+                'id_attempts'       => (int)$r['id_attempts'],
+                'exams_id'          => (int)$r['exams_id'],
+                'exam_title'        => $r['exam_title'],
+                'exam_kind'         => $r['exam_kind'],
+                'id_courses'        => (int)$r['id_courses'],
+                'course_code'       => $r['course_code'],
+                'course_name'       => $r['course_name'],
+                'section_no'        => $r['section_no'],
+                'attempt_no'        => (int)$r['attempt_no'],
+                'attempt_status'    => $r['attempt_status'],
+                'submitted_at'      => $r['submitted_at'],
+                'score_visible'     => $canView,
+                'visibility_reason' => $scoreVis['visibility_reason'],
+                'score'             => $scoreVal,
+                'max_score'         => $maxVal,
+                'percent'           => $percent,
+                'pending_manual'    => $pendingManual,
+                'is_score_final'    => $scoreVis['is_score_final'],
             ];
         }
 
@@ -645,28 +647,34 @@ final class MeModel
         }
 
         $scoreVis = $this->evaluateScoreVisibility($att, $pendingManual);
-        $isFinal  = $scoreVis['is_score_final'];
-        $scoreVal = ($isFinal && $att['score'] !== null) ? round((float)$att['score'], 2) : null;
-        $maxVal   = ($isFinal && $att['max_score'] !== null) ? round((float)$att['max_score'], 2) : null;
+        $canView  = $scoreVis['score_visible'];
+        $scoreVal = ($canView && $att['score'] !== null) ? round((float)$att['score'], 2) : null;
+        $maxVal   = ($canView && $att['max_score'] !== null) ? round((float)$att['max_score'], 2) : null;
+        $percent  = ($canView && $scoreVal !== null && $maxVal !== null && $maxVal > 0)
+            ? round(($scoreVal / $maxVal) * 100, 2)
+            : null;
 
         return [
             'data' => [
                 'attempt' => [
-                    'id_attempts'    => (int)$att['id_attempts'],
-                    'exams_id'       => (int)$att['exams_id'],
-                    'exam_title'     => $att['exam_title'],
-                    'exam_kind'      => $att['exam_kind'],
-                    'course_code'    => $att['course_code'],
-                    'course_name'    => $att['course_name'],
-                    'section_no'     => $att['section_no'],
-                    'attempt_no'     => (int)$att['attempt_no'],
-                    'attempt_status' => $att['attempt_status'],
-                    'started_at'     => $att['started_at'],
-                    'submitted_at'   => $att['submitted_at'],
-                    'score'          => $scoreVal,
-                    'max_score'      => $maxVal,
-                    'pending_manual' => $pendingManual,
-                    'is_score_final' => $isFinal,
+                    'id_attempts'       => (int)$att['id_attempts'],
+                    'exams_id'          => (int)$att['exams_id'],
+                    'exam_title'        => $att['exam_title'],
+                    'exam_kind'         => $att['exam_kind'],
+                    'course_code'       => $att['course_code'],
+                    'course_name'       => $att['course_name'],
+                    'section_no'        => $att['section_no'],
+                    'attempt_no'        => (int)$att['attempt_no'],
+                    'attempt_status'    => $att['attempt_status'],
+                    'started_at'        => $att['started_at'],
+                    'submitted_at'      => $att['submitted_at'],
+                    'score_visible'     => $canView,
+                    'visibility_reason' => $scoreVis['visibility_reason'],
+                    'score'             => $scoreVal,
+                    'max_score'         => $maxVal,
+                    'percent'           => $percent,
+                    'pending_manual'    => $pendingManual,
+                    'is_score_final'    => $scoreVis['is_score_final'],
                 ],
                 'items' => $items,
             ],
@@ -1014,20 +1022,95 @@ final class MeModel
     }
 
     /**
-     * ประเมินการแสดงผลคะแนนสอบสำหรับนิสิต (ไม่ผูกกับ show_answer เพื่อกันเฉลยรั่ว)
-     * @return array{is_submitted: bool, pending_manual: int, is_score_final: bool}
+     * ประเมินการแสดงผลคะแนนสอบสำหรับนิสิต (ไม่เปิดเผยเฉลย/คำตอบทุกกรณี)
+     * ตรวจทั้งสถานะการส่ง, จำนวนข้อเขียนที่ค้างตรวจ และเงื่อนไขเวลา show_answer
+     * ใช้ร่วมกันระหว่าง MeModel และ NotificationModel
+     *
+     * @return array{
+     *     score_visible: bool,
+     *     visibility_reason: string,
+     *     is_score_final: bool,
+     *     pending_manual: int
+     * }
      */
-    private function evaluateScoreVisibility(array $row, int $pendingManual): array
+    public static function evaluateScoreVisibilityPolicy(array $row, int $pendingManual): array
     {
         $status      = (string)($row['attempt_status'] ?? '');
         $isSubmitted = in_array($status, ['submitted', 'auto_submitted'], true);
-        $isFinal     = $isSubmitted && ($pendingManual === 0);
+
+        if (!$isSubmitted) {
+            return [
+                'score_visible'     => false,
+                'visibility_reason' => 'attempt_not_submitted',
+                'is_score_final'    => false,
+                'pending_manual'    => $pendingManual,
+            ];
+        }
+
+        if ($pendingManual > 0) {
+            return [
+                'score_visible'     => false,
+                'visibility_reason' => 'waiting_manual_grading',
+                'is_score_final'    => false,
+                'pending_manual'    => $pendingManual,
+            ];
+        }
+
+        $policy = strtolower(trim((string)($row['show_answer'] ?? 'never')));
+        $nowTs  = time();
+
+        $timePolicy = match ($policy) {
+            'after_submit' => [
+                'can_view' => true,
+                'reason'   => 'after_submit',
+            ],
+            'after_close' => (function () use ($row, $nowTs): array {
+                $maxGrantClose   = $row['max_grant_close_at'] ?? null;
+                $maxGrantCloseTs = !empty($maxGrantClose) ? strtotime((string)$maxGrantClose) : false;
+
+                if ($maxGrantCloseTs !== false && $nowTs < $maxGrantCloseTs) {
+                    return [
+                        'can_view' => false,
+                        'reason'   => 'waiting_grant_close',
+                    ];
+                }
+
+                $examStatus  = (string)($row['exam_status'] ?? '');
+                $examCloseAt = $row['exam_close_at'] ?? $row['close_at'] ?? null;
+                $examCloseTs = !empty($examCloseAt) ? strtotime((string)$examCloseAt) : false;
+
+                $closed = ($examStatus === 'closed')
+                    || ($examCloseTs !== false && $nowTs >= $examCloseTs);
+
+                return [
+                    'can_view' => $closed,
+                    'reason'   => $closed ? 'after_close' : 'waiting_exam_close',
+                ];
+            })(),
+            'after_announce' => (function () use ($row): array {
+                $announced = in_array((string)($row['exam_status'] ?? ''), ['closed', 'archived'], true);
+                return [
+                    'can_view' => $announced,
+                    'reason'   => $announced ? 'after_announce' : 'waiting_announcement',
+                ];
+            })(),
+            default => [
+                'can_view' => false,
+                'reason'   => 'hidden_by_policy',
+            ],
+        };
 
         return [
-            'is_submitted'   => $isSubmitted,
-            'pending_manual' => $pendingManual,
-            'is_score_final' => $isFinal,
+            'score_visible'     => $timePolicy['can_view'],
+            'visibility_reason' => $timePolicy['reason'],
+            'is_score_final'    => $timePolicy['can_view'],
+            'pending_manual'    => $pendingManual,
         ];
+    }
+
+    private function evaluateScoreVisibility(array $row, int $pendingManual): array
+    {
+        return self::evaluateScoreVisibilityPolicy($row, $pendingManual);
     }
 
     private function getInstructorsBySectionIds(array $sectionIds): array
