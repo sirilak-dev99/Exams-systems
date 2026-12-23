@@ -135,6 +135,24 @@ final class ExamEligibilityController extends Controller
 
         $note = isset($input['note']) && trim((string)$input['note']) !== '' ? trim((string)$input['note']) : null;
 
+        $grantType = trim((string)($input['grant_type'] ?? 'normal'));
+        if (!in_array($grantType, ExamEligibilityModel::ALLOWED_GRANT_TYPES, true)) {
+            $this->json(422, null, [
+                'code'    => 'VALIDATION_ERROR',
+                'message' => 'grant_type ไม่ถูกต้อง',
+            ]);
+            return;
+        }
+
+        $scoreCapPolicy = strtolower(trim((string)($input['score_cap_policy'] ?? 'full')));
+        if (!in_array($scoreCapPolicy, ScoreCapService::VALID_POLICIES, true)) {
+            $this->json(422, null, [
+                'code'    => 'INVALID_SCORE_CAP_POLICY',
+                'message' => 'score_cap_policy ต้องเป็น full, half หรือ pass_threshold',
+            ]);
+            return;
+        }
+
         $result = $this->model->upsertEligibilityWithGrant(
             $examId,
             $userId,
@@ -145,7 +163,9 @@ final class ExamEligibilityController extends Controller
             $note,
             $createDefaultGrant,
             $maxAttempts,
-            $this->currentUserId()
+            $this->currentUserId(),
+            $grantType,
+            $scoreCapPolicy
         );
 
         $this->json(201, $result, null);

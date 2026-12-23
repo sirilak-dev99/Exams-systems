@@ -167,7 +167,8 @@ final class ExamEligibilityModel
     }
 
     /**
-     * เพิ่มหรือคืนสิทธิ์เข้าสอบ พร้อมสร้าง Grant เริ่มต้น (normal) ใน Transaction เดียว
+     * เพิ่มหรือคืนสิทธิ์เข้าสอบ พร้อมสร้าง Grant เริ่มต้น (ค่าเริ่มต้น normal/full) ใน Transaction เดียว
+     * หากเป็น make_up และมีสิทธิ์เดิมอยู่ จะยกเลิก grant 'normal' ที่ยัง active เพื่อกันเลี่ยงเพดานคะแนน
      */
     public function upsertEligibilityWithGrant(
         int $examId,
@@ -179,7 +180,9 @@ final class ExamEligibilityModel
         ?string $note,
         bool $createDefaultGrant,
         ?int $maxAttempts,
-        int $approvedBy
+        int $approvedBy,
+        string $grantType = 'normal',
+        string $scoreCapPolicy = 'full'
     ): array {
         $this->db->beginTransaction();
         try {
@@ -224,23 +227,42 @@ final class ExamEligibilityModel
             }
 
             if ($createDefaultGrant) {
+                // หากให้สิทธิ์สอบซ่อม (make_up) และนิสิตมีสิทธิ์เดิมอยู่ ให้ปิด grant 'normal' เดิมที่ active อยู่เพื่อไม่ให้เลี่ยงเพดานได้
+                if ($existing && $grantType === 'make_up') {
+                    $this->db->prepare("
+                        UPDATE exam_eligibility_grants
+                        SET status = 'revoked',
+                            revoked_by = :revoked_by,
+                            revoked_at = NOW(),
+                            revoked_reason = 'แทนที่ด้วยสิทธิ์สอบซ่อม (make_up)'
+                        WHERE exam_eligibilities_id = :elig_id
+                            AND grant_type = 'normal'
+                            AND status = 'active'
+                    ")->execute([
+                        ':elig_id'    => $eligibilityId,
+                        ':revoked_by' => $approvedBy,
+                    ]);
+                }
+
                 $this->db->prepare("
                     INSERT INTO exam_eligibility_grants (
                         exam_eligibilities_id, grant_type, status,
-                        open_at, close_at, max_attempts, grant_source,
+                        open_at, close_at, max_attempts, score_cap_policy, grant_source,
                         reason, approved_by, approved_at, created_at
                     ) VALUES (
-                        :elig_id, 'normal', 'active',
-                        :open_at, :close_at, :max_attempts, 'direct',
+                        :elig_id, :grant_type, 'active',
+                        :open_at, :close_at, :max_attempts, :score_cap_policy, 'direct',
                         :reason, :approved_by, NOW(), NOW()
                     )
                 ")->execute([
-                    ':elig_id'      => $eligibilityId,
-                    ':open_at'      => $customOpenAt,
-                    ':close_at'     => $customCloseAt,
-                    ':max_attempts' => $maxAttempts,
-                    ':reason'       => $note ?? 'เปิดสิทธิ์เข้าสอบปกติ',
-                    ':approved_by'  => $approvedBy,
+                    ':elig_id'          => $eligibilityId,
+                    ':grant_type'       => $grantType,
+                    ':open_at'          => $customOpenAt,
+                    ':close_at'         => $customCloseAt,
+                    ':max_attempts'     => $maxAttempts,
+                    ':score_cap_policy' => $scoreCapPolicy,
+                    ':reason'           => $note ?? ($grantType === 'make_up' ? 'เปิดสิทธิ์สอบซ่อม' : 'เปิดสิทธิ์เข้าสอบปกติ'),
+                    ':approved_by'      => $approvedBy,
                 ]);
             }
 

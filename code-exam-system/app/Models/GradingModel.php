@@ -956,7 +956,7 @@ final class GradingModel
         $stmtMeta->execute([':aid' => $attemptId]);
         $meta = $stmtMeta->fetch() ?: ['score_cap_policy' => 'full', 'pass_percent' => null];
 
-        $finalScore = $this->applyScoreCap(
+        $finalScore = ScoreCapService::applyScoreCap(
             $rawScore,
             $examMaxScore,
             (string)$meta['score_cap_policy'],
@@ -977,25 +977,6 @@ final class GradingModel
         ]);
 
         return $finalScore;
-    }
-
-    private function applyScoreCap(
-        float $rawScore,
-        float $maxScore,
-        string $policy,
-        ?float $passPercent = null
-    ): float {
-        if ($maxScore <= 0.0) {
-            return round($rawScore, 2);
-        }
-
-        $cap = match ($policy) {
-            'half'           => $maxScore * 0.5,
-            'pass_threshold' => $maxScore * ((($passPercent !== null && $passPercent > 0) ? $passPercent : 50.0) / 100.0),
-            default          => $maxScore,
-        };
-
-        return round(min($rawScore, $cap), 2);
     }
 
     private function setAuditSessionVars(int $userId, string $reason): void

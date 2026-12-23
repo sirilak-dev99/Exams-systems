@@ -253,39 +253,74 @@ final class AcademicProgressionService
     }
 
     /**
-     * รวมคะแนนที่ได้ vs คะแนนเต็มของนิสิตใน offering (เอาคะแนนสูงสุดของแต่ละชุดสอบ)
+     * รวมคะแนนที่ได้ vs คะแนนเต็มของนิสิตใน offering
+     * หากเป็นชุดสอบซ่อม (มี parent_exam_id และมี grant แบบ make_up) จะนับรวมกลุ่มกับชุดแม่และใช้คะแนนที่ดีที่สุดแทนการบวกซ้ำ
      */
     private function getStudentOfferingScoreSummary(int $courseOfferingId, int $userId): array
     {
         $stmt = $this->db->prepare("
             SELECT
                 e.id_exams,
+                e.parent_exam_id,
+                EXISTS(
+                    SELECT 1
+                    FROM exam_eligibilities ee
+                    JOIN exam_eligibility_grants g
+                        ON g.exam_eligibilities_id = ee.id_exam_eligibilities
+                    WHERE ee.exams_id = e.id_exams
+                        AND ee.users_id = :grant_user_id
+                        AND g.grant_type = 'make_up'
+                ) AS is_makeup_exam,
                 MAX(COALESCE(a.score, 0)) AS best_score,
                 MAX(COALESCE(a.max_score, 0)) AS max_score
             FROM exams e
             LEFT JOIN attempts a
-              ON a.exams_id = e.id_exams
-             AND a.users_id = :user_id
-             AND a.status IN ('submitted', 'auto_submitted')
+                    ON a.exams_id = e.id_exams
+                AND a.users_id = :user_id
+                AND a.status IN ('submitted', 'auto_submitted')
             WHERE e.course_offerings_id = :offering_id
-              AND e.deleted_at IS NULL
-            GROUP BY e.id_exams
+                AND e.deleted_at IS NULL
+            GROUP BY e.id_exams, e.parent_exam_id
         ");
         $stmt->execute([
-            ':offering_id' => $courseOfferingId,
-            ':user_id'     => $userId,
+            ':offering_id'   => $courseOfferingId,
+            ':user_id'       => $userId,
+            ':grant_user_id' => $userId,
         ]);
+
+        $groups = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $examId   = (int)$row['id_exams'];
+            $parentId = $row['parent_exam_id'] !== null ? (int)$row['parent_exam_id'] : null;
+            $isMakeup = (int)$row['is_makeup_exam'] === 1;
+
+            // นับรวมกับชุดแม่เฉพาะเมื่อมี grant แบบ make_up เท่านั้น
+            $groupKey = ($isMakeup && $parentId !== null && $parentId > 0) ? $parentId : $examId;
+
+            $bestScore = (float)$row['best_score'];
+            $maxScore  = (float)$row['max_score'];
+
+            if (!isset($groups[$groupKey])) {
+                $groups[$groupKey] = [
+                    'score'     => $bestScore,
+                    'max_score' => $maxScore,
+                ];
+            } else {
+                $groups[$groupKey]['score']     = max($groups[$groupKey]['score'], $bestScore);
+                $groups[$groupKey]['max_score'] = max($groups[$groupKey]['max_score'], $maxScore);
+            }
+        }
 
         $totalScore = 0.0;
         $totalMax   = 0.0;
-        foreach ($stmt->fetchAll() as $row) {
-            $totalScore += (float)$row['best_score'];
-            $totalMax   += (float)$row['max_score'];
+        foreach ($groups as $g) {
+            $totalScore += $g['score'];
+            $totalMax   += $g['max_score'];
         }
 
         return [
-            'score'     => $totalScore,
-            'max_score' => $totalMax,
+            'score'     => round($totalScore, 2),
+            'max_score' => round($totalMax, 2),
         ];
     }
 
