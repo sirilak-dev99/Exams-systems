@@ -210,8 +210,14 @@
         // ---------- การสอบตอนนี้ (/api/admin/dashboard/overview) ----------
         if (q('#dashLive')) {
             Api.get('/api/admin/dashboard/overview').then(function (res) {
+                var list = q('#dlList');
+                var evs = q('#dlEvents');
+                list.textContent = '';
+                evs.textContent = '';
                 if (!res.ok) {
                     todo.add([]);
+                    homeNone(list, 'โหลดข้อมูลการสอบไม่สำเร็จ', 'ลองรีเฟรชหน้านี้อีกครั้ง');
+                    homeNone(evs, 'โหลดข้อมูลไม่สำเร็จ');
                     return;
                 }
                 var o = res.data || {};
@@ -221,9 +227,6 @@
                 var live = o.live_exams || [];
                 var num = function (v) { return (Number(v) || 0).toLocaleString('th-TH'); };
                 var found = [];
-                if (live.length) {
-                    found.push({ rank: 1, tone: 'live', title: 'มีการสอบกำลังดำเนินอยู่ ' + num(live.length) + ' ชุด', sub: 'กำลังทำข้อสอบ ' + num(sec.active_attempts_now) + ' คน', action: 'ติดตาม', href: '/?view=results', primary: true });
-                }
                 if (Number(sec.failed_logins_24h) > 0 && Api.can('system.settings')) {
                     found.push({ rank: 2, tone: 'warn', chip: 'ความปลอดภัย', title: 'เข้าระบบไม่สำเร็จ ' + num(sec.failed_logins_24h) + ' ครั้งใน 24 ชั่วโมง', sub: 'ตรวจว่ามีบัญชีใดถูกลองรหัสผ่านซ้ำหรือไม่', action: 'ตรวจสอบ', href: '/admin/settings?view=logins' });
                 }
@@ -232,59 +235,55 @@
                 q('#dlOpen').textContent = num(live.length) + ' ชุด';
                 q('#dlExams').textContent = num((+ex.draft || 0) + (+ex.published || 0) + (+ex.closed || 0) + (+ex.archived || 0));
                 q('#dlExamsSub').textContent = 'เผยแพร่ ' + num(ex.published) + ' · ปิด ' + num(ex.closed) + ' · ร่าง ' + num(ex.draft);
-                q('#dlFailed').textContent = num(sec.failed_logins_24h) + ' ครั้ง';
-                q('#dlFailed').classList.toggle('is-warn', Number(sec.failed_logins_24h) > 0);
+                q('#dlStats').hidden = false;
 
-                var list = q('#dlList');
-                list.textContent = '';
                 if (!live.length) {
-                    list.appendChild(el('li', 'dash-live__empty', 'ไม่มีชุดสอบที่เปิดอยู่ตอนนี้'));
+                    homeNone(list, 'ไม่มีชุดสอบที่เปิดอยู่ตอนนี้');
                 }
-                live.forEach(function (x) {
-                    var li = el('li');
-                    var head = el('div', 'dash-live__row');
-                    head.appendChild(el('b', '', x.exam_title));
-                    if (Number(x.in_progress_count)) {
-                        head.appendChild(el('span', 'badge ex-status--live', 'กำลังสอบ ' + num(x.in_progress_count)));
-                    }
-                    li.appendChild(head);
-                    li.appendChild(el('small', 'muted', [x.course_code, x.course_name].filter(Boolean).join(' ') + (x.close_at ? ' · ปิด ' + thDate(x.close_at) + ' ' + String(x.close_at).slice(11, 16) + ' น.' : '')));
+                live.slice(0, 5).forEach(function (x) {
+                    var doing = Number(x.in_progress_count) || 0;
                     var all = Number(x.eligible_count) || 0;
                     var done = Number(x.submitted_count) || 0;
-                    var bar = el('div', 'dash-live__bar');
-                    bar.setAttribute('role', 'progressbar');
-                    bar.setAttribute('aria-valuemin', '0');
-                    bar.setAttribute('aria-valuemax', String(all));
-                    bar.setAttribute('aria-valuenow', String(done));
-                    bar.setAttribute('aria-label', 'ส่งแล้ว ' + done + ' จาก ' + all + ' คน');
-                    var fill = el('span');
-                    fill.style.width = (all ? Math.min(100, Math.round(done / all * 100)) : 0) + '%';
-                    bar.appendChild(fill);
-                    var prog = el('div', 'dash-live__progress');
-                    prog.appendChild(bar);
-                    prog.appendChild(el('small', 'dash-live__count', 'ส่งแล้ว ' + num(done) + '/' + num(all) + ' คน'));
+                    var li = homeCard({
+                        tone: doing ? 'live' : '',
+                        icon: doing ? 'live' : 'grade',
+                        chip: doing ? 'กำลังสอบ ' + num(doing) + ' คน' : '',
+                        title: x.exam_title,
+                        sub: [[x.course_code, x.course_name].filter(Boolean).join(' '), x.close_at ? 'ปิด ' + thDate(x.close_at) + ' ' + String(x.close_at).slice(11, 16) + ' น.' : ''].filter(Boolean).join(' · ')
+                    });
+                    var prog = el('div', 'hx-prog');
+                    prog.appendChild(el('span', 'hx-prog__text', all ? 'ส่งแล้ว ' + num(done) + '/' + num(all) + ' คน' : 'ยังไม่มีผู้มีสิทธิ์สอบ'));
+                    if (all) {
+                        var bar = el('div', 'hx-prog__bar');
+                        bar.setAttribute('role', 'progressbar');
+                        bar.setAttribute('aria-valuemin', '0');
+                        bar.setAttribute('aria-valuemax', String(all));
+                        bar.setAttribute('aria-valuenow', String(done));
+                        bar.setAttribute('aria-label', 'ส่งแล้ว ' + done + ' จาก ' + all + ' คน');
+                        var fill = el('span');
+                        fill.style.width = Math.min(100, Math.round(done / all * 100)) + '%';
+                        bar.appendChild(fill);
+                        prog.appendChild(bar);
+                    }
                     li.appendChild(prog);
                     list.appendChild(li);
                 });
+                if (live.length > 5) {
+                    list.appendChild(el('li', 'hx-rest', 'และอีก ' + num(live.length - 5) + ' ชุด'));
+                }
 
                 var evLabels = { extend_time: 'ขยายเวลา', pause: 'หยุดการสอบชั่วคราว', resume: 'ให้สอบต่อ', force_exit: 'บังคับออกจากการสอบ', close_early: 'ปิดการสอบก่อนเวลา' };
-                var evs = q('#dlEvents');
-                evs.textContent = '';
-                var events = (o.recent_control_events || []).slice(0, 5);
+                var events = (o.recent_control_events || []).slice(0, 4);
                 if (!events.length) {
-                    evs.appendChild(el('li', 'dash-live__empty', 'ยังไม่มีการขยายเวลาหรือควบคุมการสอบ'));
+                    homeNone(evs, 'ยังไม่มีการขยายเวลาหรือควบคุมการสอบ');
                 }
                 events.forEach(function (e) {
-                    var li = el('li', 'dash-live__event dash-live__event--' + (e.event_type || 'other'));
-                    var what = (evLabels[e.event_type] || e.event_type) + (e.minutes ? ' ' + e.minutes + ' นาที' : '');
-                    var head = el('b');
-                    head.appendChild(el('span', 'dash-live__what', what));
-                    head.appendChild(document.createTextNode(' ' + (e.exam_title || '')));
-                    li.appendChild(head);
-                    li.appendChild(el('small', 'muted', [e.reason ? 'เหตุผล: ' + e.reason : '', e.affected_attempts_count ? 'มีผล ' + e.affected_attempts_count + ' คน' : '', e.triggered_by_name, thDate(e.triggered_at) + ' ' + String(e.triggered_at || '').slice(11, 16) + ' น.'].filter(Boolean).join(' · ')));
-                    evs.appendChild(li);
+                    evs.appendChild(homeCard({
+                        icon: e.event_type === 'extend_time' || e.event_type === 'resume' ? 'soon' : 'warn',
+                        title: (evLabels[e.event_type] || e.event_type) + (e.minutes ? ' ' + e.minutes + ' นาที' : ''),
+                        sub: [e.exam_title, e.reason ? 'เหตุผล: ' + e.reason : '', e.affected_attempts_count ? 'มีผล ' + e.affected_attempts_count + ' คน' : '', e.triggered_by_name, thDate(e.triggered_at) + ' ' + String(e.triggered_at || '').slice(11, 16) + ' น.'].filter(Boolean).join(' · ')
+                    }));
                 });
-                q('#dashLive').hidden = false;
             });
         }
 
@@ -296,7 +295,7 @@
                 }
                 var all = (r[0].data.users || []).length;
                 var off = r[1].ok ? (r[1].data.users || []).length : 0;
-                tileText('users', count(all, 200) + ' คน', 'ใช้งานอยู่ ' + Math.max(0, all - off).toLocaleString('th-TH') + ' · ระงับ ' + off.toLocaleString('th-TH'));
+                tileText('users', count(all, 200), 'ใช้งานอยู่ ' + Math.max(0, all - off).toLocaleString('th-TH') + ' · ระงับ ' + off.toLocaleString('th-TH'));
             });
         }
 
@@ -312,10 +311,10 @@
                     failTile('students');
                     return;
                 }
-                tileText('instructors', n('teacher').toLocaleString('th-TH') + ' คน', 'เจ้าหน้าที่วิชาการ ' + n('academic_staff') + ' คน');
-                tileText('students', n('student').toLocaleString('th-TH') + ' คน', 'กำลังโหลด…');
+                tileText('instructors', n('teacher').toLocaleString('th-TH'), 'เจ้าหน้าที่วิชาการ ' + n('academic_staff') + ' คน');
+                tileText('students', n('student').toLocaleString('th-TH'), 'กำลังโหลด…');
                 Api.get('/api/admin/students?status=studying&limit=200').then(function (s) {
-                    tileText('students', n('student').toLocaleString('th-TH') + ' คน', s.ok ? 'กำลังศึกษา ' + count((s.data.students || []).length, 200) + ' คน' : '');
+                    tileText('students', n('student').toLocaleString('th-TH'), s.ok ? 'กำลังศึกษา ' + count((s.data.students || []).length, 200) + ' คน' : '');
                 });
             });
         }
@@ -328,7 +327,7 @@
                 }
                 var list = res.data.programs || [];
                 var active = list.filter(function (p) { return p.status === 'active'; }).length;
-                tileText('programs', list.length.toLocaleString('th-TH') + ' หลักสูตร', !list.length ? 'ยังไม่มีหลักสูตรในระบบ' : active === list.length ? 'ใช้งานอยู่ทุกหลักสูตร' : 'ใช้งานอยู่ ' + active + ' · ปิดใช้งาน ' + (list.length - active));
+                tileText('programs', list.length.toLocaleString('th-TH'), !list.length ? 'ยังไม่มีหลักสูตรในระบบ' : active === list.length ? 'ใช้งานอยู่ทุกหลักสูตร' : 'ใช้งานอยู่ ' + active + ' · ปิดใช้งาน ' + (list.length - active));
             });
         }
 
@@ -339,7 +338,7 @@
                     failTile('courses');
                 }
                 if (!activeTerm) {
-                    tileText('courses', total === null ? '—' : total.toLocaleString('th-TH') + ' วิชา', 'ยังไม่ได้ตั้งภาคการศึกษาปัจจุบัน');
+                    tileText('courses', total === null ? '—' : total.toLocaleString('th-TH'), 'ยังไม่ได้ตั้งภาคการศึกษาปัจจุบัน');
                     tileText('offerings', '—', 'ยังไม่ได้ตั้งภาคการศึกษาปัจจุบัน');
                     return;
                 }
@@ -351,13 +350,13 @@
                     var sections = offers.reduce(function (n, o) { return n + (Number(o.sections_count) || 0); }, 0);
                     if (total !== null) {
                         var rest = Math.max(0, total - opened);
-                        tileText('courses', total.toLocaleString('th-TH') + ' วิชา', !total ? 'ยังไม่มีรายวิชาในระบบ' : rest ? 'ยังไม่เปิดสอนภาคนี้ ' + rest + ' วิชา' : 'เปิดสอนภาคนี้ครบทุกวิชา');
+                        tileText('courses', total.toLocaleString('th-TH'), !total ? 'ยังไม่มีรายวิชาในระบบ' : rest ? 'ยังไม่เปิดสอนภาคนี้ ' + rest + ' วิชา' : 'เปิดสอนภาคนี้ครบทุกวิชา');
                     }
                     if (!res.ok) {
                         failTile('offerings');
                         return;
                     }
-                    tileText('offerings', opened.toLocaleString('th-TH') + ' วิชา', 'ภาค ' + activeTerm.term_no + '/' + activeTerm.academic_year + ' · ' + (sections ? sections + ' กลุ่มเรียน' : 'ยังไม่มีกลุ่มเรียน'));
+                    tileText('offerings', opened.toLocaleString('th-TH'), 'ภาค ' + activeTerm.term_no + '/' + activeTerm.academic_year + ' · ' + (sections ? sections + ' กลุ่มเรียน' : 'ยังไม่มีกลุ่มเรียน'));
                 });
             });
         }
@@ -370,7 +369,7 @@
                     return;
                 }
                 var fail = r[1].ok ? Number(r[1].data.total) || 0 : 0;
-                tileText('logins', (Number(r[0].data.total) || 0).toLocaleString('th-TH') + ' ครั้ง', fail ? 'ไม่สำเร็จ ' + fail + ' ครั้ง' : 'ไม่มีครั้งที่ไม่สำเร็จ');
+                tileText('logins', (Number(r[0].data.total) || 0).toLocaleString('th-TH'), fail ? 'ไม่สำเร็จ ' + fail + ' ครั้ง' : 'ไม่มีครั้งที่ไม่สำเร็จ');
             });
         }
 

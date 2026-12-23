@@ -79,7 +79,8 @@ $secHead = fn (string $id, string $title, string $moreHref = '', string $moreTex
     . ($moreHref !== '' ? '<a class="home-more" href="' . Security::escape($moreHref) . '">' . Security::escape($moreText) . ui_icon('arrow', 16) . '</a>' : '') . '</div>';
 ?>
 <?php /* ---------- หัวเพจ ---------- */ ?>
-<section class="home-head" aria-labelledby="homeTitle">
+<section class="home-head<?= $isStaffHome ? ' home-head--staff' : '' ?>" aria-labelledby="homeTitle">
+    <?php if (!$isStaffHome): ?>
     <svg class="home-head__art" viewBox="0 0 320 180" aria-hidden="true" focusable="false">
         <rect x="70" y="138" width="190" height="20" rx="4" fill="#C9DBF0"/>
         <rect x="84" y="116" width="168" height="22" rx="4" fill="#7FA8D6"/>
@@ -92,8 +93,9 @@ $secHead = fn (string $id, string $title, string $moreHref = '', string $moreTex
         <circle cx="40" cy="60" r="10" fill="#C9DBF0" opacity=".6"/>
         <circle cx="290" cy="150" r="6" fill="#7FA8D6" opacity=".5"/>
     </svg>
+    <?php endif; ?>
     <div class="home-head__text">
-        <h1 id="homeTitle"><?= $isStaffHome ? 'หน้าหลัก' : 'สวัสดี' . ($isStudent ? ' ' : ', ') . Security::escape($name) ?></h1>
+        <h1 id="homeTitle"><?= 'สวัสดี' . ($isStudent ? ' ' : ', ') . Security::escape($name) ?></h1>
         <p class="home-head__date"><?= ui_icon('calendar', 18) ?><span><?= Security::escape($todayText) ?><span data-current-term><?= $currentTerm !== null ? ' · ภาคการศึกษา ' . Security::escape((string)$currentTerm) : '' ?></span></span></p>
     </div>
     <?php if ($isStaffHome): ?>
@@ -146,26 +148,14 @@ $secHead = fn (string $id, string $title, string $moreHref = '', string $moreTex
             <?php if ($isStaffHome): ?>
                 <?php if (Security::hasPermission('course.manage')): ?>
                 <?php /* ---------- การสอบตอนนี้ ---------- */ ?>
-                <section class="home-sec dash-live" aria-labelledby="dashLiveTitle" id="dashLive" hidden>
+                <section class="home-sec" aria-labelledby="dashLiveTitle" id="dashLive">
                     <?= $secHead('dashLiveTitle', 'การสอบตอนนี้', $appUrl . '/?view=results', 'ติดตามผลการสอบ') ?>
-                    <div class="dash-live__body">
-                        <dl class="dash-live__stats">
-                            <div><span class="dash-live__ico dash-live__ico--blue" aria-hidden="true"><?= ui_icon('users', 20) ?></span><span><dt>กำลังทำข้อสอบ</dt><dd id="dlActive">—</dd></span></div>
-                            <div><span class="dash-live__ico dash-live__ico--green" aria-hidden="true"><?= ui_icon('play', 20) ?></span><span><dt>ชุดสอบที่เปิดอยู่</dt><dd id="dlOpen">—</dd></span></div>
-                            <div><span class="dash-live__ico dash-live__ico--sun" aria-hidden="true"><?= ui_icon('file', 20) ?></span><span><dt>ชุดสอบทั้งหมด</dt><dd id="dlExams">—</dd><small id="dlExamsSub"></small></span></div>
-                            <div><span class="dash-live__ico dash-live__ico--rose" aria-hidden="true"><?= ui_icon('lock', 20) ?></span><span><dt>เข้าระบบไม่สำเร็จ</dt><dd id="dlFailed">—</dd><small>ใน 24 ชั่วโมงล่าสุด</small></span></div>
-                        </dl>
-                        <div class="dash-live__cols">
-                            <div class="dash-live__pane">
-                                <h3>ชุดสอบที่เปิดอยู่</h3>
-                                <ul class="dash-live__list" id="dlList" aria-live="polite"></ul>
-                            </div>
-                            <div class="dash-live__pane">
-                                <h3>การควบคุมการสอบล่าสุด</h3>
-                                <ul class="dash-live__events" id="dlEvents" aria-live="polite"></ul>
-                            </div>
-                        </div>
-                    </div>
+                    <dl class="hx-stats" id="dlStats" hidden>
+                        <div><dt>กำลังทำข้อสอบ</dt><dd id="dlActive">—</dd></div>
+                        <div><dt>ชุดสอบที่เปิดอยู่</dt><dd id="dlOpen">—</dd></div>
+                        <div><dt>ชุดสอบทั้งหมด</dt><dd><span id="dlExams">—</span> <small id="dlExamsSub"></small></dd></div>
+                    </dl>
+                    <ul class="home-cards" id="dlList" aria-live="polite"><?= $skel ?></ul>
                 </section>
                 <?php endif; ?>
             <?php elseif (Security::hasPermission('exam.manage')): ?>
@@ -194,6 +184,14 @@ $secHead = fn (string $id, string $title, string $moreHref = '', string $moreTex
             <?php endif; ?>
             <ul class="home-cards home-cards--soft" id="<?= $isStaffHome ? 'dashNewsList' : 'homeNewsList' ?>" aria-live="polite"><?= $skel ?></ul>
         </section>
+
+        <?php if ($isStaffHome && Security::hasPermission('course.manage')): ?>
+        <?php /* ---------- การควบคุมการสอบ ---------- */ ?>
+        <section class="home-sec" aria-labelledby="dashEventsTitle">
+            <?= $secHead('dashEventsTitle', 'การควบคุมการสอบล่าสุด', '', '', 'gear') ?>
+            <ul class="home-cards home-cards--soft" id="dlEvents" aria-live="polite"><?= $skel ?></ul>
+        </section>
+        <?php endif; ?>
 
         <?php if ($isTeacher): ?>
         <?php /* ---------- เนื้อหาการเรียน ---------- */ ?>
