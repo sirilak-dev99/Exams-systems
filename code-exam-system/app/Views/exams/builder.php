@@ -53,6 +53,11 @@ $steps = [
                 <div class="home-head__text">
                     <h1 id="ebHeading">จัดชุดสอบ</h1>
                     <p class="home-head__date"><?= ui_icon('clip', 18) ?><span id="ebIntro">ระบบเตรียมค่าเริ่มต้นจากรายวิชาให้แล้ว · ตรวจทีละขั้นแล้วกด ถัดไป จนถึงหน้าสรุป</span></p>
+                    <div class="eb-name" id="ebName" hidden>
+                        <span class="eb-name__label">ชื่อชุดสอบ</span>
+                        <b id="ebNameText"></b>
+                        <button class="btn qbk-ghost btn--sm" type="button" id="ebNameEdit"><?= ui_icon('pencil', 16) ?> แก้ชื่อ</button>
+                    </div>
                 </div>
                 <div class="qbk-actions">
                     <a class="btn qbk-ghost" href="<?= Security::escape($appUrl) ?>/exams"><?= ui_icon('clip', 18) ?> กลับไปหน้าชุดสอบ</a>
@@ -363,12 +368,23 @@ $steps = [
                 </div>
 
                 <div id="ebGridBox" class="eb-q__sub">
+                    <div class="eb-amount">
+                    <div class="eb-amount__part">
                     <label class="eb-q__h" for="ebQuickN">ต้องการกี่ข้อ</label>
                     <div class="eb-quick__row">
                         <button class="btn btn--secondary eb-quick__step" type="button" data-quick="-1" aria-label="ลด 1 ข้อ">−</button>
                         <input class="input eb-quick__n" type="number" id="ebQuickN" min="0" step="1" inputmode="numeric" aria-describedby="ebQuickHint">
                         <button class="btn btn--secondary eb-quick__step" type="button" data-quick="1" aria-label="เพิ่ม 1 ข้อ">+</button>
                         <span class="eb-quick__hint" id="ebQuickHint"></span>
+                    </div>
+                    </div>
+                    <div class="eb-amount__part">
+                        <label class="eb-q__h" for="ebPerScore">ข้อละกี่คะแนน</label>
+                        <div class="eb-quick__row">
+                            <input class="input eb-quick__n" type="number" id="ebPerScore" min="0.5" max="100" step="0.5" value="1" inputmode="decimal" aria-describedby="ebPerTotal">
+                            <span class="eb-quick__hint" id="ebPerTotal" aria-live="polite"></span>
+                        </div>
+                    </div>
                     </div>
                     <div class="eb-presets" id="ebPresets" role="group" aria-label="เลือกจำนวนข้อแบบเร็ว">
                         <?php foreach ([10, 20, 30, 50] as $preset): ?>
@@ -395,26 +411,43 @@ $steps = [
                         <button class="btn btn--secondary btn--sm" type="button" id="ebCheckFix" hidden>แก้ให้อัตโนมัติ</button>
                         <button class="btn btn--secondary btn--sm" type="button" id="ebTryBtn"><?= ui_icon('eye', 18) ?> ดูตัวอย่างข้อสอบ</button>
                     </div>
-                    <p class="eb-plan__foot">ระบบแบ่งข้อให้ทุกบทตามสัดส่วนที่มีในคลังเอง · นิสิตทุกคนได้ข้อชุดเดียวกัน · ข้อละ 1 คะแนน</p>
+                    <p class="eb-plan__foot">ระบบแบ่งข้อให้ทุกบทตามสัดส่วนที่มีในคลังเอง · นิสิตทุกคนได้ข้อชุดเดียวกัน · ทุกข้อคะแนนเท่ากัน</p>
                     <p class="eb-warn small" id="ebEssayNote" hidden></p>
                     </div>
                 </div>
                 <div id="ebPickBox" class="eb-q__sub" hidden>
-                    <h3 class="eb-q__h">เลือกข้อจากคลัง</h3>
-                    <div class="eb-pick__tools">
-                        <label class="qb-search eb-pick__search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาข้อสอบ</span><input type="search" id="ebPickSearch" placeholder="ค้นหาด้วยข้อความหรือรหัส" autocomplete="off"></label>
-                        <span class="qf-hint" id="ebPickCount"></span>
-                        <button class="btn btn--secondary btn--sm" type="button" id="ebPullBtn"><?= ui_icon('copy', 18) ?> ดึงข้อจากชุดเดิม</button>
-                    </div>
-                    <ul class="eb-pick" id="ebPickList"></ul>
-                    <div class="eb-order" id="ebOrderBox" hidden>
-                        <div class="eb-order__head">
-                            <b id="ebOrderTitle">ลำดับและคะแนนในชุดสอบ</b>
-                            <span class="qf-hint" id="ebOrderSum" aria-live="polite"></span>
+                    <section class="home-sec eb-own" aria-labelledby="ebOwnTitle">
+                        <div class="home-sec__head">
+                            <h2 id="ebOwnTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('bank', 18) ?></span>เลือกข้อจากคลัง</h2>
+                            <button class="btn btn--secondary btn--sm" type="button" id="ebPullBtn"><?= ui_icon('copy', 18) ?> ดึงข้อจากชุดเดิม</button>
                         </div>
-                        <p class="qf-hint">ลากที่จุดด้านหน้าหรือใช้ปุ่มลูกศรเพื่อเรียงลำดับข้อ · คะแนนรายข้อใช้เฉพาะชุดสอบนี้ ไม่เปลี่ยนคะแนนในคลัง</p>
+                        <div class="eb-own__filters">
+                            <label class="qb-search eb-pick__search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาข้อสอบ</span><input type="search" id="ebPickSearch" placeholder="ค้นหาด้วยข้อความหรือรหัส" autocomplete="off"></label>
+                            <select class="select" id="ebPickChapter" aria-label="กรองตามบท"><option value="">ทุกบท</option></select>
+                            <select class="select" id="ebPickBloom" aria-label="กรองตามระดับ Bloom">
+                                <option value="">ทุกระดับ Bloom</option>
+                                <?php foreach ($bloomLevels as $key => $label): ?>
+                                    <option value="<?= Security::escape($key) ?>"><?= Security::escape($label) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <select class="select" id="ebPickType" aria-label="กรองตามชนิดข้อสอบ">
+                                <option value="">ทุกชนิด</option>
+                                <?php foreach (['multiple_choice' => 'ปรนัย', 'true_false' => 'ถูก/ผิด', 'short_answer' => 'ตอบสั้น', 'matching' => 'จับคู่', 'essay' => 'อัตนัย'] as $key => $label): ?>
+                                    <option value="<?= $key ?>"><?= $label ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <p class="eb-own__count"><b id="ebPickCount" aria-live="polite"></b><span id="ebPickShown"></span></p>
+                        <ul class="eb-pick" id="ebPickList"></ul>
+                    </section>
+                    <section class="home-sec eb-own eb-order" id="ebOrderBox" aria-labelledby="ebOrderTitle">
+                        <div class="home-sec__head">
+                            <h2 id="ebOrderTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('list', 18) ?></span>ลำดับและคะแนนในชุดสอบ</h2>
+                            <b class="eb-own__sum" id="ebOrderSum" aria-live="polite"></b>
+                        </div>
+                        <p class="eb-own__hint" id="ebOrderHint">ลากจุดด้านหน้าหรือกดลูกศรเพื่อเรียงข้อ · คะแนนที่แก้ใช้เฉพาะชุดสอบนี้</p>
                         <ol class="eb-order__list" id="ebOrderList" aria-labelledby="ebOrderTitle"></ol>
-                    </div>
+                    </section>
                 </div>
             </div>
 
@@ -486,6 +519,28 @@ $steps = [
             <a class="btn btn--secondary" id="ebDoneBack" href="<?= Security::escape($appUrl) ?>/exams">กลับไปหน้าชุดสอบ</a>
         </div>
     </section>
+</div>
+
+<?php /* ---------- แก้ชื่อชุดสอบ ---------- */ ?>
+<div class="modal" id="ebNameModal" role="dialog" aria-modal="true" aria-labelledby="ebNameTitle">
+    <div class="modal__box">
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="ebNameTitle">แก้ชื่อชุดสอบ</h2>
+                <p class="muted">นิสิตเห็นชื่อนี้ตอนเข้าสอบ</p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="field">
+            <label class="field__label" for="ebNameInput">ชื่อชุดสอบ</label>
+            <input class="input" id="ebNameInput" maxlength="150" autocomplete="off" aria-describedby="ebNameInputError">
+            <span class="field__error" id="ebNameInputError" hidden></span>
+        </div>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="button" id="ebNameOk">ใช้ชื่อนี้</button>
+        </div>
+    </div>
 </div>
 
 <?php /* ---------- ตัวอย่างการสุ่ม ---------- */ ?>

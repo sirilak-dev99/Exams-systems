@@ -37604,3 +37604,617 @@ fieldset.field > legend {
     flex: 1 1 0;
   }
 }
+
+/* ---------- จัดชุดสอบ: เลือกข้อเอง ---------- */
+
+.eb-sheet #ebPickBox:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+#ebPickBox .eb-own {
+  gap: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+#ebPickBox .home-sec__head h2 {
+  font-size: 17px;
+}
+
+#ebPickBox .eb-own__filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.6fr) repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 16px 20px 12px;
+}
+
+#ebPickBox .eb-own__filters > * {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+}
+
+#ebPickBox .eb-own__count {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0 20px 12px;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+#ebPickBox .eb-own__count b {
+  color: var(--c-primary);
+}
+
+#ebPickBox .eb-pick {
+  gap: 0;
+  max-height: 440px;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--c-line-2);
+}
+
+#ebPickBox .eb-pick li + li,
+#ebPickBox .eb-order__item + .eb-order__item {
+  border-top: 1px solid var(--c-line-2);
+}
+
+#ebPickBox .eb-pick__item {
+  align-items: flex-start;
+  gap: 14px;
+  margin: 0;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 0;
+  background: #FFF;
+}
+
+#ebPickBox .eb-pick__item:hover {
+  background: #F7F9FC;
+}
+
+#ebPickBox .eb-pick__item:has(input:checked) {
+  background: #EEF4FB;
+  box-shadow: inset 4px 0 0 var(--c-primary);
+}
+
+#ebPickBox .eb-pick__item input {
+  margin-top: 3px;
+}
+
+#ebPickBox .eb-pick__text,
+#ebPickBox .eb-order__text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  white-space: normal;
+}
+
+#ebPickBox .eb-pick__text > span:first-child,
+#ebPickBox .eb-order__text > span:first-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: normal;
+  color: var(--c-text);
+}
+
+#ebPickBox .eb-own__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  overflow: visible;
+}
+
+#ebPickBox .eb-own__tags b {
+  font-size: 14px;
+  color: var(--c-primary);
+}
+
+#ebPickBox .eb-own__tags .qb-pill {
+  overflow: visible;
+  font-size: 13px;
+}
+
+#ebPickBox .eb-pick__score {
+  flex: none;
+  margin-top: 2px;
+  font-size: 14px;
+}
+
+#ebPickBox .eb-own__sum {
+  font-size: 15px;
+  color: var(--c-primary);
+}
+
+#ebPickBox .eb-own__hint {
+  margin: 0;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--c-line-2);
+  background: #F7F9FC;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+#ebPickBox .eb-order__list {
+  gap: 0;
+  margin: 0;
+  padding: 0;
+}
+
+#ebPickBox .eb-order__item {
+  gap: 12px;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 0;
+  background: #FFF;
+}
+
+#ebPickBox .eb-order__no {
+  border-radius: 50%;
+}
+
+#ebPickBox .eb-own__none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 28px 20px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--c-text-2);
+}
+
+#ebPickBox .eb-own__none b {
+  font-size: 15px;
+  color: var(--c-ink);
+}
+
+@media (max-width: 1000px) {
+  #ebPickBox .eb-own__filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  #ebPickBox .eb-own__filters .eb-pick__search {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 700px) {
+  #ebPickBox .eb-own__filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 14px 14px 12px;
+  }
+
+  #ebPickBox .eb-own__filters #ebPickChapter {
+    grid-column: 1 / -1;
+  }
+
+  #ebPickBox .home-sec__head,
+  #ebPickBox .eb-pick__item,
+  #ebPickBox .eb-order__item,
+  #ebPickBox .eb-own__hint {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  #ebPickBox .eb-own__count {
+    padding: 0 14px 12px;
+  }
+
+  #ebPickBox .eb-pick__item {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+
+  #ebPickBox .eb-pick__text {
+    flex: 1 1 calc(100% - 40px);
+  }
+
+  #ebPickBox .eb-pick__score {
+    margin: 0 0 0 34px;
+  }
+
+  #ebPickBox .eb-order__item {
+    flex-wrap: wrap;
+  }
+
+  #ebPickBox .eb-order__text {
+    flex: 1 1 calc(100% - 50px);
+  }
+
+  #ebPickBox .eb-order__score {
+    margin-left: 42px;
+  }
+
+  #ebPickBox .eb-order__acts {
+    margin-left: auto;
+  }
+}
+
+#ebPickBox .eb-own__tags .qb-pill {
+  display: inline-flex;
+  align-items: center;
+}
+
+#ebPickBox .eb-own__filters .eb-pick__search,
+#ebPickBox .eb-own__filters .select {
+  height: 46px;
+  min-height: 46px;
+}
+
+@media (max-width: 700px) {
+  #ebPickBox .eb-own__filters {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+
+  #ebPickBox .eb-pick__score {
+    margin-left: 39px;
+  }
+}
+
+/* ---------- จัดชุดสอบ: จำนวนข้อและคะแนนต่อข้อ ---------- */
+
+.eb-amount {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 40px;
+}
+
+.eb-amount__part {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.eb-amount .eb-quick__n[aria-invalid="true"] {
+  border-color: var(--c-danger);
+}
+
+#ebPerScore::placeholder {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+#ebPerTotal {
+  font-weight: 600;
+  color: var(--c-primary);
+}
+
+@media (max-width: 700px) {
+  .eb-sheet .eb-amount__part {
+    flex: 1 1 100%;
+  }
+
+  .eb-sheet .eb-amount #ebPerScore {
+    flex: none;
+    width: 100px;
+  }
+
+  .eb-sheet .eb-amount #ebPerTotal {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 700px) {
+  .eb-sheet .eb-amount__part:last-child .eb-quick__row {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+}
+
+/* ---------- จัดชุดสอบ: ชื่อชุดสอบในแบนเนอร์ ---------- */
+
+.eb-name:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 14px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid rgba(255, 255, 255, .3);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .12);
+  color: #FFF;
+}
+
+.eb-name__label {
+  font-size: 14px;
+  color: #E3ECF7;
+}
+
+.eb-name b {
+  min-width: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.eb-name:has(.btn[hidden]) {
+  padding-right: 16px;
+}
+
+@media (max-width: 700px) {
+  .eb-name:not([hidden]) {
+    width: 100%;
+    padding: 12px 14px;
+  }
+
+  .eb-name__label,
+  .eb-name b {
+    flex: 1 1 100%;
+  }
+
+  .eb-name .btn {
+    width: 100%;
+  }
+}
+
+/* ---------- จัดการสถานการณ์: แบบเดียวกับคลังข้อสอบ ---------- */
+
+.sc #scBox {
+  gap: 0;
+}
+
+.sc .sc-count {
+  margin: 0;
+  font-size: 14px;
+}
+
+.sc .sc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+}
+
+.sc .sc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  background: #FFF;
+  overflow: hidden;
+}
+
+.sc .sc-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--c-line-2);
+  background: #F7F9FC;
+}
+
+.sc .sc-card__titles {
+  min-width: 0;
+}
+
+.sc .sc-card__titles h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--c-ink);
+}
+
+.sc .sc-card__titles p {
+  margin: 2px 0 0;
+  font-size: 14px;
+}
+
+.sc .sc-card__head .badge {
+  flex: none;
+}
+
+.sc .sc-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-primary);
+}
+
+.sc .sc-card > .sc-label {
+  padding: 14px 20px 6px;
+  border-top: 1px solid var(--c-line-2);
+}
+
+.sc .sc-card__text {
+  padding: 14px 20px 16px;
+}
+
+.sc .sc-card__content {
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  line-height: 1.7;
+  white-space: pre-line;
+  color: var(--c-text);
+}
+
+.sc .sc-card__content.is-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.sc .sc-more {
+  margin: 6px 0 0;
+  padding: 4px 0;
+}
+
+.sc .sc-members {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc .sc-members li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 12px 20px;
+  border: 0;
+}
+
+.sc .sc-members li + li {
+  border-top: 1px solid var(--c-line-2);
+}
+
+.sc .sc-members__no {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--c-primary-soft);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-primary);
+}
+
+.sc .sc-members__main {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sc .sc-members__link {
+  display: block;
+  font-size: 15px;
+  line-height: 1.6;
+  text-decoration: none;
+  color: var(--c-text);
+}
+
+.sc .sc-members__link:hover {
+  text-decoration: underline;
+  color: var(--c-primary);
+}
+
+.sc .sc-members__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.sc .sc-members__tags b {
+  font-size: 14px;
+  color: var(--c-primary);
+}
+
+.sc .sc-members__tags .qb-pill {
+  font-size: 13px;
+}
+
+.sc .sc-members .btn {
+  flex: none;
+}
+
+.sc .sc-members__empty {
+  font-size: 14px;
+}
+
+.sc .sc-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 20px;
+  border-top: 1px solid var(--c-line-2);
+  background: #F8FAFC;
+}
+
+.sc .sc-del {
+  margin-left: auto;
+}
+
+.sc .sc-form {
+  margin: 0;
+  padding: 16px 20px 20px;
+}
+
+@media (max-width: 700px) {
+  .sc .sc-list {
+    padding: 14px;
+  }
+
+  .sc .sc-card__head,
+  .sc .sc-card__text,
+  .sc .sc-form,
+  .sc .sc-members li,
+  .sc .sc-card__actions,
+  .sc .sc-card > .sc-label {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .sc .sc-members li {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px 12px;
+  }
+
+  .sc .sc-members__main {
+    flex: 1 1 calc(100% - 40px);
+  }
+
+  .sc .sc-members li .btn {
+    margin-left: 40px;
+  }
+
+  .sc .sc-card__actions .btn {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+}
+
+.sc .sc-del__why {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.sc .sc-del__why + .sc-del {
+  margin-left: 0;
+}
+
+@media (max-width: 700px) {
+  .sc .sc-del__why {
+    flex: 1 1 100%;
+    margin: 0;
+    text-align: center;
+  }
+}
