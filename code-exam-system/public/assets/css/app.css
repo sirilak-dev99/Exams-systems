@@ -37267,3 +37267,340 @@ fieldset.field > legend {
     background: transparent;
   }
 }
+
+/* ---------- จัดชุดสอบ: ตารางจำนวนข้อตามบทและ Bloom ---------- */
+
+.eb-plan__wrap .eb-grid td.is-empty {
+  background: #F8FAFC;
+}
+
+.eb-plan__wrap .eb-grid__total small {
+  font-weight: 500;
+}
+
+@media (max-width: 700px) {
+  .eb-sheet .eb-plan__wrap {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+  }
+
+  .eb-sheet .eb-grid,
+  .eb-sheet .eb-grid tbody,
+  .eb-sheet .eb-grid tfoot {
+    display: block;
+    min-width: 0;
+    border: 0;
+  }
+
+  .eb-sheet .eb-grid thead,
+  .eb-sheet .eb-grid tbody td.is-empty,
+  .eb-sheet .eb-grid tfoot td:not(.eb-grid__total) {
+    display: none;
+  }
+
+  .eb-sheet .eb-grid tr {
+    display: block;
+    margin-bottom: 12px;
+    border: 1px solid var(--c-line);
+    border-radius: 10px;
+    background: #FFF;
+    overflow: hidden;
+  }
+
+  .eb-sheet .eb-grid th {
+    display: block;
+    width: auto;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 0;
+    background: #F7F9FC;
+    text-align: left;
+  }
+
+  .eb-sheet .eb-grid tbody td {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    border: 0;
+    border-top: 1px solid var(--c-line-2);
+    text-align: left;
+  }
+
+  .eb-sheet .eb-grid td[colspan] {
+    border-top: 0;
+  }
+
+  .eb-sheet .eb-grid tbody td[data-label]::before {
+    content: attr(data-label);
+    flex: 1 1 auto;
+    font-weight: 600;
+    color: var(--c-ink);
+  }
+
+  .eb-sheet .eb-grid tbody td small {
+    order: 1;
+    min-width: 44px;
+    margin: 0;
+  }
+
+  .eb-sheet .eb-grid tbody td .eb-step {
+    order: 2;
+  }
+
+  .eb-sheet .eb-grid tfoot tr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #F7F9FC;
+  }
+
+  .eb-sheet .eb-grid tfoot td.eb-grid__total {
+    padding: 12px 14px;
+    border: 0;
+  }
+}
+
+@media (max-width: 700px) {
+  .eb-sheet .eb-plan__wrap .eb-grid tbody th,
+  .eb-sheet .eb-plan__wrap .eb-grid tfoot th {
+    position: static;
+    min-width: 0;
+    max-width: none;
+    padding: 12px 14px;
+    background: #F7F9FC;
+    box-shadow: none;
+  }
+
+  .eb-sheet .eb-plan__wrap .eb-grid tfoot tr,
+  .eb-sheet .eb-plan__wrap .eb-grid tfoot th {
+    background: var(--c-primary-soft);
+  }
+
+  .eb-sheet .eb-plan__wrap .eb-grid tbody td {
+    padding: 8px 14px;
+  }
+
+  .eb-sheet .eb-plan__wrap .eb-grid tfoot td.eb-grid__total {
+    padding: 12px 14px;
+  }
+
+  .eb-sheet .eb-grid .eb-step b {
+    min-width: 28px;
+    text-align: center;
+  }
+}
+
+@media (min-width: 701px) and (max-width: 900px) {
+  .eb-sheet .eb-plan__wrap .eb-grid tbody th,
+  .eb-sheet .eb-plan__wrap .eb-grid tfoot th,
+  .eb-sheet .eb-plan__wrap .eb-grid thead th:first-child {
+    min-width: 104px;
+    padding-left: 10px;
+  }
+
+  .eb-sheet .eb-plan__wrap .eb-grid td {
+    padding: 6px 2px;
+  }
+}
+
+/* ---------- จัดชุดสอบ: ปุ่มในกล่องผลตรวจคลัง ---------- */
+
+.eb-check .btn {
+  flex: none;
+}
+
+@media (max-width: 600px) {
+  .eb-sheet .eb-check__text {
+    flex: 1 1 0;
+  }
+
+  .eb-sheet .eb-check .btn {
+    width: 100%;
+  }
+}
+
+/* ---------- จัดชุดสอบ: ข้อความเตือนข้ออัตนัย ---------- */
+
+.eb-sheet #ebEssayNote:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid #F5DC7A;
+  border-radius: 10px;
+  background: #FFF9DB;
+  color: #5C4400;
+}
+
+.eb-sheet #ebEssayNote::before {
+  content: "!";
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #FACC15;
+  color: #4A3600;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.eb-sheet #ebEssayNote > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.eb-sheet #ebEssayNote b {
+  font-size: 15px;
+}
+
+.eb-sheet #ebEssayNote span span {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+/* ---------- จัดชุดสอบ: popup ตัวอย่างข้อสอบ ---------- */
+
+#ebTry .modal__box {
+  width: 100%;
+  max-width: 760px;
+  overflow: hidden;
+}
+
+#ebTry .modal__head {
+  align-items: center;
+}
+
+#ebTry .modal__head .home-sec__icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+#ebTry .eb-try__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  margin: 0 calc(var(--pad-modal) * -1);
+  padding: 2px var(--pad-modal);
+}
+
+#ebTry .eb-try__stats {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 12px 0;
+  list-style: none;
+  border-radius: 10px;
+  background: linear-gradient(120deg, #1F3A5F 0%, #2F5F96 65%, #3A6CA6 100%);
+}
+
+#ebTry .eb-try__stats li {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+}
+
+#ebTry .eb-try__stats li + li {
+  border-left: 1px solid rgba(255, 255, 255, .25);
+}
+
+#ebTry .eb-try__stats b {
+  font-size: 22px;
+  color: #FFF;
+}
+
+#ebTry .eb-try__stats span {
+  font-size: 14px;
+  color: #E3ECF7;
+}
+
+#ebTry .eb-try__group {
+  flex: none;
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+#ebTry .eb-try__group h3 {
+  justify-content: space-between;
+  margin: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--c-line-2);
+  background: #F7F9FC;
+  font-size: 15px;
+  color: var(--c-ink);
+}
+
+#ebTry .eb-try__count {
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+#ebTry .eb-try__list {
+  gap: 0;
+}
+
+#ebTry .eb-try__list li {
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 0;
+}
+
+#ebTry .eb-try__list li + li {
+  border-top: 1px solid var(--c-line-2);
+}
+
+#ebTry .eb-try__q p {
+  margin: 0 0 8px;
+  line-height: 1.6;
+  color: var(--c-text);
+}
+
+#ebTry .eb-try__code {
+  font-family: inherit;
+  font-size: 14px;
+}
+
+#ebTry .eb-try__score {
+  flex: none;
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+@media (max-width: 600px) {
+  #ebTry .eb-try__list li {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 14px 12px;
+  }
+
+  #ebTry .eb-try__q {
+    flex: 1 1 calc(100% - 38px);
+  }
+
+  #ebTry .eb-try__score {
+    margin: 0 0 0 38px;
+  }
+
+  #ebTry .modal__foot .grow {
+    flex: 1 1 100%;
+  }
+
+  #ebTry .modal__foot .btn {
+    flex: 1 1 0;
+  }
+}

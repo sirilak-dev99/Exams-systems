@@ -378,38 +378,25 @@ $steps = [
                     </div>
 
                     <div id="ebGridAdv" class="eb-plan">
-                    <section class="eb-split" aria-labelledby="ebSplitTitle">
-                        <div class="eb-split__head">
-                            <h3 class="eb-q__h" id="ebSplitTitle">ข้อสอบที่จะได้ แยกตามบท</h3>
-                            <span class="eb-split__legend"><i class="is-want" aria-hidden="true"></i>จะสุ่ม <i class="is-have" aria-hidden="true"></i>มีในคลัง</span>
-                        </div>
-                        <ul class="eb-split__list" id="ebSplit" aria-live="polite"></ul>
-                        <div class="eb-check" id="ebCheck" role="status" aria-live="polite" hidden>
-                            <span class="eb-check__icon" aria-hidden="true"></span>
-                            <div class="eb-check__text"><b id="ebCheckTitle"></b><span id="ebCheckText"></span></div>
-                            <button class="btn btn--secondary btn--sm" type="button" id="ebCheckFix" hidden>แก้ให้อัตโนมัติ</button>
-                        </div>
-                    </section>
-                    <p class="eb-plan__foot">ระบบแบ่งข้อให้ทุกบทตามสัดส่วนที่มีในคลังเอง · นิสิตทุกคนได้ข้อชุดเดียวกัน · ข้อละ 1 คะแนน</p>
-                    <details class="en-paste" id="ebGridMore">
-                        <summary>ปรับละเอียดตามระดับ Bloom (ไม่ต้องทำก็ได้)</summary>
-                        <div class="eb-plan__head">
-                            <b class="eb-q__h" id="ebPlanTitle">ระบบแบ่งให้แล้วตามนี้</b>
-                            <span class="qf-hint">จะแก้ช่องไหนก็กด − / + ได้ · ตัวเลขเล็ก = ข้อที่มีในคลัง</span>
-                        </div>
-                        <div class="table-wrap eb-plan__wrap">
-                            <table class="eb-grid" aria-labelledby="ebPlanTitle">
-                                <thead><tr><th scope="col">บท</th><?php foreach ($bloomLevels as $label): ?><th scope="col"><?= Security::escape($label) ?></th><?php endforeach; ?><th scope="col">รวม</th></tr></thead>
-                                <tbody id="ebGrid"></tbody>
-                                <tfoot id="ebGridFoot"></tfoot>
-                            </table>
-                        </div>
-                    </details>
-                    <p class="eb-warn small" id="ebEssayNote" hidden></p>
-                    <div class="eb-try">
-                        <button class="btn btn--secondary btn--sm" type="button" id="ebTryBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>ลองสุ่มดูตัวอย่าง</button>
-                        <span class="qf-hint" id="ebTryHint">ดูว่าจะได้ข้อไหนบ้าง · ยังไม่บันทึก</span>
+                    <div class="eb-plan__head">
+                        <h3 class="eb-q__h" id="ebPlanTitle">จำนวนข้อแยกตามบทและระดับ Bloom</h3>
+                        <span class="qf-hint">ระบบแบ่งให้แล้ว กด − / + เพื่อปรับได้ · ตัวเลขเล็ก = ข้อที่มีในคลัง</span>
                     </div>
+                    <div class="table-wrap eb-plan__wrap">
+                        <table class="eb-grid" aria-labelledby="ebPlanTitle">
+                            <thead><tr><th scope="col">บท</th><?php foreach ($bloomLevels as $label): ?><th scope="col"><?= Security::escape($label) ?></th><?php endforeach; ?><th scope="col">รวม</th></tr></thead>
+                            <tbody id="ebGrid"></tbody>
+                            <tfoot id="ebGridFoot"></tfoot>
+                        </table>
+                    </div>
+                    <div class="eb-check" id="ebCheck" role="status" aria-live="polite" hidden>
+                        <span class="eb-check__icon" aria-hidden="true"></span>
+                        <div class="eb-check__text"><b id="ebCheckTitle"></b><span id="ebCheckText"></span></div>
+                        <button class="btn btn--secondary btn--sm" type="button" id="ebCheckFix" hidden>แก้ให้อัตโนมัติ</button>
+                        <button class="btn btn--secondary btn--sm" type="button" id="ebTryBtn"><?= ui_icon('eye', 18) ?> ดูตัวอย่างข้อสอบ</button>
+                    </div>
+                    <p class="eb-plan__foot">ระบบแบ่งข้อให้ทุกบทตามสัดส่วนที่มีในคลังเอง · นิสิตทุกคนได้ข้อชุดเดียวกัน · ข้อละ 1 คะแนน</p>
+                    <p class="eb-warn small" id="ebEssayNote" hidden></p>
                     </div>
                 </div>
                 <div id="ebPickBox" class="eb-q__sub" hidden>
@@ -505,17 +492,18 @@ $steps = [
 <div class="modal" id="ebTry" role="dialog" aria-modal="true" aria-labelledby="ebTryTitle">
     <div class="modal__box eb-try__box">
         <div class="modal__head">
+            <span class="home-sec__icon" aria-hidden="true"><?= ui_icon('eye', 18) ?></span>
             <div class="grow">
-                <h2 id="ebTryTitle">ตัวอย่างการสุ่มข้อสอบ</h2>
+                <h2 id="ebTryTitle">ตัวอย่างข้อสอบ</h2>
                 <p class="muted" id="ebTrySub">สุ่มจากคลังจริงตามตาราง · ยังไม่บันทึกลงชุดสอบ</p>
             </div>
             <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
         </div>
         <div class="eb-try__body" id="ebTryBody" aria-live="polite"></div>
         <div class="modal__foot">
-            <span class="qf-hint grow">ตอนบันทึก ระบบจะสุ่มใหม่อีกครั้ง ข้อที่ได้จริงอาจไม่ตรงกับตัวอย่างนี้</span>
+            <span class="qf-hint grow">ตอนบันทึกระบบจะสุ่มใหม่ ข้อที่ได้จริงอาจต่างจากนี้</span>
             <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
-            <button class="btn btn--primary" type="button" id="ebTryAgain">สุ่มใหม่</button>
+            <button class="btn btn--primary" type="button" id="ebTryAgain"><?= ui_icon('refresh', 18) ?> <span id="ebTryAgainText">สุ่มใหม่</span></button>
         </div>
     </div>
 </div>
