@@ -326,7 +326,7 @@ $router->get('/reset-password', [PasswordResetController::class, 'redirectResetP
 // ลบชุดข้อสอบ (รองรับเรียกตรงผ่าน /exams/{id}/delete หรือส่ง _method=DELETE มาที่ /exams/{id})
 $router->post('/exams/{id}/delete', [ExamController::class, 'destroy']);
 
-// ลบสถานการณ์ข้อสอบ (รองรับเรียกตรงผ่าน /question-scenarios/{id}/delete หรือส่ง _method=DELETE มาที่ /question-scenarios/{id})
+// ลบสถานการณ์ข้อสอบ (รองรับเรียกตรงผ่าน /question-scenarios/{id}/delete   หรือส่ง _method=DELETE มาที่ /question-scenarios/{id})
 $router->post('/question-scenarios/{id}/delete', [QuestionScenarioController::class, 'destroy']);
 
 // อัปโหลดไฟล์เนื้อหาการเรียน (ข้อ 20)
@@ -347,3 +347,15 @@ $router->get('/health', [HomeController::class, 'health']);
 //เส้นทางดูความคืบหน้าทางการเรียน/หลักสูตร
 $router->get('/api/admin/students/{id}/progress', [AdminStudentController::class, 'progress']);
 $router->get('/me/progress', [MeController::class, 'progress']);
+
+// เส้นทางจัดการตารางเรียน
+// ดูตารางเรียนของผู้ใช้ที่เข้าสู่ระบบ
+$router->get('/me/schedule', [ClassScheduleController::class, 'mySchedule']);
+// ดึงรายการตารางเรียนทั้งหมด
+$router->get('/api/schedules', [ClassScheduleController::class, 'index']);
+// เพิ่มรายการตารางเรียนใหม่
+$router->post('/api/schedules', [ClassScheduleController::class, 'store']);
+// แก้ไขรายการตารางเรียนตามรหัส
+$router->post('/api/schedules/{id}', [ClassScheduleController::class, 'update']);
+// ลบรายการตารางเรียนตามรหัส
+$router->post('/api/schedules/{id}/delete', [ClassScheduleController::class, 'destroy']);
