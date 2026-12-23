@@ -25,6 +25,30 @@ final class ClassScheduleController extends Controller
         ], null);
     }
 
+    // GET /me/teaching-schedule
+    public function myTeachingSchedule(): void
+    {
+        Security::requireLogin();
+
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            @session_start();
+        }
+        $roles = $_SESSION['roles'] ?? $_SESSION['user']['roles'] ?? [];
+        if (!in_array('teacher', $roles, true)) {
+            $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'อนุญาตเฉพาะอาจารย์ผู้สอนเท่านั้น']);
+            return;
+        }
+
+        $userId = $this->currentUserId();
+        $termId = isset($_GET['term_id']) && is_numeric((string)$_GET['term_id'])
+            ? (int)$_GET['term_id']
+            : null;
+
+        $this->json(200, [
+            'schedules' => $this->model->getTeacherSchedule($userId, $termId),
+        ], null);
+    }
+
     // GET /api/schedules
     public function index(): void
     {
@@ -70,7 +94,13 @@ final class ClassScheduleController extends Controller
             $this->json(422, null, ['code' => 'INVALID_SCHEDULE_TYPE', 'message' => 'schedule_type ไม่ถูกต้อง']);
             return;
         }
-        if ($this->model->hasConflict($sectionId, $dayOfWeek, $startTime, $endTime, $room)) {
+        $termId = $this->model->getAcademicTermIdByOffering($offeringId);
+        if ($termId === null) {
+            $this->json(404, null, ['code' => 'OFFERING_NOT_FOUND', 'message' => 'ไม่พบรายวิชาที่เปิดสอน']);
+            return;
+        }
+
+        if ($this->model->hasConflict($sectionId, $dayOfWeek, $startTime, $endTime, $room, $building, $termId)) {
             $this->json(409, null, ['code' => 'SCHEDULE_CONFLICT', 'message' => 'เวลาเรียนชนกับคาบอื่นในกลุ่มเรียนหรือห้องเดียวกัน']);
             return;
         }
@@ -125,7 +155,11 @@ final class ClassScheduleController extends Controller
             $this->json(422, null, ['code' => 'INVALID_SCHEDULE_TYPE', 'message' => 'schedule_type ไม่ถูกต้อง']);
             return;
         }
-        if ($this->model->hasConflict((int)$existing['sections_id'], $dayOfWeek, $startTime, $endTime, $room, $scheduleId)) {
+        $termId = isset($existing['academic_terms_id'])
+            ? (int)$existing['academic_terms_id']
+            : $this->model->getAcademicTermIdByOffering((int)$existing['course_offerings_id']);
+
+        if ($this->model->hasConflict((int)$existing['sections_id'], $dayOfWeek, $startTime, $endTime, $room, $building, $termId, $scheduleId)) {
             $this->json(409, null, ['code' => 'SCHEDULE_CONFLICT', 'message' => 'เวลาเรียนชนกับคาบอื่น']);
             return;
         }
