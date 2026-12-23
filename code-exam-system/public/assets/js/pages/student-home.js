@@ -119,8 +119,8 @@
             if (r.state !== 'ok') {
                 stat('shStDone', '—', 'โหลดข้อมูลไม่สำเร็จ');
             } else {
-                var wait = list.filter(function (x) { return !(x.score_visible && x.total_score !== null && x.total_score !== undefined); }).length;
-                stat('shStDone', list.length + ' ครั้ง', !list.length ? 'ยังไม่มีผลสอบ' : wait ? 'รอประกาศผล ' + wait + ' ครั้ง' : 'ประกาศผลครบทุกครั้ง');
+                var wait = list.filter(function (x) { return !x.score_hidden && !(x.score_visible && x.total_score !== null && x.total_score !== undefined); }).length;
+                stat('shStDone', list.length + ' ครั้ง', !list.length ? 'ยังไม่มีผลสอบ' : wait ? 'รอผล ' + wait + ' ครั้ง' : 'ไม่มีผลที่ต้องรอ');
             }
             if (!list.length) {
                 miniEmpty(box, 'ยังไม่มีผลสอบ');
@@ -133,7 +133,7 @@
                 t.appendChild(el('span', '', [x.course_code, 'ส่ง ' + S.dateText(x.submitted_at, { year: false })].filter(Boolean).join(' · ')));
                 li.appendChild(t);
                 var visible = x.score_visible && x.total_score !== null && x.total_score !== undefined;
-                li.appendChild(el('span', 'stu-mini__score' + (visible ? '' : ' is-wait'), visible ? S.num(x.total_score) + '/' + S.num(x.max_score) : x.score_pending ? 'รอตรวจข้อเขียน' : 'รอประกาศผล'));
+                li.appendChild(el('span', 'stu-mini__score' + (visible ? '' : ' is-wait'), visible ? S.num(x.total_score) + '/' + S.num(x.max_score) : x.score_pending ? 'รอตรวจข้อเขียน' : x.score_hidden ? 'ไม่แสดงคะแนน' : 'รอประกาศผล'));
                 box.appendChild(li);
             });
         });

@@ -109,17 +109,18 @@
         waiting_exam_close: 'แสดงผลหลังปิดการสอบ',
         waiting_grant_close: 'แสดงผลเมื่อรอบสอบเพิ่มเติมสิ้นสุด',
         waiting_announcement: 'รออาจารย์ประกาศผล',
-        hidden_by_policy: 'ชุดสอบนี้ไม่แสดงคะแนน'
+        hidden_by_policy: 'ชุดสอบนี้ตั้งไว้ไม่ให้แสดงคะแนน'
     };
 
     function result(r) {
         var visible = r.score_visible !== false;
-        var waiting = visible && (r.is_score_final === false || Number(r.pending_manual) > 0);
+        var waiting = r.visibility_reason === 'waiting_manual_grading' || (visible && (r.is_score_final === false || Number(r.pending_manual) > 0));
         return Object.assign({}, r, {
             kind: r.exam_kind,
             courses_id: r.id_courses,
             score_visible: visible,
             score_pending: waiting,
+            score_hidden: r.visibility_reason === 'hidden_by_policy',
             total_score: visible && !waiting ? r.score : null,
             percent: visible && !waiting ? r.percent : null,
             release_note: visible ? null : releaseNotes[r.visibility_reason] || null

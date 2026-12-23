@@ -86,7 +86,7 @@
 
     function stateOf(x) {
         if (!shownScore(x)) {
-            return 'wait';
+            return x.score_hidden ? 'hidden' : 'wait';
         }
         if (x.pass_percent === null || x.pass_percent === undefined) {
             return 'none';
@@ -98,7 +98,7 @@
         var sent = {};
         rows.forEach(function (x) { sent[x.exams_id] = true; });
         var vis = rows.filter(shownScore);
-        var st = { pass: 0, fail: 0, wait: 0, none: 0 };
+        var st = { pass: 0, fail: 0, wait: 0, none: 0, hidden: 0 };
         rows.forEach(function (x) { st[stateOf(x)]++; });
         var pending = rows.filter(function (x) { return !shownScore(x) && x.score_pending; }).length;
         $('srCount').textContent = Object.keys(sent).length + ' ชุด';
@@ -108,7 +108,7 @@
         $('srPass').textContent = st.pass + ' ครั้ง';
         $('srPassSub').textContent = st.fail ? 'ยังไม่ผ่าน ' + st.fail + ' ครั้ง' : st.pass ? 'ผ่านเกณฑ์ทุกครั้ง' : 'ยังไม่มีผลที่เทียบเกณฑ์';
         $('srWait').textContent = st.wait + ' ครั้ง';
-        $('srWaitSub').textContent = !st.wait ? 'ประกาศผลครบแล้ว' : pending ? 'รอตรวจข้อเขียน ' + pending + ' ครั้ง' : 'รออาจารย์ประกาศผล';
+        $('srWaitSub').textContent = !st.wait ? 'ไม่มีผลที่ต้องรอ' : pending ? 'รอตรวจข้อเขียน ' + pending + ' ครั้ง' : 'รออาจารย์ประกาศผล';
     }
 
     Array.prototype.forEach.call(document.querySelectorAll('[data-kpi]'), function (a) {
@@ -203,7 +203,7 @@
         card.appendChild(date);
         var body = el('div', 'home-card__text');
         var top = el('div', 'se-card__chips');
-        var stLabel = { pass: ['ผ่านเกณฑ์', 'live'], fail: ['ยังไม่ผ่านเกณฑ์', 'warn'], wait: ['รอผล', 'info'], none: ['ประกาศคะแนนแล้ว', 'soon'] }[st];
+        var stLabel = { pass: ['ผ่านเกณฑ์', 'live'], fail: ['ยังไม่ผ่านเกณฑ์', 'warn'], wait: ['รอผล', 'info'], hidden: ['ส่งแล้ว', 'info'], none: ['ประกาศคะแนนแล้ว', 'soon'] }[st];
         top.appendChild(el('span', 'home-chip home-chip--' + stLabel[1], stLabel[0]));
         if (x.kind) {
             top.appendChild(el('span', 'home-chip se-card__kind', S.kindLabels[x.kind] || x.kind));
@@ -235,7 +235,7 @@
             score.classList.add('is-wait');
             score.appendChild(S.icon(x.score_pending ? 'clip' : 'lock', 26));
             var w = el('div', 'stu-score__text');
-            w.appendChild(el('b', '', x.score_pending ? 'รอตรวจข้อเขียน' : x.show_answer === 'never' ? 'ไม่แสดงคะแนน' : 'รอประกาศผล'));
+            w.appendChild(el('b', '', x.score_pending ? 'รอตรวจข้อเขียน' : x.score_hidden ? 'ไม่แสดงคะแนน' : 'รอประกาศผล'));
             w.appendChild(el('span', '', x.score_pending
                 ? (Number(x.pending_manual) ? 'เหลือ ' + x.pending_manual + ' ข้อ · ' : '') + 'คะแนนจะแสดงเมื่อตรวจครบ'
                 : x.release_note || showLabels[x.show_answer] || ''));
