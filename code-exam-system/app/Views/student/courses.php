@@ -1,4 +1,10 @@
 <?php
+// ---------- หน้าย่อย ----------
+if (($_GET['view'] ?? '') === 'schedule') {
+    require __DIR__ . '/schedule.php';
+    return;
+}
+
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'รายวิชา';
 $pageScripts = ['/js/student.js', '/js/pages/student-courses.js'];

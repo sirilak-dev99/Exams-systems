@@ -2,7 +2,7 @@
 // ---------- ค่าพื้นฐาน ----------
 $courseOfferings = $courseOfferings ?? [];
 $crumbTitle  = Security::hasPermission('program.manage') ? 'หลักสูตรและรายวิชา' : 'รายวิชา';
-$pageScripts = ['/js/pages/course-offerings.js', '/js/pages/offering-manage.js'];
+$pageScripts = ['/js/pages/course-offerings.js', '/js/pages/offering-manage.js', '/js/pages/offering-schedule.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
 // ---------- รายวิชาที่เลือก ----------
@@ -50,7 +50,7 @@ $percent = function ($value): string {
         <a href="<?= Security::escape($appUrl) ?>/courses">รายวิชา</a> ›
     <?php endif; ?>
     <a href="<?= Security::escape($courseUrl) ?>"><?= Security::escape((string)$detail['course_code'] . ' ' . (string)$detail['course_name']) ?></a> ›
-    <span aria-current="page">กลุ่มเรียนและผู้สอน</span>
+    <span aria-current="page">กลุ่มเรียน ผู้สอน และตารางเรียน</span>
 </nav>
 
 <?php /* ---------- หัวรายวิชา ---------- */ ?>
@@ -58,7 +58,7 @@ $percent = function ($value): string {
     <header class="pg-detail">
         <div class="pg-detail__top">
             <a class="pg-detail__back" href="<?= Security::escape($courseUrl) ?>"><?= ui_icon('chev', 18) ?> กลับไปรายละเอียดรายวิชา</a>
-            <span class="pg-detail__kind"><?= ui_icon('users', 16) ?> กลุ่มเรียนและผู้สอน</span>
+            <span class="pg-detail__kind"><?= ui_icon('users', 16) ?> กลุ่มเรียน ผู้สอน และตารางเรียน</span>
         </div>
         <div class="pg-detail__head">
             <span class="pg-detail__icon" aria-hidden="true"><?= ui_icon('layers', 28) ?></span>
@@ -95,6 +95,85 @@ $percent = function ($value): string {
     </div>
     <template id="coIcons"><span data-i="pencil"><?= ui_icon('pencil', 20) ?></span><span data-i="trash"><?= ui_icon('trash', 20) ?></span></template>
 </section>
+
+<?php /* ---------- ตารางเรียน ---------- */ ?>
+<?php if ($canManage): ?>
+<section class="home-sec sched-panel" id="schedPanel" aria-labelledby="schedTitle" data-offering="<?= (int)$detail['id_course_offerings'] ?>">
+    <div class="home-sec__head">
+        <h2 id="schedTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('calendar', 18) ?></span>ตารางเรียน</h2>
+        <span class="sched-panel__count" id="schedCount" aria-live="polite"></span>
+        <button class="btn btn--primary btn--sm" type="button" id="schedAdd">+ เพิ่มคาบเรียน</button>
+    </div>
+    <div class="sched-body" id="schedList" aria-live="polite"><p class="muted">กำลังโหลด…</p></div>
+    <template id="schedIcons"><span data-i="pencil"><?= ui_icon('pencil', 20) ?></span><span data-i="trash"><?= ui_icon('trash', 20) ?></span></template>
+</section>
+
+<?php /* ---------- ฟอร์มคาบเรียน ---------- */ ?>
+<div class="modal" id="schedModal" role="dialog" aria-modal="true" aria-labelledby="schedModalTitle">
+    <form class="modal__box" id="schedForm" novalidate>
+        <div class="modal__head">
+            <h2 id="schedModalTitle">เพิ่มคาบเรียน</h2>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="alert alert--danger" id="schedFormError" role="alert" hidden><b></b></div>
+        <div class="field">
+            <label class="field__label" for="schedSection">กลุ่มเรียน<span class="req">*</span></label>
+            <select class="select" id="schedSection" aria-describedby="schedSectionError"></select>
+            <span class="field__error" id="schedSectionError" hidden></span>
+        </div>
+        <fieldset class="field sched-choice" id="schedDay" aria-describedby="schedDayError">
+            <legend class="field__label">วันเรียน<span class="req">*</span></legend>
+            <div class="sched-choice__list">
+                <label class="qf-chip"><input type="radio" name="day" value="1"><span>จันทร์</span></label>
+                <label class="qf-chip"><input type="radio" name="day" value="2"><span>อังคาร</span></label>
+                <label class="qf-chip"><input type="radio" name="day" value="3"><span>พุธ</span></label>
+                <label class="qf-chip"><input type="radio" name="day" value="4"><span>พฤหัสบดี</span></label>
+                <label class="qf-chip"><input type="radio" name="day" value="5"><span>ศุกร์</span></label>
+                <label class="qf-chip"><input type="radio" name="day" value="6"><span>เสาร์</span></label>
+                <label class="qf-chip"><input type="radio" name="day" value="7"><span>อาทิตย์</span></label>
+            </div>
+            <span class="field__error" id="schedDayError" hidden></span>
+        </fieldset>
+        <div class="form-grid">
+            <div class="field">
+                <label class="field__label" for="schedStart">เวลาเริ่ม<span class="req">*</span></label>
+                <input class="input" type="time" id="schedStart" aria-describedby="schedStartError">
+                <span class="field__error" id="schedStartError" hidden></span>
+            </div>
+            <div class="field">
+                <label class="field__label" for="schedEnd">เวลาสิ้นสุด<span class="req">*</span></label>
+                <input class="input" type="time" id="schedEnd" aria-describedby="schedEndError">
+                <span class="field__error" id="schedEndError" hidden></span>
+            </div>
+            <div class="field">
+                <label class="field__label" for="schedRoom">ห้อง</label>
+                <input class="input" type="text" id="schedRoom" maxlength="100" autocomplete="off" placeholder="เช่น 301">
+            </div>
+            <div class="field">
+                <label class="field__label" for="schedBuilding">อาคาร</label>
+                <input class="input" type="text" id="schedBuilding" maxlength="100" autocomplete="off">
+            </div>
+        </div>
+        <fieldset class="field sched-choice">
+            <legend class="field__label">ประเภท</legend>
+            <div class="sched-choice__list">
+                <label class="qf-chip"><input type="radio" name="stype" value="lecture"><span>บรรยาย</span></label>
+                <label class="qf-chip"><input type="radio" name="stype" value="lab"><span>ปฏิบัติ</span></label>
+                <label class="qf-chip"><input type="radio" name="stype" value="exam"><span>สอบ</span></label>
+                <label class="qf-chip"><input type="radio" name="stype" value="makeup"><span>ชดเชย</span></label>
+            </div>
+        </fieldset>
+        <div class="field">
+            <label class="field__label" for="schedNote">หมายเหตุ</label>
+            <input class="input" type="text" id="schedNote" maxlength="255" autocomplete="off" placeholder="นิสิตเห็นข้อความนี้ในตารางเรียน">
+        </div>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="submit" id="schedSave">เพิ่มคาบเรียน</button>
+        </div>
+    </form>
+</div>
+<?php endif; ?>
 
 <?php /* ---------- เพิ่มผู้สอน ---------- */ ?>
 <div class="modal" id="staffModal" role="dialog" aria-modal="true" aria-labelledby="staffModalTitle">
@@ -234,7 +313,7 @@ $heroNoSec = count(array_filter($heroRows, static fn ($o) => (int)$o['sections_c
                             <td><span class="badge badge--offering-<?= Security::escape((string)$o['status']) ?>"><?= Security::escape($statusLabels[$o['status']] ?? (string)$o['status']) ?></span></td>
                             <td class="qb-actions">
                                 <a class="qb-act" href="<?= Security::escape($appUrl) ?>/courses?offering=<?= (int)$o['id_course_offerings'] ?>" title="ดูรายวิชา" aria-label="ดูรายวิชา <?= Security::escape((string)$o['course_name']) ?>"><?= ui_icon('eye', 20) ?></a>
-                                <a class="qb-act" href="<?= Security::escape($appUrl) ?>/course-offerings?offering=<?= (int)$o['id_course_offerings'] ?>" title="กลุ่มเรียนและผู้สอน" aria-label="กลุ่มเรียนและผู้สอนของ <?= Security::escape((string)$o['course_name']) ?>"><?= ui_icon('users', 20) ?></a>
+                                <a class="qb-act" href="<?= Security::escape($appUrl) ?>/course-offerings?offering=<?= (int)$o['id_course_offerings'] ?>" title="กลุ่มเรียน ผู้สอน และตารางเรียน" aria-label="กลุ่มเรียน ผู้สอน และตารางเรียนของ <?= Security::escape((string)$o['course_name']) ?>"><?= ui_icon('users', 20) ?></a>
                                 <?php if ($canManage): ?>
                                     <?php $coLabel = (string)$o['course_code'] . ' ภาค ' . (int)$o['term_no'] . '/' . (int)$o['academic_year']; ?>
                                     <button class="qb-act qb-act--danger" type="button" data-offering-del="<?= (int)$o['id_course_offerings'] ?>" data-label="<?= Security::escape($coLabel) ?>" data-sections="<?= (int)$o['sections_count'] ?>"

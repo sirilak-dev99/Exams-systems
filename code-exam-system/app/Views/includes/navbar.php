@@ -29,6 +29,7 @@ if ($isStaff && !$isTeacher) {
         $navGroups[''][] = ['ข่าวประกาศ', 'news', '/?view=news', 'student/news', []];
     } else {
         $navGroups[''][] = ['รายวิชา',          'book',  '/student/courses', 'student/courses', []];
+        $navGroups[''][] = ['ตารางเรียน',        'calendar', '/student/courses?view=schedule', 'student/schedule', []];
         $navGroups[''][] = ['การสอบ',           'clip',  '/student/exams',   'student/exams',   []];
         $navGroups[''][] = ['ผลสอบ',            'chart', '/student/results', 'student/results', []];
         $navGroups[''][] = ['ข่าวประกาศ',        'news',  '/student/news',    'student/news',    []];
@@ -54,6 +55,9 @@ if ($currentPath === '/admin/settings' && in_array($_GET['view'] ?? '', ['audit'
 }
 if ($currentPath === '/' && in_array($_GET['view'] ?? '', ['news', 'results', 'profile', 'reports', 'teachers'], true)) {
     $currentPath = '/?view=' . $_GET['view'];
+}
+if ($currentPath === '/student/courses' && ($_GET['view'] ?? '') === 'schedule') {
+    $currentPath = '/student/courses?view=schedule';
 }
 if ($currentPath === '/exams' && ($_GET['view'] ?? '') === 'grading') {
     $currentPath = '/exams?view=grading';
