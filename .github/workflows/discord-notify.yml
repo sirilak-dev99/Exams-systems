@@ -1,0 +1,62 @@
+name: Discord Notify
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Discord Notification
+        env:
+          WEBHOOK_MAIN: ${{ secrets.DISCORD_WEBHOOK_MAIN }}
+          WEBHOOK_DEV: ${{ secrets.DISCORD_WEBHOOK_DEV }}
+          BRANCH: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          REPO: ${{ github.repository }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          COMMIT_URL: ${{ github.event.head_commit.url }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          SHORT_SHA="${COMMIT_SHA:0:7}"
+
+          if [ "$BRANCH" = "main" ]; then
+            TARGET_WEBHOOK="$WEBHOOK_MAIN"
+            COLOR=15158332 # สีแดงสำหรับ main
+            TITLE="🚀 Push to main"
+          elif [ "$BRANCH" = "dev" ]; then
+            TARGET_WEBHOOK="$WEBHOOK_DEV"
+            COLOR=3447003  # สีฟ้าสำหรับ dev
+            TITLE="🛠️ Push to dev"
+          fi
+
+          PAYLOAD=$(jq -n \
+            --arg title "$TITLE" \
+            --arg msg "$COMMIT_MSG" \
+            --arg url "$COMMIT_URL" \
+            --arg repo "$REPO" \
+            --arg branch "$BRANCH" \
+            --arg actor "$ACTOR" \
+            --arg sha "$SHORT_SHA" \
+            --argjson color "$COLOR" \
+            '{
+              embeds: [{
+                title: $title,
+                url: $url,
+                description: $msg,
+                color: $color,
+                fields: [
+                  { name: "Repository", value: $repo, inline: true },
+                  { name: "Branch", value: $branch, inline: true },
+                  { name: "By", value: $actor, inline: true },
+                  { name: "Commit", value: $sha, inline: true }
+                ]
+              }]
+            }')
+
+          if [ -n "$TARGET_WEBHOOK" ]; then
+            curl -sS -H "Content-Type: application/json" -X POST -d "$PAYLOAD" "$TARGET_WEBHOOK"
+          fi
