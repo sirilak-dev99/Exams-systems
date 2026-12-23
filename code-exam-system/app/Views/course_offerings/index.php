@@ -54,25 +54,28 @@ $percent = function ($value): string {
 </nav>
 
 <?php /* ---------- หัวรายวิชา ---------- */ ?>
-<section class="card card--flush pg-sheet co-sheet" id="groupsPanel" aria-labelledby="coTitle" data-offering="<?= (int)$detail['id_course_offerings'] ?>" data-can-manage="<?= $canManage ? '1' : '0' ?>">
-    <header class="pg-detail">
-        <div class="pg-detail__top">
-            <a class="pg-detail__back" href="<?= Security::escape($courseUrl) ?>"><?= ui_icon('chev', 18) ?> กลับไปรายละเอียดรายวิชา</a>
-            <span class="pg-detail__kind"><?= ui_icon('users', 16) ?> กลุ่มเรียน ผู้สอน และตารางเรียน</span>
-        </div>
-        <div class="pg-detail__head">
-            <span class="pg-detail__icon" aria-hidden="true"><?= ui_icon('layers', 28) ?></span>
-            <div class="pg-detail__title">
+<section class="pg-page" id="groupsPanel" aria-labelledby="coTitle" data-offering="<?= (int)$detail['id_course_offerings'] ?>" data-can-manage="<?= $canManage ? '1' : '0' ?>">
+    <?php /* ---------- แบนเนอร์ ---------- */ ?>
+    <div class="home-head nw-head cat-head">
+        <div class="nw-head__top">
+            <div class="home-head__text">
                 <h1 id="coTitle"><?= Security::escape((string)$detail['course_code']) ?> <?= Security::escape((string)$detail['course_name']) ?></h1>
-                <p class="co-meta"><span class="badge badge--offering-<?= Security::escape((string)$detail['status']) ?>"><?= Security::escape($statusLabels[$detail['status']] ?? (string)$detail['status']) ?></span> <span>ภาคการศึกษา <?= (int)$detail['term_no'] ?>/<?= (int)$detail['academic_year'] ?></span><span class="co-meta__dot" aria-hidden="true"></span><span><b id="coStatSections">—</b> กลุ่มเรียน</span><span class="co-meta__dot" aria-hidden="true"></span><span>ผู้สอน <b id="coStatStaff">—</b> คน</span></p>
+                <p class="home-head__date cat-head__meta"><span class="badge badge--offering-<?= Security::escape((string)$detail['status']) ?>"><?= Security::escape($statusLabels[$detail['status']] ?? (string)$detail['status']) ?></span><span>กลุ่มเรียน ผู้สอน และตารางเรียน</span></p>
             </div>
             <?php if ($canManage): ?>
-                <div class="btn-row pg-detail__acts">
-                    <button class="btn btn--primary" type="button" id="sectionAddBtn">+ เพิ่มกลุ่มเรียน</button>
+                <div class="qbk-actions">
+                    <button class="btn slc-head__btn" type="button" id="sectionAddBtn">+ เพิ่มกลุ่มเรียน</button>
                 </div>
             <?php endif; ?>
         </div>
-    </header>
+        <ul class="home-kpis cat-kpis" aria-label="สรุปการเปิดสอน">
+            <li class="cat-kpi"><span class="home-kpi__icon" aria-hidden="true"><?= ui_icon('calendar', 20) ?></span><span class="home-kpi__text"><b><?= (int)$detail['term_no'] ?>/<?= (int)$detail['academic_year'] ?></b><span>ภาคการศึกษา</span></span></li>
+            <li class="cat-kpi"><span class="home-kpi__icon" aria-hidden="true"><?= ui_icon('layers', 20) ?></span><span class="home-kpi__text"><b id="coStatSections">—</b><span>กลุ่มเรียน</span></span></li>
+            <li class="cat-kpi"><span class="home-kpi__icon" aria-hidden="true"><?= ui_icon('users', 20) ?></span><span class="home-kpi__text"><b id="coStatStaff">—</b><span>ผู้สอน</span></span></li>
+        </ul>
+    </div>
+
+    <div class="card card--flush pg-sheet co-sheet">
 
     <div class="co-layout">
         <?php /* ---------- กลุ่มเรียนและผู้สอน ---------- */ ?>
@@ -92,6 +95,7 @@ $percent = function ($value): string {
             </div>
             <p class="co-side__note">ผู้สอนทุกคนจัดหัวข้อ ออกข้อสอบ และดูผลสอบของรายวิชานี้ได้</p>
         </aside>
+    </div>
     </div>
     <template id="coIcons"><span data-i="pencil"><?= ui_icon('pencil', 20) ?></span><span data-i="trash"><?= ui_icon('trash', 20) ?></span></template>
 </section>
@@ -243,15 +247,17 @@ $heroNoSec = count(array_filter($heroRows, static fn ($o) => (int)$o['sections_c
         'icon'    => 'layers',
         'eyebrow' => $heroTerm ? 'เปิดสอนในภาค' : 'เปิดสอนรายวิชา',
         'title'   => $heroTerm ? 'ภาค ' . $heroTerm : ($filtered ? 'ไม่พบตามตัวกรอง' : 'ยังไม่มีการเปิดสอน'),
-        'sub'     => $heroTerm ? 'เปิดสอน ' . $heroOpen . ' จาก ' . count($heroRows) . ' รายวิชา · ' . $heroSecs . ' กลุ่มเรียน' : ($filtered ? 'ลองเปลี่ยนหรือล้างตัวกรอง' : 'เลือกภาคการศึกษาและรายวิชาจากหลักสูตรเพื่อเปิดสอน'),
         'stats'   => $heroTerm ? [[$heroSecs, 'กลุ่มเรียนทั้งหมด', null, 'users', 'ในภาคนี้'], [$heroNoSec, 'วิชาที่ยังไม่มีกลุ่มเรียน', null, 'tag', $heroNoSec ? 'ควรเพิ่มกลุ่มเรียน' : 'ทุกวิชามีกลุ่มเรียนแล้ว']] : [],
         'add'     => $canManage ? ['offeringNewBtn', '+ เปิดสอนรายวิชา'] : null,
     ]; require dirname(__DIR__) . '/includes/catalog-hero.php'; ?>
 
+    <?php /* ---------- แท็บ ตัวกรอง และตาราง ---------- */ ?>
+    <section class="home-sec qbk-sec cat-sheet" aria-labelledby="offeringListTitle">
+    <h2 class="sr-only" id="offeringListTitle">รายวิชาที่เปิดสอน</h2>
     <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
 
     <?php /* ---------- ตัวกรอง ---------- */ ?>
-    <form class="card qb-filters" method="get" action="<?= Security::escape($appUrl) ?>/course-offerings" role="search" aria-label="ตัวกรองการเปิดสอน" id="offeringFilters">
+    <form class="card qb-filters qbk-filters" method="get" action="<?= Security::escape($appUrl) ?>/course-offerings" role="search" aria-label="ตัวกรองการเปิดสอน" id="offeringFilters">
         <label class="qb-filter" for="fTerm">
             <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('calendar', 22) ?></span>
             <span class="qb-filter__text"><b>ภาคการศึกษา</b><select id="fTerm" name="academic_terms_id">
@@ -283,14 +289,12 @@ $heroNoSec = count(array_filter($heroRows, static fn ($o) => (int)$o['sections_c
         <?php if ($filtered): ?><a class="btn btn--ghost" href="<?= Security::escape($appUrl) ?>/course-offerings">ล้างตัวกรอง</a><?php endif; ?>
     </form>
 
-    <section class="card card--flush" aria-labelledby="offeringListTitle">
-    <div class="card__head ex-head"><h2 id="offeringListTitle"><?= ui_icon('layers', 24) ?> รายวิชาที่เปิดสอน</h2></div>
     <?php /* ---------- ตาราง ---------- */ ?>
     <?php if (!$courseOfferings): ?>
         <div class="empty"><?= ui_icon('inbox', 40) ?><b><?= $filtered ? 'ไม่พบรายวิชาที่เปิดสอนตามเงื่อนไข' : 'ยังไม่มีรายวิชาที่เปิดสอน' ?></b></div>
     <?php else: ?>
         <div class="table-wrap">
-            <table class="table qb-table">
+            <table class="table qb-table cat-table cat-table--offerings">
                 <thead>
                     <tr>
                         <th scope="col">รหัสวิชา</th>

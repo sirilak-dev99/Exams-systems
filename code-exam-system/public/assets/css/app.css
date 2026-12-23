@@ -38579,3 +38579,372 @@ fieldset.field > legend {
     align-self: end;
   }
 }
+
+/* ==================== ไฟล์เล่มหลักสูตร ==================== */
+
+.pn-file.has-file {
+  border-style: solid;
+  border-color: var(--c-primary-line);
+  background: var(--c-primary-soft);
+}
+
+.pn-file__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pn-file__text b {
+  overflow-wrap: anywhere;
+}
+
+.pn-file__acts {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.pg-versions li:not(.pg-versions__empty) {
+  flex-wrap: wrap;
+}
+
+.pg-doc {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-line);
+}
+
+.pg-doc > svg {
+  flex: none;
+  color: var(--c-primary);
+}
+
+.pg-doc__text {
+  display: flex;
+  flex: 1 1 calc(100% - 40px);
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pg-doc__text a {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pg-doc__text small {
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.pg-doc__text ~ .btn {
+  flex: 1;
+}
+
+.pg-set > * {
+  min-width: 0;
+}
+
+.pg-doc__none {
+  flex: 1;
+  color: var(--c-muted);
+}
+
+.pg-dochint {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+@media (max-width: 700px) {
+  .pn-file {
+    flex-wrap: wrap;
+  }
+
+  .pn-file__acts {
+    flex: 1 1 100%;
+  }
+
+  .pn-file__acts .btn {
+    flex: 1;
+  }
+}
+
+@media (min-width: 701px) {
+  .pn-sum {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .pn-sum > div {
+    grid-column: span 2;
+  }
+
+  .pn-sum > div:nth-child(-n + 2) {
+    grid-column: span 3;
+  }
+}
+
+.pn-sum__text {
+  overflow-wrap: anywhere;
+}
+
+/* ==================== หลักสูตรและรายวิชา: แบบเดียวกับหน้าหลัก ==================== */
+
+.cat-head {
+  margin: 0;
+}
+
+.cat-head [hidden] {
+  display: none;
+}
+
+.cat-head__meta {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.cat-head__meta b {
+  color: #FFFFFF;
+}
+
+.cat-kpi {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 200px;
+  padding: 10px 18px 10px 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .92);
+  box-shadow: var(--shadow);
+}
+
+.pg-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.content .pg-page > .card.card--flush.pg-sheet {
+  margin: 0;
+}
+
+/* ---------- ภาคปัจจุบันในแบนเนอร์ ---------- */
+
+.cat-head .at-now {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 14px 20px 14px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: var(--shadow);
+}
+
+.cat-head #termNow .at-now__icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--c-primary);
+  color: #FFFFFF;
+}
+
+.cat-head .at-now h2 {
+  font-size: 22px;
+}
+
+/* ---------- กล่องแท็บ ตัวกรอง และตาราง ---------- */
+
+.content .home-sec.qbk-sec.cat-sheet {
+  gap: 0;
+}
+
+.content .cat-sheet > .cat-tabbar {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--c-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.cat-sheet .ex-foot {
+  border-top: 1px solid var(--c-line-2);
+}
+
+@media (min-width: 701px) {
+  .cat-sheet .qbk-filters .qb-filter {
+    flex: 0 1 300px;
+  }
+
+  .cat-sheet .cat-table th:first-child,
+  .cat-sheet .cat-table td:first-child {
+    padding-left: 20px;
+  }
+}
+
+.pn-head--steps {
+  display: block;
+}
+
+.pn-head--steps .pn-steps {
+  margin: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* ---------- ตารางเป็นการ์ดบนมือถือ ---------- */
+
+@media (max-width: 700px) {
+  .cat-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .cat-kpi {
+    gap: 8px;
+    min-width: 0;
+    padding: 10px;
+  }
+
+  .cat-kpi:first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .cat-kpi .home-kpi__icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .cat-kpi .home-kpi__text {
+    min-width: 0;
+  }
+
+  .cat-kpi .home-kpi__text b {
+    font-size: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .cat-table,
+  .cat-table tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .cat-table thead {
+    display: none;
+  }
+
+  .cat-table tr:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 16px;
+  }
+
+  .cat-table tr + tr {
+    border-top: 1px solid var(--c-line);
+  }
+
+  .cat-table td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .cat-table td[colspan],
+  .cat-table td.qb-actions {
+    flex: 1 1 100%;
+  }
+
+  .cat-table td.qb-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .cat-table--programs td:nth-child(2),
+  .cat-table--courses td:nth-child(2),
+  .cat-table--offerings td:nth-child(2) {
+    flex: 1 1 calc(100% - 100px);
+    min-width: 0;
+  }
+
+  .cat-table--courses td:nth-child(3),
+  .cat-table--courses td:nth-child(4),
+  .cat-table--groups td:nth-child(1),
+  .cat-table--groups td:nth-child(2),
+  .cat-table--terms td:nth-child(1),
+  .cat-table--terms td:nth-child(2) {
+    flex: 1 1 100%;
+  }
+
+  .cat-table--courses td:nth-child(4)::before {
+    content: "ผู้สร้าง ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--groups td:nth-child(4)::before {
+    content: "สร้างเมื่อ ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--offerings td:nth-child(3)::before {
+    content: "ภาค ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--offerings td:nth-child(4)::before {
+    content: "เกณฑ์ผ่าน ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--offerings td:nth-child(5)::after {
+    content: " กลุ่มเรียน";
+    color: var(--c-muted);
+  }
+}
+
+@media (max-width: 700px) {
+  .cat-table--terms .at-row--active {
+    background: #FFFDF2;
+  }
+
+  .cat-table--terms .at-row--active td {
+    background: none;
+  }
+}
+
+@media (min-width: 701px) {
+  .cat-head .nw-head__top {
+    flex-wrap: nowrap;
+  }
+
+  .cat-head .qbk-actions {
+    flex: none;
+  }
+}
+
+@media (min-width: 701px) and (max-width: 1100px) {
+  .cat-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+
+  .cat-kpi {
+    min-width: 0;
+    padding-right: 10px;
+  }
+
+  .cat-kpi .home-kpi__text b {
+    font-size: 19px;
+  }
+}

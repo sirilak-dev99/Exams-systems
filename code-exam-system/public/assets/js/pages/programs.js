@@ -361,6 +361,7 @@
                 li.appendChild(el('span', 'pg-versions__here', 'แสดงอยู่'));
             }
             li.appendChild(el('span', 'badge badge--' + v.status, statusLabels[v.status] || v.status));
+            li.appendChild(docRow(v));
             ul.appendChild(li);
         });
 
@@ -369,6 +370,123 @@
         $('deleteHint').textContent = versions.length
             ? 'ลบไม่ได้ เพราะมี ' + versions.length + ' ฉบับแล้ว · ถ้าเลิกใช้ ให้เปลี่ยนสถานะเป็น "ปิดใช้งาน" หรือ "จัดเก็บแล้ว"'
             : 'ยังไม่มีฉบับหลักสูตร จึงลบได้ · ลบแล้วกู้คืนไม่ได้';
+    }
+
+    // ---------- ไฟล์เล่มหลักสูตร ----------
+    var docTarget = null;
+
+    function docPath(v) {
+        return '/program-versions/' + encodeURIComponent(v.id_program_versions) + '/document';
+    }
+
+    function docRow(v) {
+        var row = el('div', 'pg-doc');
+        var pick = el('button', 'btn btn--secondary btn--sm', v.document_file_path ? 'เปลี่ยนไฟล์' : 'แนบไฟล์');
+        pick.type = 'button';
+        pick.dataset.docPick = v.id_program_versions;
+        pick.setAttribute('aria-label', pick.textContent + 'เล่มหลักสูตร ฉบับที่ ' + v.version_no);
+        row.appendChild(icon('file'));
+        if (!v.document_file_path) {
+            row.appendChild(el('span', 'pg-doc__none', 'ยังไม่มีไฟล์เล่มหลักสูตร'));
+            row.appendChild(pick);
+            return row;
+        }
+        var text = el('div', 'pg-doc__text');
+        var link = el('a', '', v.document_file_name || 'เล่มหลักสูตร');
+        link.href = Api.url(docPath(v));
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.title = 'เปิดในแท็บใหม่';
+        text.appendChild(link);
+        text.appendChild(el('small', '', 'แนบเมื่อ ' + thaiDate(String(v.document_uploaded_at || '').slice(0, 10))));
+        row.appendChild(text);
+        row.appendChild(pick);
+        var del = iconAct('button', 'trash', 'ลบไฟล์เล่มหลักสูตร ฉบับที่ ' + v.version_no);
+        del.classList.add('qb-act--danger');
+        del.dataset.docDel = v.id_program_versions;
+        row.appendChild(del);
+        return row;
+    }
+
+    function versionById(id) {
+        return versions.filter(function (v) { return String(v.id_program_versions) === String(id); })[0];
+    }
+
+    $('settingsVersions').addEventListener('click', function (e) {
+        var pick = e.target.closest('[data-doc-pick]');
+        var del = e.target.closest('[data-doc-del]');
+        if (pick) {
+            docTarget = { v: versionById(pick.dataset.docPick), btn: pick };
+            $('versionDoc').click();
+            return;
+        }
+        if (!del) {
+            return;
+        }
+        var v = versionById(del.dataset.docDel);
+        UI.confirm({
+            title: 'ลบไฟล์เล่มหลักสูตร?',
+            text: 'ฉบับที่ ' + v.version_no + ' · ' + v.document_file_name + ' · ลบแล้วกู้คืนไม่ได้ ข้อมูลหลักสูตรไม่เปลี่ยน',
+            ok: 'ลบไฟล์',
+            danger: true
+        }).then(function (yes) {
+            if (!yes) {
+                return;
+            }
+            del.disabled = true;
+            Api.remove(docPath(v), { quiet: true }).then(function (res) {
+                docDone(res, 'ลบไฟล์เล่มหลักสูตรแล้ว', del);
+            });
+        });
+    });
+
+    $('versionDoc').addEventListener('change', function () {
+        var file = this.files[0];
+        var target = docTarget;
+        this.value = '';
+        if (!file || !target) {
+            return;
+        }
+        var bad = UI.documentError(file);
+        if (bad) {
+            UI.toast(bad, 'danger');
+            return;
+        }
+        var ask = target.v.document_file_path ? UI.confirm({
+            title: 'เปลี่ยนไฟล์เล่มหลักสูตร?',
+            text: 'ไฟล์เดิม "' + target.v.document_file_name + '" จะถูกแทนที่ด้วย "' + file.name + '" และกู้คืนไม่ได้',
+            ok: 'เปลี่ยนไฟล์'
+        }) : Promise.resolve(true);
+        ask.then(function (yes) {
+            if (!yes) {
+                return;
+            }
+            var body = new FormData();
+            body.append('document', file);
+            target.btn.textContent = 'กำลังอัปโหลด…';
+            setBusy(target.btn, true);
+            Api.upload(docPath(target.v), body, { quiet: true }).then(function (res) {
+                setBusy(target.btn, false);
+                docDone(res, 'แนบไฟล์เล่มหลักสูตรแล้ว', target.btn);
+            });
+        });
+    });
+
+    function docDone(res, text, btn) {
+        UI.toast(res.ok ? text : res.error.message, res.ok ? 'success' : 'danger');
+        btn.disabled = false;
+        if (btn.dataset.docPick && !res.ok) {
+            btn.textContent = versionById(btn.dataset.docPick).document_file_path ? 'เปลี่ยนไฟล์' : 'แนบไฟล์';
+        }
+        if (res.ok) {
+            var id = btn.dataset.docPick || btn.dataset.docDel;
+            loadVersions($('sVersion').value).then(function () {
+                var again = $('settingsVersions').querySelector('[data-doc-pick="' + id + '"]');
+                if (again) {
+                    again.focus();
+                }
+            });
+        }
     }
 
     function renderVersions() {
@@ -408,6 +526,11 @@
     function showProgramSub() {
         var v = currentVersion();
         $('programSub').textContent = v ? 'ฉบับที่ ' + v.version_no : 'ยังไม่มีฉบับหลักสูตร';
+        $('programDoc').hidden = !(v && v.document_file_path);
+        if (v && v.document_file_path) {
+            $('programDoc').href = Api.url(docPath(v));
+            $('programDoc').title = v.document_file_name;
+        }
     }
 
     function fillVersionSelect(keepId) {

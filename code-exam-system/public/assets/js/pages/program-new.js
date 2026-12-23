@@ -1032,6 +1032,53 @@
         return item;
     }
 
+    // ---------- ไฟล์เล่มหลักสูตร ----------
+    var docFile = null;
+
+    function renderDoc(message) {
+        $('pDocName').textContent = docFile ? docFile.name : 'ยังไม่ได้เลือกไฟล์';
+        $('pDocHint').textContent = docFile
+            ? (docFile.size < 1048576 ? Math.ceil(docFile.size / 1024) + ' KB' : (docFile.size / 1048576).toFixed(1) + ' MB') + ' · จะอัปโหลดเมื่อบันทึกหลักสูตร'
+            : 'PDF หรือ Word ไม่เกิน 20 MB · แนบภายหลังได้ที่แท็บตั้งค่าหลักสูตร';
+        $('pDocBox').classList.toggle('has-file', !!docFile);
+        $('pDocClear').hidden = !docFile;
+        $('pDocPick').textContent = docFile ? 'เปลี่ยนไฟล์' : 'เลือกไฟล์';
+        $('pDocError').textContent = message || '';
+        $('pDocError').hidden = !message;
+        $('pnSumDoc').textContent = docFile ? docFile.name : 'ยังไม่แนบ';
+    }
+
+    $('pDocPick').addEventListener('click', function () { $('pDoc').click(); });
+    $('pDocClear').addEventListener('click', function () {
+        docFile = null;
+        renderDoc();
+        $('pDocPick').focus();
+    });
+    $('pDoc').addEventListener('change', function () {
+        var file = this.files[0];
+        this.value = '';
+        if (!file) {
+            return;
+        }
+        var bad = UI.documentError(file);
+        if (!bad) {
+            docFile = file;
+            dirty = true;
+        }
+        renderDoc(bad);
+    });
+    renderDoc();
+
+    function uploadDoc(versionId) {
+        if (!docFile) {
+            return Promise.resolve({ ok: true });
+        }
+        progress('กำลังอัปโหลดไฟล์เล่มหลักสูตร…');
+        var body = new FormData();
+        body.append('document', docFile);
+        return Api.upload('/program-versions/' + encodeURIComponent(versionId) + '/document', body, { quiet: true });
+    }
+
     function createAll(list) {
         var version = { version_no: Number($('pVersionNo').value), status: $('pStatus').value };
         if ($('pFrom').value) {
@@ -1112,9 +1159,11 @@
             return createAll(list).then(function (r) {
                 if (r.ok) {
                     dirty = false;
-                    UI.flash('สร้างหลักสูตร "' + $('pName').value.trim() + '" แล้ว');
-                    window.location.href = Api.url('/programs?program=' + encodeURIComponent(r.data.program.id_programs));
-                    return;
+                    return uploadDoc(r.data.version.id_program_versions).then(function (up) {
+                        var made = 'สร้างหลักสูตร "' + $('pName').value.trim() + '" แล้ว';
+                        UI.flash(up.ok ? made : made + ' แต่แนบไฟล์ไม่สำเร็จ: ' + up.error.message + ' · แนบใหม่ได้ที่หน้านี้', up.ok ? 'success' : 'warning');
+                        window.location.href = Api.url('/programs?program=' + encodeURIComponent(r.data.program.id_programs) + (up.ok ? '' : '&tab=settings'));
+                    });
                 }
                 var err = r.error || {};
                 if (err.code === 'DUPLICATE_CODE') {

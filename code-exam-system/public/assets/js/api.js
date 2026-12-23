@@ -612,6 +612,15 @@
         flash: function (text, kind) {
             flashSave({ text: text, kind: kind || 'success' });
         },
+        documentError: function (file) {
+            if (!/\.(pdf|docx?)$/i.test(file.name)) {
+                return 'ใช้ได้เฉพาะไฟล์ PDF หรือ Word (.pdf, .doc, .docx)';
+            }
+            if (!file.size) {
+                return 'ไฟล์นี้ว่างเปล่า ลองเลือกไฟล์อื่น';
+            }
+            return file.size > 20 * 1024 * 1024 ? 'ไฟล์ใหญ่เกิน 20 MB (ไฟล์นี้ ' + (file.size / 1048576).toFixed(1) + ' MB)' : '';
+        },
         copy: function (text, message) {
             var done = function () { UI.toast(message || 'คัดลอกเรียบร้อยแล้ว'); };
             var fallback = function () {

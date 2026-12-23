@@ -17,17 +17,23 @@ foreach ($catalogTabs as [$href, , , $can]) {
 ?>
 <?php if ($catalogPart !== 'tabs'): ?>
 <?php /* ---------- หัวข้อ ---------- */ ?>
-<?php $banner = Security::hasPermission('program.manage')
-    ? ['id' => 'catTitle', 'icon' => 'school', 'title' => 'หลักสูตรและรายวิชา', 'text' => 'ทุกหลักสูตรของคณะ · เปิดภาคการศึกษา จัดรายวิชา กลุ่มเรียน และผู้สอน']
-    : ['id' => 'catTitle', 'icon' => 'book', 'title' => 'รายวิชา', 'text' => 'ภาคการศึกษา และรายวิชาที่เปิดสอนในแต่ละภาค'];
-$banner['actions'] = $catalogActions ?? '';
-require __DIR__ . '/page-banner.php';
-unset($catalogActions); ?>
+<?php $catalogAll = Security::hasPermission('program.manage'); ?>
+<section class="home-head nw-head cat-head" aria-labelledby="catTitle">
+    <div class="nw-head__top">
+        <div class="home-head__text">
+            <h1 id="catTitle"><?= $catalogAll ? 'หลักสูตรและรายวิชา' : 'รายวิชา' ?></h1>
+            <p class="home-head__date"><?= ui_icon($catalogAll ? 'school' : 'book', 18) ?><span><?= $catalogAll ? 'จัดหลักสูตร รายวิชา ภาคการศึกษา กลุ่มเรียน และผู้สอนของคณะ' : 'ภาคการศึกษา และรายวิชาที่เปิดสอนในแต่ละภาค' ?></span></p>
+        </div>
+        <?php if (!empty($catalogActions)): ?><div class="qbk-actions"><?= $catalogActions ?></div><?php endif; ?>
+    </div>
+    <?= $catalogStats ?? '' ?>
+</section>
+<?php unset($catalogActions, $catalogStats, $catalogAll); ?>
 <?php endif; ?>
 
 <?php if ($catalogPart !== 'head'): ?>
 <?php /* ---------- แท็บ ---------- */ ?>
-<nav class="cv-tabbar cat-tabbar<?= Security::hasPermission('program.manage') ? ' cat-tabbar--formal' : '' ?>" aria-label="หลักสูตรและรายวิชา">
+<nav class="cv-tabbar cat-tabbar cat-tabbar--formal" aria-label="หลักสูตรและรายวิชา">
     <div class="cv-tabs cat-tabs">
         <?php foreach ($catalogTabs as [$href, $label, $icon, $can]): ?>
             <?php if (!$can) { continue; } ?>

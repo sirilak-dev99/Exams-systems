@@ -25,31 +25,32 @@ $termData = array_map(static function (array $t): array {
     ];
 }, $academicTerms);
 ?>
-<?php $catalogTab = '/academic-terms'; $catalogActions = $canManage ? '<button class="btn btn--primary" type="button" id="termNewBtn">+ เพิ่มภาคการศึกษา</button>' : ''; $catalogPart = 'head'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
+<?php ob_start(); ?>
+<section class="at-now" id="termNow" aria-labelledby="termNowTitle">
+    <span class="at-now__icon" aria-hidden="true"><?= ui_icon('calendar', 30) ?></span>
+    <div class="at-now__main">
+        <span class="at-now__eyebrow" id="termNowEyebrow">ภาคปัจจุบัน</span>
+        <h2 id="termNowTitle">—</h2>
+        <p class="at-now__dates" id="termNowDates"></p>
+    </div>
+    <div class="at-now__progress" id="termNowProgress" hidden>
+        <div class="at-now__row"><b id="termNowWeek"></b><span id="termNowLeft"></span></div>
+        <div class="at-bar" role="progressbar" aria-labelledby="termNowWeek" aria-valuemin="0" aria-valuemax="100" id="termNowBar"><span></span></div>
+    </div>
+</section>
+<?php $catalogStats = ob_get_clean(); ?>
+<?php $catalogTab = '/academic-terms'; $catalogActions = $canManage ? '<button class="btn slc-head__btn" type="button" id="termNewBtn">+ เพิ่มภาคการศึกษา</button>' : ''; $catalogPart = 'head'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
 
 <div class="at-page" id="termPage" data-can-manage="<?= $canManage ? '1' : '0' ?>">
-    <?php /* ---------- ภาคปัจจุบัน ---------- */ ?>
-    <section class="at-now" id="termNow" aria-labelledby="termNowTitle">
-        <span class="at-now__icon" aria-hidden="true"><?= ui_icon('calendar', 30) ?></span>
-        <div class="at-now__main">
-            <span class="at-now__eyebrow" id="termNowEyebrow">ภาคปัจจุบัน</span>
-            <h2 id="termNowTitle">—</h2>
-            <p class="at-now__dates" id="termNowDates"></p>
-        </div>
-        <div class="at-now__progress" id="termNowProgress" hidden>
-            <div class="at-now__row"><b id="termNowWeek"></b><span id="termNowLeft"></span></div>
-            <div class="at-bar" role="progressbar" aria-labelledby="termNowWeek" aria-valuemin="0" aria-valuemax="100" id="termNowBar"><span></span></div>
-        </div>
-    </section>
-
     <div class="alert alert--warning" id="termWarn" role="status" hidden></div>
 
-    <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
-    <div class="cat-card">
+    <?php /* ---------- แท็บ ตัวกรอง และตาราง ---------- */ ?>
+    <section class="home-sec qbk-sec cat-sheet" aria-labelledby="termListTitle">
+        <h2 class="sr-only" id="termListTitle">ภาคการศึกษาทั้งหมด</h2>
         <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
 
         <?php /* ---------- ตัวกรอง ---------- */ ?>
-        <section class="card qb-filters" aria-label="ตัวกรองภาคการศึกษา">
+        <section class="card qb-filters qbk-filters" aria-label="ตัวกรองภาคการศึกษา">
             <label class="qb-filter" for="fYear">
                 <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('calendar', 22) ?></span>
                 <span class="qb-filter__text"><b>ปีการศึกษา</b><select id="fYear" data-value="<?= Security::escape($year) ?>"><option value="">ทุกปี</option></select></span>
@@ -65,13 +66,8 @@ $termData = array_map(static function (array $t): array {
             </label>
             <div class="at-chips" id="termChips" aria-live="polite"></div>
         </section>
-    </div>
-
-    <?php /* ---------- ตาราง ---------- */ ?>
-    <section class="card card--flush" aria-labelledby="termListTitle">
-        <div class="card__head ex-head"><h2 id="termListTitle"><?= ui_icon('list', 24) ?> ภาคการศึกษาทั้งหมด</h2></div>
         <div class="table-wrap">
-            <table class="table qb-table at-table">
+            <table class="table qb-table cat-table cat-table--terms at-table">
                 <thead>
                     <tr>
                         <th scope="col">ภาคการศึกษา</th>

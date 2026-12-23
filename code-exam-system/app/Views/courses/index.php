@@ -58,19 +58,19 @@ $latest = $latest[0] ?? null;
     <?php /* ---------- สรุป ---------- */ ?>
     <?php $hero = [
         'icon'    => 'book',
-        'eyebrow' => 'รายวิชา',
+        'eyebrow' => 'รายวิชาทั้งหมด',
         'title'   => count($courses) . ' รายวิชา',
-        'sub'     => 'ผูกกับรุ่นหลักสูตรแล้วจึงเปิดสอนได้',
         'stats'   => [[count($groupOptions), 'กลุ่มวิชาที่ใช้', 'ccStatGroups', 'folder', 'กลุ่มที่มีรายวิชา'], [$latest ? (string)$latest['code'] : '—', 'เพิ่มล่าสุด', null, 'bolt', $latest ? (string)$latest['name'] : 'ยังไม่มีรายวิชา']],
         'add'     => $canManage ? ['courseNewBtn', '+ เพิ่มรายวิชา'] : null,
     ]; require dirname(__DIR__) . '/includes/catalog-hero.php'; ?>
 
-    <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
-    <div class="cat-card">
+    <?php /* ---------- แท็บ ตัวกรอง และตาราง ---------- */ ?>
+    <section class="home-sec qbk-sec cat-sheet" aria-labelledby="courseListTitle">
+        <h2 class="sr-only" id="courseListTitle">รายวิชาทั้งหมด</h2>
         <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
 
         <?php /* ---------- ตัวกรอง ---------- */ ?>
-        <section class="card qb-filters" role="search" aria-label="ตัวกรองรายวิชา">
+        <section class="card qb-filters qbk-filters" role="search" aria-label="ตัวกรองรายวิชา">
             <label class="qb-filter" for="fGroup">
                 <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('folder', 22) ?></span>
                 <span class="qb-filter__text"><b>กลุ่มวิชา</b><select id="fGroup">
@@ -88,13 +88,8 @@ $latest = $latest[0] ?? null;
             </label>
             <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหารายวิชา</span><input type="search" id="fQuery" value="<?= Security::escape($query) ?>" placeholder="ค้นหารหัสวิชาหรือชื่อวิชา" autocomplete="off"></label>
         </section>
-    </div>
-
-    <?php /* ---------- ตาราง ---------- */ ?>
-    <section class="card card--flush" aria-labelledby="courseListTitle">
-    <div class="card__head ex-head"><h2 id="courseListTitle"><?= ui_icon('book', 24) ?> รายวิชาทั้งหมด</h2></div>
     <div class="table-wrap">
-        <table class="table qb-table">
+        <table class="table qb-table cat-table cat-table--courses">
             <thead>
                 <tr>
                     <th scope="col">รหัสวิชา</th>

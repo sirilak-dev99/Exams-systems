@@ -27,28 +27,23 @@ $emptyGroups = count(array_filter($courseGroups, static fn ($g) => (int)$g['cour
     <?php /* ---------- สรุป ---------- */ ?>
     <?php $hero = [
         'icon'    => 'folder',
-        'eyebrow' => 'กลุ่มวิชา',
+        'eyebrow' => 'กลุ่มวิชาทั้งหมด',
         'title'   => count($courseGroups) . ' กลุ่มวิชา',
-        'sub'     => 'กดหลักสูตรของกลุ่มเพื่อดูรายวิชา',
         'stats'   => [[$courseTotal, 'รายวิชาทั้งหมด', 'cgStatCourses', 'book', 'รายวิชาในทุกกลุ่ม'], [$emptyGroups, 'กลุ่มที่ยังไม่มีวิชา', 'cgStatEmpty', 'folder', 'เพิ่มรายวิชาได้ที่แท็บรายวิชา']],
         'add'     => ['groupNewBtn', '+ เพิ่มกลุ่มวิชา'],
     ]; require dirname(__DIR__) . '/includes/catalog-hero.php'; ?>
 
-    <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
-    <div class="cat-card">
+    <?php /* ---------- แท็บ ตัวกรอง และตาราง ---------- */ ?>
+    <section class="home-sec qbk-sec cat-sheet" aria-labelledby="groupListTitle">
+        <h2 class="sr-only" id="groupListTitle">กลุ่มวิชาทั้งหมด</h2>
         <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
 
         <?php /* ---------- ตัวกรอง ---------- */ ?>
-        <section class="card qb-filters" role="search" aria-label="ค้นหากลุ่มวิชา">
+        <section class="card qb-filters qbk-filters" role="search" aria-label="ค้นหากลุ่มวิชา">
             <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหากลุ่มวิชา</span><input type="search" id="q" value="<?= Security::escape($q) ?>" placeholder="ค้นหาชื่อกลุ่มวิชา" autocomplete="off"></label>
         </section>
-    </div>
-
-    <?php /* ---------- ตาราง ---------- */ ?>
-    <section class="card card--flush" aria-labelledby="groupListTitle">
-        <div class="card__head ex-head"><h2 id="groupListTitle"><?= ui_icon('folder', 24) ?> กลุ่มวิชาทั้งหมด</h2></div>
         <div class="table-wrap">
-            <table class="table qb-table">
+            <table class="table qb-table cat-table cat-table--groups">
                 <thead>
                     <tr>
                         <th scope="col">ชื่อกลุ่มวิชา</th>

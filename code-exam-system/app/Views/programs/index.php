@@ -33,20 +33,20 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
 <div class="at-page" id="programList">
     <?php $hero = [
         'icon'    => 'school',
-        'eyebrow' => 'หลักสูตร',
+        'eyebrow' => 'หลักสูตรทั้งหมด',
         'title'   => count($programs) . ' หลักสูตร',
-        'sub'     => 'กดชื่อหลักสูตรเพื่อดูรายละเอียด',
-        'stats'   => [[$activePrograms, 'ใช้งานอยู่', null, 'check', 'จาก ' . count($programs) . ' หลักสูตร'], [array_sum(array_map(static fn ($p) => (int)$p['versions_count'], $programs)), 'ฉบับหลักสูตร', null, 'layers', 'รวมทุกหลักสูตร']],
+        'stats'   => [[$activePrograms, 'ใช้งานอยู่', null, 'check'], [array_sum(array_map(static fn ($p) => (int)$p['versions_count'], $programs)), 'ฉบับหลักสูตร', null, 'layers']],
         'add'     => ['programNewBtn', '+ เพิ่มหลักสูตร', 'data-program-new'],
     ]; require dirname(__DIR__) . '/includes/catalog-hero.php'; ?>
 
-    <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
-    <div class="cat-card">
+    <?php /* ---------- แท็บ ตัวกรอง และตาราง ---------- */ ?>
+    <section class="home-sec qbk-sec cat-sheet" aria-labelledby="programListTitle">
+        <h2 class="sr-only" id="programListTitle">หลักสูตรทั้งหมด</h2>
         <?php $catalogPart = 'tabs'; require dirname(__DIR__) . '/includes/catalog-tabs.php'; ?>
 
         <?php if ($programs): ?>
         <?php /* ---------- ตัวกรอง ---------- */ ?>
-        <section class="card qb-filters" role="search" aria-label="ตัวกรองหลักสูตร">
+        <section class="card qb-filters qbk-filters" role="search" aria-label="ตัวกรองหลักสูตร">
             <label class="qb-filter" for="pStatusFilter">
                 <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('tag', 22) ?></span>
                 <span class="qb-filter__text"><b>สถานะ</b><select id="pStatusFilter">
@@ -59,15 +59,11 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
             <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาหลักสูตร</span><input type="search" id="pSearch" placeholder="ค้นหารหัสหรือชื่อหลักสูตร" autocomplete="off"></label>
         </section>
         <?php endif; ?>
-    </div>
-
-    <section class="card card--flush" aria-labelledby="programListTitle">
-        <div class="card__head ex-head"><h2 id="programListTitle"><?= ui_icon('school', 24) ?> หลักสูตรทั้งหมด</h2></div>
         <?php if (!$programs): ?>
             <div class="empty"><?= ui_icon('inbox', 40) ?><b>ยังไม่มีหลักสูตร</b><span class="muted">กด "+ เพิ่มหลักสูตร" ด้านบนเพื่อเริ่ม</span></div>
         <?php else: ?>
             <div class="table-wrap">
-                <table class="table qb-table">
+                <table class="table qb-table cat-table cat-table--programs">
                     <thead>
                         <tr>
                             <th scope="col">รหัส</th>
@@ -108,33 +104,32 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
     </nav>
 
     <?php /* ---------- หลักสูตรที่เลือก ---------- */ ?>
-    <section class="card card--flush pg-sheet" id="programPanel" aria-labelledby="programTitle" data-years="<?= (int)($selected['duration_years'] ?? 4) ?>"
+    <section class="pg-page" id="programPanel" aria-labelledby="programTitle" data-years="<?= (int)($selected['duration_years'] ?? 4) ?>"
          data-id="<?= (int)$selected['id_programs'] ?>"
          data-code="<?= Security::escape((string)$selected['code']) ?>"
          data-name="<?= Security::escape((string)$selected['name']) ?>"
          data-status="<?= Security::escape((string)$selected['status']) ?>">
-        <header class="pg-detail">
-            <div id="programHead">
-            <div class="pg-detail__top">
-                <a class="pg-detail__back" href="<?= Security::escape($appUrl) ?>/programs"><?= ui_icon('chev', 18) ?> กลับไปรายการหลักสูตร</a>
-                <span class="pg-detail__kind"><?= ui_icon('file', 16) ?> รายละเอียดหลักสูตร</span>
-            </div>
-            <div class="pg-detail__head">
-                <span class="pg-detail__icon" aria-hidden="true"><?= ui_icon('school', 28) ?></span>
-                <div class="pg-detail__title">
+        <?php /* ---------- แบนเนอร์ ---------- */ ?>
+        <div class="home-head nw-head cat-head">
+            <div class="nw-head__top" id="programHead">
+                <div class="home-head__text">
                     <h1 id="programTitle"><?= Security::escape((string)$selected['name']) ?></h1>
-                    <p><span class="badge badge--<?= $selected['status'] === 'active' ? 'active' : Security::escape((string)$selected['status']) ?>"><?= Security::escape($statusLabels[$selected['status']] ?? (string)$selected['status']) ?></span><?php if ((string)($selected['code'] ?? '') !== ''): ?> รหัสหลักสูตร <b><?= Security::escape((string)$selected['code']) ?></b><?php endif; ?></p>
+                    <p class="home-head__date cat-head__meta"><span class="badge badge--<?= $selected['status'] === 'active' ? 'active' : Security::escape((string)$selected['status']) ?>"><?= Security::escape($statusLabels[$selected['status']] ?? (string)$selected['status']) ?></span><?php if ((string)($selected['code'] ?? '') !== ''): ?><span>รหัสหลักสูตร <b><?= Security::escape((string)$selected['code']) ?></b></span><?php endif; ?></p>
                 </div>
-                <button class="btn btn--secondary pg-detail__edit" type="button" id="programEditBtn"><?= ui_icon('pencil', 18) ?> แก้ไขหลักสูตร</button>
+                <div class="qbk-actions">
+                    <a class="btn qbk-ghost" id="programDoc" href="#" target="_blank" rel="noopener" hidden><?= ui_icon('file', 18) ?> เล่มหลักสูตร</a>
+                    <button class="btn qbk-ghost" type="button" id="programEditBtn"><?= ui_icon('pencil', 18) ?> แก้ไขหลักสูตร</button>
+                </div>
             </div>
-            </div>
-            <dl class="pg-facts">
-                <div><dt>ฉบับที่ใช้</dt><dd id="programSub">—</dd></div>
-                <div><dt id="pgStatAllLabel">รายวิชาในหลักสูตร</dt><dd id="pgStatAll">—</dd></div>
-                <div><dt id="pgStatOpenLabel">เปิดสอนภาคนี้</dt><dd id="pgStatOpen">—</dd></div>
-                <div><dt>ยังไม่เปิดสอน</dt><dd id="pgStatWait">—</dd></div>
-            </dl>
-        </header>
+            <ul class="home-kpis cat-kpis" aria-label="สรุปหลักสูตร">
+                <li class="cat-kpi"><span class="home-kpi__icon" aria-hidden="true"><?= ui_icon('layers', 20) ?></span><span class="home-kpi__text"><b id="programSub">—</b><span>ฉบับที่แสดง</span></span></li>
+                <li class="cat-kpi"><span class="home-kpi__icon" aria-hidden="true"><?= ui_icon('book', 20) ?></span><span class="home-kpi__text"><b id="pgStatAll">—</b><span id="pgStatAllLabel">รายวิชาในหลักสูตร</span></span></li>
+                <li class="cat-kpi"><span class="home-kpi__icon" aria-hidden="true"><?= ui_icon('check', 20) ?></span><span class="home-kpi__text"><b id="pgStatOpen">—</b><span id="pgStatOpenLabel">เปิดสอนภาคนี้</span></span></li>
+                <li class="cat-kpi"><span class="home-kpi__icon" aria-hidden="true"><?= ui_icon('calendar', 20) ?></span><span class="home-kpi__text"><b id="pgStatWait">—</b><span>ยังไม่เปิดสอน</span></span></li>
+            </ul>
+        </div>
+
+        <div class="card card--flush pg-sheet">
 
         <?php /* ---------- แท็บ ---------- */ ?>
         <div class="pg-tabs">
@@ -178,7 +173,7 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
                 <p class="panel__count" id="courseCount" aria-live="polite"></p>
             </div>
             <div id="courseTable"><p class="muted">กำลังโหลด…</p></div>
-            <template id="pgIcons"><span data-i="eye"><?= ui_icon('eye', 20) ?></span><span data-i="users"><?= ui_icon('users', 20) ?></span><span data-i="pencil"><?= ui_icon('pencil', 20) ?></span><span data-i="folder"><?= ui_icon('folder', 24) ?></span><span data-i="chev"><?= ui_icon('chev', 20) ?></span><span data-i="plus"><?= ui_icon('file-plus', 24) ?></span><span data-i="school"><?= ui_icon('school', 20) ?></span></template>
+            <template id="pgIcons"><span data-i="file"><?= ui_icon('file', 20) ?></span><span data-i="trash"><?= ui_icon('trash', 20) ?></span><span data-i="upload"><?= ui_icon('upload', 18) ?></span><span data-i="eye"><?= ui_icon('eye', 20) ?></span><span data-i="users"><?= ui_icon('users', 20) ?></span><span data-i="pencil"><?= ui_icon('pencil', 20) ?></span><span data-i="folder"><?= ui_icon('folder', 24) ?></span><span data-i="chev"><?= ui_icon('chev', 20) ?></span><span data-i="plus"><?= ui_icon('file-plus', 24) ?></span><span data-i="school"><?= ui_icon('school', 20) ?></span></template>
         </div>
 
         <?php /* ---------- แท็บนิสิตตามรุ่น ---------- */ ?>
@@ -254,6 +249,8 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
                         <select class="select" id="sVersion" disabled><option value="">ยังไม่มีฉบับ</option></select>
                     </div>
                     <ul class="pg-versions" id="settingsVersions" aria-live="polite"></ul>
+                    <p class="pg-dochint">เล่มหลักสูตร (มคอ.2) แนบได้ฉบับละ 1 ไฟล์ · PDF หรือ Word ไม่เกิน 20 MB</p>
+                    <input class="sr-only" type="file" id="versionDoc" accept=".pdf,.doc,.docx" tabindex="-1" aria-label="เลือกไฟล์เล่มหลักสูตร">
                 </section>
             </div>
 
@@ -267,6 +264,7 @@ $activePrograms = count(array_filter($programs, static fn ($p) => $p['status'] =
                 </div>
                 <button class="btn btn--danger-outline btn--sm" type="button" id="programDeleteBtn">ลบหลักสูตร</button>
             </div>
+        </div>
         </div>
     </section>
 

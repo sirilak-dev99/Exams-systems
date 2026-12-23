@@ -22,13 +22,14 @@ $steps = [
 
 <form class="pn" id="pnForm" novalidate>
     <?php /* ---------- หัวหน้าและขั้นตอน ---------- */ ?>
-    <header class="card pn-head">
-        <span class="pn-head__icon" aria-hidden="true"><?= ui_icon('school', 28) ?></span>
-        <div class="pn-head__text">
-            <h1>เพิ่มหลักสูตรใหม่</h1>
-            <p>ทำทีละขั้น ข้อมูลจะยังไม่ถูกบันทึกจนกว่าจะกดบันทึกในขั้นสุดท้าย</p>
+    <section class="home-head nw-head cat-head" aria-labelledby="pnTitle">
+        <div class="home-head__text">
+            <h1 id="pnTitle">เพิ่มหลักสูตรใหม่</h1>
+            <p class="home-head__date"><?= ui_icon('school', 18) ?><span>ทำทีละขั้น ข้อมูลจะยังไม่ถูกบันทึกจนกว่าจะกดบันทึกในขั้นสุดท้าย</span></p>
         </div>
+    </section>
 
+    <header class="card pn-head pn-head--steps">
         <nav class="eb-steps pn-steps" id="pnSteps" aria-label="ขั้นตอนการเพิ่มหลักสูตร">
             <ol class="eb-steps__list">
                 <?php foreach ($steps as $no => [$label, $desc]): ?>
@@ -92,11 +93,17 @@ $steps = [
                 </div>
             </div>
             <div class="field">
-                <span class="field__label">ไฟล์เล่มหลักสูตร (มคอ.2)</span>
-                <div class="pn-file">
+                <span class="field__label" id="pDocLabel">ไฟล์เล่มหลักสูตร (มคอ.2) <small>(ไม่บังคับ)</small></span>
+                <div class="pn-file" id="pDocBox">
                     <span class="pn-file__icon" aria-hidden="true"><?= ui_icon('file', 22) ?></span>
-                    <span class="pn-file__text"><b>รอข้อมูลจากระบบ</b><small>ระบบยังไม่รองรับการแนบไฟล์หลักสูตร · เมื่อพร้อมจะแนบได้ที่หน้านี้และหน้าหลักสูตร</small></span>
+                    <span class="pn-file__text" aria-live="polite"><b id="pDocName">ยังไม่ได้เลือกไฟล์</b><small id="pDocHint">PDF หรือ Word ไม่เกิน 20 MB · แนบภายหลังได้ที่แท็บตั้งค่าหลักสูตร</small></span>
+                    <span class="pn-file__acts">
+                        <button class="btn btn--ghost btn--sm" type="button" id="pDocClear" hidden>เอาออก</button>
+                        <button class="btn btn--secondary btn--sm" type="button" id="pDocPick" aria-describedby="pDocLabel pDocError">เลือกไฟล์</button>
+                    </span>
+                    <input class="sr-only" type="file" id="pDoc" accept=".pdf,.doc,.docx" tabindex="-1" aria-labelledby="pDocLabel">
                 </div>
+                <span class="field__error" id="pDocError" role="alert" hidden></span>
             </div>
         </div>
 
@@ -181,6 +188,7 @@ $steps = [
         <div class="pn-step" data-step="4" hidden>
             <dl class="pn-sum">
                 <div><dt>หลักสูตร</dt><dd class="pn-sum__text" id="pnSumName">—</dd></div>
+                <div><dt>ไฟล์เล่มหลักสูตร</dt><dd class="pn-sum__text" id="pnSumDoc">—</dd></div>
                 <div><dt>รายวิชาทั้งหมด</dt><dd id="pnSumRows">0</dd></div>
                 <div><dt>วิชาใหม่ที่จะสร้าง</dt><dd id="pnSumNew">0</dd></div>
                 <div><dt>ยังไม่ระบุชั้นปี</dt><dd id="pnSumNoYear">0</dd></div>
