@@ -119,7 +119,7 @@
             kind: r.exam_kind,
             courses_id: r.id_courses,
             score_visible: visible,
-            answers_visible: visible,
+            answers_visible: false, // ปิดเฉลย/คำตอบรายข้อถาวรตามโลจิกใหม่
             score_pending: waiting,
             total_score: visible && !waiting ? r.score : null,
             percent: visible && !waiting ? r.percent : null,
@@ -156,8 +156,12 @@
                 })
             });
         },
-        '/me/results': function (d) {
-            return Object.assign({}, d, { results: (d.results || []).map(result) });
+        '/me/results/': function (d) {
+            var att = d.attempt || {};
+            var head = result(Object.assign({
+                pending_manual: Number(att.pending_manual || 0)
+            }, att));
+            return { result: head, items: null };
         },
         '/me/results/': function (d) {
             var unchecked = (d.items || []).filter(function (i) {
