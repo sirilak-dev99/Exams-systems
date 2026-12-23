@@ -359,3 +359,5 @@ $router->post('/api/schedules', [ClassScheduleController::class, 'store']);
 $router->post('/api/schedules/{id}', [ClassScheduleController::class, 'update']);
 // ลบรายการตารางเรียนตามรหัส
 $router->post('/api/schedules/{id}/delete', [ClassScheduleController::class, 'destroy']);
+// ดูตารางสอนของอาจารย์ที่เข้าสู่ระบบ (อ่านอย่างเดียว)
+$router->get('/me/teaching-schedule', [ClassScheduleController::class, 'myTeachingSchedule']);

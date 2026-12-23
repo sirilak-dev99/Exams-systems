@@ -1336,12 +1336,15 @@ final class AttemptModel
         ]);
     }
 
-    private function sanitizeAttemptForClient(?array $attempt): ?array
+    private function sanitizeAttemptForClient(array $attempt): array
     {
-        if ($attempt === null) {
-            return null;
-        }
-        unset($attempt['resume_token_hash']);
+        unset(
+            $attempt['resume_token_hash'],
+            $attempt['score'],
+            $attempt['raw_score'],
+            $attempt['max_score']
+        );
+
         return $attempt;
     }
 
