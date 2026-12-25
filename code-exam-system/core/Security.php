@@ -226,6 +226,19 @@ final class Security
         return false;
     }
 
+    private static function renderForbiddenPage(string $message): never
+    {
+        http_response_code(403);
+        $errorMessage = $message;
+        $errorView = dirname(__DIR__) . '/app/Views/errors/403.php';
+        if (is_file($errorView)) {
+            require $errorView;
+        } else {
+            echo '403 Forbidden - ' . self::escape($message);
+        }
+        exit;
+    }
+
     public static function requireRole(array $roles): void
     {
         self::requireLogin();
@@ -233,9 +246,7 @@ final class Security
             if (self::wantsJson()) {
                 self::sendJsonError(403, 'FORBIDDEN', 'คุณไม่มีสิทธิ์เข้าถึงส่วนนี้');
             }
-            http_response_code(403);
-            echo '403 Forbidden - คุณไม่มีสิทธิ์เข้าถึงหน้านี้';
-            exit;
+            self::renderForbiddenPage('คุณไม่มีสิทธิ์เข้าถึงหน้านี้');
         }
     }
 
@@ -268,9 +279,7 @@ final class Security
             if (self::wantsJson()) {
                 self::sendJsonError(403, 'FORBIDDEN', 'บัญชีของคุณไม่ได้รับอนุญาตให้ดำเนินการนี้');
             }
-            http_response_code(403);
-            echo '403 Forbidden - บัญชีของคุณไม่ได้รับอนุญาตให้ดำเนินการนี้';
-            exit;
+            self::renderForbiddenPage('บัญชีของคุณไม่ได้รับอนุญาตให้ดำเนินการนี้');
         }
     }
 

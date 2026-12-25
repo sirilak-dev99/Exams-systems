@@ -1308,18 +1308,50 @@ final class AttemptModel
                 }
             }
 
+            $stmtFindNotif = $this->db->prepare("
+                SELECT id_notifications
+                FROM notifications
+                WHERE users_id = :uid
+                    AND type = 'grading_unassigned'
+                    AND ref_table = 'exams'
+                    AND ref_id = :eid
+                    AND is_read = 0
+                ORDER BY id_notifications DESC
+                LIMIT 1
+            ");
+            $stmtUpdNotif = $this->db->prepare("
+                UPDATE notifications
+                SET title = :title,
+                    message = :message,
+                    created_at = NOW()
+                WHERE id_notifications = :nid
+            ");
             $meModel = new MeModel();
-            $pendingCount = count($attemptAnswerIds);
+
             foreach (array_values(array_unique($recipientIds)) as $rid) {
-                $meModel->createNotification(
-                    $rid,
-                    'grading_unassigned',
-                    'มีคำตอบอัตนัยรอมอบหมายผู้ตรวจ',
-                    "ชุดข้อสอบ #{$examId} (กลุ่มเรียน #{$sectionId}) มีคำตอบ {$pendingCount} ข้อที่ยังไม่ได้มอบหมายผู้ตรวจ กรุณาจัดการที่หน้ามอบหมายผู้ตรวจ",
-                    '/exams/' . $examId . '/grading',
-                    'exams',
-                    $examId
-                );
+                $title = 'มีคำตอบอัตนัยรอมอบหมายผู้ตรวจ';
+                $message = "ชุดข้อสอบ #{$examId} มีคำตอบอัตนัยที่ยังไม่ได้มอบหมายผู้ตรวจ กรุณาจัดการที่หน้ามอบหมายผู้ตรวจ";
+
+                $stmtFindNotif->execute([':uid' => $rid, ':eid' => $examId]);
+                $existingNotifId = $stmtFindNotif->fetchColumn();
+
+                if ($existingNotifId !== false) {
+                    $stmtUpdNotif->execute([
+                        ':title'   => $title,
+                        ':message' => $message,
+                        ':nid'     => (int)$existingNotifId,
+                    ]);
+                } else {
+                    $meModel->createNotification(
+                        $rid,
+                        'grading_unassigned',
+                        $title,
+                        $message,
+                        '/exams/' . $examId . '/grading',
+                        'exams',
+                        $examId
+                    );
+                }
             }
             return;
         }

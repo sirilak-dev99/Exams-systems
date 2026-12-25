@@ -333,7 +333,21 @@ final class ImportModel
                 $courseId = $item['existing_course_id'] ?? ($existingCourses[$item['code']] ?? null);
                 $gid      = $item['course_groups_id'];
 
-                if ($courseId === null) {
+                if ($courseId !== null && isset($deletedCourses[$item['code']])) {
+                    $this->db->prepare("
+                        UPDATE courses
+                        SET deleted_at = NULL,
+                            name = :name,
+                            course_groups_id = COALESCE(:gid, course_groups_id),
+                            updated_at = NOW()
+                        WHERE id_courses = :id
+                    ")->execute([
+                        ':name' => $item['name'],
+                        ':gid'  => $gid,
+                        ':id'   => $courseId,
+                    ]);
+                    unset($deletedCourses[$item['code']]);
+                } elseif ($courseId === null) {
                     if ($gid === null && $item['new_group_name'] !== null) {
                         $lowerName = mb_strtolower($item['new_group_name']);
                         if (isset($groupsByName[$lowerName])) {
