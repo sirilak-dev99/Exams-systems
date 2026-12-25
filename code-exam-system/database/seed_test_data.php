@@ -629,8 +629,8 @@ try {
 
     foreach ($questionVersionIds as $qvItem) {
         $stmtFindEq->execute([
-            ':eid'  => $examId,
-            ':qvid' => $qvItem['question_version_id'],
+            ':eid' => $examId,
+            ':qid' => $qvItem['questions_id'],
         ]);
         if ($stmtFindEq->fetchColumn() === false) {
             $stmtNextSort->execute([':eid' => $examId]);
@@ -765,8 +765,8 @@ try {
 
     foreach ($questionVersionIds as $qvItem) {
         $stmtFindEq->execute([
-            ':eid'  => $gpsExamId,
-            ':qvid' => $qvItem['question_version_id'],
+            ':eid' => $gpsExamId,
+            ':qid' => $qvItem['questions_id'],
         ]);
         if ($stmtFindEq->fetchColumn() === false) {
             $stmtNextSort->execute([':eid' => $gpsExamId]);
@@ -831,30 +831,30 @@ try {
 }
 
 // =====================================================
-    // 15. Seed ตารางเรียนตัวอย่าง (Class Schedules - ข้อ 7)
-    // =====================================================
-    $sampleSchedules = [
-        [
-            'day_of_week'   => 1, // จันทร์
-            'start_time'    => '09:00:00',
-            'end_time'      => '11:00:00',
-            'room'          => 'IF-301',
-            'building'      => 'IF',
-            'schedule_type' => 'lecture',
-            'note'          => '[SEED] บรรยาย IT401 กลุ่ม 01',
-        ],
-        [
-            'day_of_week'   => 3, // พุธ
-            'start_time'    => '13:00:00',
-            'end_time'      => '16:00:00',
-            'room'          => 'IF-405',
-            'building'      => 'IF',
-            'schedule_type' => 'lab',
-            'note'          => '[SEED] ปฏิบัติการ IT401 กลุ่ม 01',
-        ],
-    ];
+// 15. Seed ตารางเรียนตัวอย่าง (Class Schedules - ข้อ 7)
+// =====================================================
+$sampleSchedules = [
+    [
+        'day_of_week'   => 1, // จันทร์
+        'start_time'    => '09:00:00',
+        'end_time'      => '11:00:00',
+        'room'          => 'IF-301',
+        'building'      => 'IF',
+        'schedule_type' => 'lecture',
+        'note'          => '[SEED] บรรยาย IT401 กลุ่ม 01',
+    ],
+    [
+        'day_of_week'   => 3, // พุธ
+        'start_time'    => '13:00:00',
+        'end_time'      => '16:00:00',
+        'room'          => 'IF-405',
+        'building'      => 'IF',
+        'schedule_type' => 'lab',
+        'note'          => '[SEED] ปฏิบัติการ IT401 กลุ่ม 01',
+    ],
+];
 
-    $stmtFindSched = $pdo->prepare("
+$stmtFindSched = $pdo->prepare("
         SELECT id_class_schedules FROM class_schedules
         WHERE course_offerings_id = :oid
           AND sections_id = :sid
@@ -863,7 +863,7 @@ try {
           AND deleted_at IS NULL
         LIMIT 1
     ");
-    $stmtInsSched = $pdo->prepare("
+$stmtInsSched = $pdo->prepare("
         INSERT INTO class_schedules (
             course_offerings_id, sections_id, day_of_week,
             start_time, end_time, room, building,
@@ -875,46 +875,46 @@ try {
         )
     ");
 
-    foreach ($sampleSchedules as $sc) {
-        $stmtFindSched->execute([
+foreach ($sampleSchedules as $sc) {
+    $stmtFindSched->execute([
+        ':oid'        => $offeringId,
+        ':sid'        => $sectionId,
+        ':dow'        => $sc['day_of_week'],
+        ':start_time' => $sc['start_time'],
+    ]);
+    if ($stmtFindSched->fetchColumn() === false) {
+        $stmtInsSched->execute([
             ':oid'        => $offeringId,
             ':sid'        => $sectionId,
             ':dow'        => $sc['day_of_week'],
             ':start_time' => $sc['start_time'],
+            ':end_time'   => $sc['end_time'],
+            ':room'       => $sc['room'],
+            ':building'   => $sc['building'],
+            ':type'       => $sc['schedule_type'],
+            ':note'       => $sc['note'],
+            ':created_by' => $staffId,
         ]);
-        if ($stmtFindSched->fetchColumn() === false) {
-            $stmtInsSched->execute([
-                ':oid'        => $offeringId,
-                ':sid'        => $sectionId,
-                ':dow'        => $sc['day_of_week'],
-                ':start_time' => $sc['start_time'],
-                ':end_time'   => $sc['end_time'],
-                ':room'       => $sc['room'],
-                ':building'   => $sc['building'],
-                ':type'       => $sc['schedule_type'],
-                ':note'       => $sc['note'],
-                ':created_by' => $staffId,
-            ]);
-        }
     }
+}
 
-    // =====================================================
-    // 16. Seed ชุดสอบแยกตาม show_answer (after_announce / never)
-    // =====================================================
-    $policyExams = [
-        [
-            'title'       => '[SEED] แบบทดสอบซ่อนคะแนน (after_announce)',
-            'show_answer' => 'after_announce',
-            'status'      => 'published',
-        ],
-        [
-            'title'       => '[SEED] แบบทดสอบไม่แสดงคะแนน (never)',
-            'show_answer' => 'never',
-            'status'      => 'closed',
-        ],
-    ];
+// =====================================================
+// 16. Seed ชุดสอบแยกตาม show_answer (after_announce / never)
+// =====================================================
+$policyExams = [
+    [
+        'title'       => '[SEED] แบบทดสอบซ่อนคะแนน (after_announce)',
+        'show_answer' => 'after_announce',
+        'status'      => 'published',
+    ],
+    [
+        'title'       => '[SEED] แบบทดสอบไม่แสดงคะแนน (never)',
+        'show_answer' => 'never',
+        'status'      => 'closed',
+    ],
+];
 
-    $stmtInsPolicyExam = $pdo->prepare("
+$stmtInsPolicyExam = $pdo->prepare("
         INSERT INTO exams (
             course_offerings_id, courses_id, parent_exam_id, created_by,
             kind, title, mode, duration_min, grace_period_min, max_attempts,
@@ -930,86 +930,86 @@ try {
         )
     ");
 
-    foreach ($policyExams as $pe) {
-        $stmtFindExam->execute([':oid' => $offeringId, ':title' => $pe['title']]);
-        $peId = $stmtFindExam->fetchColumn();
-        if ($peId === false) {
-            $stmtInsPolicyExam->execute([
-                ':oid'         => $offeringId,
-                ':cid'         => $courseId,
-                ':by_user'     => $teacherId,
-                ':title'       => $pe['title'],
-                ':show_answer' => $pe['show_answer'],
-                ':status'      => $pe['status'],
-            ]);
-            $peId = (int)$pdo->lastInsertId();
-        } else {
-            $peId = (int)$peId;
-        }
+foreach ($policyExams as $pe) {
+    $stmtFindExam->execute([':oid' => $offeringId, ':title' => $pe['title']]);
+    $peId = $stmtFindExam->fetchColumn();
+    if ($peId === false) {
+        $stmtInsPolicyExam->execute([
+            ':oid'         => $offeringId,
+            ':cid'         => $courseId,
+            ':by_user'     => $teacherId,
+            ':title'       => $pe['title'],
+            ':show_answer' => $pe['show_answer'],
+            ':status'      => $pe['status'],
+        ]);
+        $peId = (int)$pdo->lastInsertId();
+    } else {
+        $peId = (int)$peId;
+    }
 
-        $pdo->prepare("
+    $pdo->prepare("
             INSERT IGNORE INTO exam_sections (exams_id, sections_id, course_offerings_id)
             VALUES (:eid, :sid, :oid)
         ")->execute([':eid' => $peId, ':sid' => $sectionId, ':oid' => $offeringId]);
 
-        foreach ($questionVersionIds as $qvItem) {
-            $stmtFindEq->execute([':eid' => $peId, ':qvid' => $qvItem['question_version_id']]);
-            if ($stmtFindEq->fetchColumn() === false) {
-                $stmtNextSort->execute([':eid' => $peId]);
-                $stmtInsEq->execute([
-                    ':eid'      => $peId,
-                    ':qid'      => $qvItem['questions_id'],
-                    ':qvid'     => $qvItem['question_version_id'],
-                    ':cid'      => $courseId,
-                    ':sort_ord' => (int)$stmtNextSort->fetchColumn(),
-                    ':score'    => $qvItem['score'],
-                ]);
-            }
-        }
-
-        foreach ([$stu02Id, $stu99Id] as $stuId) {
-            $stmtFindElig->execute([':eid' => $peId, ':uid' => $stuId]);
-            $eligId = $stmtFindElig->fetchColumn();
-            if ($eligId === false) {
-                $stmtInsElig->execute([
-                    ':eid' => $peId,
-                    ':uid' => $stuId,
-                    ':sid' => $sectionId,
-                    ':oid' => $offeringId,
-                ]);
-                $eligId = (int)$pdo->lastInsertId();
-            } else {
-                $eligId = (int)$eligId;
-            }
-
-            $stmtFindGrant->execute([':elig_id' => $eligId]);
-            if ($stmtFindGrant->fetchColumn() === false) {
-                $stmtInsGrant->execute([
-                    ':elig_id' => $eligId,
-                    ':by_user' => $teacherId,
-                ]);
-            }
+    foreach ($questionVersionIds as $qvItem) {
+        $stmtFindEq->execute([':eid' => $peId, ':qid' => $qvItem['questions_id']]);
+        if ($stmtFindEq->fetchColumn() === false) {
+            $stmtNextSort->execute([':eid' => $peId]);
+            $stmtInsEq->execute([
+                ':eid'      => $peId,
+                ':qid'      => $qvItem['questions_id'],
+                ':qvid'     => $qvItem['question_version_id'],
+                ':cid'      => $courseId,
+                ':sort_ord' => (int)$stmtNextSort->fetchColumn(),
+                ':score'    => $qvItem['score'],
+            ]);
         }
     }
 
-    // =====================================================
-    // 17. Seed Grant สอบซ่อม (make_up) พร้อม score_cap_policy
-    //     - student02: half
-    //     - stu.test : pass_threshold
-    // =====================================================
-    $makeupConfigs = [
-        ['uid' => $stu02Id, 'policy' => 'half'],
-        ['uid' => $stu99Id, 'policy' => 'pass_threshold'],
-    ];
+    foreach ([$stu02Id, $stu99Id] as $stuId) {
+        $stmtFindElig->execute([':eid' => $peId, ':uid' => $stuId]);
+        $eligId = $stmtFindElig->fetchColumn();
+        if ($eligId === false) {
+            $stmtInsElig->execute([
+                ':eid' => $peId,
+                ':uid' => $stuId,
+                ':sid' => $sectionId,
+                ':oid' => $offeringId,
+            ]);
+            $eligId = (int)$pdo->lastInsertId();
+        } else {
+            $eligId = (int)$eligId;
+        }
 
-    $stmtFindMakeup = $pdo->prepare("
+        $stmtFindGrant->execute([':elig_id' => $eligId]);
+        if ($stmtFindGrant->fetchColumn() === false) {
+            $stmtInsGrant->execute([
+                ':elig_id' => $eligId,
+                ':by_user' => $teacherId,
+            ]);
+        }
+    }
+}
+
+// =====================================================
+// 17. Seed Grant สอบซ่อม (make_up) พร้อม score_cap_policy
+//     - student02: half
+//     - stu.test : pass_threshold
+// =====================================================
+$makeupConfigs = [
+    ['uid' => $stu02Id, 'policy' => 'half'],
+    ['uid' => $stu99Id, 'policy' => 'pass_threshold'],
+];
+
+$stmtFindMakeup = $pdo->prepare("
         SELECT id_exam_eligibility_grants FROM exam_eligibility_grants
         WHERE exam_eligibilities_id = :elig_id
           AND grant_type = 'make_up'
           AND score_cap_policy = :policy
         LIMIT 1
     ");
-    $stmtInsMakeup = $pdo->prepare("
+$stmtInsMakeup = $pdo->prepare("
         INSERT INTO exam_eligibility_grants (
             exam_eligibilities_id, grant_type, status,
             open_at, close_at, max_attempts, grace_period_min, score_cap_policy,
@@ -1021,21 +1021,21 @@ try {
         )
     ");
 
-    foreach ($makeupConfigs as $mc) {
-        $stmtFindElig->execute([':eid' => $examId, ':uid' => $mc['uid']]);
-        $eligId = $stmtFindElig->fetchColumn();
-        if ($eligId === false) {
-            continue;
-        }
-        $eligId = (int)$eligId;
-
-        $stmtFindMakeup->execute([':elig_id' => $eligId, ':policy' => $mc['policy']]);
-        if ($stmtFindMakeup->fetchColumn() === false) {
-            $stmtInsMakeup->execute([
-                ':elig_id' => $eligId,
-                ':policy'  => $mc['policy'],
-                ':reason'  => '[SEED] สิทธิ์สอบซ่อมทดสอบเพดานคะแนน (' . $mc['policy'] . ')',
-                ':by_user' => $teacherId,
-            ]);
-        }
+foreach ($makeupConfigs as $mc) {
+    $stmtFindElig->execute([':eid' => $examId, ':uid' => $mc['uid']]);
+    $eligId = $stmtFindElig->fetchColumn();
+    if ($eligId === false) {
+        continue;
     }
+    $eligId = (int)$eligId;
+
+    $stmtFindMakeup->execute([':elig_id' => $eligId, ':policy' => $mc['policy']]);
+    if ($stmtFindMakeup->fetchColumn() === false) {
+        $stmtInsMakeup->execute([
+            ':elig_id' => $eligId,
+            ':policy'  => $mc['policy'],
+            ':reason'  => '[SEED] สิทธิ์สอบซ่อมทดสอบเพดานคะแนน (' . $mc['policy'] . ')',
+            ':by_user' => $teacherId,
+        ]);
+    }
+}

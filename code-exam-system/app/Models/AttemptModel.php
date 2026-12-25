@@ -1244,12 +1244,13 @@ final class AttemptModel
             ':id'           => $attemptId,
         ]);
 
+        $assignedByUserId = (int)($exam['created_by'] ?? 0);
         if ($essayAnswerIds !== []) {
             $this->createEssayGradingAssignmentsIfMissing(
                 $examId,
                 (int)$attempt['sections_id'],
                 $essayAnswerIds,
-                $actorUserId ?? $userId
+                $assignedByUserId
             );
         }
 
@@ -1283,8 +1284,8 @@ final class AttemptModel
             FROM section_staff ss
             LEFT JOIN grading_assignments ga
                 ON ga.grader_id = ss.user_id
-               AND ga.exams_id = :eid
-               AND ga.status IN ('assigned', 'in_progress')
+                AND ga.exams_id = :eid
+                AND ga.status IN ('assigned', 'in_progress')
             WHERE ss.section_id = :sid
             GROUP BY ss.user_id
             ORDER BY active_load ASC, ss.user_id ASC
@@ -1296,11 +1297,42 @@ final class AttemptModel
             return;
         }
 
+        // ถ้ามีอาจารย์/ผู้ตรวจมากกว่า 1 คน ไม่มอบหมายอัตโนมัติ แต่แจ้งเตือนผู้รับผิดชอบให้ไปมอบหมายเอง
+        if (count($graders) > 1) {
+            $recipientIds = [];
+            if ($assignedBy > 0) {
+                $recipientIds[] = $assignedBy;
+            } else {
+                foreach ($graders as $g) {
+                    $recipientIds[] = (int)$g['grader_id'];
+                }
+            }
+
+            $meModel = new MeModel();
+            $pendingCount = count($attemptAnswerIds);
+            foreach (array_values(array_unique($recipientIds)) as $rid) {
+                $meModel->createNotification(
+                    $rid,
+                    'grading_unassigned',
+                    'มีคำตอบอัตนัยรอมอบหมายผู้ตรวจ',
+                    "ชุดข้อสอบ #{$examId} (กลุ่มเรียน #{$sectionId}) มีคำตอบ {$pendingCount} ข้อที่ยังไม่ได้มอบหมายผู้ตรวจ กรุณาจัดการที่หน้ามอบหมายผู้ตรวจ",
+                    '/exams/' . $examId . '/grading',
+                    'exams',
+                    $examId
+                );
+            }
+            return;
+        }
+
+        // กรณีมีอาจารย์คนเดียว: มอบหมายอัตโนมัติเหมือนเดิม
+        $soleGraderId = (int)$graders[0]['grader_id'];
+        $effectiveAssignedBy = $assignedBy > 0 ? $assignedBy : $soleGraderId;
+
         $stmtExists = $this->db->prepare("
             SELECT 1
             FROM grading_assignments
             WHERE attempt_answer_id = :aaid
-              AND status IN ('assigned', 'in_progress', 'completed')
+                AND status IN ('assigned', 'in_progress', 'completed')
             LIMIT 1
         ");
 
@@ -1314,10 +1346,7 @@ final class AttemptModel
             )
         ");
 
-        $graderCount = count($graders);
-        $cursor = 0;
-
-        $assignedGraders = [];
+        $assigned = false;
         foreach ($attemptAnswerIds as $aaId) {
             $aaId = (int)$aaId;
             $stmtExists->execute([':aaid' => $aaId]);
@@ -1325,22 +1354,18 @@ final class AttemptModel
                 continue;
             }
 
-            $chosenGraderId = (int)$graders[$cursor % $graderCount]['grader_id'];
-            $cursor++;
-            $assignedGraders[$chosenGraderId] = true;
-
+            $assigned = true;
             $stmtIns->execute([
                 ':aaid'        => $aaId,
                 ':eid'         => $examId,
-                ':gid'         => $chosenGraderId,
-                ':assigned_by' => $assignedBy,
+                ':gid'         => $soleGraderId,
+                ':assigned_by' => $effectiveAssignedBy,
                 ':note'        => 'มอบหมายอัตโนมัติเมื่อปิดรอบการสอบ',
             ]);
         }
 
-        $notifModel = new NotificationModel();
-        foreach (array_keys($assignedGraders) as $gid) {
-            $notifModel->notifyGradingAssigned((int)$gid, $examId);
+        if ($assigned) {
+            (new NotificationModel())->notifyGradingAssigned($soleGraderId, $examId);
         }
     }
 
