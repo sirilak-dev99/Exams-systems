@@ -246,7 +246,6 @@ $verdicts = [
             <label class="field__label" for="erCalcSection">กลุ่มเรียน</label>
             <select class="select" id="erCalcSection"><option value="">ทุกกลุ่มรวมกัน</option></select>
         </div>
-        <p class="qf-hint">ปรับคะแนนสอบซ่อม (เช่น ให้ครึ่งหนึ่ง หรือไม่เกินเกณฑ์ผ่าน) · รอข้อมูลจากระบบ</p>
         <div class="er-calc__other">
             <div id="erRunBox">
                 <label for="erRun"><b>ดูผลที่เคยคำนวณ</b></label>

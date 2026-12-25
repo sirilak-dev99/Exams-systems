@@ -1343,7 +1343,16 @@
     // ---------- ผลการสอบ: ภาคการศึกษาและข้อมูล ----------
     var resultKeys = { 'r-course': true, 'r-program': true, 'r-year': true, 'r-absent': true, 'o-term': true, 'g-offerings': true };
     var termState = { id: null, label: 'ทุกภาคการศึกษา', ready: null };
-    var examStatusLabels = { published: 'เปิดสอบ', closed: 'ปิดแล้ว', draft: 'ฉบับร่าง', archived: 'เก็บถาวร' };
+    var examStatusLabels = { published: 'เปิดสอบ', closed: 'ปิดแล้ว', ended: 'หมดเวลาสอบ', draft: 'ฉบับร่าง', archived: 'เก็บถาวร' };
+
+    function examStatus(e) {
+        var close = e.close_at ? new Date(String(e.close_at).replace(' ', 'T')) : null;
+        return e.status === 'published' && close && new Date() > close ? 'ended' : e.status;
+    }
+
+    function examOver(e) {
+        return ['closed', 'archived', 'ended'].indexOf(examStatus(e)) !== -1;
+    }
 
     function loadTerms() {
         if (!termState.ready) {
@@ -1473,7 +1482,7 @@
             top.appendChild(el('b', 'sr-ex__title', e.title));
             top.appendChild(rateBadge(t.rate));
             li.appendChild(top);
-            li.appendChild(el('small', 'sr-ex__meta', [examStatusLabels[e.status] || e.status, 'เกณฑ์ผ่าน ' + num(e.pass_percent) + '%', e.mean_score === null ? 'ยังไม่มีคะแนน' : 'เฉลี่ย ' + num(e.mean_score) + ' (ต่ำสุด ' + num(e.min_score) + ' · สูงสุด ' + num(e.max_score) + ')'].join(' · ')));
+            li.appendChild(el('small', 'sr-ex__meta', [examStatusLabels[examStatus(e)] || e.status, 'เกณฑ์ผ่าน ' + num(e.pass_percent) + '%', e.mean_score === null ? 'ยังไม่มีคะแนน' : 'เฉลี่ย ' + num(e.mean_score) + ' (ต่ำสุด ' + num(e.min_score) + ' · สูงสุด ' + num(e.max_score) + ')'].join(' · ')));
             var bar = el('div', 'sr-ex__bar');
             bar.setAttribute('aria-hidden', 'true');
             [['pass', t.passed], ['fail', t.failed], ['wait', t.pending], ['doing', t.doing], ['notyet', t.notyet], ['absent', t.absent]].forEach(function (p) {
@@ -1502,7 +1511,7 @@
 
     function examExportRow(e, lead) {
         var t = tally([e]);
-        return lead.concat([e.title, examStatusLabels[e.status] || e.status, t.eligible, t.submitted, t.doing, t.notyet, t.absent, t.passed, t.failed, t.pending, t.rate === null ? '' : t.rate, e.pass_percent, e.mean_score === null ? '' : e.mean_score, e.min_score === null ? '' : e.min_score, e.max_score === null ? '' : e.max_score]);
+        return lead.concat([e.title, examStatusLabels[examStatus(e)] || e.status, t.eligible, t.submitted, t.doing, t.notyet, t.absent, t.passed, t.failed, t.pending, t.rate === null ? '' : t.rate, e.pass_percent, e.mean_score === null ? '' : e.mean_score, e.min_score === null ? '' : e.min_score, e.max_score === null ? '' : e.max_score]);
     }
 
     var examExportHead = ['ชุดสอบ', 'สถานะ', 'มีสิทธิ์', 'ส่งแล้ว', 'กำลังทำ', 'ยังไม่ได้สอบ', 'ขาดสอบ', 'ผ่าน', 'ไม่ผ่าน', 'รอตรวจ', 'อัตราผ่าน (%)', 'เกณฑ์ผ่าน (%)', 'คะแนนเฉลี่ย', 'ต่ำสุด', 'สูงสุด'];
@@ -1668,16 +1677,16 @@
     // ---------- ผลการสอบ: การขาดสอบ ----------
     function reportAbsence(box) {
         withResults(box, function (exams) {
-            var closed = exams.filter(function (e) { return e.status === 'closed'; }).map(function (e) {
+            var closed = exams.filter(examOver).map(function (e) {
                 return { e: e, rate: pct(Number(e.absent_count) || 0, Number(e.eligible_count) || 0) };
             }).sort(function (a, b) { return b.rate - a.rate || String(a.e.title).localeCompare(String(b.e.title), 'th'); });
             if (!closed.length) {
-                box.appendChild(note('ยังไม่มีชุดสอบที่ปิดแล้ว', 'การขาดสอบนับเมื่อชุดสอบปิดแล้วเท่านั้น'));
+                box.appendChild(note('ยังไม่มีชุดสอบที่สิ้นสุดแล้ว', 'การขาดสอบนับเมื่อชุดสอบปิดหรือหมดเวลาสอบแล้วเท่านั้น'));
                 return;
             }
             var t = tally(closed.map(function (c) { return c.e; }));
             var high = closed.filter(function (c) { return c.rate >= 20; });
-            subTerm(num(closed.length) + ' ชุดสอบที่ปิดแล้ว');
+            subTerm(num(closed.length) + ' ชุดสอบที่สิ้นสุดแล้ว');
             box.appendChild(summary([
                 ['อัตราขาดสอบรวม', pctText(pct(t.absent, t.eligible))],
                 ['ขาดสอบ / มีสิทธิ์ (คน-ชุด)', num(t.absent) + ' / ' + num(t.eligible)],
@@ -1710,7 +1719,7 @@
             var defs = el('section', 'sr-defbox');
             defs.appendChild(el('h3', '', 'คำอธิบาย'));
             var ul = el('ul', 'sr-defs');
-            ['ขาดสอบ = มีสิทธิ์สอบแต่ไม่มีการส่งเมื่อชุดสอบปิดแล้ว · อัตราขาดสอบ = ขาดสอบ ÷ มีสิทธิ์', 'สีแดง ≥ 20% · สีเหลือง 10–19% · สีเขียว < 10%', 'นับเฉพาะชุดสอบที่ปิดแล้ว ชุดที่ยังเปิดอยู่ดูได้ในหน้าติดตามผลการสอบ'].forEach(function (x) { ul.appendChild(el('li', '', x)); });
+            ['ขาดสอบ = มีสิทธิ์สอบแต่ไม่เข้าสอบจนชุดสอบสิ้นสุด · อัตราขาดสอบ = ขาดสอบ ÷ มีสิทธิ์', 'สีแดง ≥ 20% · สีเหลือง 10–19% · สีเขียว < 10%', 'นับเฉพาะชุดสอบที่ปิดหรือหมดเวลาสอบแล้ว ชุดที่ยังเปิดอยู่ดูได้ในหน้าติดตามผลการสอบ'].forEach(function (x) { ul.appendChild(el('li', '', x)); });
             defs.appendChild(ul);
             box.appendChild(defs);
             exportReady({
@@ -1785,9 +1794,9 @@
             }
             var withSeats = ex.exams.filter(function (e) { return e.status !== 'draft' && Number(e.eligible_count) > 0; });
             var t = tally(withSeats);
-            var closed = tally(withSeats.filter(function (e) { return e.status === 'closed'; }));
+            var closed = tally(withSeats.filter(examOver));
             var byStatus = {};
-            ex.exams.forEach(function (e) { byStatus[e.status] = (byStatus[e.status] || 0) + 1; });
+            ex.exams.forEach(function (e) { byStatus[examStatus(e)] = (byStatus[examStatus(e)] || 0) + 1; });
             var courses = {};
             of.offers.forEach(function (o) { courses[o.courses_id] = true; });
             var sections = of.offers.reduce(function (s, o) { return s + (Number(o.sections_count) || 0); }, 0);
@@ -1798,7 +1807,7 @@
             box.appendChild(summary([
                 ['อัตราผ่านรวม', pctText(t.rate)],
                 ['อัตราการส่งข้อสอบ', pctText(pct(t.submitted, t.eligible))],
-                ['อัตราขาดสอบ (ชุดที่ปิดแล้ว)', pctText(pct(closed.absent, closed.eligible))],
+                ['อัตราขาดสอบ (ชุดที่สิ้นสุดแล้ว)', pctText(pct(closed.absent, closed.eligible))],
                 ['รอตรวจ (คน-ชุด)', num(t.pending)]
             ]));
             var grid = el('div', 'sr-kv-grid');
@@ -1808,7 +1817,7 @@
                 ['กลุ่มเรียน', num(sections) + ' กลุ่ม']
             ]));
             grid.appendChild(kv('การสอบ · ' + term, [
-                ['ชุดสอบทั้งหมด', num(ex.exams.length) + ' ชุด', [['published', 'เปิดสอบ'], ['closed', 'ปิดแล้ว'], ['draft', 'ฉบับร่าง']].filter(function (s) { return byStatus[s[0]]; }).map(function (s) { return s[1] + ' ' + num(byStatus[s[0]]); }).join(' · ')],
+                ['ชุดสอบทั้งหมด', num(ex.exams.length) + ' ชุด', [['published', 'เปิดสอบ'], ['ended', 'หมดเวลาสอบ'], ['closed', 'ปิดแล้ว'], ['archived', 'เก็บถาวร'], ['draft', 'ฉบับร่าง']].filter(function (s) { return byStatus[s[0]]; }).map(function (s) { return s[1] + ' ' + num(byStatus[s[0]]); }).join(' · ')],
                 ['ผู้มีสิทธิ์สอบ', num(t.eligible) + ' คน-ชุด'],
                 ['ส่งข้อสอบแล้ว', num(t.submitted) + ' คน-ชุด'],
                 ['ผ่าน / ไม่ผ่าน', num(t.passed) + ' / ' + num(t.failed) + ' คน-ชุด']
@@ -1833,7 +1842,7 @@
                 ['การเรียนการสอน', 'รายวิชาที่เปิดสอน', Object.keys(courses).length], ['การเรียนการสอน', 'การเปิดสอน', of.offers.length], ['การเรียนการสอน', 'กลุ่มเรียน', sections],
                 ['การสอบ', 'ชุดสอบทั้งหมด', ex.exams.length], ['การสอบ', 'ผู้มีสิทธิ์สอบ (คน-ชุด)', t.eligible], ['การสอบ', 'ส่งข้อสอบแล้ว (คน-ชุด)', t.submitted],
                 ['การสอบ', 'ผ่าน (คน-ชุด)', t.passed], ['การสอบ', 'ไม่ผ่าน (คน-ชุด)', t.failed], ['การสอบ', 'รอตรวจ (คน-ชุด)', t.pending],
-                ['การสอบ', 'อัตราผ่าน (%)', t.rate === null ? '' : t.rate], ['การสอบ', 'อัตราการส่ง (%)', pct(t.submitted, t.eligible)], ['การสอบ', 'อัตราขาดสอบ ชุดที่ปิดแล้ว (%)', pct(closed.absent, closed.eligible)],
+                ['การสอบ', 'อัตราผ่าน (%)', t.rate === null ? '' : t.rate], ['การสอบ', 'อัตราการส่ง (%)', pct(t.submitted, t.eligible)], ['การสอบ', 'อัตราขาดสอบ ชุดที่สิ้นสุดแล้ว (%)', pct(closed.absent, closed.eligible)],
                 ['ผู้ใช้ (ปัจจุบัน)', 'ใช้งานอยู่', users.total_active], ['ผู้ใช้ (ปัจจุบัน)', 'นิสิต', users.student], ['ผู้ใช้ (ปัจจุบัน)', 'อาจารย์ผู้สอน', users.teacher],
                 ['ความปลอดภัย (24 ชม.)', 'เข้าสู่ระบบไม่สำเร็จ', sec.failed_logins_24h]
             ];
