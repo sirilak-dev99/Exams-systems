@@ -79,6 +79,7 @@ if ($layout === 'app') {
                     <i data-type="makeup_reviewed"><?= ui_icon('refresh', 18) ?></i>
                     <i data-type="grading"><?= ui_icon('pencil', 18) ?></i>
                     <i data-type="grading_assigned"><?= ui_icon('pencil', 18) ?></i>
+                    <i data-type="grading_unassigned"><?= ui_icon('users', 18) ?></i>
                     <i data-type="proctor_alert"><?= ui_icon('eye', 18) ?></i>
                     <i data-type="new_exam"><?= ui_icon('file-plus', 18) ?></i>
                     <i data-type="exam_upcoming"><?= ui_icon('calendar', 18) ?></i>

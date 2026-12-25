@@ -169,7 +169,7 @@
         var u = String(n.target_url || '');
         var m = /^\/exams\/(\d+)\/(attempts\/\d+|grading)\b/.exec(u);
         if (m) {
-            return '/exams?view=grading&exam=' + m[1];
+            return '/exams?view=grading&' + (n.type === 'grading_unassigned' ? 'manage' : 'exam') + '=' + m[1];
         }
         m = /^\/exams\/(\d+)\/proctor\b/.exec(u);
         if (m) {

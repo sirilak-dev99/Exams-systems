@@ -206,8 +206,10 @@
         });
     }
 
-    function absentText(status) {
-        return status === 'closed' || status === 'archived' ? 'ไม่ได้สอบ ' : 'ยังไม่ได้สอบ ';
+    function missText(x) {
+        return [['กำลังทำ ', x.in_progress_count], ['ยังไม่ได้สอบ ', x.not_started_count], ['ขาดสอบ ', x.absent_count]].filter(function (p) {
+            return Number(p[1]) > 0;
+        }).map(function (p) { return p[0] + num(p[1]) + ' คน'; }).join(' · ');
     }
 
     function renderScoreRows(list) {
@@ -236,8 +238,8 @@
             tr.appendChild(name);
             tr.appendChild(el('td', 'center', num(x.eligible_count)));
             var st = el('td', 'center nowrap', num(sent));
-            if (Number(x.absent_count)) {
-                st.appendChild(el('small', 'block muted', absentText(x.status) + num(x.absent_count)));
+            if (missText(x)) {
+                st.appendChild(el('small', 'block muted', missText(x)));
             }
             tr.appendChild(st);
             var hasAvg = x.mean_score !== null && x.mean_score !== undefined;
@@ -363,7 +365,7 @@
         var res = $('tkExResult');
         res.textContent = '';
         statBox(res, 'ผู้มีสิทธิ์สอบ', num(x.eligible_count) + ' คน');
-        statBox(res, 'ส่งคำตอบแล้ว', num(sent) + ' คน', Number(x.absent_count) ? absentText(x.status) + num(x.absent_count) + ' คน' : 'สอบครบทุกคน');
+        statBox(res, 'ส่งคำตอบแล้ว', num(sent) + ' คน', missText(x) || (Number(x.eligible_count) ? 'สอบครบทุกคน' : ''));
         var hasAvg = x.mean_score !== null && x.mean_score !== undefined;
         statBox(res, 'คะแนนเฉลี่ย', hasAvg ? fixed(x.mean_score) : '—', hasAvg ? 'ต่ำสุด ' + fixed(x.min_score) + ' · สูงสุด ' + fixed(x.max_score) : 'ยังไม่มีผลสอบ');
         statBox(res, 'ผ่านเกณฑ์', ps.graded ? ps.pct + '%' : (sent ? 'รอตรวจ' : '—'), sent
@@ -551,9 +553,12 @@
     // ---------- ผลสอบรายชุดของนิสิต ----------
     var canResults = !!$('tkRisk') && $('tkRisk').dataset.results === '1';
     var resultCache = {};
-    var resultLabels = { passed: ['ผ่าน', 'published'], failed: ['ไม่ผ่าน', 'closed'], pending: ['รอตรวจ', 'draft'], absent: ['ขาดสอบ', 'archived'], notyet: ['ยังไม่ได้สอบ', 'draft'] };
+    var resultLabels = { passed: ['ผ่าน', 'published'], failed: ['ไม่ผ่าน', 'closed'], pending: ['รอตรวจ', 'draft'], absent: ['ขาดสอบ', 'archived'], in_progress: ['กำลังทำ', 'live'], notyet: ['ยังไม่ได้สอบ', 'draft'] };
 
     function resultStatus(r) {
+        if (r.status === 'not_started') {
+            return 'notyet';
+        }
         if (r.status !== 'absent') {
             return r.status;
         }
@@ -626,7 +631,7 @@
                 return;
             }
             var count = function (st) { return list.filter(function (r) { return resultStatus(r) === st; }).length; };
-            box.appendChild(el('p', 'tk-res__sum', 'ผลรายชุดสอบ ' + num(list.length) + ' ชุด · ผ่าน ' + num(count('passed')) + ' · ไม่ผ่าน ' + num(count('failed')) + ' · รอตรวจ ' + num(count('pending')) + ' · ขาดสอบ ' + num(count('absent')) + (count('notyet') ? ' · ยังไม่ได้สอบ ' + num(count('notyet')) : '')));
+            box.appendChild(el('p', 'tk-res__sum', 'ผลรายชุดสอบ ' + num(list.length) + ' ชุด · ผ่าน ' + num(count('passed')) + ' · ไม่ผ่าน ' + num(count('failed')) + ' · รอตรวจ ' + num(count('pending')) + ' · ขาดสอบ ' + num(count('absent')) + (count('in_progress') ? ' · กำลังทำ ' + num(count('in_progress')) : '') + (count('notyet') ? ' · ยังไม่ได้สอบ ' + num(count('notyet')) : '')));
             box.appendChild(resultTable(list));
             box.appendChild(el('small', 'muted', 'อ่านอย่างเดียว · ระบบบันทึกการเปิดดูข้อมูลนี้ไว้ตรวจสอบย้อนหลัง'));
         });
@@ -887,7 +892,7 @@
         wide: function () { return radio('level') === 'full'; },
         head: function () {
             return radio('level') === 'full'
-                ? ['ชุดสอบ', 'รหัสวิชา', 'ชื่อวิชา', 'หลักสูตร', 'สถานะ', 'เกณฑ์ผ่าน (%)', 'ผู้มีสิทธิ์สอบ', 'ส่งคำตอบแล้ว', 'ไม่ได้สอบ/ยังไม่ได้สอบ', 'คะแนนเฉลี่ย', 'คะแนนต่ำสุด', 'คะแนนสูงสุด', 'ผ่าน', 'ไม่ผ่าน', 'รอตรวจ', 'ร้อยละที่ผ่าน (จากที่ตรวจแล้ว)', 'ไม่ผ่านแยกตามชั้นปี']
+                ? ['ชุดสอบ', 'รหัสวิชา', 'ชื่อวิชา', 'หลักสูตร', 'สถานะ', 'เกณฑ์ผ่าน (%)', 'ผู้มีสิทธิ์สอบ', 'ส่งคำตอบแล้ว', 'กำลังทำ', 'ยังไม่ได้สอบ', 'ขาดสอบ', 'คะแนนเฉลี่ย', 'คะแนนต่ำสุด', 'คะแนนสูงสุด', 'ผ่าน', 'ไม่ผ่าน', 'รอตรวจ', 'ร้อยละที่ผ่าน (จากที่ตรวจแล้ว)', 'ไม่ผ่านแยกตามชั้นปี']
                 : ['ชุดสอบ', 'รหัสวิชา', 'ชื่อวิชา', 'ผู้มีสิทธิ์สอบ', 'ส่งคำตอบแล้ว', 'คะแนนเฉลี่ย', 'ผ่าน', 'ไม่ผ่าน', 'รอตรวจ', 'ร้อยละที่ผ่าน (จากที่ตรวจแล้ว)'];
         },
         rows: function (list) {
@@ -904,7 +909,7 @@
                 var years = Object.keys(m).filter(function (k) { return Number(m[k]) > 0; }).sort(function (a, b) { return a - b; }).map(function (k) {
                     return yearText(k) + ': ' + m[k];
                 }).join(' / ');
-                return [x.title, x.course_code, x.course_name, x.program_name, statusText[x.status] || x.status, plain(x.pass_percent), plain(x.eligible_count), sent, plain(x.absent_count), plain(x.mean_score), plain(x.min_score), plain(x.max_score), plain(x.passed_count), plain(x.failed_count), wait, pct, years];
+                return [x.title, x.course_code, x.course_name, x.program_name, statusText[x.status] || x.status, plain(x.pass_percent), plain(x.eligible_count), sent, plain(x.in_progress_count), plain(x.not_started_count), plain(x.absent_count), plain(x.mean_score), plain(x.min_score), plain(x.max_score), plain(x.passed_count), plain(x.failed_count), wait, pct, years];
             });
         },
         summary: function (list) {

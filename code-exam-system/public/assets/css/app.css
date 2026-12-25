@@ -30811,9 +30811,19 @@ small.tk-wait {
   background: #E0A31A;
 }
 
+.sr-ex__seg--doing,
+.sr-ex__dot--doing {
+  background: #3B82C4;
+}
+
+.sr-ex__seg--notyet,
+.sr-ex__dot--notyet {
+  background: #DCE4EE;
+}
+
 .sr-ex__seg--absent,
 .sr-ex__dot--absent {
-  background: #B8C4D3;
+  background: #8595AA;
 }
 
 .sr-ex__legend {

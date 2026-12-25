@@ -101,7 +101,7 @@ $gmShow   = ['all' => 'ทั้งหมด', 'open' => 'ยังไม่ไ�
                     <tbody id="gqRows"><tr><td colspan="6"><div class="empty"><b id="gqProgress">กำลังโหลดงานตรวจ…</b></div></td></tr></tbody>
                 </table>
             </div>
-            <div class="ex-foot"><span id="gqCount" aria-live="polite"></span><span class="muted">ระบบสร้างงานตรวจเมื่อนิสิตส่งข้อสอบที่มีข้ออัตนัย ตอบสั้น หรือจับคู่</span></div>
+            <div class="ex-foot"><span id="gqCount" aria-live="polite"></span><span class="muted">แสดงเฉพาะงานตรวจที่มอบหมายให้คุณ</span></div>
         <?php else: ?>
             <div class="qb-filters gq-toolbar__filters" role="group" aria-label="เลือกชุดสอบ">
                 <label class="qb-filter gm-exam" for="gmExam">

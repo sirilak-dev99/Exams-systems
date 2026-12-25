@@ -1416,10 +1416,12 @@
     }
 
     function tally(list) {
-        var t = { exams: list.length, eligible: 0, submitted: 0, absent: 0, passed: 0, failed: 0 };
+        var t = { exams: list.length, eligible: 0, submitted: 0, doing: 0, notyet: 0, absent: 0, passed: 0, failed: 0 };
         list.forEach(function (e) {
             t.eligible += Number(e.eligible_count) || 0;
             t.submitted += Number(e.submitted_count) || 0;
+            t.doing += Number(e.in_progress_count) || 0;
+            t.notyet += Number(e.not_started_count) || 0;
             t.absent += Number(e.absent_count) || 0;
             t.passed += Number(e.passed_count) || 0;
             t.failed += Number(e.failed_count) || 0;
@@ -1453,7 +1455,7 @@
         [
             'อัตราผ่าน = ผ่าน ÷ (ผ่าน + ไม่ผ่าน) นับเฉพาะคนที่ตรวจครบแล้ว ใช้เกณฑ์ผ่านของแต่ละรายวิชา',
             'รอตรวจ = ส่งแล้วแต่ยังมีข้อเขียนที่อาจารย์ยังไม่ได้ให้คะแนน จึงยังไม่นับผ่านหรือไม่ผ่าน',
-            'ไม่ได้ส่ง = มีสิทธิ์สอบแต่ไม่มีการส่ง สำหรับชุดสอบที่ยังเปิดอยู่ รวมคนที่ยังสอบได้ด้วย',
+            'ขาดสอบ = มีสิทธิ์สอบแต่ไม่ได้ส่งจนหมดเวลา · ยังไม่ได้สอบ = ชุดสอบยังไม่หมดเวลา ยังเข้าสอบได้',
             'นับเฉพาะชุดสอบที่เผยแพร่หรือปิดแล้ว · คะแนนเป็นคะแนนดิบของแต่ละชุดสอบ · ไม่มีคำตอบหรือเนื้อหาข้อสอบ'
         ].forEach(function (t) { n.appendChild(el('li', '', t)); });
         var box = el('section', 'sr-defbox');
@@ -1474,7 +1476,7 @@
             li.appendChild(el('small', 'sr-ex__meta', [examStatusLabels[e.status] || e.status, 'เกณฑ์ผ่าน ' + num(e.pass_percent) + '%', e.mean_score === null ? 'ยังไม่มีคะแนน' : 'เฉลี่ย ' + num(e.mean_score) + ' (ต่ำสุด ' + num(e.min_score) + ' · สูงสุด ' + num(e.max_score) + ')'].join(' · ')));
             var bar = el('div', 'sr-ex__bar');
             bar.setAttribute('aria-hidden', 'true');
-            [['pass', t.passed], ['fail', t.failed], ['wait', t.pending], ['absent', t.absent]].forEach(function (p) {
+            [['pass', t.passed], ['fail', t.failed], ['wait', t.pending], ['doing', t.doing], ['notyet', t.notyet], ['absent', t.absent]].forEach(function (p) {
                 if (p[1] && t.eligible) {
                     var seg = el('span', 'sr-ex__seg sr-ex__seg--' + p[0]);
                     seg.style.width = (p[1] / t.eligible * 100) + '%';
@@ -1483,7 +1485,9 @@
             });
             li.appendChild(bar);
             var legend = el('ul', 'sr-ex__legend');
-            [['pass', 'ผ่าน', t.passed], ['fail', 'ไม่ผ่าน', t.failed], ['wait', 'รอตรวจ', t.pending], ['absent', e.status === 'closed' ? 'ขาดสอบ' : 'ยังไม่ส่ง', t.absent]].forEach(function (p) {
+            [['pass', 'ผ่าน', t.passed], ['fail', 'ไม่ผ่าน', t.failed], ['wait', 'รอตรวจ', t.pending], ['doing', 'กำลังทำ', t.doing], ['notyet', 'ยังไม่ได้สอบ', t.notyet], ['absent', 'ขาดสอบ', t.absent]].filter(function (p) {
+                return p[2] || (p[0] !== 'doing' && p[0] !== 'notyet');
+            }).forEach(function (p) {
                 var item = el('li');
                 item.appendChild(el('i', 'sr-ex__dot sr-ex__dot--' + p[0]));
                 item.appendChild(document.createTextNode(p[1] + ' ' + num(p[2])));
@@ -1498,10 +1502,10 @@
 
     function examExportRow(e, lead) {
         var t = tally([e]);
-        return lead.concat([e.title, examStatusLabels[e.status] || e.status, t.eligible, t.submitted, t.absent, t.passed, t.failed, t.pending, t.rate === null ? '' : t.rate, e.pass_percent, e.mean_score === null ? '' : e.mean_score, e.min_score === null ? '' : e.min_score, e.max_score === null ? '' : e.max_score]);
+        return lead.concat([e.title, examStatusLabels[e.status] || e.status, t.eligible, t.submitted, t.doing, t.notyet, t.absent, t.passed, t.failed, t.pending, t.rate === null ? '' : t.rate, e.pass_percent, e.mean_score === null ? '' : e.mean_score, e.min_score === null ? '' : e.min_score, e.max_score === null ? '' : e.max_score]);
     }
 
-    var examExportHead = ['ชุดสอบ', 'สถานะ', 'มีสิทธิ์', 'ส่งแล้ว', 'ไม่ได้ส่ง', 'ผ่าน', 'ไม่ผ่าน', 'รอตรวจ', 'อัตราผ่าน (%)', 'เกณฑ์ผ่าน (%)', 'คะแนนเฉลี่ย', 'ต่ำสุด', 'สูงสุด'];
+    var examExportHead = ['ชุดสอบ', 'สถานะ', 'มีสิทธิ์', 'ส่งแล้ว', 'กำลังทำ', 'ยังไม่ได้สอบ', 'ขาดสอบ', 'ผ่าน', 'ไม่ผ่าน', 'รอตรวจ', 'อัตราผ่าน (%)', 'เกณฑ์ผ่าน (%)', 'คะแนนเฉลี่ย', 'ต่ำสุด', 'สูงสุด'];
 
     function overall(t, extra) {
         return summary([
@@ -1571,7 +1575,7 @@
             exportReady({
                 file: isCourse ? 'results-by-course' : 'results-by-program',
                 unit: isCourse ? 'วิชา' : 'หลักสูตร',
-                head: lead.concat(['จำนวนชุดสอบ', 'มีสิทธิ์', 'ส่งแล้ว', 'ไม่ได้ส่ง', 'ผ่าน', 'ไม่ผ่าน', 'รอตรวจ', 'อัตราผ่าน (%)']),
+                head: lead.concat(['จำนวนชุดสอบ', 'มีสิทธิ์', 'ส่งแล้ว', 'กำลังทำ', 'ยังไม่ได้สอบ', 'ขาดสอบ', 'ผ่าน', 'ไม่ผ่าน', 'รอตรวจ', 'อัตราผ่าน (%)']),
                 headDetail: lead.concat(examExportHead),
                 pick: { label: isCourse ? 'รายวิชา' : 'หลักสูตร', options: groups.map(function (g) { return [g.key, isCourse ? g.key.replace('|', ' ') : g.key]; }) },
                 items: groups.map(function (g) {
@@ -1583,7 +1587,7 @@
                             if (detail) {
                                 return g.exams.map(function (e) { return examExportRow(e, l); });
                             }
-                            return [l.concat([g.t.exams, g.t.eligible, g.t.submitted, g.t.absent, g.t.passed, g.t.failed, g.t.pending, g.t.rate === null ? '' : g.t.rate])];
+                            return [l.concat([g.t.exams, g.t.eligible, g.t.submitted, g.t.doing, g.t.notyet, g.t.absent, g.t.passed, g.t.failed, g.t.pending, g.t.rate === null ? '' : g.t.rate])];
                         }
                     };
                 })
