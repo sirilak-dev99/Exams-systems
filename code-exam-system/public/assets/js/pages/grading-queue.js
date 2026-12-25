@@ -10,7 +10,7 @@
     var ACTIVE = ['assigned', 'in_progress', 'completed'];
     var POOL = 4;
     var LATE_DAYS = 7;
-    var AUTO_NOTE = 'สร้างอัตโนมัติ';
+    var AUTO_NOTES = ['สร้างอัตโนมัติ', 'มอบหมายอัตโนมัติ'];
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     var kindLabels = { quiz: 'สอบย่อย', midterm: 'สอบกลางภาค', final: 'สอบปลายภาค', pre_post: 'สอบก่อน/หลังเรียน' };
     var stateLabels = { wait: 'รอตรวจ', doing: 'กำลังตรวจ', done: 'ตรวจแล้ว' };
@@ -216,7 +216,7 @@
                 finished = ga.completed_at;
             }
             var note = String(ga.note || '').trim();
-            if (st !== 'done' && note && note.indexOf(AUTO_NOTE) !== 0 && notes.indexOf(note) === -1) {
+            if (st !== 'done' && note && !AUTO_NOTES.some(function (a) { return note.indexOf(a) === 0; }) && notes.indexOf(note) === -1) {
                 notes.push(note);
             }
             var key = ga.question_text;

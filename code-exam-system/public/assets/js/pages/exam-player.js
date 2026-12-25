@@ -175,11 +175,28 @@
         }
     }
 
+    function syncRemaining(d) {
+        var end = parseSql(d.attempt && d.attempt.deadline_at);
+        if (!end || d.remaining_seconds === null || d.remaining_seconds === undefined) {
+            return;
+        }
+        var offset = end.getTime() - Number(d.remaining_seconds) * 1000 - Date.now();
+        skew = Number(d.remaining_seconds) > 0 ? offset : Math.max(skew, offset);
+    }
+
+    // ---------- คีย์กันส่งซ้ำ ----------
+    function keyUsedUp(res) {
+        return !res.ok && res.status >= 400 && res.status < 500 && res.error.code !== 'IDEMPOTENCY_IN_PROGRESS';
+    }
+
     // ---------- ชื่อชุดสอบ ----------
     var examTitle = 'ชุดสอบหมายเลข ' + examId;
 
     function loadTitle() {
         Api.get('/me/exams').then(function (res) {
+            if (res.ok && !attempt) {
+                syncClock(res.data.server_time);
+            }
             var x = res.ok ? (res.data.exams || []).filter(function (e) { return String(e.id_exams) === String(examId); })[0] : null;
             if (!x || !x.title) {
                 return;
@@ -214,7 +231,7 @@
         if (attempt || resumeMode) {
             return;
         }
-        var now = Date.now();
+        var at = now();
         var open = sqlTime(x.open_at);
         var close = sqlTime(x.close_at);
         var btn = $('xpStartBtn');
@@ -242,16 +259,16 @@
             $('xpQuotaNote').querySelector('span').textContent = 'สอบไปแล้ว ' + num(x.attempts_used) + ' จาก ' + num(x.max_attempts) + ' ครั้ง · ถ้าต้องการสอบเพิ่มด้วยเหตุจำเป็น ติดต่ออาจารย์ผู้สอน';
             return;
         }
-        if (open && now < open) {
+        if (open && at < open) {
             $('xpIntroEyebrow').textContent = 'ยังไม่ถึงเวลาสอบ';
             btn.disabled = true;
             setAlert('ชุดสอบนี้เปิดให้เริ่ม ' + thaiWhen(open) + ' · ปุ่มเริ่มทำข้อสอบจะกดได้เมื่อถึงเวลา');
-            if (open - now < 864e5) {
-                windowTimer = setTimeout(function () { checkWindow(x); }, open - now + 1000);
+            if (open - at < 864e5) {
+                windowTimer = setTimeout(function () { checkWindow(x); }, open - at + 1000);
             }
             return;
         }
-        if (close && now > close) {
+        if (close && at > close) {
             $('xpIntroEyebrow').textContent = 'หมดเวลาสอบแล้ว';
             btn.disabled = true;
             setAlert('ชุดสอบนี้ปิดรับเมื่อ ' + thaiWhen(close) + ' · ถ้าขาดสอบด้วยเหตุจำเป็น ติดต่ออาจารย์ผู้สอน');
@@ -284,6 +301,7 @@
                 return;
             }
             attempt = d.attempt;
+            syncRemaining(d);
             show('xpIntro');
             resumeUi(resumeModeOf(d));
         });
@@ -672,9 +690,7 @@
             var dl = parseSql(d.attempt.deadline_at);
             if (dl) {
                 deadline = dl;
-                if (Number(d.remaining_seconds) > 0) {
-                    skew = dl.getTime() - Number(d.remaining_seconds) * 1000 - Date.now();
-                }
+                syncRemaining(d);
                 if (warned && deadline.getTime() - now() > 300000) {
                     warned = false;
                     $('xpLowTime').hidden = true;
@@ -1415,7 +1431,7 @@
             headers: { 'Idempotency-Key': saveKeys[id].key }
         }).then(function (res) {
             inflight[id] = null;
-            if (!res.ok && res.error.code === 'IDEMPOTENCY_KEY_CONFLICT') {
+            if (keyUsedUp(res)) {
                 delete saveKeys[id];
             }
             if (res.ok) {
@@ -1573,6 +1589,9 @@
             if (res.ok) {
                 finish(res.data, auto ? 'หมดเวลาสอบ ระบบส่งคำตอบที่บันทึกไว้ให้แล้ว' : null);
                 return;
+            }
+            if (keyUsedUp(res)) {
+                store(key('submitKey'), null);
             }
             if (res.error.code === 'ATTEMPT_ALREADY_SUBMITTED') {
                 finish(null, 'รอบสอบนี้ส่งไปแล้ว');

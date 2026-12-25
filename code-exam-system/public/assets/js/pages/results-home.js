@@ -134,9 +134,19 @@
         return exams.filter(function (e) { return String(e.id_exams) === String(id); })[0] || null;
     }
 
+    function sentStudents(e) {
+        return (e.report && e.report.students || []).filter(function (z) { return z.participation_status === 'submitted' && z.percent !== null && z.percent !== undefined; });
+    }
+
     function avgPercent(e) {
-        var s = e.report && e.report.summary;
-        return s && s.mean_score !== null && Number(e.total_score) > 0 ? 100 * Number(s.mean_score) / Number(e.total_score) : null;
+        var list = sentStudents(e);
+        return list.length ? list.reduce(function (a, z) { return a + Number(z.percent); }, 0) / list.length : null;
+    }
+
+    function fullText(e) {
+        var full = sentStudents(e).map(function (z) { return Number(z.max_score); });
+        var same = full.every(function (v) { return v === full[0]; });
+        return full.length && same && full[0] > 0 ? ' / ' + full[0] : '';
     }
 
     function passOf(e) {
@@ -253,7 +263,7 @@
             $('rhSubmitted').appendChild(pct);
         }
         $('rhNotTaken').textContent = s ? s.not_taken_count + ' คน' : '—';
-        $('rhMean').textContent = s && s.mean_score !== null ? fmt(s.mean_score, 1) + ' / ' + Number(e.total_score) : '—';
+        $('rhMean').textContent = s && s.mean_score !== null ? fmt(s.mean_score, 1) + fullText(e) : '—';
         $('rhNote').textContent = '';
         $('rhOpen').hidden = !e;
         $('rhOpen').href = e ? Api.url('/exams?report=' + encodeURIComponent(e.id_exams)) : '#';

@@ -327,7 +327,9 @@
                 }
                 var list = res.data.programs || [];
                 var active = list.filter(function (p) { return p.status === 'active'; }).length;
-                tileText('programs', list.length.toLocaleString('th-TH'), !list.length ? 'ยังไม่มีหลักสูตรในระบบ' : active === list.length ? 'ใช้งานอยู่ทุกหลักสูตร' : 'ใช้งานอยู่ ' + active + ' · ปิดใช้งาน ' + (list.length - active));
+                var archived = list.filter(function (p) { return p.status === 'archived'; }).length;
+                var off = list.length - active - archived;
+                tileText('programs', list.length.toLocaleString('th-TH'), !list.length ? 'ยังไม่มีหลักสูตรในระบบ' : active === list.length ? 'ใช้งานอยู่ทุกหลักสูตร' : 'ใช้งานอยู่ ' + active + (off ? ' · ปิดใช้งาน ' + off : '') + (archived ? ' · จัดเก็บแล้ว ' + archived : ''));
             });
         }
 

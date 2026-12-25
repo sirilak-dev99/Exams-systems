@@ -11,7 +11,7 @@
     var bloom = JSON.parse(root.dataset.bloom || '{}');
     var bloomCodes = Object.keys(bloom);
     var statusLabels = { draft: 'ฉบับร่าง', published: 'เผยแพร่', live: 'กำลังสอบ', ended: 'หมดเวลาสอบ', closed: 'ปิดการสอบ', archived: 'เก็บถาวร' };
-    var resultLabels = { pass: 'ผ่าน', fail: 'ไม่ผ่าน', wait: 'รอตรวจ', progress: 'กำลังทำ', absent: 'ไม่ได้เข้าสอบ' };
+    var resultLabels = { pass: 'ผ่าน', fail: 'ไม่ผ่าน', wait: 'รอตรวจ', progress: 'กำลังทำ' };
     var resultClass = { pass: 'published', fail: 'closed', wait: 'ended', progress: 'live', absent: 'archived' };
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
@@ -142,6 +142,23 @@
         return s.participation_status === 'in_progress' ? 'progress' : 'absent';
     }
 
+    // ---------- ร้อยละเฉลี่ยของคนที่ส่งแล้ว ----------
+    function meanPercent(submitted) {
+        var list = submitted.filter(function (z) { return z.percent !== null && z.percent !== undefined; });
+        return list.length ? list.reduce(function (a, z) { return a + Number(z.percent); }, 0) / list.length : null;
+    }
+
+    // ---------- คำเรียกคนที่ยังไม่มีคำตอบ ----------
+    function isOver() {
+        var x = d.detail.exam;
+        var close = parseSql(x.close_at);
+        return x.status === 'closed' || x.status === 'archived' || (x.status === 'published' && !!close && new Date() > close);
+    }
+
+    function absentText() {
+        return isOver() ? 'ไม่ได้เข้าสอบ' : 'ยังไม่เข้าสอบ';
+    }
+
     // ---------- วาดหน้า ----------
     function render() {
         var x = d.detail.exam;
@@ -167,12 +184,12 @@
         var submitted = students.filter(function (z) { return z.participation_status === 'submitted'; });
         var passed = submitted.filter(function (z) { return resultOf(z) === 'pass'; });
         var waiting = submitted.filter(function (z) { return resultOf(z) === 'wait'; }).length;
-        var total = Number(d.detail.total_score);
+        var meanPct = meanPercent(submitted);
         $('erStatSent').textContent = (s.submitted_count || 0) + ' / ' + (s.eligible_count || 0);
-        $('erStatSentLabel').textContent = 'ส่งคำตอบ · ขาดสอบ ' + (s.not_taken_count || 0);
+        $('erStatSentLabel').textContent = 'ส่งคำตอบ · ' + (isOver() ? 'ขาดสอบ ' : 'ยังไม่เข้าสอบ ') + (s.not_taken_count || 0);
         $('erStatProgress').textContent = String(s.in_progress_count || 0);
         $('erStatMean').textContent = fmt(s.mean_score, 1);
-        $('erStatMeanLabel').textContent = 'คะแนนเฉลี่ย' + (s.mean_score !== null && s.mean_score !== undefined && total ? ' (' + fmt(100 * s.mean_score / total) + '%)' : '') + (waiting ? ' · ยังตรวจไม่ครบ' : '');
+        $('erStatMeanLabel').textContent = 'คะแนนเฉลี่ย' + (meanPct !== null ? ' (' + fmt(meanPct) + '%)' : '') + (waiting ? ' · ยังตรวจไม่ครบ' : '');
         $('erStatRange').textContent = s.max_score_val !== null && s.max_score_val !== undefined ? fmt(s.max_score_val, 1) + ' / ' + fmt(s.min_score_val, 1) : '—';
         $('erStatPass').textContent = submitted.length ? passed.length + ' คน' : '—';
         $('erStatPassLabel').textContent = submitted.length ? 'ผ่านเกณฑ์ · ไม่ผ่าน ' + (submitted.length - passed.length - waiting) + (waiting ? ' · รอตรวจ ' + waiting : '') : 'ผ่านเกณฑ์';
@@ -251,7 +268,7 @@
             addTodo('warn', 'กำลังทำข้อสอบอยู่ ' + s.in_progress_count + ' คน', 'ยังไม่ส่งคำตอบ · คะแนนยังไม่รวม', 'ดูรายชื่อ', 'students', 'progress');
         }
         if (s.not_taken_count) {
-            addTodo('mute', 'ไม่ได้เข้าสอบ ' + s.not_taken_count + ' คน', 'มีสิทธิ์สอบแต่ยังไม่เริ่มทำข้อสอบ', 'ดูรายชื่อ', 'students', 'absent');
+            addTodo('mute', absentText() + ' ' + s.not_taken_count + ' คน', 'มีสิทธิ์สอบแต่ยังไม่เริ่มทำข้อสอบ', 'ดูรายชื่อ', 'students', 'absent');
         }
         if (!d.stats.statistics && submitted.length) {
             addTodo('warn', 'ยังไม่มีสถิติข้อสอบ', 'ระบบคำนวณให้อัตโนมัติเมื่อมีผู้ส่งคำตอบหรือตรวจเสร็จ · กดคำนวณเองได้ถ้ายังไม่ขึ้น', 'คำนวณสถิติ', 'analysis');
@@ -278,10 +295,10 @@
         var counts = { pass: passed.length, fail: submitted.length - passed.length - waiting, wait: waiting, absent: students.length - submitted.length };
         var stack = $('erStack');
         stack.textContent = '';
-        stack.setAttribute('aria-label', 'ผ่าน ' + counts.pass + ' ไม่ผ่าน ' + counts.fail + (waiting ? ' รอตรวจ ' + waiting : '') + ' ไม่ได้ส่ง ' + counts.absent + ' คน');
+        stack.setAttribute('aria-label', 'ผ่าน ' + counts.pass + ' ไม่ผ่าน ' + counts.fail + (waiting ? ' รอตรวจ ' + waiting : '') + (isOver() ? ' ไม่ได้ส่ง ' : ' ยังไม่ส่ง ') + counts.absent + ' คน');
         var legend = $('erStackLegend');
         legend.textContent = '';
-        [['pass', 'ผ่านเกณฑ์'], ['fail', 'ไม่ผ่านเกณฑ์'], ['wait', 'รอตรวจข้อเขียน'], ['absent', 'ไม่ได้ส่งคำตอบ']].forEach(function (k) {
+        [['pass', 'ผ่านเกณฑ์'], ['fail', 'ไม่ผ่านเกณฑ์'], ['wait', 'รอตรวจข้อเขียน'], ['absent', isOver() ? 'ไม่ได้ส่งคำตอบ' : 'ยังไม่ส่งคำตอบ']].forEach(function (k) {
             if (k[0] === 'wait' && !waiting) {
                 return;
             }
@@ -332,7 +349,7 @@
         chips.textContent = '';
         var count = { '': students.length, fail: 0, wait: 0, progress: 0, absent: 0, pass: 0 };
         students.forEach(function (s) { count[resultOf(s)]++; });
-        [['', 'ทั้งหมด'], ['fail', 'ไม่ผ่าน'], ['wait', 'รอตรวจ'], ['progress', 'กำลังทำ'], ['absent', 'ไม่ได้เข้าสอบ'], ['pass', 'ผ่าน']].forEach(function (c) {
+        [['', 'ทั้งหมด'], ['fail', 'ไม่ผ่าน'], ['wait', 'รอตรวจ'], ['progress', 'กำลังทำ'], ['absent', absentText()], ['pass', 'ผ่าน']].forEach(function (c) {
             if (c[0] === 'wait' && !count.wait) {
                 return;
             }
@@ -395,7 +412,7 @@
                 }
                 tr.appendChild(pc);
                 var rs = el('td');
-                rs.appendChild(el('span', 'badge ex-status--' + resultClass[res], resultLabels[res]));
+                rs.appendChild(el('span', 'badge ex-status--' + resultClass[res], res === 'absent' ? absentText() : resultLabels[res]));
                 tr.appendChild(rs);
                 body.appendChild(tr);
             });
