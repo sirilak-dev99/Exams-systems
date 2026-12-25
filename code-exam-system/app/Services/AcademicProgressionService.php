@@ -105,10 +105,11 @@ final class AcademicProgressionService
             JOIN question_versions qv ON qv.id_question_versions = aa.question_version_id
             JOIN questions q ON q.id_questions = qv.questions_id
             WHERE e.course_offerings_id = :offering_id
-              AND a.users_id = :user_id
-              AND a.status IN ('submitted', 'auto_submitted')
-              AND q.type IN ('essay', 'short_answer')
-              AND aa.score IS NULL
+                AND a.users_id = :user_id
+                AND a.status IN ('submitted', 'auto_submitted')
+                AND q.type IN ('essay', 'short_answer', 'matching')
+                AND q.type IN ('essay', 'short_answer')
+                AND aa.score IS NULL
             LIMIT 1
         ");
         $stmt->execute([
@@ -235,17 +236,17 @@ final class AcademicProgressionService
             SELECT COUNT(*) AS missing_count
             FROM student_program_enrollments spe
             JOIN program_version_courses pvc
-              ON pvc.program_versions_id = spe.program_versions_id
-             AND pvc.is_required = 1
-            WHERE spe.id_enrollments = :eid
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM course_members cm
-                  JOIN course_offerings co ON co.id_course_offerings = cm.course_offerings_id
-                  WHERE cm.enrollments_id = spe.id_enrollments
+                ON pvc.program_versions_id = spe.program_versions_id
+                AND pvc.is_required = 1
+                WHERE spe.id_enrollments = :eid
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM course_members cm
+                    JOIN course_offerings co ON co.id_course_offerings = cm.course_offerings_id
+                    WHERE cm.enrollments_id = spe.id_enrollments
                     AND co.courses_id = pvc.courses_id
                     AND cm.result = 'passed'
-              )
+                )
         ");
         $stmt->execute([':eid' => $enrollmentId]);
 
@@ -272,7 +273,10 @@ final class AcademicProgressionService
                         AND g.grant_type = 'make_up'
                 ) AS is_makeup_exam,
                 MAX(COALESCE(a.score, 0)) AS best_score,
-                MAX(COALESCE(a.max_score, 0)) AS max_score
+                COALESCE(
+                    NULLIF(MAX(a.max_score), 0),
+                    (SELECT COALESCE(SUM(eq.score), 0) FROM exam_questions eq WHERE eq.exams_id = e.id_exams)
+                ) AS max_score
             FROM exams e
             LEFT JOIN attempts a
                     ON a.exams_id = e.id_exams
@@ -280,6 +284,7 @@ final class AcademicProgressionService
                 AND a.status IN ('submitted', 'auto_submitted')
             WHERE e.course_offerings_id = :offering_id
                 AND e.deleted_at IS NULL
+                AND e.status IN ('published', 'closed')
             GROUP BY e.id_exams, e.parent_exam_id
         ");
         $stmt->execute([

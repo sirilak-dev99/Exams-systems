@@ -71,11 +71,20 @@ final class ReportStatisticsModel
                 att.score,
                 COALESCE(g.grant_type, 'normal') AS grant_type,
                 COALESCE(g.score_cap_policy, 'full') AS score_cap_policy,
-                att.score,
                 COALESCE(att.max_score, eq_max.max_score, 0) AS max_score,
                 att.submitted_at,
                 att.started_at,
                 att.deadline_at,
+                (
+                    SELECT COUNT(*)
+                    FROM attempt_answers aa
+                    JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
+                    JOIN questions q ON q.id_questions = eq.questions_id
+                    WHERE aa.attempts_id = att.id_attempts
+                    AND q.type IN ('short_answer', 'essay', 'matching')
+                    AND aa.score IS NULL
+                    AND TRIM(COALESCE(aa.answer_text, '')) <> ''
+                ) AS pending_manual,
                 COALESCE((
                     SELECT COUNT(*)
                     FROM attempt_answers aa
@@ -138,12 +147,20 @@ final class ReportStatisticsModel
             $attStatus = $r['attempt_status'] ?? null;
             if ($attStatus === 'submitted' || $attStatus === 'auto_submitted') {
                 $r['participation_status'] = 'submitted';
-                $scoreVal = $r['score'] !== null ? round((float)$r['score'], 2) : 0.0;
-                $maxVal   = round((float)$r['max_score'], 2);
-                $r['score']     = $scoreVal;
+                $isPendingManual = ((int)($r['pending_manual'] ?? 0)) > 0;
+                $r['pending_manual'] = $isPendingManual;
+                $maxVal = round((float)$r['max_score'], 2);
                 $r['max_score'] = $maxVal;
-                $r['percent']   = $maxVal > 0 ? round(($scoreVal / $maxVal) * 100, 2) : 0.0;
-                $submittedScores[] = $scoreVal;
+
+                if ($isPendingManual || $r['score'] === null) {
+                    $r['score']   = $r['score'] !== null ? round((float)$r['score'], 2) : null;
+                    $r['percent'] = null;
+                } else {
+                    $scoreVal = round((float)$r['score'], 2);
+                    $r['score']   = $scoreVal;
+                    $r['percent'] = $maxVal > 0 ? round(($scoreVal / $maxVal) * 100, 2) : 0.0;
+                    $submittedScores[] = $scoreVal;
+                }
             } elseif ($attStatus === 'in_progress') {
                 $r['participation_status'] = 'in_progress';
                 $r['percent'] = null;
@@ -154,6 +171,8 @@ final class ReportStatisticsModel
                 $notTakenCount++;
             }
         }
+
+
         unset($r);
 
         $rows = $allRows;
@@ -206,8 +225,6 @@ final class ReportStatisticsModel
         $stmtExams = $this->db->prepare("
             SELECT
                 e.id_exams,
-                e.course_offerings_id,
-                e.kind,
                 e.title,
                 e.status,
                 COUNT(DISTINCT CASE WHEN a.status IN ('submitted', 'auto_submitted') THEN a.id_attempts END) AS submitted_attempts,
@@ -218,8 +235,8 @@ final class ReportStatisticsModel
             LEFT JOIN attempts a ON a.exams_id = e.id_exams
             WHERE e.courses_id = :cid
                 AND e.deleted_at IS NULL
-            GROUP BY e.id_exams
-            ORDER BY e.id_exams ASC
+            GROUP BY e.id_exams, e.title, e.status
+            ORDER BY e.id_exams DESC
         ");
         $stmtExams->execute([':cid' => $courseId]);
         $exams = $stmtExams->fetchAll();
@@ -238,15 +255,25 @@ final class ReportStatisticsModel
                 u.student_code,
                 u.display_name,
                 u.email,
-                COUNT(CASE WHEN a.status IN ('submitted', 'auto_submitted') THEN a.id_attempts END) AS completed_exams,
-                COALESCE(SUM(CASE WHEN a.status IN ('submitted', 'auto_submitted') THEN a.score ELSE 0 END), 0) AS total_earned_score,
-                COALESCE(SUM(CASE WHEN a.status IN ('submitted', 'auto_submitted') THEN COALESCE(a.max_score, 0) ELSE 0 END), 0) AS total_max_score
+                COUNT(DISTINCT best.exams_id) AS completed_exams,
+                COALESCE(SUM(best.best_score), 0) AS total_earned_score,
+                COALESCE(SUM(best.best_max_score), 0) AS total_max_score
             FROM users u
             JOIN course_members cm ON cm.user_id = u.id_users
             JOIN course_offerings co ON co.id_course_offerings = cm.course_offerings_id
-            LEFT JOIN attempts a
-                ON a.users_id = u.id_users
-                AND a.course_offerings_id = co.id_course_offerings
+            LEFT JOIN (
+                SELECT
+                    a.course_offerings_id,
+                    a.users_id,
+                    a.exams_id,
+                    MAX(COALESCE(a.score, 0)) AS best_score,
+                    MAX(COALESCE(a.max_score, 0)) AS best_max_score
+                FROM attempts a
+                WHERE a.status IN ('submitted', 'auto_submitted')
+                GROUP BY a.course_offerings_id, a.users_id, a.exams_id
+            ) best
+                ON best.users_id = u.id_users
+                AND best.course_offerings_id = co.id_course_offerings
             WHERE co.courses_id = :cid
                 AND cm.enrollment_status = 'enrolled'
                 AND u.deleted_at IS NULL
@@ -1089,6 +1116,7 @@ final class ReportStatisticsModel
                 e.courses_id,
                 e.title,
                 e.status,
+                e.close_at,
                 e.course_offerings_id,
                 c.code AS course_code,
                 c.name AS course_name,
@@ -1136,8 +1164,8 @@ final class ReportStatisticsModel
                     FROM course_members cm_r
                     JOIN course_offerings co_r ON co_r.id_course_offerings = cm_r.course_offerings_id
                     WHERE cm_r.user_id = ee.users_id
-                      AND co_r.courses_id = co.courses_id
-                      AND cm_r.course_offerings_id <= co.id_course_offerings
+                        AND co_r.courses_id = co.courses_id
+                        AND cm_r.course_offerings_id <= co.id_course_offerings
                 ) = 1
             ";
         } elseif ($attemptType === 'retake') {
@@ -1147,8 +1175,8 @@ final class ReportStatisticsModel
                     FROM course_members cm_r
                     JOIN course_offerings co_r ON co_r.id_course_offerings = cm_r.course_offerings_id
                     WHERE cm_r.user_id = ee.users_id
-                      AND co_r.courses_id = co.courses_id
-                      AND cm_r.course_offerings_id <= co.id_course_offerings
+                        AND co_r.courses_id = co.courses_id
+                        AND cm_r.course_offerings_id <= co.id_course_offerings
                 ) > 1
             ";
         }
@@ -1167,9 +1195,9 @@ final class ReportStatisticsModel
                     JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
                     JOIN questions q ON q.id_questions = eq.questions_id
                     WHERE aa.attempts_id = best_att.id_attempts
-                      AND q.type IN ('short_answer', 'essay', 'matching')
-                      AND aa.score IS NULL
-                      AND TRIM(COALESCE(aa.answer_text, '')) <> ''
+                        AND q.type IN ('short_answer', 'essay', 'matching')
+                        AND aa.score IS NULL
+                        AND TRIM(COALESCE(aa.answer_text, '')) <> ''
                 ) AS pending_manual
             FROM exam_eligibilities ee
             JOIN course_offerings co ON co.id_course_offerings = ee.course_offerings_id
@@ -1203,9 +1231,17 @@ final class ReportStatisticsModel
             $stmtStudents->execute([':eid' => $examId]);
             $rows = $stmtStudents->fetchAll();
 
-            $eligibleCount  = count($rows);
-            $submittedCount = 0;
-            $absentCount    = 0;
+            $nowTs       = time();
+            $closeTs     = !empty($ex['close_at']) ? strtotime((string)$ex['close_at']) : false;
+            $examStatus  = (string)$ex['status'];
+            $isExamEnded = in_array($examStatus, ['closed', 'archived'], true)
+                || ($examStatus === 'published' && $closeTs !== false && $nowTs > $closeTs);
+
+            $eligibleCount   = count($rows);
+            $submittedCount  = 0;
+            $inProgressCount = 0;
+            $notStartedCount = 0;
+            $absentCount     = 0;
             $scores         = [];
             $passedCount    = 0;
             $failedCount    = 0;
@@ -1217,7 +1253,13 @@ final class ReportStatisticsModel
                 $isSubmitted = in_array($attStatus, ['submitted', 'auto_submitted'], true);
 
                 if (!$isSubmitted) {
-                    $absentCount++;
+                    if ($attStatus === 'in_progress') {
+                        $inProgressCount++;
+                    } elseif ($isExamEnded) {
+                        $absentCount++;
+                    } else {
+                        $notStartedCount++;
+                    }
                     continue;
                 }
 
@@ -1255,9 +1297,12 @@ final class ReportStatisticsModel
                 'course_name'          => (string)$ex['course_name'],
                 'program_name'         => (string)$ex['program_name'],
                 'status'               => (string)$ex['status'],
+                'close_at'             => $ex['close_at'],
                 'pass_percent'         => round($passPct, 2),
                 'eligible_count'       => $eligibleCount,
                 'submitted_count'      => $submittedCount,
+                'in_progress_count'    => $inProgressCount,
+                'not_started_count'    => $notStartedCount,
                 'absent_count'         => $absentCount,
                 'mean_score'           => $scores !== [] ? round(array_sum($scores) / count($scores), 2) : null,
                 'full_score'           => round($fallbackMaxScore, 2),
@@ -1463,6 +1508,7 @@ final class ReportStatisticsModel
                 e.id_exams,
                 e.title AS exam_title,
                 e.kind,
+                e.status AS exam_status,
                 e.close_at,
                 c.code AS course_code,
                 c.name AS course_name,
@@ -1480,6 +1526,13 @@ final class ReportStatisticsModel
                         AND a_cnt.users_id = ee.users_id
                         AND a_cnt.status IN ('submitted', 'auto_submitted')
                 ) AS attempt_count,
+                (
+                    SELECT COUNT(*)
+                    FROM attempts a_ip
+                    WHERE a_ip.exams_id = e.id_exams
+                        AND a_ip.users_id = ee.users_id
+                        AND a_ip.status = 'in_progress'
+                ) AS in_progress_count,
                 best_att.id_attempts AS best_attempt_id,
                 best_att.score AS best_score,
                 best_att.max_score AS best_max_score,
@@ -1539,11 +1592,22 @@ final class ReportStatisticsModel
             $termLabel = ($termIdVal !== null && isset($termLabels[$termIdVal]))
                 ? $termLabels[$termIdVal]
                 : null;
+            $examStatus     = (string)($r['exam_status'] ?? '');
+            $closeTs        = !empty($r['close_at']) ? strtotime((string)$r['close_at']) : false;
+            $isExamEnded    = in_array($examStatus, ['closed', 'archived'], true)
+                || ($examStatus === 'published' && $closeTs !== false && time() > $closeTs);
+            $hasInProgress  = ((int)($r['in_progress_count'] ?? 0)) > 0;
 
             if ($attemptCount === 0) {
-                $status = 'absent';
+                if ($hasInProgress) {
+                    $status = 'in_progress';
+                } elseif ($isExamEnded) {
+                    $status = 'absent';
+                } else {
+                    $status = 'not_started';
+                }
                 $percent = null;
-                $score = null;
+                $score   = null;
             } elseif ($pendingManual) {
                 $earned = round((float)($r['best_score'] ?? 0), 2);
                 $status = 'pending';
@@ -1590,49 +1654,44 @@ final class ReportStatisticsModel
 
     private function loadAcademicTermLabels(): array
     {
-        try {
-            $stmt = $this->db->query("SELECT * FROM academic_terms");
-            if (!$stmt) {
-                return [];
-            }
-            $map = [];
-            foreach ($stmt->fetchAll() as $t) {
-                $id = (int)($t['id_academic_terms'] ?? 0);
-                if ($id <= 0) {
-                    continue;
-                }
-                $label = $t['term_label'] ?? $t['label'] ?? $t['name'] ?? null;
-                if ($label !== null && (string)$label !== '') {
-                    $map[$id] = (string)$label;
-                }
-            }
-            return $map;
-        } catch (Throwable) {
+        $stmt = $this->db->query("SELECT id_academic_terms, term_no, academic_year FROM academic_terms");
+        if (!$stmt) {
             return [];
         }
+        $map = [];
+        foreach ($stmt->fetchAll() as $t) {
+            $id = (int)($t['id_academic_terms'] ?? 0);
+            if ($id <= 0) {
+                continue;
+            }
+            $termNo = $t['term_no'] ?? null;
+            $year   = $t['academic_year'] ?? null;
+            if ($termNo !== null && $year !== null) {
+                $map[$id] = "{$termNo}/{$year}";
+            }
+        }
+        return $map;
     }
 
     private function findMakeUpStatus(int $examId, int $studentId): ?string
     {
-        try {
-            $stmt = $this->db->prepare("
-                SELECT status
-                FROM make_up_requests
-                WHERE exams_id = :eid
-                    AND users_id = :uid
-                ORDER BY id_make_up_requests DESC
-                LIMIT 1
-            ");
-            $stmt->execute([':eid' => $examId, ':uid' => $studentId]);
-            $val = $stmt->fetchColumn();
-            if ($val === false || $val === null) {
-                return null;
-            }
-            $status = (string)$val;
-            return in_array($status, ['pending', 'approved', 'rejected'], true) ? $status : null;
-        } catch (Throwable) {
+        $stmt = $this->db->prepare("
+            SELECT emr.status
+            FROM exam_make_up_requests emr
+            JOIN exam_eligibilities ee
+                ON ee.id_exam_eligibilities = emr.exam_eligibilities_id
+            WHERE ee.exams_id = :eid
+                AND ee.users_id = :uid
+            ORDER BY emr.id_exam_make_up_requests DESC
+            LIMIT 1
+        ");
+        $stmt->execute([':eid' => $examId, ':uid' => $studentId]);
+        $val = $stmt->fetchColumn();
+        if ($val === false || $val === null) {
             return null;
         }
+        $status = (string)$val;
+        return in_array($status, ['pending', 'approved', 'rejected'], true) ? $status : null;
     }
 
     /**

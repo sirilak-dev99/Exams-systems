@@ -385,7 +385,11 @@ final class AttemptController extends Controller
                 [$status, $code, $message] = $result['error'];
                 $errObj = ['code' => $code, 'message' => $message];
                 if ($recordId > 0) {
-                    $this->idempotency->markCompleted($recordId, $status, null, $errObj);
+                    if ($status >= 500 || in_array($status, [423, 429], true)) {
+                        $this->idempotency->releaseFailed($recordId);
+                    } else {
+                        $this->idempotency->markCompleted($recordId, $status, null, $errObj);
+                    }
                 }
                 $this->json($status, null, $errObj);
                 return;

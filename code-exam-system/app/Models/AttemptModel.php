@@ -68,18 +68,35 @@ final class AttemptModel
                 eq.sort_order,
                 eq.score,
                 q.type,
-                q.text,
-                q.image,
+                q.text AS live_text,
+                q.image AS live_image,
+                qv.content_snapshot,
                 q.shuffle_options,
                 q.scenario_id,
                 q.scenario_sort_order
             FROM exam_questions eq
             JOIN questions q ON q.id_questions = eq.questions_id
+            LEFT JOIN question_versions qv ON qv.id_question_versions = eq.question_version_id
             WHERE eq.exams_id = :eid
             ORDER BY eq.sort_order ASC, eq.id_exam_questions ASC
         ");
         $stmt->execute([':eid' => $examId]);
         $questions = $stmt->fetchAll();
+
+        // ใช้ข้อความและรูปจาก content_snapshot ของเวอร์ชันที่ล็อกไว้ก่อน
+        foreach ($questions as &$qSnap) {
+            $snap = [];
+            if (!empty($qSnap['content_snapshot'])) {
+                $decoded = json_decode((string)$qSnap['content_snapshot'], true);
+                if (is_array($decoded)) {
+                    $snap = $decoded;
+                }
+            }
+            $qSnap['text']  = array_key_exists('text', $snap) ? (string)$snap['text'] : (string)$qSnap['live_text'];
+            $qSnap['image'] = array_key_exists('image', $snap) ? $snap['image'] : $qSnap['live_image'];
+            unset($qSnap['live_text'], $qSnap['live_image'], $qSnap['content_snapshot']);
+        }
+        unset($qSnap);
 
         // ดึง is_correct มาใช้นับ multi_select ฝั่ง Server เท่านั้น (ไม่ส่งกลับไปให้ Client)
         $optStmt = $this->db->prepare("

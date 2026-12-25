@@ -616,7 +616,7 @@ try {
     // ผูกข้อสอบเข้ากับชุดข้อสอบ
     $stmtFindEq = $pdo->prepare("
         SELECT id_exam_questions FROM exam_questions
-        WHERE exams_id = :eid AND question_version_id = :qvid LIMIT 1
+        WHERE exams_id = :eid AND questions_id = :qid LIMIT 1
     ");
     $stmtNextSort = $pdo->prepare("
         SELECT COALESCE(MAX(sort_order), 0) + 1 FROM exam_questions WHERE exams_id = :eid
