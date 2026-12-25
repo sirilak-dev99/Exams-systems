@@ -225,6 +225,7 @@ final class ExamControlEventModel
                             deadline_at = DATE_ADD(deadline_at, INTERVAL :mins_deadline MINUTE),
                             control_event_id = :ev_id
                         WHERE id_attempts = :aid
+                            AND (locked_until IS NULL OR locked_until <= NOW())
                     ")->execute([
                         ':mins_lock'     => $pauseMins,
                         ':mins_deadline' => $pauseMins,

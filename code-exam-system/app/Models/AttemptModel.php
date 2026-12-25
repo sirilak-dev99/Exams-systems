@@ -270,7 +270,7 @@ final class AttemptModel
                 $this->db->rollBack();
                 return ['error' => [404, 'EXAM_NOT_FOUND', 'ไม่พบข้อมูลชุดข้อสอบ']];
             }
-            if ($exam['status'] !== 'published') {
+            if (!in_array($exam['status'], ['published', 'closed'], true)) {
                 $this->db->rollBack();
                 return ['error' => [422, 'EXAM_NOT_PUBLISHED', 'ชุดข้อสอบยังไม่เปิดเผยแพร่']];
             }
@@ -330,6 +330,19 @@ final class AttemptModel
                 $this->db->rollBack();
                 return ['error' => [403, 'NO_ACTIVE_GRANT', 'ไม่พบโควตาสิทธิ์สอบ (Grant) ที่ใช้งานได้']];
             }
+            if ($exam['status'] === 'closed') {
+                $hasActiveMakeup = false;
+                foreach ($grants as $gCheck) {
+                    if (($gCheck['grant_type'] ?? 'normal') === 'make_up') {
+                        $hasActiveMakeup = true;
+                        break;
+                    }
+                }
+                if (!$hasActiveMakeup) {
+                    $this->db->rollBack();
+                    return ['error' => [422, 'EXAM_NOT_PUBLISHED', 'ชุดข้อสอบนี้ปิดรับคำตอบแล้ว']];
+                }
+            }
 
             $nowTs = time();
             $nowStr = date('Y-m-d H:i:s', $nowTs);
@@ -344,6 +357,10 @@ final class AttemptModel
             ");
 
             foreach ($grants as $g) {
+                if ($exam['status'] === 'closed' && ($g['grant_type'] ?? 'normal') !== 'make_up') {
+                    continue;
+                }
+
                 $openStr  = $g['open_at'] ?? $elig['custom_open_at'] ?? $exam['open_at'];
                 $closeStr = $g['close_at'] ?? $elig['custom_close_at'] ?? $exam['close_at'];
                 $openTs   = strtotime((string)$openStr);
@@ -611,10 +628,17 @@ final class AttemptModel
 
             $this->db->commit();
 
+            $activeConsentId = $this->findActiveConsentIdForAttempt(
+                $attemptId,
+                (int)$attempt['exams_id'],
+                $userId
+            );
+
             return [
                 'data' => [
-                    'attempt' => $this->sanitizeAttemptForClient($this->findAttemptForUser($attemptId, $userId)),
-                    'questions' => $this->getExamQuestionsForPlayer(
+                    'attempt'       => $this->sanitizeAttemptForClient($this->findAttemptForUser($attemptId, $userId)),
+                    'consent_id'    => $activeConsentId,
+                    'questions'     => $this->getExamQuestionsForPlayer(
                         (int)$attempt['exams_id'],
                         $attemptId,
                         (int)($exam['shuffle_questions'] ?? 0) === 1
@@ -639,6 +663,29 @@ final class AttemptModel
 
         $lockedTs = strtotime((string)$lockedUntil);
         return $lockedTs !== false && $lockedTs > time();
+    }
+
+    private function findActiveConsentIdForAttempt(int $attemptId, int $examId, int $userId): ?int
+    {
+        $stmt = $this->db->prepare("
+            SELECT id_exam_location_consents
+            FROM exam_location_consents
+            WHERE attempts_id = :aid
+                AND exams_id = :eid
+                AND users_id = :uid
+                AND consent_given = 1
+                AND revoked_at IS NULL
+            ORDER BY id_exam_location_consents DESC
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':aid' => $attemptId,
+            ':eid' => $examId,
+            ':uid' => $userId,
+        ]);
+        $val = $stmt->fetchColumn();
+
+        return ($val !== false && $val !== null) ? (int)$val : null;
     }
 
     /**
@@ -1461,10 +1508,17 @@ final class AttemptModel
         $sanitizedAttempt = $this->sanitizeAttemptForClient($attempt);
         unset($sanitizedAttempt['ip_address'], $sanitizedAttempt['user_agent']);
 
+        $activeConsentId = $this->findActiveConsentIdForAttempt(
+            (int)$attempt['id_attempts'],
+            $examId,
+            $userId
+        );
+
         return [
             'data' => [
                 'has_active_attempt' => true,
                 'attempt'            => $sanitizedAttempt,
+                'consent_id'         => $activeConsentId,
                 'reentry_required'   => $needCode,
                 'is_expired'         => $isExpired,
                 'remaining_seconds'  => $remainingSeconds,
