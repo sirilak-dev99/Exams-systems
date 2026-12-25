@@ -544,10 +544,11 @@ final class GradingModel
                 return ['error' => [404, 'ASSIGNMENT_NOT_FOUND', 'ไม่พบรายการมอบหมายงานตรวจ']];
             }
 
-            // อนุญาตเฉพาะผู้ตรวจเจ้าของงาน, ผู้มอบหมาย หรือ admin เท่านั้น
-            $isOwner    = (int)$existing['grader_id'] === $actorUserId;
-            $isAssigner = (int)$existing['assigned_by'] === $actorUserId;
-            if (!$isOwner && !$isAssigner && !$this->isAdminUser($actorUserId)) {
+            // อนุญาตผู้ตรวจเจ้าของงาน, ผู้มอบหมาย, ผู้สร้างชุดสอบ, อาจารย์ผู้รับผิดชอบรายวิชา หรือ admin
+            $isOwner            = (int)$existing['grader_id'] === $actorUserId;
+            $isAssigner         = (int)$existing['assigned_by'] === $actorUserId;
+            $isAuthorizedForExam = $this->isAuthorizedGraderForExam($actorUserId, (int)$existing['exams_id']);
+            if (!$isOwner && !$isAssigner && !$isAuthorizedForExam) {
                 $this->db->rollBack();
                 return [
                     'error' => [

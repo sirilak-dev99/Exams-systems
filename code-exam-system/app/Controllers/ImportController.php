@@ -110,7 +110,7 @@ final class ImportController extends Controller
     // GET /api/import/students/template
     public function studentsTemplate(): void
     {
-        Security::requirePermission('user.manage');
+        Security::requireRole(['admin', 'academic_staff']);
 
         $csv = "\xEF\xBB\xBF"
             . "student_code,email,display_name,password,program_versions_id,admission_year,current_year_level,started_at,academic_terms_id,courses\r\n"
@@ -125,7 +125,7 @@ final class ImportController extends Controller
     // POST /api/import/students
     public function importStudents(): void
     {
-        Security::requirePermission('user.manage');
+        Security::requireRole(['admin', 'academic_staff']);
         $this->verifyCsrfIfWeb();
 
         $actorId = $this->requireAuthenticatedUserId();

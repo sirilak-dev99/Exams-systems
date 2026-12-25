@@ -81,7 +81,7 @@ final class PageController extends Controller
 
     public function importStudents(): void
     {
-        Security::requirePermission('user.manage');
+        Security::requireRole(['admin', 'academic_staff']);
         $this->renderPage('import/students', 'นำเข้านิสิตจาก Excel');
     }
 

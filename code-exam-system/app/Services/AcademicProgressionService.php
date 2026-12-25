@@ -108,7 +108,6 @@ final class AcademicProgressionService
                 AND a.users_id = :user_id
                 AND a.status IN ('submitted', 'auto_submitted')
                 AND q.type IN ('essay', 'short_answer', 'matching')
-                AND q.type IN ('essay', 'short_answer')
                 AND aa.score IS NULL
             LIMIT 1
         ");

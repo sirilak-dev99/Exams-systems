@@ -134,6 +134,7 @@ final class ReportStatisticsModel
         $allRows = $stmt->fetchAll();
 
         $eligibleCount   = 0;
+        $submittedCount  = 0;
         $submittedScores = [];
         $notTakenCount   = 0;
         $inProgressCount = 0;
@@ -154,6 +155,10 @@ final class ReportStatisticsModel
             $attStatus = $r['attempt_status'] ?? null;
             if ($attStatus === 'submitted' || $attStatus === 'auto_submitted') {
                 $r['participation_status'] = 'submitted';
+                if ($isEligible) {
+                    $submittedCount++;
+                }
+
                 $isPendingManual = ((int)($r['pending_manual'] ?? 0)) > 0;
                 $r['pending_manual'] = $isPendingManual;
                 $maxVal = round((float)$r['max_score'], 2);
@@ -194,10 +199,10 @@ final class ReportStatisticsModel
             ));
         }
 
-        $submittedCount = count($submittedScores);
-        $meanScore = $submittedCount > 0 ? round(array_sum($submittedScores) / $submittedCount, 2) : null;
-        $maxScore  = $submittedCount > 0 ? round(max($submittedScores), 2) : null;
-        $minScore  = $submittedCount > 0 ? round(min($submittedScores), 2) : null;
+        $gradedCount = count($submittedScores);
+        $meanScore   = $gradedCount > 0 ? round(array_sum($submittedScores) / $gradedCount, 2) : null;
+        $maxScore    = $gradedCount > 0 ? round(max($submittedScores), 2) : null;
+        $minScore    = $gradedCount > 0 ? round(min($submittedScores), 2) : null;
 
         return [
             'data' => [

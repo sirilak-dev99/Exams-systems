@@ -465,7 +465,11 @@ final class AttemptController extends Controller
                 [$status, $code, $message] = $result['error'];
                 $errObj = ['code' => $code, 'message' => $message];
                 if ($recordId > 0) {
-                    $this->idempotency->markCompleted($recordId, $status, null, $errObj);
+                    if ($status >= 500 || in_array($status, [423, 429], true)) {
+                        $this->idempotency->releaseFailed($recordId);
+                    } else {
+                        $this->idempotency->markCompleted($recordId, $status, null, $errObj);
+                    }
                 }
                 $this->json($status, null, $errObj);
                 return;
@@ -634,9 +638,6 @@ final class AttemptController extends Controller
                 && !Security::hasAnyPermission(['exam.manage', 'report.view'])
             ) {
                 $this->json(403, null, ['code' => 'FORBIDDEN', 'message' => 'ไม่มีสิทธิ์ดูข้อมูลคุมสอบของรอบสอบนี้']);
-                return;
-            }
-            if (!$this->assertCanAccessExamId((int)$attempt['exams_id'])) {
                 return;
             }
             $isOversight = Security::hasAnyRole(['admin', 'super_admin', 'academic_staff']);
