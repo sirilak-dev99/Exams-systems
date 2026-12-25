@@ -444,8 +444,25 @@
         return { prime: prime, check: check };
     }
 
+    // ---------- ไฟล์ส่งออก ----------
+    function csvCell(v) {
+        var s = String(v === null || v === undefined ? '' : v);
+        if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) {
+            s = "'" + s;
+        }
+        return '"' + s.replace(/"/g, '""') + '"';
+    }
+
+    function localDay(daysAgo) {
+        var d = new Date();
+        d.setDate(d.getDate() - (daysAgo || 0));
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
     window.Api = {
         newKey: newKey,
+        csvCell: csvCell,
+        localDay: localDay,
         gradingWatcher: gradingWatcher,
         questionCode: questionCode,
         loadQuestionCodes: loadQuestionCodes,

@@ -772,8 +772,12 @@
     // ---------- กันบันทึกทับคะแนนของผู้ตรวจคนอื่น ----------
     function checkFresh(a) {
         return Api.get('/attempt-answers/' + encodeURIComponent(a.id) + '/grading').then(function (res) {
-            if (!res.ok || cur !== a) {
-                return res.ok;
+            if (cur !== a) {
+                return false;
+            }
+            if (!res.ok) {
+                setAlert('grError', 'ยังไม่ได้บันทึกคะแนน · ' + res.error.message);
+                return false;
             }
             var vs = res.data.score_versions || [];
             if (vs.length <= (a.seen || 0)) {

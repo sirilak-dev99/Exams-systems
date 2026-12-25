@@ -483,14 +483,13 @@
             if (window.UI && UI.toast) {
                 UI.toast(got < res.data.total ? 'ส่งออก ' + got + ' จาก ' + res.data.total + ' รายการ (สูงสุดต่อครั้ง) · กรองช่วงวันที่เพื่อแบ่งไฟล์' : 'ส่งออก ' + got + ' รายการแล้ว');
             }
-            var esc = function (v) { return '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"'; };
             var rows = [['เวลา', 'ชื่อ', 'บัญชีที่กรอก', 'ผลลัพธ์', 'สาเหตุ', 'IP', 'อุปกรณ์']].concat((res.data.logs || []).map(function (l) {
                 return [l.attempted_at, l.display_name || '', l.identifier || '', l.is_success ? 'สำเร็จ' : 'ไม่สำเร็จ', l.is_success ? '' : reasonText(l.failure_reason), l.ip_address || '', l.user_agent || ''];
             }));
-            var csv = '﻿' + rows.map(function (r) { return r.map(esc).join(','); }).join('\r\n');
+            var csv = '﻿' + rows.map(function (r) { return r.map(Api.csvCell).join(','); }).join('\r\n');
             var a = el('a');
             a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-            a.download = 'login-logs-' + new Date().toISOString().slice(0, 10) + '.csv';
+            a.download = 'login-logs-' + Api.localDay() + '.csv';
             document.body.appendChild(a);
             a.click();
             a.remove();

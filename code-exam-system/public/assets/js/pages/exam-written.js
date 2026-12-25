@@ -36,10 +36,8 @@
         return String(Math.round(Number(v) * 100) / 100);
     }
 
-    function plain(html) {
-        var d = document.createElement('div');
-        d.innerHTML = html || '';
-        return (d.textContent || '').replace(/\s+/g, ' ').trim();
+    function plain(text) {
+        return String(text || '').replace(/\s+/g, ' ').trim();
     }
 
     function cell(tr, text, className) {

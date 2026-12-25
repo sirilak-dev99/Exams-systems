@@ -469,10 +469,7 @@
             rows.push([s.student_code || '', s.display_name || '', s.email || '', s.completed_exams || 0, s.total_earned_score, s.total_max_score, pct(s) === null ? '' : pct(s).toFixed(1)]);
         });
         var csv = rows.map(function (r) {
-            return r.map(function (c) {
-                c = String(c === null || c === undefined ? '' : c);
-                return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
-            }).join(',');
+            return r.map(Api.csvCell).join(',');
         }).join('\r\n');
         var a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));

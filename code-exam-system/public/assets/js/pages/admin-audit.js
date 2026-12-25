@@ -462,14 +462,13 @@
     // ---------- ส่งออก ----------
     $('auExport').addEventListener('click', function () {
         var list = logs;
-        var esc = function (v) { return '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"'; };
         var rows = [['เวลา', 'ผู้ทำ', 'อีเมล', 'ประเภท', 'รายการ', 'ค่าเดิม → ค่าใหม่', 'เหตุผล', 'IP']].concat(list.map(function (l) {
             return [l.created_at, l.actor_name || 'ระบบ', l.actor_email || '', typeLabel(typeOf(l)), actionText(l), changes(l), reasonText(l.reason), l.ip_address || ''];
         }));
-        var csv = '﻿' + rows.map(function (r) { return r.map(esc).join(','); }).join('\r\n');
+        var csv = '﻿' + rows.map(function (r) { return r.map(Api.csvCell).join(','); }).join('\r\n');
         var a = el('a');
         a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-        a.download = 'audit-logs-' + new Date().toISOString().slice(0, 10) + '.csv';
+        a.download = 'audit-logs-' + Api.localDay() + '.csv';
         document.body.appendChild(a);
         a.click();
         a.remove();

@@ -599,20 +599,16 @@
     });
 
     function downloadCsv(headRow, rows, o) {
-        var esc = function (v) {
-            var t = v === null || v === undefined ? '' : String(v);
-            return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
-        };
         var top = [];
         if (o.meta) {
             var cond = conditions(o);
             top = [[$('srTitle').textContent], [$('srSub').textContent], cond.length ? ['เงื่อนไข', cond.join(' · ')] : null,
                 ['ออกรายงานเมื่อ', stamp()], root.dataset.userName ? ['ผู้ออกรายงาน', root.dataset.userName] : null, []].filter(Boolean);
         }
-        var csv = '﻿' + top.concat([headRow], rows).map(function (r) { return r.map(esc).join(','); }).join('\r\n');
+        var csv = '﻿' + top.concat([headRow], rows).map(function (r) { return r.map(Api.csvCell).join(','); }).join('\r\n');
         var a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-        a.download = exporter.file + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+        a.download = exporter.file + '-' + Api.localDay() + '.csv';
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -664,7 +660,7 @@
         document.body.appendChild(paper);
         document.body.classList.add('is-printing-report');
         var keepTitle = document.title;
-        document.title = title + ' ' + new Date().toISOString().slice(0, 10);
+        document.title = title + ' ' + Api.localDay();
         var cleanup = function () {
             window.removeEventListener('afterprint', cleanup);
             document.body.classList.remove('is-printing-report');
@@ -1065,7 +1061,7 @@
             sel.appendChild(o);
         });
         sel.value = f.status;
-        var today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        var today = Api.localDay();
         $('srFiFrom').value = f.from;
         $('srFiTo').value = f.to;
         $('srFiFrom').max = f.to || today;
@@ -2212,7 +2208,7 @@
                 var k = l.actor_name || 'ระบบ';
                 who[k] = (who[k] || 0) + 1;
             });
-            var last30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+            var last30 = Api.localDay(30);
             $('srSub').textContent = 'ส่งออกทั้งหมด ' + num(logs.length) + ' ครั้ง';
             box.appendChild(summary([
                 ['ส่งออกทั้งหมด', num(logs.length) + ' ครั้ง'],

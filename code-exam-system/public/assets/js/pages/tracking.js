@@ -736,13 +736,7 @@
     }
 
     // ---------- ส่งออก ----------
-    function cell(v) {
-        var s = String(v === null || v === undefined ? '' : v);
-        if (/^[=+\-@\t\r]/.test(s)) {
-            s = "'" + s;
-        }
-        return '"' + s.replace(/"/g, '""') + '"';
-    }
+    var cell = Api.csvCell;
 
     function courseText() {
         var sel = $('tkCourse');
@@ -1074,7 +1068,7 @@
         var csv = '\uFEFF' + top.concat([head], rows).map(function (r) { return r.map(cell).join(','); }).join('\r\n');
         var a = el('a');
         a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-        a.download = xSource.file + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+        a.download = xSource.file + '-' + Api.localDay() + '.csv';
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -1123,7 +1117,7 @@
         document.body.appendChild(paper);
         document.body.classList.add('is-printing-report');
         var keepTitle = document.title;
-        document.title = xSource.title + ' ' + new Date().toISOString().slice(0, 10);
+        document.title = xSource.title + ' ' + Api.localDay();
         var cleanup = function () {
             window.removeEventListener('afterprint', cleanup);
             document.body.classList.remove('is-printing-report');

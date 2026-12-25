@@ -59,10 +59,8 @@
         return Math.max(0, Math.round((today - start) / 86400000));
     }
 
-    function plain(html) {
-        var d = document.createElement('div');
-        d.innerHTML = html || '';
-        return (d.textContent || '').replace(/\s+/g, ' ').trim();
+    function plain(text) {
+        return String(text || '').replace(/\s+/g, ' ').trim();
     }
 
     function stateOf(ga) {

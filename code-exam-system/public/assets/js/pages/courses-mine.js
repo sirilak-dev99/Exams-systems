@@ -312,7 +312,7 @@
             s.members.forEach(function (m) { lines.push([m.student_code || '', m.display_name, m.email || '', s.section_no]); });
         });
         var csv = lines.map(function (row) {
-            return row.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(',');
+            return row.map(Api.csvCell).join(',');
         }).join('\r\n');
         var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
         var a = document.createElement('a');

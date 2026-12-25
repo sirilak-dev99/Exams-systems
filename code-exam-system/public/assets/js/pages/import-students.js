@@ -459,7 +459,7 @@
         })).join('\r\n');
         var a = el('a');
         a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-        a.download = 'student-temp-passwords-' + new Date().toISOString().slice(0, 10) + '.csv';
+        a.download = 'student-temp-passwords-' + Api.localDay() + '.csv';
         document.body.appendChild(a);
         a.click();
         a.remove();
