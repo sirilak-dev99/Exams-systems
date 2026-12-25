@@ -12,6 +12,7 @@
     var ACTIVE = ['assigned', 'in_progress', 'completed'];
     var typeNames = { essay: 'อัตนัย', short_answer: 'ตอบสั้น', matching: 'จับคู่' };
     var students = [];
+    var filter = '';
     var REFRESH_SEC = 10;
     var watcher = Api.gradingWatcher(examId);
     watcher.prime();
@@ -40,40 +41,26 @@
         return String(text || '').replace(/\s+/g, ' ').trim();
     }
 
-    function cell(tr, text, className) {
-        var td = el('td', className || '', text);
-        tr.appendChild(td);
-        return td;
-    }
-
-    function bar(done, all) {
-        var wrap = el('div', 'wr-progress');
-        var b = el('div', 'gq-bar');
-        b.setAttribute('role', 'progressbar');
-        b.setAttribute('aria-valuemin', '0');
-        b.setAttribute('aria-valuemax', String(all));
-        b.setAttribute('aria-valuenow', String(done));
-        b.setAttribute('aria-label', 'ตรวจแล้ว ' + done + ' จาก ' + all);
-        var fill = el('span');
-        fill.style.width = (all ? Math.round(done / all * 100) : 0) + '%';
-        b.appendChild(fill);
-        wrap.appendChild(b);
-        wrap.appendChild(el('small', 'muted', (all ? Math.round(done / all * 100) : 0) + '%'));
-        return wrap;
-    }
-
-    function empty(text, sub) {
-        var box = $('wrEmpty');
-        box.textContent = '';
-        if (!text) {
-            return;
-        }
-        var e = el('div', 'ed-panel empty');
-        e.appendChild(el('b', '', text));
+    function row(body, name, sub, percent, value, valueSub, waiting, doneText) {
+        var tr = el('tr');
+        var first = el('td');
+        first.appendChild(el('b', 'er-topics__name', name));
         if (sub) {
-            e.appendChild(el('span', 'muted', sub));
+            first.appendChild(el('span', 'er-topics__sub', sub));
         }
-        box.appendChild(e);
+        tr.appendChild(first);
+        var mid = el('td');
+        mid.appendChild(percent === null ? el('span', 'muted', 'แสดงเมื่อตรวจครบ') : ReportCharts.meter(percent, null));
+        tr.appendChild(mid);
+        var last = el('td', 'er-topics__num', value);
+        if (valueSub) {
+            last.appendChild(el('span', 'er-topics__sub', valueSub));
+        }
+        tr.appendChild(last);
+        var st = el('td');
+        st.appendChild(el('span', 'badge ex-status--' + (waiting ? 'ended' : 'published'), waiting ? 'รอตรวจ ' + waiting : doneText || 'ตรวจครบ'));
+        tr.appendChild(st);
+        body.appendChild(tr);
     }
 
     function setAlert(text) {
@@ -147,17 +134,10 @@
                 });
             });
             render(answers);
-            stamp();
         });
     }
 
     // ---------- อัปเดตอัตโนมัติ ----------
-    function stamp() {
-        var d = new Date();
-        var p = function (n) { return String(n).padStart(2, '0'); };
-        $('wrUpdated').textContent = 'อัปเดตล่าสุด ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + ' · อัปเดตเองทุก ' + REFRESH_SEC + ' วินาที';
-    }
-
     window.setInterval(function () {
         if (document.hidden || panel.hidden) {
             return;
@@ -165,8 +145,6 @@
         watcher.check().then(function (hasChange) {
             if (hasChange) {
                 load();
-            } else {
-                stamp();
             }
         });
     }, REFRESH_SEC * 1000);
@@ -175,134 +153,139 @@
     function render(answers) {
         var done = answers.filter(function (a) { return a.score !== null; });
         var waiting = answers.length - done.length;
-        $('wrStatAll').textContent = answers.length;
-        $('wrStatDone').textContent = done.length;
+        $('wrStatDone').textContent = done.length + ' / ' + answers.length;
         $('wrStatWait').textContent = waiting;
         var got = done.reduce(function (s, a) { return s + a.score; }, 0);
         var full = done.reduce(function (s, a) { return s + a.max; }, 0);
         $('wrStatMean').textContent = full ? Math.round(got / full * 100) + '%' : '—';
         badge(waiting);
-        $('wrGo').hidden = !waiting;
         showTab(answers.length > 0);
-
+        $('wrEmpty').hidden = answers.length > 0;
+        $('wrBody').hidden = !answers.length;
         if (!answers.length) {
-            $('wrBody').hidden = true;
-            empty('ชุดสอบนี้ยังไม่มีคำตอบข้อเขียน', 'คำตอบอัตนัย ตอบสั้น และจับคู่จะขึ้นที่นี่เมื่อนิสิตส่งข้อสอบ');
             return;
         }
-        empty('');
-        $('wrBody').hidden = false;
+        var left = answers.filter(function (a) { return a.score === null; });
+        var mine = left.filter(function (a) { return a.ga && String(a.ga.grader_id) === String(root.dataset.user); }).length;
+        var free = left.filter(function (a) { return !a.ga; }).length;
+        $('wrNote').textContent = !waiting ? 'ตรวจครบทุกคำตอบแล้ว' : [
+            mine ? 'รอคุณตรวจ ' + mine + ' คำตอบ' : null,
+            waiting - mine - free ? 'รอผู้ตรวจคนอื่น ' + (waiting - mine - free) + ' คำตอบ' : null,
+            free ? 'ยังไม่มีผู้ตรวจ ' + free + ' คำตอบ' : null
+        ].filter(Boolean).join(' · ');
+        $('wrGo').hidden = !mine;
+        renderStudents(answers);
         renderQuestions(answers);
         renderGraders(answers);
-        renderStudents(answers);
-        ReportCharts.labelCells($('wrQs'));
-        ReportCharts.labelCells($('wrGraders'));
+    }
+
+    function group(answers, keyOf) {
+        var by = {};
+        var list = [];
+        answers.forEach(function (a) {
+            var k = keyOf(a);
+            if (!by[k]) {
+                by[k] = { first: a, all: 0, wait: 0, got: 0, max: 0, scores: [] };
+                list.push(by[k]);
+            }
+            var g = by[k];
+            g.all++;
+            if (a.score === null) {
+                g.wait++;
+            } else {
+                g.got += a.score;
+                g.scores.push(a.score);
+            }
+            g.max += a.max;
+        });
+        return list;
     }
 
     function renderQuestions(answers) {
-        var byQ = {};
-        var list = [];
-        answers.slice().sort(function (a, b) { return a.qid - b.qid; }).forEach(function (a) {
-            if (!byQ[a.qid]) {
-                byQ[a.qid] = { qid: a.qid, text: a.question, type: a.type, max: a.max, items: [] };
-                list.push(byQ[a.qid]);
-            }
-            byQ[a.qid].items.push(a);
-        });
-        list.sort(function (x, y) { return (orderOf[x.qid] || 0) - (orderOf[y.qid] || 0); });
         var body = $('wrQs');
         body.textContent = '';
-        list.forEach(function (q, i) {
-            var scored = q.items.filter(function (a) { return a.score !== null; }).map(function (a) { return a.score; });
-            var tr = el('tr');
-            var c = cell(tr, '', 'wr-q');
-            c.appendChild(el('b', '', orderOf[q.qid] ? 'ข้อ ' + orderOf[q.qid] : 'ข้อเขียน ' + (i + 1)));
-            c.appendChild(el('span', 'wr-q__text', q.text || '—'));
-            cell(tr, typeNames[q.type] || q.type || '—');
-            cell(tr, num(q.max), 'num');
-            cell(tr, '').appendChild(bar(scored.length, q.items.length));
-            cell(tr, scored.length ? num(scored.reduce(function (s, v) { return s + v; }, 0) / scored.length) : '—', 'num');
-            cell(tr, scored.length ? num(Math.min.apply(null, scored)) + ' – ' + num(Math.max.apply(null, scored)) : '—', 'num nowrap');
-            body.appendChild(tr);
-        });
-    }
-
-    function renderGraders(answers) {
-        var byG = {};
-        var list = [];
-        answers.forEach(function (a) {
-            var key = a.ga ? String(a.ga.grader_id) : '';
-            if (!byG[key]) {
-                byG[key] = { name: a.ga ? a.ga.grader_name || 'ผู้ตรวจ' : 'ยังไม่มีผู้ตรวจ', none: !a.ga, all: 0, done: 0 };
-                list.push(byG[key]);
-            }
-            byG[key].all++;
-            if (a.score !== null) {
-                byG[key].done++;
-            }
-        });
-        list.sort(function (a, b) { return a.none - b.none || String(a.name).localeCompare(String(b.name), 'th'); });
-        var body = $('wrGraders');
-        body.textContent = '';
-        list.forEach(function (g) {
-            var tr = el('tr', g.none ? 'wr-row--none' : '');
-            cell(tr, g.name);
-            cell(tr, String(g.all), 'num');
-            cell(tr, String(g.done), 'num');
-            cell(tr, String(g.all - g.done), 'num');
-            cell(tr, '').appendChild(bar(g.done, g.all));
-            body.appendChild(tr);
-        });
-    }
-
-    function renderStudents(answers) {
-        var byS = {};
-        students = [];
-        answers.forEach(function (a) {
-            if (!byS[a.attempt]) {
-                byS[a.attempt] = { code: a.code, name: a.name, got: 0, max: 0, wait: 0 };
-                students.push(byS[a.attempt]);
-            }
-            var s = byS[a.attempt];
-            s.max += a.max;
-            if (a.score === null) {
-                s.wait++;
-            } else {
-                s.got += a.score;
-            }
-        });
-        students.sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
-        drawStudents();
-    }
-
-    function drawStudents() {
-        var q = $('wrSearch').value.trim().toLowerCase();
-        var body = $('wrStudents');
-        body.textContent = '';
-        var shown = students.filter(function (s) {
-            return !q || String(s.code).toLowerCase().indexOf(q) !== -1 || String(s.name).toLowerCase().indexOf(q) !== -1;
-        });
-        if (!shown.length) {
-            var tr = el('tr');
-            var td = cell(tr, 'ไม่พบนิสิตตามคำค้น', 'muted center');
-            td.colSpan = 4;
-            body.appendChild(tr);
-            return;
-        }
-        shown.forEach(function (s) {
-            var tr = el('tr');
-            cell(tr, s.code || '—', 'nowrap');
-            cell(tr, s.name || '—');
-            cell(tr, num(s.got) + ' / ' + num(s.max), 'num nowrap');
-            var st = cell(tr, '');
-            st.appendChild(el('span', 'gq-chip ' + (s.wait ? 'gq-chip--wait' : 'gq-chip--done'), s.wait ? 'รอตรวจ ' + s.wait + ' ข้อ' : 'ตรวจครบ'));
-            body.appendChild(tr);
+        group(answers, function (a) { return a.qid; }).sort(function (x, y) {
+            return (orderOf[x.first.qid] || 0) - (orderOf[y.first.qid] || 0);
+        }).forEach(function (g, i) {
+            var a = g.first;
+            var n = g.scores.length;
+            var mean = n ? g.got / n : null;
+            row(body, (orderOf[a.qid] ? 'ข้อ ' + orderOf[a.qid] : 'ข้อเขียน ' + (i + 1)) + ' · ' + (typeNames[a.type] || a.type || '—'), a.question,
+                n && a.max ? 100 * mean / a.max : 0, (n ? num(mean) : '—') + ' / ' + num(a.max),
+                n > 1 ? 'ต่ำสุด ' + num(Math.min.apply(null, g.scores)) + ' · สูงสุด ' + num(Math.max.apply(null, g.scores)) : '', g.wait);
         });
         ReportCharts.labelCells(body);
     }
 
+    function renderGraders(answers) {
+        var list = group(answers, function (a) { return a.ga ? a.ga.grader_id : ''; }).sort(function (x, y) { return !x.first.ga - !y.first.ga; });
+        var body = $('wrGraders');
+        body.textContent = '';
+        $('wrGraderBox').hidden = !list.some(function (g) { return g.first.ga || g.wait; });
+        list.forEach(function (g) {
+            row(body, g.first.ga ? g.first.ga.grader_name || 'ผู้ตรวจ' : 'ไม่ได้มอบหมาย', '', 100 * (g.all - g.wait) / g.all, (g.all - g.wait) + ' / ' + g.all, '', g.wait);
+        });
+        ReportCharts.labelCells(body);
+    }
+
+    function renderStudents(answers) {
+        var times = {};
+        students = group(answers.slice().sort(function (a, b) { return Number(a.attempt) - Number(b.attempt); }), function (a) { return a.attempt; });
+        students.forEach(function (s) {
+            times[s.first.code] = (times[s.first.code] || 0) + 1;
+            s.time = times[s.first.code];
+        });
+        students.forEach(function (s) { s.many = times[s.first.code] > 1; });
+        students.sort(function (a, b) {
+            return !a.wait - !b.wait || String(a.first.code).localeCompare(String(b.first.code)) || a.time - b.time;
+        });
+        drawStudents();
+    }
+
+    function drawStudents() {
+        var waiting = students.filter(function (s) { return s.wait; }).length;
+        var chips = $('wrChips');
+        if (!waiting) {
+            filter = '';
+        }
+        chips.hidden = !waiting;
+        chips.textContent = '';
+        [['', 'ทั้งหมด', students.length], ['wait', 'รอตรวจ', waiting], ['done', 'ตรวจครบ', students.length - waiting]].forEach(function (c) {
+            var b = el('button', 'er-chip' + (filter === c[0] ? ' is-on' : ''), c[1] + ' ' + c[2]);
+            b.type = 'button';
+            b.dataset.state = c[0];
+            b.setAttribute('aria-pressed', String(filter === c[0]));
+            chips.appendChild(b);
+        });
+        var q = $('wrSearch').value.trim().toLowerCase();
+        var body = $('wrStudents');
+        body.textContent = '';
+        students.filter(function (s) {
+            return (!q || (s.first.code + ' ' + s.first.name).toLowerCase().indexOf(q) !== -1) && (!filter || (filter === 'wait') === !!s.wait);
+        }).forEach(function (s) {
+            row(body, s.first.name || '—', s.first.code + (s.many ? ' · ส่งครั้งที่ ' + s.time : ''), s.wait ? null : s.max ? 100 * s.got / s.max : 0, num(s.got) + ' / ' + num(s.max), '', s.wait);
+        });
+        if (!body.children.length) {
+            var tr = el('tr');
+            var td = el('td', 'muted center', 'ไม่พบนิสิตตามที่ค้นหา');
+            td.colSpan = 4;
+            tr.appendChild(td);
+            body.appendChild(tr);
+            return;
+        }
+        ReportCharts.labelCells(body);
+    }
+
+    $('wrChips').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-state]');
+        if (b) {
+            filter = b.dataset.state;
+            drawStudents();
+        }
+    });
+
     // ---------- เริ่มต้น ----------
-    $('wrGo').href = Api.url('/exams?view=grading');
+    $('wrGo').href = Api.url('/exams?view=grading&exam=' + encodeURIComponent(examId));
     $('wrManage').href = Api.url('/exams?view=grading&manage=' + encodeURIComponent(examId));
     $('wrSearch').addEventListener('input', drawStudents);
     load();

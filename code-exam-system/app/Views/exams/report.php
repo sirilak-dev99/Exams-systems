@@ -159,58 +159,32 @@ $verdicts = [
         </div>
 
         <?php /* ---------- คะแนนข้อเขียน ---------- */ ?>
-        <div role="tabpanel" id="erPanel-grade" aria-labelledby="erTab-grade" class="er-panel wr" hidden>
-            <section class="ed-panel">
-                <div class="wr-head">
-                    <div>
-                        <h2>คะแนนข้อเขียน</h2>
-                        <p class="muted">อัตนัย ตอบสั้น และจับคู่ · ดาวน์โหลดคำตอบเป็น Word ได้ที่ปุ่มส่งออกรายงาน</p>
-                        <p class="gq-live wr-live"><span class="gq-live__dot" aria-hidden="true"></span><span id="wrUpdated">กำลังโหลด…</span></p>
-                    </div>
-                    <div class="wr-head__actions">
-                        <a class="btn btn--secondary" id="wrManage" href="#"><?= ui_icon('users', 18) ?> จัดการผู้ตรวจ</a>
-                        <a class="btn btn--primary" id="wrGo" href="#"><?= ui_icon('pencil', 18) ?> ไปตรวจข้อเขียน</a>
+        <div role="tabpanel" id="erPanel-grade" aria-labelledby="erTab-grade" class="er-panel" hidden>
+            <div class="alert alert--danger" id="wrError" role="alert" hidden><b></b></div>
+            <div class="ed-panel empty" id="wrEmpty" hidden><b>ชุดสอบนี้ยังไม่มีคำตอบข้อเขียน</b></div>
+            <div class="wr" id="wrBody" hidden>
+                <div class="ed-panel er-strip er-strip--three">
+                    <div><span>ตรวจแล้ว</span><b id="wrStatDone">—</b><small>คำตอบ</small></div>
+                    <div><span>รอตรวจ</span><b id="wrStatWait">—</b><small>คำตอบ</small></div>
+                    <div><span>คะแนนเฉลี่ย</span><b id="wrStatMean">—</b><small>เฉพาะที่ตรวจแล้ว</small></div>
+                    <div class="er-basis">
+                        <p id="wrNote" aria-live="polite"></p>
+                        <a class="btn btn--secondary btn--sm" id="wrManage" href="#">จัดการผู้ตรวจ</a>
+                        <a class="btn btn--primary btn--sm" id="wrGo" href="#">ไปตรวจข้อเขียน</a>
                     </div>
                 </div>
-                <div class="alert alert--danger" id="wrError" role="alert" hidden><b></b></div>
-                <div class="er-strip wr-stats">
-                    <div><span>คำตอบข้อเขียน</span><b id="wrStatAll">—</b></div>
-                    <div><span>ตรวจแล้ว</span><b id="wrStatDone">—</b></div>
-                    <div><span>รอตรวจ</span><b id="wrStatWait">—</b></div>
-                    <div><span>คะแนนเฉลี่ย (ที่ตรวจแล้ว)</span><b id="wrStatMean">—</b></div>
-                </div>
-            </section>
-            <div id="wrEmpty"></div>
-            <div id="wrBody" hidden>
-                <section class="ed-panel" aria-labelledby="wrQsHead">
-                    <h3 id="wrQsHead">แยกตามข้อ</h3>
-                    <div class="table-wrap">
-                        <table class="table qb-table wr-table er-cards">
-                            <thead><tr><th scope="col">ข้อ</th><th scope="col">ประเภท</th><th scope="col" class="num">คะแนนเต็ม</th><th scope="col">ตรวจแล้ว</th><th scope="col" class="num">เฉลี่ย</th><th scope="col" class="num">ต่ำสุด – สูงสุด</th></tr></thead>
-                            <tbody id="wrQs"></tbody>
-                        </table>
-                    </div>
+                <section class="ed-panel ed-panel--flush" aria-labelledby="wrStuHead">
+                    <div class="ed-panel__head"><h2 id="wrStuHead">คะแนนรายคน</h2><label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="wrSearch" placeholder="ค้นหานิสิต" autocomplete="off"></label></div>
+                    <div class="qf-chips er-chips" id="wrChips" role="group" aria-label="กรองตามสถานะ"></div>
+                    <div class="table-wrap"><table class="table er-cards er-topics"><thead><tr><th scope="col">นิสิต</th><th scope="col">ร้อยละ</th><th scope="col" class="er-topics__num">คะแนน</th><th scope="col">สถานะ</th></tr></thead><tbody id="wrStudents"></tbody></table></div>
                 </section>
-                <section class="ed-panel" aria-labelledby="wrGradersHead">
-                    <h3 id="wrGradersHead">ความคืบหน้าแยกตามผู้ตรวจ</h3>
-                    <div class="table-wrap">
-                        <table class="table qb-table wr-table er-cards">
-                            <thead><tr><th scope="col">ผู้ตรวจ</th><th scope="col" class="num">ได้รับมอบหมาย</th><th scope="col" class="num">ตรวจแล้ว</th><th scope="col" class="num">ค้าง</th><th scope="col">ความคืบหน้า</th></tr></thead>
-                            <tbody id="wrGraders"></tbody>
-                        </table>
-                    </div>
+                <section class="ed-panel ed-panel--flush" aria-labelledby="wrQsHead">
+                    <div class="ed-panel__head"><h2 id="wrQsHead">คะแนนรายข้อ</h2></div>
+                    <div class="table-wrap"><table class="table er-cards er-topics"><thead><tr><th scope="col">ข้อ</th><th scope="col">คะแนนเฉลี่ย</th><th scope="col" class="er-topics__num">เฉลี่ย / เต็ม</th><th scope="col">สถานะ</th></tr></thead><tbody id="wrQs"></tbody></table></div>
                 </section>
-                <section class="ed-panel" aria-labelledby="wrStuHead">
-                    <div class="wr-head">
-                        <h3 id="wrStuHead">แยกตามนิสิต</h3>
-                        <label class="qb-search wr-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="wrSearch" placeholder="ค้นหารหัสหรือชื่อนิสิต" autocomplete="off"></label>
-                    </div>
-                    <div class="table-wrap">
-                        <table class="table qb-table wr-table er-cards">
-                            <thead><tr><th scope="col">รหัสนิสิต</th><th scope="col">ชื่อ – สกุล</th><th scope="col" class="num">คะแนนข้อเขียน</th><th scope="col">สถานะ</th></tr></thead>
-                            <tbody id="wrStudents"></tbody>
-                        </table>
-                    </div>
+                <section class="ed-panel ed-panel--flush" id="wrGraderBox" aria-labelledby="wrGradersHead">
+                    <div class="ed-panel__head"><h2 id="wrGradersHead">ผู้ตรวจ</h2></div>
+                    <div class="table-wrap"><table class="table er-cards er-topics"><thead><tr><th scope="col">ผู้ตรวจ</th><th scope="col">ความคืบหน้า</th><th scope="col" class="er-topics__num">ตรวจแล้ว</th><th scope="col">สถานะ</th></tr></thead><tbody id="wrGraders"></tbody></table></div>
                 </section>
             </div>
         </div>
