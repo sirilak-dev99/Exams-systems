@@ -171,17 +171,22 @@ final class MakeUpRequestModel
 
             if ($format === 'child') {
                 $stmtChild = $this->db->prepare("
-                    SELECT id_exams, parent_exam_id
+                    SELECT id_exams, parent_exam_id, status
                     FROM exams
                     WHERE id_exams = :cid
-                      AND deleted_at IS NULL
+                        AND parent_exam_id = :pid
+                        AND status IN ('published', 'closed')
+                        AND deleted_at IS NULL
                     LIMIT 1
                 ");
-                $stmtChild->execute([':cid' => (int)$childExamId]);
+                $stmtChild->execute([
+                    ':cid' => (int)$childExamId,
+                    ':pid' => $parentExamId,
+                ]);
                 $childExam = $stmtChild->fetch();
                 if (!$childExam) {
                     $this->db->rollBack();
-                    return ['error' => [404, 'CHILD_EXAM_NOT_FOUND', 'ไม่พบชุดข้อสอบสำรอง/ชุดลูกที่ระบุ']];
+                    return ['error' => [422, 'INVALID_CHILD_EXAM', 'ไม่พบชุดข้อสอบลูกที่เผยแพร่แล้วและเชื่อมโยงกับชุดข้อสอบนี้']];
                 }
             } else {
                 $childExamId = null;

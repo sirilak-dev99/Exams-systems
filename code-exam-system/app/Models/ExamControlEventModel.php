@@ -105,7 +105,7 @@ final class ExamControlEventModel
                 SELECT id_exams, status
                 FROM exams
                 WHERE id_exams = :eid
-                  AND deleted_at IS NULL
+                    AND deleted_at IS NULL
                 LIMIT 1
                 FOR UPDATE
             ");
@@ -130,7 +130,7 @@ final class ExamControlEventModel
                     SELECT 1
                     FROM exam_sections
                     WHERE exams_id = :eid
-                      AND sections_id = :sid
+                        AND sections_id = :sid
                     LIMIT 1
                 ");
                 $stmtSec->execute([':eid' => $examId, ':sid' => $sectionId]);
@@ -142,10 +142,20 @@ final class ExamControlEventModel
 
             // ค้นหาและล็อก Attempt เป้าหมายที่กำลังทำอยู่ (in_progress)
             $sqlAtt = "
-                SELECT id_attempts, exams_id, users_id, sections_id, attempt_no, status, deadline_at
+                SELECT
+                    id_attempts,
+                    exams_id,
+                    users_id,
+                    sections_id,
+                    course_offerings_id,
+                    exam_eligibilities_id,
+                    exam_eligibility_grant_id,
+                    attempt_no,
+                    status,
+                    deadline_at
                 FROM attempts
                 WHERE exams_id = ?
-                  AND status = 'in_progress'
+                    AND status = 'in_progress'
             ";
             $params = [$examId];
 
@@ -215,6 +225,7 @@ final class ExamControlEventModel
                             deadline_at = DATE_ADD(deadline_at, INTERVAL :mins_deadline MINUTE),
                             control_event_id = :ev_id
                         WHERE id_attempts = :aid
+                            AND (locked_until IS NULL OR locked_until <= NOW())
                     ")->execute([
                         ':mins_lock'     => $pauseMins,
                         ':mins_deadline' => $pauseMins,

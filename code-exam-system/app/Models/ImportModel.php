@@ -91,11 +91,17 @@ final class ImportModel
         ?int $defaultGroupId = null,
         ?int $defaultProgramVersionId = null
     ): array {
-        // โหลดรายวิชาที่มีอยู่แล้ว (map code => id_courses)
+        // โหลดรายวิชาที่มีอยู่แล้ว (รวมที่ถูก soft delete เพราะ UNIQUE index code คุมทั้งตาราง)
         $existingCourses = [];
-        $stmtCodes = $this->db->query("SELECT id_courses, UPPER(code) AS code FROM courses WHERE deleted_at IS NULL");
+        $deletedCourses  = [];
+        $stmtCodes = $this->db->query("SELECT id_courses, UPPER(code) AS code, deleted_at FROM courses");
         foreach ($stmtCodes->fetchAll() as $c) {
-            $existingCourses[(string)$c['code']] = (int)$c['id_courses'];
+            $codeKey = (string)$c['code'];
+            $cid     = (int)$c['id_courses'];
+            $existingCourses[$codeKey] = $cid;
+            if ($c['deleted_at'] !== null) {
+                $deletedCourses[$codeKey] = $cid;
+            }
         }
 
         $groupsById   = [];
@@ -324,7 +330,7 @@ final class ImportModel
             ");
 
             foreach ($validRows as $item) {
-                $courseId = $item['existing_course_id'];
+                $courseId = $item['existing_course_id'] ?? ($existingCourses[$item['code']] ?? null);
                 $gid      = $item['course_groups_id'];
 
                 if ($courseId === null) {

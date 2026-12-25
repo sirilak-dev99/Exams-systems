@@ -155,14 +155,15 @@ final class AttemptController extends Controller
             return;
         }
 
+        $forceExitPending = ($attempt['status'] === 'in_progress') && ((int)$attempt['reentry_required'] === 1);
         $needCode = ($attempt['status'] === 'in_progress')
             && ((int)$exam['require_exam_code'] === 1)
-            && ((int)$exam['require_code_on_resume'] === 1 || (int)$attempt['reentry_required'] === 1);
+            && ((int)$exam['require_code_on_resume'] === 1 || $forceExitPending);
 
-        if ($needCode) {
+        if ($needCode || $forceExitPending) {
             $this->json(403, null, [
                 'code'    => 'REENTRY_REQUIRED',
-                'message' => 'กรุณายืนยันรหัสเข้าสอบผ่าน /attempts/' . $attemptId . '/resume ก่อนดูข้อสอบ',
+                'message' => 'กรุณายืนยันรหัสเข้าสอบหรือยืนยันการกลับเข้าสอบผ่าน /attempts/' . $attemptId . '/resume ก่อนดูข้อสอบ',
             ]);
             return;
         }
@@ -177,7 +178,7 @@ final class AttemptController extends Controller
         $attempt['pending_manual_grading'] = $canShowGrading ? ($pendingManualCount > 0) : null;
 
         if (!$canShowGrading) {
-            foreach (['score', 'total_score', 'earned_score', 'graded_at'] as $scoreField) {
+            foreach (['score', 'raw_score', 'max_score', 'total_score', 'earned_score', 'graded_at'] as $scoreField) {
                 if (array_key_exists($scoreField, $attempt)) {
                     $attempt[$scoreField] = null;
                 }
@@ -385,7 +386,11 @@ final class AttemptController extends Controller
                 [$status, $code, $message] = $result['error'];
                 $errObj = ['code' => $code, 'message' => $message];
                 if ($recordId > 0) {
-                    $this->idempotency->markCompleted($recordId, $status, null, $errObj);
+                    if ($status >= 500 || in_array($status, [423, 429], true)) {
+                        $this->idempotency->releaseFailed($recordId);
+                    } else {
+                        $this->idempotency->markCompleted($recordId, $status, null, $errObj);
+                    }
                 }
                 $this->json($status, null, $errObj);
                 return;

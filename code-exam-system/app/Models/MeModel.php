@@ -309,6 +309,10 @@ final class MeModel
                     WHERE a.exams_id = e.id_exams
                         AND a.users_id = ee.users_id
                         AND a.status <> 'cancelled'
+                        AND (
+                            g.id_exam_eligibility_grants IS NULL
+                            OR a.exam_eligibility_grant_id = g.id_exam_eligibility_grants
+                        )
                 ) AS attempts_used,
                 (
                     SELECT COUNT(*)
