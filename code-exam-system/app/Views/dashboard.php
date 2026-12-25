@@ -11,6 +11,11 @@ if ($homeView === 'news' && array_intersect($userRoles, ['teacher'])) {
     require __DIR__ . '/student/news.php';
     return;
 }
+if ($homeView === 'schedule' && array_intersect($userRoles, ['teacher'])) {
+    $scheduleMode = 'teacher';
+    require __DIR__ . '/student/schedule.php';
+    return;
+}
 if ($homeView === 'profile' && !in_array('student', $userRoles, true)) {
     require __DIR__ . '/account/profile.php';
     return;

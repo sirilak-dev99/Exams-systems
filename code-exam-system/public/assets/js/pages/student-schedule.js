@@ -11,6 +11,22 @@
     // ---------- ข้อความ ----------
     var dayNames = ['', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
     var dayShort = ['', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
+    var teaching = box.dataset.mode === 'teacher';
+    var text = teaching ? {
+        name: 'ตารางสอน',
+        none: 'ยังไม่มีตารางสอน',
+        noneText: 'เมื่อเจ้าหน้าที่เพิ่มคุณเป็นผู้สอนในกลุ่มเรียน ตารางสอนจะแสดงที่นี่',
+        termNone: 'ภาคนี้ยังไม่มีตารางสอน',
+        termText: 'เมื่อเจ้าหน้าที่กำหนดวันและเวลาเรียนของกลุ่มที่คุณสอน ตารางจะแสดงที่นี่',
+        free: 'ไม่มีสอน'
+    } : {
+        name: 'ตารางเรียน',
+        none: 'ยังไม่มีตารางเรียน',
+        noneText: 'เมื่อคณะเพิ่มรายชื่อคุณในรายวิชา ตารางเรียนจะแสดงที่นี่',
+        termNone: 'ภาคนี้ยังไม่มีตารางเรียน',
+        termText: 'เมื่อเจ้าหน้าที่กำหนดวันและเวลาเรียน ตารางจะแสดงที่นี่',
+        free: 'ไม่มีเรียน'
+    };
     var typeLabels = { lecture: 'บรรยาย', lab: 'ปฏิบัติ', exam: 'สอบ', makeup: 'ชดเชย' };
 
     // ---------- สถานะ ----------
@@ -43,14 +59,14 @@
     // ---------- โหลดข้อมูล ----------
     function load() {
         S.loading(box, 5);
-        Promise.all([S.load('/me/schedule'), S.load('/me/courses')]).then(function (r) {
+        Promise.all(teaching ? [S.load('/me/teaching-schedule'), S.load('/me/teaching-sections')] : [S.load('/me/schedule'), S.load('/me/courses')]).then(function (r) {
             S.done(box);
             if (r[0].state !== 'ok') {
                 S.failed(box, r[0].error, load);
                 return;
             }
             rows = r[0].data.schedules || [];
-            courses = r[1].state === 'ok' ? r[1].data.courses || [] : [];
+            courses = r[1].state === 'ok' ? r[1].data[teaching ? 'sections' : 'courses'] || [] : [];
             var seen = {};
             terms = [];
             courses.concat(rows).forEach(function (x) {
@@ -63,7 +79,7 @@
             });
             terms.sort(function (a, b) { return b.year - a.year || b.no - a.no; });
             if (!terms.length) {
-                S.empty(box, { icon: 'calendar', title: 'ยังไม่มีตารางเรียน', text: 'เมื่อคณะเพิ่มรายชื่อคุณในรายวิชา ตารางเรียนจะแสดงที่นี่' });
+                S.empty(box, { icon: 'calendar', title: text.none, text: text.noneText });
                 return;
             }
             current = (terms.filter(function (t) { return t.active; })[0] || terms[0]).key;
@@ -169,17 +185,17 @@
         var list = rows.filter(function (x) { return termKey(x) === current; })
             .sort(function (a, b) { return a.day_of_week - b.day_of_week || minutes(a.start_time) - minutes(b.start_time); });
         renderStats(list, term);
-        $('tsListText').textContent = 'ตารางเรียน ภาค ' + term.no + '/' + term.year;
+        $('tsListText').textContent = text.name + ' ภาค ' + term.no + '/' + term.year;
         box.textContent = '';
 
         var has = {};
-        list.forEach(function (x) { has[x.course_offerings_id] = true; });
+        list.forEach(function (x) { has[teaching ? x.sections_id : x.course_offerings_id] = true; });
         var missing = courses.filter(function (c) {
-            return termKey(c) === current && c.enrollment_status === 'enrolled' && !has[c.course_offerings_id];
+            return termKey(c) === current && (teaching ? !has[c.id_sections] : c.enrollment_status === 'enrolled' && !has[c.course_offerings_id]);
         });
 
         if (!list.length) {
-            S.empty(box, { icon: 'calendar', title: 'ภาคนี้ยังไม่มีตารางเรียน', text: 'เมื่อเจ้าหน้าที่กำหนดวันและเวลาเรียน ตารางจะแสดงที่นี่' });
+            S.empty(box, { icon: 'calendar', title: text.termNone, text: text.termText });
             return;
         }
 
@@ -213,7 +229,7 @@
                 items.forEach(function (x) { lane.appendChild(period(x, from, span)); });
                 row.appendChild(lane);
             } else {
-                row.appendChild(el('p', 'sched-lane sched-free', 'ไม่มีเรียน'));
+                row.appendChild(el('p', 'sched-lane sched-free', text.free));
             }
             days.appendChild(row);
         }
@@ -221,7 +237,7 @@
         box.appendChild(grid);
 
         if (missing.length) {
-            box.appendChild(el('p', 'sched-missing', 'ยังไม่กำหนดเวลาเรียน: ' + missing.map(function (c) { return c.course_code + ' ' + c.course_name; }).join(', ')));
+            box.appendChild(el('p', 'sched-missing', 'ยังไม่กำหนดเวลาเรียน: ' + missing.map(function (c) { return c.course_code + ' ' + c.course_name + (teaching ? ' กลุ่ม ' + c.section_no : ''); }).join(', ')));
         }
     }
 

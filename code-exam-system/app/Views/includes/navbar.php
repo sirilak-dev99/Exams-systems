@@ -22,6 +22,7 @@ if ($isStaff && !$isTeacher) {
     $navGroups[''] = [['หน้าหลัก', 'home', '/', 'dashboard', []]];
     if ($isTeacher) {
         $navGroups[''][] = ['รายวิชา',        'book',  '/courses',          'courses/index',    ['/academic-terms', '/course-offerings']];
+        $navGroups[''][] = ['ตารางสอน',       'calendar', '/?view=schedule', 'student/schedule', []];
         $navGroups[''][] = ['คลังข้อสอบ',      'bank',  '/questions',        'questions/index',  ['/questions/create']];
         $navGroups[''][] = ['ชุดสอบ',         'clip',  '/exams',            'exams/create',     ['/exams/create']];
         $navGroups[''][] = ['ผลสอบ',          'chart', '/exams?view=results', 'exams/results', []];
@@ -53,7 +54,7 @@ if ($basePath !== '' && str_starts_with($currentPath, $basePath)) {
 if ($currentPath === '/admin/settings' && in_array($_GET['view'] ?? '', ['audit', 'logins'], true)) {
     $currentPath = '/admin/settings?view=' . $_GET['view'];
 }
-if ($currentPath === '/' && in_array($_GET['view'] ?? '', ['news', 'results', 'profile', 'reports', 'teachers'], true)) {
+if ($currentPath === '/' && in_array($_GET['view'] ?? '', ['news', 'schedule', 'results', 'profile', 'reports', 'teachers'], true)) {
     $currentPath = '/?view=' . $_GET['view'];
 }
 if ($currentPath === '/student/courses' && ($_GET['view'] ?? '') === 'schedule') {
