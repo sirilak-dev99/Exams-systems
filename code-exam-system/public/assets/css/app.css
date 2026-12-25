@@ -9841,121 +9841,6 @@ a.qb-act {
   grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
 }
 
-.er-todo {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.er-todo__item {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 0 12px 22px;
-  border-top: 1px solid var(--c-line-2);
-  position: relative;
-}
-
-.er-todo__item::before {
-  content: "";
-  position: absolute;
-  left: 4px;
-  top: 50%;
-  width: 10px;
-  height: 10px;
-  margin-top: -5px;
-  border-radius: 999px;
-  background: #5B6673;
-}
-
-.er-todo--bad::before {
-  background: var(--c-danger);
-}
-
-.er-todo--warn::before {
-  background: #B45309;
-}
-
-.er-todo--ok::before {
-  background: #15803D;
-}
-
-.er-todo__item > div {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.er-todo__item span {
-  font-size: 14px;
-}
-
-.er-stack {
-  display: flex;
-  gap: 2px;
-  height: 18px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: #EEF1F4;
-}
-
-.er-stack span {
-  display: block;
-  height: 100%;
-}
-
-.er-stack__pass {
-  background: #15803D;
-}
-
-.er-stack__fail {
-  background: var(--c-danger);
-}
-
-.er-stack__absent {
-  background: #BFC8D2;
-}
-
-.er-stack-legend {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.er-stack-legend li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.er-stack-legend b {
-  margin-left: auto;
-}
-
-.er-key {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-}
-
-.er-key--pass {
-  background: #15803D;
-}
-
-.er-key--fail {
-  background: var(--c-danger);
-}
-
-.er-key--absent {
-  background: #BFC8D2;
-}
-
 .er-sections {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -10084,80 +9969,10 @@ tr.is-bad td {
   background: #FFF7ED;
 }
 
-.er-run {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-}
-
-.er-run p {
-  margin: 4px 0 0;
-}
-
-.er-kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
-  gap: 14px;
-}
-
-.er-kpis .ed-panel {
-  gap: 4px;
-}
-
-.er-kpis b {
-  font-size: 26px;
-  color: var(--c-ink);
-}
-
-.er-kpis b.is-good {
-  color: #15803D;
-}
-
-.er-kpis b.is-warn {
-  color: #B45309;
-}
-
-.er-kpis b.is-bad {
-  color: var(--c-danger);
-}
-
-.er-kpis small {
-  font-size: 14px;
-  color: var(--c-text-2);
-}
-
 .er-explain summary {
   cursor: pointer;
   font-weight: 700;
   color: var(--c-primary);
-}
-
-.er-cell-low {
-  background: #FDEBD3;
-  color: #92400E;
-  font-weight: 700;
-}
-
-.er-export {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
-  align-items: start;
-}
-
-.er-export[hidden] {
-  display: none;
-}
-
-@media (max-width: 1000px) {
-  .er-export {
-    grid-template-columns: 1fr;
-  }
-}
-
-.er-export .field {
-  margin: 0;
-  gap: 6px;
 }
 
 .er-types {
@@ -11441,17 +11256,6 @@ tr.is-bad td {
   color: var(--c-text-2);
   max-width: 320px;
   overflow-wrap: anywhere;
-}
-
-.er-run__tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.er-run__tools .select {
-  width: auto;
 }
 
 /* ==================== 46. แก้ไขชุดสอบ — exam edit ==================== */
@@ -16283,11 +16087,6 @@ input[type="radio"] {
   background: #E39B2D;
 }
 
-.er-stack__absent,
-.er-key--absent {
-  background: #C9D6E5;
-}
-
 .stu-score__ring {
   --c: #4F7FBF;
   background: conic-gradient(var(--c) calc(var(--p) * 1%), #EEF3F8 0);
@@ -16295,11 +16094,6 @@ input[type="radio"] {
 
 .stu-score.is-fail .stu-score__ring {
   --c: #E39B2D;
-}
-
-.er-cell-low {
-  background: #FBE7C2;
-  color: #8A5300;
 }
 
 /* ==================== 66. กล่องยืนยันและกรอกข้อความ ==================== */
@@ -16384,11 +16178,6 @@ input[type="radio"] {
   background: var(--chart-low);
 }
 
-.er-stack__absent,
-.er-key--absent {
-  background: #D3DEE7;
-}
-
 .rc-meter {
   background: var(--chart-mistral-soft);
 }
@@ -16405,11 +16194,6 @@ input[type="radio"] {
 .er-bar__head b.is-low,
 .er-low {
   color: var(--chart-low-ink) !important;
-}
-
-.er-cell-low {
-  background: var(--chart-zephir);
-  color: var(--chart-low-ink);
 }
 
 .rh-read {
@@ -21804,10 +21588,6 @@ button.top-bell__item {
 
 /* ---------- 116. ส่งออกรายงาน (ไม่มีประวัติ) ---------- */
 
-.er-export--solo {
-  grid-template-columns: minmax(0, 720px);
-}
-
 /* ---------- 117. หลักสูตร › กลุ่มวิชา ---------- */
 
 .pg-sec {
@@ -24945,11 +24725,6 @@ button.top-bell__item {
 }
 
 /* ---------- 136. รายงานผลสอบ: รอตรวจข้อเขียน ---------- */
-
-.er-stack__wait,
-.er-key--wait {
-  background: #F2CE6B;
-}
 
 /* ---------- 137. จัดการนิสิต: โครงเดียวกับหน้าหลักสูตรและรายวิชา ---------- */
 
@@ -31779,26 +31554,12 @@ small.tk-wait {
 }
 
 .er-dock {
-  position: sticky;
-  top: calc(var(--er-dock-top, 78px) + 8px);
-  z-index: 20;
   border-radius: 16px;
-  transition: box-shadow .2s ease;
 }
 
 .er-dock .cv-tabbar {
   margin: 0;
   background: #FFF;
-}
-
-.er-dock.is-stuck {
-  box-shadow: 0 10px 24px rgba(31, 58, 95, .14);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .er-dock {
-    transition: none;
-  }
 }
 
 /* ==================== 115. ธีมทางการ — แพทเทิร์นเดียวกันทุกบทบาท ==================== */
@@ -34640,26 +34401,6 @@ a.home-card__title:hover {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.er-calc__makeup {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 16px;
-  border-radius: 10px;
-  background: var(--c-primary-soft);
-}
-
-.er-calc__makeup p {
-  margin: 0;
-  font-size: 14px;
-  color: var(--c-text-2);
-}
-
-.er-calc__makeup .er-calc__wait {
-  color: var(--c-muted);
-  font-style: italic;
-}
-
 @media (max-width: 600px) {
   .er-calc__modes {
     grid-template-columns: 1fr;
@@ -36554,65 +36295,6 @@ fieldset.field > legend {
   cursor: default;
 }
 
-.rh-pick {
-  position: relative;
-  z-index: 1;
-  flex: 0 1 480px;
-  min-width: 0;
-}
-
-.rh-pick label {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #FFF;
-}
-
-.rh-pick__row {
-  display: flex;
-  gap: 10px;
-}
-
-.rh-pick__row .select {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 48px;
-}
-
-.rh-pick__row .btn {
-  flex: none;
-}
-
-.rh-banner .rh-note {
-  position: relative;
-  z-index: 1;
-  margin: 0;
-  font-size: 14px;
-  color: #FFF;
-}
-
-.rh-banner .rh-note:empty,
-.rh-pick [hidden] {
-  display: none;
-}
-
-.rh-body {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.rh .rh-two {
-  align-items: stretch;
-}
-
-.rh .rh-qbtns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .rh-quality p {
   margin: 0;
 }
@@ -36645,113 +36327,21 @@ fieldset.field > legend {
   background: var(--c-primary);
 }
 
-@media (max-width: 900px) {
-  .rh-pick {
-    flex: 1 1 100%;
-  }
-}
-
 @media (max-width: 700px) {
-  .rh-pick__row {
-    flex-direction: column;
-  }
-
-  .rh-pick__row .select {
-    flex: none;
-    width: 100%;
-  }
-
-  .rh .rh-qbtns {
-    display: grid;
-    grid-template-columns: 1fr;
-    width: 100%;
-  }
-
-  #rhListCard .table,
-  #rhListCard .table tbody {
-    display: block;
+  .rh .table-wrap .table {
     min-width: 0;
-  }
-
-  #rhListCard .table thead {
-    display: none;
-  }
-
-  #rhListCard .table tr {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 14px;
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--c-line-2);
-  }
-
-  #rhListCard .table td {
-    display: block;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  #rhListCard .table td.rh-title,
-  #rhListCard .table td[colspan] {
-    flex: 1 0 100%;
-  }
-
-  #rhListCard .table td.qb-actions {
-    margin-left: auto;
-  }
-
-  #rhListCard .rh-sent::before {
-    content: "ผู้สอบ ";
-    color: var(--c-text-2);
-  }
-
-  #rhListCard .rh-avg::before {
-    content: "เฉลี่ย ";
-    color: var(--c-text-2);
   }
 }
 
 @media print {
-  .rh-pick .btn,
-  .rh .rh-qbtns,
-  .rh .qbk-filters {
+  .rh .qbk-filters,
+  .rh .rh-tools,
+  .er-banner .qbk-actions {
     display: none;
   }
 }
 
-#rhListCard,
-#rhCoursePanel {
-  gap: 0;
-}
-
-.rh-kpi .rh-pct {
-  margin-left: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--c-text-2);
-}
-
-.er-banner .home-kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-}
-
-.er-banner .rh-kpi {
-  min-width: 0;
-}
-
 @media (max-width: 700px) {
-  .rh-banner .home-kpis,
-  .er-banner .home-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .er-banner .home-kpis li:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-
   .rh-kpi {
     min-width: 0;
     gap: 8px;
@@ -36767,20 +36357,22 @@ fieldset.field > legend {
     font-size: 18px;
   }
 
-  .er-banner .qbk-actions .btn {
-    grid-column: 1 / -1;
+}
+
+@media (max-width: 700px) {
+  .rh-banner .home-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 701px) and (max-width: 1100px) {
+  .rh-banner .home-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  #rhListCard .table td.rh-title {
-    flex: 1 1 calc(100% - 60px);
-  }
-
-  #rhListCard .table td.qb-actions {
-    order: 1;
-  }
-
-  #rhListCard .table td:not(.rh-title):not(.qb-actions) {
-    order: 2;
+  .rh-banner .rh-kpi {
+    min-width: 0;
   }
 }
 
@@ -36791,32 +36383,6 @@ fieldset.field > legend {
 .rh .qb-table th:first-child,
 .rh .qb-table td:first-child {
   padding-left: 20px;
-}
-
-@media (min-width: 701px) {
-  .er-banner .rh-kpi {
-    gap: 8px;
-    padding: 10px;
-  }
-
-  .er-banner .rh-kpi .home-kpi__icon {
-    width: 36px;
-    height: 36px;
-  }
-
-  .er-banner .rh-kpi .home-kpi__text > span {
-    font-size: 12.5px;
-  }
-}
-
-@media (max-width: 700px) {
-  .rh #rhListCard .qb-table td:first-child {
-    padding-left: 0;
-  }
-
-  #erStudents td:first-child {
-    min-width: 150px;
-  }
 }
 
 .er #erPanel-grade :is(div, section):has(> .ed-panel) {
@@ -36831,29 +36397,6 @@ fieldset.field > legend {
 
 .er #erPanel-grade .ed-panel {
   margin: 0;
-}
-
-@media (min-width: 701px) and (max-width: 1100px) {
-  .er-banner .home-kpis {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .er-banner .home-kpis li {
-    grid-column: span 2;
-  }
-
-  .er-banner .home-kpis li:nth-child(n+4) {
-    grid-column: span 3;
-  }
-
-  .rh-banner .home-kpis {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .rh-banner .rh-kpi {
-    min-width: 0;
-  }
 }
 
 /* ---------- งานตรวจ: แบบเดียวกับหน้าชุดสอบ ---------- */
@@ -39058,4 +38601,1056 @@ fieldset.field > legend {
   .home-head--staff .home-kpis:has(> li:nth-child(6)) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+/* ==================== ผลสอบ: รายการเดียว ไม่ซ้ำกับหน้ารายงาน ==================== */
+
+#resultsHome .rh-sheet,
+#resultsHome #rhPanel-exams {
+  gap: 0;
+}
+
+.rh .cv-tabbar--line .cv-tabs button[aria-selected="true"] {
+  box-shadow: inset 0 -3px 0 var(--c-primary);
+}
+
+.rh .rh-sheet > [role="tabpanel"] {
+  padding: 0;
+}
+
+.rh .rh-sheet .qbk-filters {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--c-surface-2, #F8FAFC);
+  box-shadow: none;
+}
+
+.rh-wait {
+  display: block;
+  font-size: 12.5px;
+  white-space: nowrap;
+  color: #B45309;
+}
+
+.rh-name {
+  display: block;
+  font-weight: 700;
+  color: var(--c-ink);
+  text-decoration: none;
+}
+
+.rh-name:hover,
+.rh-name:focus-visible {
+  color: var(--c-primary);
+  text-decoration: underline;
+}
+
+.rh-go {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rh-q a,
+.rh-q span {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.rh-q a:hover {
+  text-decoration: underline;
+}
+
+.rh-q .is-good {
+  color: #15803D;
+}
+
+.rh-q .is-warn {
+  color: #B45309;
+}
+
+.rh-q .is-mute {
+  font-weight: 400;
+  color: var(--c-text-2);
+}
+
+.rh-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--c-line-2);
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.rh-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.rh-legend i.is-warn {
+  background: #B45309;
+}
+
+.rh-legend i.is-mute {
+  background: #94A3B8;
+}
+
+.rh-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--c-line-2);
+}
+
+.rh-tools .cv-select {
+  min-width: 0;
+}
+
+.rh-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 20px;
+}
+
+.rh-block p,
+.rh-block__head p {
+  margin: 0;
+}
+
+.rh-block__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.rh-block__head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.rh-block__head--table {
+  padding: 18px 20px 12px;
+  border-top: 1px solid var(--c-line-2);
+}
+
+.er .er-panels {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 150px);
+}
+
+.er-banner .cv-hero__top {
+  flex-wrap: nowrap;
+}
+
+.er-banner .home-head__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.er-banner .qbk-actions {
+  flex: none;
+}
+
+.er-strip b.is-mute,
+.rh-quality .qv-stats b.is-mute,
+.rh-quality .qv-stats small.is-mute {
+  color: var(--c-text-2);
+}
+
+@media (max-width: 1100px) {
+  .er-banner .cv-hero__top {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 700px) {
+  .er-banner .qbk-actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    width: 100%;
+  }
+
+  .er-banner .qbk-actions .btn {
+    padding: 0 8px;
+  }
+
+  .rh-tools > * {
+    width: 100%;
+  }
+
+  #rhPanel-exams .table,
+  #rhPanel-course .table,
+  #rhPanel-exams .table tbody,
+  #rhPanel-course .table tbody,
+  #erPanel-students .table,
+  #erPanel-students .table tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  #rhPanel-exams .table thead,
+  #rhPanel-course .table thead,
+  #erPanel-students .table thead {
+    display: none;
+  }
+
+  #rhPanel-exams .table tr,
+  #rhPanel-course .table tr,
+  #erPanel-students .table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--c-line-2);
+  }
+
+  #rhPanel-exams .table td,
+  #rhPanel-course .table td,
+  #erPanel-students .table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  #rhPanel-exams .table td.rh-title,
+  #rhPanel-exams .table td[colspan],
+  #rhPanel-course .table td[colspan],
+  #erPanel-students .table td[colspan] {
+    flex: 1 0 100%;
+  }
+
+  #rhPanel-exams .table td.rh-go {
+    margin-left: auto;
+  }
+
+  #rhPanel-exams .rh-wait {
+    display: inline;
+    margin-left: 6px;
+  }
+
+  #rhPanel-exams .is-none :is(.rh-avg, .rh-q) {
+    display: none;
+  }
+
+  #erPanel-students .table tr.is-muted td {
+    background: none;
+  }
+
+  #rhPanel-exams .table td::before,
+  #rhPanel-course .table td::before,
+  #erPanel-students .table td::before {
+    font-weight: 400;
+    color: var(--c-text-2);
+  }
+
+  #rhPanel-exams .rh-sent::before {
+    content: "ส่งแล้ว ";
+  }
+
+  #rhPanel-exams .rh-avg::before {
+    content: "เฉลี่ย ";
+  }
+
+  #rhPanel-exams .rh-q--p::before {
+    content: "p ";
+  }
+
+  #rhPanel-exams .rh-q--r::before {
+    content: "r ";
+  }
+
+  #rhPanel-exams .rh-q--kr::before {
+    content: "KR-20 ";
+  }
+
+  #erPanel-students .table td:nth-child(1):not([colspan]) {
+    flex: 1 1 55%;
+  }
+
+  #erPanel-students .table td:nth-child(7) {
+    order: 1;
+    margin-left: auto;
+  }
+
+  #erPanel-students .table td:nth-child(4) {
+    order: 2;
+    font-weight: 700;
+  }
+
+  #erPanel-students .table td:nth-child(6) {
+    order: 3;
+    display: flex;
+    flex: 1 1 50%;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #erPanel-students .table td:nth-child(2) {
+    order: 4;
+  }
+
+  #erPanel-students .table td:nth-child(3) {
+    order: 5;
+  }
+
+  #erPanel-students .table td:nth-child(5) {
+    order: 6;
+  }
+
+  #erPanel-students .table td:nth-child(2)::before {
+    content: "กลุ่ม ";
+  }
+
+  #erPanel-students .table td:nth-child(3)::before {
+    content: "ส่ง ";
+  }
+
+  #erPanel-students .table td:nth-child(5)::before {
+    content: "ลำดับ ";
+  }
+
+  #erPanel-students .table tr.is-muted td:is(:nth-child(3), :nth-child(4), :nth-child(5), :nth-child(6)) {
+    display: none;
+  }
+
+  #rhPanel-course .table td:nth-child(2) {
+    flex: 1 1 55%;
+  }
+
+  #rhPanel-course .table td:nth-child(3)::before {
+    content: "สอบแล้ว (ชุด) ";
+  }
+
+  #rhPanel-course .table td:nth-child(4)::before {
+    content: "รวม ";
+  }
+
+  #rhPanel-course .table td:nth-child(5) {
+    margin-left: auto;
+    font-weight: 700;
+  }
+}
+
+/* ==================== รายงานผลสอบ: แถบตัวเลขและตารางแบบการ์ด ==================== */
+
+.er .er-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+}
+
+.er .er-strip--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.er-strip > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 20px;
+  border-left: 1px solid var(--c-line);
+}
+
+.er-strip > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.er-strip span {
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.er-strip b {
+  font-size: 26px;
+  line-height: 1.3;
+  color: var(--c-ink);
+}
+
+.er-strip small {
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.er-strip small.is-good {
+  color: #15803D;
+}
+
+.er-strip small.is-warn {
+  color: #B45309;
+}
+
+.er-qtext {
+  display: block;
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.er-cards .er-link {
+  white-space: nowrap;
+}
+
+@media (max-width: 1250px) {
+  .er-qtext {
+    max-width: none;
+    white-space: normal;
+  }
+}
+
+.er-why {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.er #erPanel-analysis > .er-stats-note {
+  margin: 0;
+}
+
+.er .er-panel [hidden] {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .er .er-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 0;
+  }
+
+  .er .er-strip--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .er-strip > div {
+    padding: 0 12px;
+  }
+
+  .er-strip:not(.er-strip--three) > div:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .er-strip b {
+    font-size: 22px;
+  }
+
+  .er-strip span,
+  .er-strip small {
+    font-size: 13px;
+  }
+
+  .er .table.er-cards,
+  .er .er-cards tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .er .er-cards thead {
+    display: none;
+  }
+
+  .er .er-cards tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--c-line-2);
+  }
+
+  .er .ed-panel--flush .er-cards tr {
+    padding: 14px 20px;
+  }
+
+  .er .er-cards tr:is(.is-low, .is-bad) {
+    background: #FFF7ED;
+  }
+
+  .er .er-cards td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+  }
+
+  .er .ed-panel .er-cards tbody td:first-child,
+  .er .er-cards td[colspan] {
+    flex: 1 0 100%;
+    padding: 0;
+    font-weight: 600;
+  }
+
+  .er .er-cards td:is(.num, .center)[data-label]::before {
+    content: attr(data-label) " ";
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--c-text-2);
+  }
+
+  .er .er-cards td:has(> :is(.badge, .gq-chip, .er-link, .rc-meter, .wr-progress))::before {
+    display: none;
+  }
+
+  .er .er-cards td:has(> :is(.rc-meter, .wr-progress)) {
+    flex: 1 1 140px;
+  }
+
+  .er .er-cards td:has(> .er-link) {
+    margin-left: auto;
+  }
+
+  .er-cards .er-qtext,
+  .er-cards .wr-q__text {
+    max-width: 100%;
+    white-space: normal;
+    font-weight: 400;
+  }
+
+  .er-cards .er-why {
+    display: inline;
+    margin: 0 0 0 8px;
+  }
+}
+
+/* ---------- รายงานผลสอบ: หัวแบบย่อและแจ้งเตือน ---------- */
+
+.er .er-banner {
+  padding: 18px 24px;
+}
+
+.er .er-banner .cv-hero__top {
+  align-items: center;
+}
+
+.er .er-banner h1 {
+  margin: 0;
+  background: none;
+  padding: 0;
+  font-size: 24px;
+}
+
+.er .er-banner .home-head__date {
+  flex-wrap: wrap;
+  margin: 8px 0 0;
+}
+
+.er-detail {
+  font-weight: 600;
+  color: #FFF;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.er-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.er-notes .er-stats-note {
+  margin: 0;
+}
+
+.er-notes b,
+.er-notes span {
+  display: block;
+}
+
+.er-notes span {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.er-dist {
+  width: 100%;
+  min-width: 0;
+}
+
+.er-dist svg {
+  display: block;
+  width: 100%;
+}
+
+.er-dist__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+
+.er-dist__head h2 {
+  margin: 0;
+}
+
+.er-dist .rc-track {
+  fill: #F1F5FA;
+  opacity: 1;
+}
+
+.er-dist .rc-bar:hover .rc-track {
+  fill: #E6EDF6;
+}
+
+.er-dist .rc-value--bar {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.er-dist .rc-label {
+  font-size: 13px;
+}
+
+.er-dist .rc-label.is-on {
+  font-weight: 700;
+  fill: var(--c-ink);
+}
+
+.er-dist .rc-pass {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--c-ink);
+}
+
+.er-dist__note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--c-line-2);
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.er-dist__note:empty {
+  display: none;
+}
+
+.er-dist__note b {
+  margin-left: 4px;
+  font-size: 16px;
+  color: var(--c-ink);
+}
+
+@media (max-width: 700px) {
+  .er-dist .rc-label {
+    font-size: 11px;
+  }
+}
+
+.er .cv-tabs button[hidden] {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .er .er-banner {
+    padding: 16px;
+  }
+
+  .er .er-banner h1 {
+    font-size: 20px;
+  }
+
+  .er .er-banner .qbk-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .er .cv-tabbar--line {
+    padding: 0 4px;
+  }
+
+  .er .cv-tabs button {
+    padding: 0 10px;
+  }
+
+  .er .cv-tabs button svg {
+    display: none;
+  }
+}
+
+.er .er-sections:empty {
+  display: none;
+}
+
+/* ---------- รายงานผลสอบ: ตารางวิเคราะห์ ---------- */
+
+.er .er-panel .table thead th {
+  background: #F8FAFC;
+  border-bottom: 1px solid var(--c-line);
+  color: var(--c-text-2);
+}
+
+.er .er-topics td {
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+
+.er-topics__name,
+.er-topics__sub {
+  display: block;
+}
+
+.er-topics__name {
+  font-weight: 600;
+  color: var(--c-ink);
+}
+
+.er-topics__sub {
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+.er .er-topics .er-topics__num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.er .er-topics td.er-topics__num {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.er .er-topics .rc-meter {
+  height: 12px;
+  background: #E8EDF4;
+}
+
+.er-mx__head p {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+
+.er .er-mx {
+  min-width: 0;
+}
+
+.er .er-mx tbody th {
+  min-width: 110px;
+  background: #FFF;
+  font-weight: 600;
+  text-align: left;
+  color: var(--c-ink);
+}
+
+.er .er-mx tbody td {
+  min-width: 82px;
+  padding: 8px 6px;
+}
+
+.er-mx__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  border: 1px solid #B9D5EE;
+  border-radius: 10px;
+  background: #E3F0FB;
+  color: var(--c-ink);
+}
+
+.er-mx__cell b {
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.er-mx__cell span {
+  font-size: 13px;
+}
+
+.er-mx__cell--low {
+  border-color: #F3C77A;
+  background: #FFEFD3;
+  color: #7A4A00;
+}
+
+.er-mx__cell--none {
+  border: 1px dashed #C3CEDB;
+  background: #FFF;
+}
+
+.er-mx__key {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid #B9D5EE;
+  border-radius: 4px;
+  background: #E3F0FB;
+}
+
+.er-mx__key--low {
+  border-color: #F3C77A;
+  background: #FFEFD3;
+}
+
+.er-mx__key--none {
+  border: 1px dashed #A9B7C7;
+  background: #FFF;
+}
+
+.er .er-topics .rc-meter {
+  min-width: 260px;
+}
+
+.er .er-mx tbody th {
+  border-bottom: 1px solid var(--c-line-2);
+}
+
+.er .er-mx tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+@media (max-width: 1000px) {
+  .er .er-topics .rc-meter {
+    min-width: 120px;
+  }
+}
+
+@media (max-width: 700px) {
+  .er .er-topics td {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .er .er-mx :is(thead, tbody) th:first-child {
+    width: 96px;
+    min-width: 96px;
+    padding-left: 16px;
+    padding-right: 6px;
+    font-size: 13px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .er .er-mx thead th {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+
+  .er .er-mx tbody td {
+    min-width: 72px;
+    padding: 6px 3px;
+  }
+}
+
+.er .cv-note:empty {
+  display: none;
+}
+
+/* ---------- รายงานผลสอบ: ที่มาของค่าและปรับการคำนวณ ---------- */
+
+.er .er-strip > .er-basis {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 16px;
+  padding: 14px 0 0;
+  border-left: 0;
+  border-top: 1px solid var(--c-line);
+}
+
+.er-basis p {
+  flex: 1 1 220px;
+  margin: 0;
+  color: var(--c-text-2);
+}
+
+.er-calc__other {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--c-line);
+}
+
+.er-calc__other > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 14px 0;
+}
+
+.er-calc__other > div[hidden] {
+  display: none;
+}
+
+.er-calc__other > div + div {
+  border-top: 1px solid var(--c-line-2);
+}
+
+.er-calc__other small {
+  display: block;
+  color: var(--c-muted);
+}
+
+.er-calc__other .select {
+  width: auto;
+  max-width: 100%;
+}
+
+/* ---------- รายงานผลสอบ: คำอธิบายค่าสถิติ ---------- */
+
+.er .ed-panel.er-explain {
+  display: block;
+}
+
+.er .er-explain summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 700;
+  color: var(--c-ink);
+  list-style: none;
+  cursor: pointer;
+}
+
+.er .er-explain summary::-webkit-details-marker {
+  display: none;
+}
+
+.er .er-explain summary:hover {
+  color: var(--c-primary);
+}
+
+.er .er-explain summary svg {
+  flex: none;
+  color: var(--c-primary);
+  transform: rotate(90deg);
+  transition: transform .2s;
+}
+
+.er .er-explain[open] summary svg {
+  transform: rotate(-90deg);
+}
+
+.er .er-explain__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.er .er-explain__card {
+  padding: 18px;
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+  background: #F8FAFC;
+}
+
+.er .er-explain__card h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--c-ink);
+}
+
+.er .er-explain__card h3 b {
+  margin-right: 4px;
+  font-size: 20px;
+  color: var(--c-primary);
+}
+
+.er .er-explain__card p {
+  margin: 4px 0 12px;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.er .er-explain ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.er .er-explain__card li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--c-line);
+  font-size: 15px;
+}
+
+.er .er-explain__sub {
+  margin: 20px 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.er .er-explain ul.er-explain__tags {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+}
+
+.er .er-explain__tags li {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+
+.er .er-explain__tags .badge {
+  justify-self: start;
+}
+
+.er .er-explain > .qf-hint {
+  margin: 16px 0 0;
+}
+
+@media (max-width: 900px) {
+  .er .er-explain__grid,
+  .er .er-explain ul.er-explain__tags {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.er .er-explain summary span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.er .er-explain summary span::before {
+  content: "";
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--c-primary);
 }

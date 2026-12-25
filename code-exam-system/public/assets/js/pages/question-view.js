@@ -473,7 +473,7 @@
         var verdict = $('qvVerdict');
         if (!nStat) {
             verdict.className = 'qv-verdict muted';
-            verdict.textContent = 'ยังไม่มีสถิติ · ระบบคำนวณอัตโนมัติเมื่อมีนิสิตส่งคำตอบในชุดสอบที่ใช้ข้อนี้';
+            verdict.textContent = 'ยังไม่มีสถิติ · จะแสดงเมื่อคำนวณผลของชุดสอบที่ใช้ข้อนี้แล้ว';
             return;
         }
         var p = pSum / nStat;

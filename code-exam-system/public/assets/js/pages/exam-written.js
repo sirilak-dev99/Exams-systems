@@ -94,6 +94,15 @@
         }
     }
 
+    function showTab(on) {
+        var tab = $('erTab-grade');
+        if (tab.hidden === !on) {
+            return;
+        }
+        tab.hidden = !on;
+        window.dispatchEvent(new Event('resize'));
+    }
+
     // ---------- ลำดับข้อในชุดสอบ ----------
     var orderOf = {};
     var order = Api.get('/exams/' + encodeURIComponent(examId)).then(function (res) {
@@ -173,6 +182,8 @@
         var full = done.reduce(function (s, a) { return s + a.max; }, 0);
         $('wrStatMean').textContent = full ? Math.round(got / full * 100) + '%' : '—';
         badge(waiting);
+        $('wrGo').hidden = !waiting;
+        showTab(answers.length > 0);
 
         if (!answers.length) {
             $('wrBody').hidden = true;
@@ -184,6 +195,8 @@
         renderQuestions(answers);
         renderGraders(answers);
         renderStudents(answers);
+        ReportCharts.labelCells($('wrQs'));
+        ReportCharts.labelCells($('wrGraders'));
     }
 
     function renderQuestions(answers) {
@@ -285,10 +298,11 @@
             st.appendChild(el('span', 'gq-chip ' + (s.wait ? 'gq-chip--wait' : 'gq-chip--done'), s.wait ? 'รอตรวจ ' + s.wait + ' ข้อ' : 'ตรวจครบ'));
             body.appendChild(tr);
         });
+        ReportCharts.labelCells(body);
     }
 
     // ---------- เริ่มต้น ----------
-    $('wrWord').href = Api.url('/reports/exams/' + encodeURIComponent(examId) + '/subjective-export');
+    $('wrGo').href = Api.url('/exams?view=grading');
     $('wrManage').href = Api.url('/exams?view=grading&manage=' + encodeURIComponent(examId));
     $('wrSearch').addEventListener('input', drawStudents);
     load();

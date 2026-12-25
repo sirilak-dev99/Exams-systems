@@ -8,7 +8,7 @@
 
     // ---------- ข้อความ ----------
     var statusLabels = { published: 'เปิดสอบ', live: 'กำลังสอบ', ended: 'หมดเวลาสอบ', closed: 'ปิดการสอบ', archived: 'เก็บถาวร' };
-    var PAGE_SIZE = 5;
+    var PAGE_SIZE = 10;
 
     // ---------- ตัวช่วย ----------
     function $(id) {
@@ -82,9 +82,12 @@
                 return e;
             });
         })).then(function (all) {
-            exams = all.sort(function (a, b) { return String(b.open_at || '').localeCompare(String(a.open_at || '')); });
+            exams = all.sort(function (a, b) { return Number(hasResults(b)) - Number(hasResults(a)) || String(b.open_at || '').localeCompare(String(a.open_at || '')); });
             fillFilters();
             render();
+            fillCourses();
+            selectTab(window.location.hash === '#course' ? 'course' : 'exams', false);
+            loadQuality();
         });
     });
 
@@ -118,20 +121,17 @@
 
     Object.keys(filters).forEach(function (k) { filters[k].addEventListener('change', function () { page = 1; render(); }); });
     $('rhSearch').addEventListener('input', function () { page = 1; render(); });
-    $('rhExam').addEventListener('change', function () { renderSelected(findExam($('rhExam').value)); });
-    $('rhLineRange').addEventListener('change', function () { renderLine(findExam($('rhExam').value)); });
+    $('rhLineRange').addEventListener('change', renderLine);
     $('rhReset').addEventListener('click', function () {
         Object.keys(filters).forEach(function (k) { filters[k].value = ''; });
         $('rhSearch').value = '';
         page = 1;
         render();
-        loadCourse();
         $('rhSearch').focus();
     });
-    $('rhPrint').addEventListener('click', function () { window.print(); });
 
-    function findExam(id) {
-        return exams.filter(function (e) { return String(e.id_exams) === String(id); })[0] || null;
+    function hasResults(e) {
+        return !!(e.report && e.report.summary && Number(e.report.summary.submitted_count) > 0);
     }
 
     function sentStudents(e) {
@@ -141,12 +141,6 @@
     function avgPercent(e) {
         var list = sentStudents(e);
         return list.length ? list.reduce(function (a, z) { return a + Number(z.percent); }, 0) / list.length : null;
-    }
-
-    function fullText(e) {
-        var full = sentStudents(e).map(function (z) { return Number(z.max_score); });
-        var same = full.every(function (v) { return v === full[0]; });
-        return full.length && same && full[0] > 0 ? ' / ' + full[0] : '';
     }
 
     function passOf(e) {
@@ -165,22 +159,6 @@
         var list = exams.filter(matches);
         $('rhReset').hidden = $('rhSearch').value.trim() === '' && !Object.keys(filters).some(function (k) { return filters[k].value; });
         renderList(list);
-        var sel = $('rhExam');
-        var keep = sel.value;
-        sel.textContent = '';
-        list.forEach(function (e) {
-            sel.appendChild(option(e.id_exams, e.title + (e.offering ? ' · ' + e.offering.course_code : '')));
-        });
-        sel.disabled = !list.length;
-        if (keep && findExam(keep) && list.indexOf(findExam(keep)) !== -1) {
-            sel.value = keep;
-        } else {
-            var withResults = list.filter(function (e) { return e.report && e.report.summary && e.report.summary.submitted_count > 0; })[0];
-            if (withResults) {
-                sel.value = String(withResults.id_exams);
-            }
-        }
-        renderSelected(list.length ? findExam(sel.value) : null);
     }
 
     function emptyRows(text) {
@@ -188,7 +166,7 @@
         body.textContent = '';
         var tr = el('tr');
         var td = el('td');
-        td.colSpan = 5;
+        td.colSpan = 8;
         var box = el('div', 'empty');
         box.appendChild(el('b', '', text));
         td.appendChild(box);
@@ -220,23 +198,32 @@
         shown.forEach(function (e) {
             var s = e.report && e.report.summary;
             var st = statusOf(e);
-            var tr = el('tr');
+            var tr = el('tr', hasResults(e) ? '' : 'is-none');
+            var href = Api.url('/exams?report=' + encodeURIComponent(e.id_exams));
             var t = el('td', 'rh-title');
-            t.appendChild(el('b', 'block', e.title));
-            t.appendChild(el('small', 'muted', (e.offering ? e.offering.course_code + ' ' + e.offering.course_name : '') + (e.sections.length ? ' · กลุ่ม ' + e.sections.map(function (x) { return x.section_no; }).join(', ') : '')));
+            var name = el('a', 'rh-name', e.title);
+            name.href = href;
+            t.appendChild(name);
+            t.appendChild(el('small', 'muted', [dayText(e.open_at) ? 'สอบ ' + dayText(e.open_at) : '', e.offering ? e.offering.course_code + ' ' + e.offering.course_name : '',
+                e.sections.length ? 'กลุ่ม ' + e.sections.map(function (x) { return x.section_no; }).join(', ') : ''].filter(Boolean).join(' · ')));
             tr.appendChild(t);
-            tr.appendChild(el('td', 'center nowrap rh-sent', s ? s.submitted_count + ' / ' + s.eligible_count : '—'));
-            var avg = avgPercent(e);
-            tr.appendChild(el('td', 'center rh-avg', avg === null ? '—' : fmt(avg) + '%'));
-            var sc = el('td');
+            var sc = el('td', 'rh-state');
             sc.appendChild(el('span', 'badge ex-status--' + st, statusLabels[st] || st));
             tr.appendChild(sc);
-            var act = el('td', 'qb-actions');
-            var a = el('a', 'qb-act');
-            a.href = Api.url('/exams?report=' + encodeURIComponent(e.id_exams));
-            a.title = 'ดูรายงาน';
-            a.setAttribute('aria-label', 'ดูรายงาน ' + e.title);
-            a.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>';
+            tr.appendChild(el('td', 'center nowrap rh-sent', s ? s.submitted_count + ' / ' + s.eligible_count : '—'));
+            var avg = avgPercent(e);
+            var ac = el('td', 'center rh-avg', avg === null ? '—' : fmt(avg) + '%');
+            if (e.waiting) {
+                ac.appendChild(el('small', 'rh-wait', 'รอตรวจ ' + e.waiting + ' คน'));
+            }
+            tr.appendChild(ac);
+            [['p', 'ความยาก'], ['r', 'อำนาจจำแนก'], ['kr', 'KR-20']].forEach(function (k, i) {
+                tr.appendChild(qualityCell(e, k[0], k[1], href, i));
+            });
+            var act = el('td', 'rh-go');
+            var a = el('a', 'btn btn--secondary btn--sm', 'ดูผล');
+            a.href = href;
+            a.setAttribute('aria-label', 'ดูผล ' + e.title);
             act.appendChild(a);
             tr.appendChild(act);
             body.appendChild(tr);
@@ -252,84 +239,48 @@
         }
     });
 
-    function renderSelected(e) {
-        var s = e && e.report ? e.report.summary : null;
-        $('rhEligible').textContent = s ? s.eligible_count + ' คน' : '—';
-        $('rhSubmitted').textContent = s ? s.submitted_count + ' คน' : '—';
-        if (s && s.eligible_count) {
-            var pct = document.createElement('small');
-            pct.className = 'rh-pct';
-            pct.textContent = fmt(100 * s.submitted_count / s.eligible_count, 0) + '%';
-            $('rhSubmitted').appendChild(pct);
+    // ---------- ค่า p r และ KR-20 ----------
+    function qualityCell(e, key, label, href, order) {
+        var td = el('td', 'center rh-q rh-q--' + key);
+        var q = e.quality ? e.quality[key] : null;
+        if (!q || q.value === null) {
+            td.appendChild(el('span', 'is-mute', hasResults(e) && e.quality === undefined ? '…' : '—'));
+            return td;
         }
-        $('rhNotTaken').textContent = s ? s.not_taken_count + ' คน' : '—';
-        $('rhMean').textContent = s && s.mean_score !== null ? fmt(s.mean_score, 1) + fullText(e) : '—';
-        $('rhNote').textContent = '';
-        $('rhOpen').hidden = !e;
-        $('rhOpen').href = e ? Api.url('/exams?report=' + encodeURIComponent(e.id_exams)) : '#';
-
-        renderLine(e);
-        renderQuality(e);
-        if (!s || !s.submitted_count || e.waiting) {
-            renderDist(e);
-            return;
+        var a = el('a', 'is-' + q.tone, q.text);
+        a.href = href + '#analysis';
+        a.title = label + ': ' + q.tag;
+        a.setAttribute('aria-label', label + ' ' + q.text + ' ' + q.tag + ' ดูการวิเคราะห์ข้อสอบ');
+        if (order) {
+            a.tabIndex = -1;
         }
-        $('rhDist').textContent = '';
-        $('rhDistRead').textContent = '';
-        Api.get('/exams/' + encodeURIComponent(e.id_exams) + '/essay-answers?status=pending').then(function (res) {
-            e.waiting = {};
-            (res.ok ? res.data.answers || [] : []).forEach(function (a) { e.waiting[a.attempts_id] = true; });
-            if ($('rhExam').value === String(e.id_exams)) {
-                renderDist(e);
-            }
-        });
+        td.appendChild(a);
+        return td;
     }
 
-    function renderDist(e) {
-        var dist = $('rhDist');
-        var read = $('rhDistRead');
-        read.textContent = '';
-        var waiting = 0;
-        var pass = e ? passOf(e) : null;
-        var percents = e && e.report ? (e.report.students || []).filter(function (x) { 
-            if (x.participation_status === 'submitted' && e.waiting && e.waiting[x.id_attempts]) {
-                waiting++;
-                return false;
-            }
-            return x.participation_status === 'submitted' && x.percent !== null;
-        }).map(function (x) { return Number(x.percent); }) : [];
-        if (waiting) {
-            $('rhNote').textContent = 'คะแนนเฉลี่ยยังไม่รวมข้อเขียนที่รอตรวจ ' + waiting + ' คน';
-        }
-        if (!percents.length) {
-            dist.textContent = '';
-            var em = el('div', 'empty empty--sm');
-            em.appendChild(el('b', '', waiting ? 'แสดงเมื่อตรวจข้อเขียนครบแล้ว' : e ? 'ยังไม่มีผู้ส่งข้อสอบในชุดนี้' : 'ยังไม่มีชุดสอบ'));
-            dist.appendChild(em);
-        } else {
-            var bins = ReportCharts.histogram(dist, percents, pass);
-            var passed = pass === null ? percents.length : percents.filter(function (p) { return p >= pass; }).length;
-            var top = bins.slice().sort(function (a, b) { return b.count - a.count; })[0];
-            read.appendChild(el('p', '', 'อ่านกราฟนี้: แท่งแต่ละแท่ง = จำนวนนิสิตที่ได้คะแนนในช่วงนั้น · สีฟ้า = ผ่านเกณฑ์' + (pass !== null ? ' ' + pass + '%' : '') + ' · สีส้ม = ต่ำกว่าเกณฑ์'));
-            read.appendChild(el('p', '', 'สรุป: ผ่าน ' + passed + ' คน ไม่ผ่าน ' + (percents.length - passed) + ' คน' + (waiting ? ' รอตรวจ ' + waiting + ' คน (ยังไม่แสดงในกราฟ)' : '') + ' · นิสิตส่วนใหญ่ได้ ' + top.label + '%'));
-        }
+    function loadQuality() {
+        Promise.all(exams.filter(hasResults).map(function (e) {
+            var path = '/exams/' + encodeURIComponent(e.id_exams);
+            return Promise.all([Api.get(path + '/statistics'), Api.get(path + '/essay-answers?status=pending')]).then(function (r) {
+                var ids = {};
+                (r[1].ok ? r[1].data.answers || [] : []).forEach(function (a) { ids[a.attempts_id] = true; });
+                e.waiting = Object.keys(ids).length;
+                e.quality = r[0].ok ? ReportCharts.quality(r[0].data) : null;
+            });
+        })).then(function () { renderList(exams.filter(matches)); });
     }
 
-    function renderLine(e) {
+    // ---------- กราฟคะแนนเฉลี่ยของรายวิชา ----------
+    function renderLine() {
         var box = $('rhLine');
         var read = $('rhLineRead');
-        read.textContent = '';
         var range = $('rhLineRange');
-        range.hidden = true;
-        if (!e || !e.offering) {
-            box.textContent = '';
-            return;
-        }
-        var o = e.offering;
-        $('rhLineTitle').lastChild.textContent = ' คะแนนเฉลี่ยรายชุดสอบ · ' + o.course_code;
-        var same = exams.filter(function (x) { return x.offering && x.offering.courses_id === o.courses_id && x.offering.academic_terms_id === o.academic_terms_id; })
+        var same = exams.filter(function (x) { return x.offering && String(x.offering.courses_id) === coursePick.value; })
             .sort(function (a, b) { return String(a.open_at || '').localeCompare(String(b.open_at || '')); });
         var scored = same.filter(function (x) { return avgPercent(x) !== null; });
+        range.hidden = scored.length <= RECENT;
+        range.options[1].textContent = 'ทั้งหมด (' + scored.length + ')';
+        read.textContent = '';
         if (!scored.length) {
             box.textContent = '';
             var em = el('div', 'empty empty--sm');
@@ -337,68 +288,20 @@
             box.appendChild(em);
             return;
         }
-        var pass = passOf(e);
-        var shown = scored;
-        var older = false;
-        if (scored.length > RECENT) {
-            range.hidden = false;
-            range.options[1].textContent = 'ทั้งหมด (' + scored.length + ')';
-            if (range.value === 'recent') {
-                var last = scored.length - RECENT;
-                var at = scored.indexOf(e);
-                older = at !== -1 && at < last;
-                var from = older ? Math.max(0, at - Math.floor(RECENT / 2)) : last;
-                shown = scored.slice(from, from + RECENT);
-            }
+        var shown = range.value === 'recent' ? scored.slice(-RECENT) : scored;
+        var pass = passOf(shown[0]);
+        if (!shown.every(function (x) { return passOf(x) === pass; })) {
+            pass = null;
         }
-        read.appendChild(el('p', '', 'อ่านกราฟนี้: แต่ละจุด = คะแนนเฉลี่ยของชุดสอบหนึ่งในภาคนี้ เรียงตามวันสอบ' + (pass !== null ? ' · เส้นประ = เกณฑ์ผ่าน ' + pass + '%' : '') + ' · คลิกที่จุดเพื่อดูชื่อเต็ม'));
-        read.appendChild(el('p', '', 'แสดง ' + (shown.length < scored.length ? shown.length + ' จาก ' : '') + scored.length + ' ชุดสอบที่มีคะแนน' + (older ? ' (ช่วงของชุดที่เลือก)' : '') + (same.length > scored.length ? ' · อีก ' + (same.length - scored.length) + ' ชุดยังไม่มีคะแนน' : '')));
+        read.textContent = 'เรียงตามวันสอบ' + (pass !== null ? ' · เส้นประ = เกณฑ์ผ่าน ' + pass + '%' : '') + ' · กดที่จุดเพื่อดูชื่อเต็ม';
         ReportCharts.line(box, shown.map(function (x) {
-            return { label: x.title, sub: dayText(x.open_at), value: avgPercent(x), current: x === e };
+            return { label: x.title, sub: dayText(x.open_at), value: avgPercent(x) };
         }), pass);
     }
 
-    function renderQuality(e) {
-        $('rhQExam').textContent = e ? e.title + (e.offering ? ' · ' + e.offering.course_code : '') : '';
-        ['rhP', 'rhR', 'rhKr'].forEach(function (id) { $(id).textContent = '—'; $(id + 'Tag').textContent = ''; $(id + 'Tag').className = ''; });
-        $('rhQNote').textContent = '';
-        $('rhAnalyze').href = e ? Api.url('/exams?report=' + encodeURIComponent(e.id_exams) + '#analysis') : '#';
-        $('rhExport').href = e ? Api.url('/exams?report=' + encodeURIComponent(e.id_exams) + '#export') : '#';
-        if (!e) {
-            return;
-        }
-        Api.get('/exams/' + encodeURIComponent(e.id_exams) + '/statistics').then(function (res) {
-            if ($('rhExam').value !== String(e.id_exams)) {
-                return;
-            }
-            var st = res.ok ? res.data.statistics : null;
-            var items = res.ok ? res.data.item_statistics || [] : [];
-            if (!st) {
-                $('rhQNote').textContent = 'ยังไม่มีสถิติของชุดสอบนี้ · ระบบคำนวณอัตโนมัติเมื่อมีผู้ส่งคำตอบ' + ' หรือกด "วิเคราะห์ข้อสอบ" เพื่อคำนวณ';
-                return;
-            }
-            var avg = function (key) {
-                var vals = items.filter(function (x) { return x[key] !== null && x[key] !== undefined; }).map(function (x) { return Number(x[key]); });
-                return vals.length ? vals.reduce(function (a, v) { return a + v; }, 0) / vals.length : null;
-            };
-            var p = avg('p_value');
-            var r = avg('r_value');
-            var kr = st.reliability_kr20 !== null ? Number(st.reliability_kr20) : null;
-            $('rhP').textContent = fmt(p, 2);
-            $('rhPTag').textContent = p === null ? '' : p < 0.2 ? 'ยากเกินไป' : p > 0.8 ? 'ง่ายเกินไป' : 'เหมาะสม';
-            $('rhR').textContent = fmt(r, 2);
-            $('rhRTag').textContent = r === null ? '' : r >= 0.3 ? 'ดี' : r >= 0.2 ? 'พอใช้' : 'ต่ำ';
-            $('rhKr').textContent = fmt(kr, 2);
-            $('rhKrTag').textContent = kr === null ? '' : kr >= 0.7 ? 'เชื่อถือได้' : 'ควรปรับปรุง';
-            $('rhPTag').className = p !== null && (p < 0.2 || p > 0.8) ? 'is-warn' : '';
-            $('rhRTag').className = r !== null && r < 0.2 ? 'is-warn' : '';
-            $('rhKrTag').className = kr !== null && kr < 0.7 ? 'is-warn' : '';
-            var bad = items.filter(function (x) { return Number(x.r_value) < 0; });
-            $('rhQNote').textContent = 'ค่าเฉลี่ยของ ' + items.length + ' ข้อ' + (bad.length ? ' · ต้องตรวจ ' + bad.length + ' ข้อ (r ติดลบ)' : '');
-        });
-    }
-
     // ---------- คะแนนรวมรายวิชา ----------
+    var coursePick = $('rhCoursePick');
+    var courseLoaded = null;
     var courseReport = null;
     var courseSeq = 0;
 
@@ -406,25 +309,33 @@
         return Number(s.total_max_score) > 0 ? 100 * Number(s.total_earned_score) / Number(s.total_max_score) : null;
     }
 
+    function fillCourses() {
+        Array.prototype.slice.call(filters.course.options, 1).forEach(function (o) { coursePick.appendChild(option(o.value, o.textContent)); });
+        var first = exams.filter(function (e) { return e.offering && hasResults(e); })[0];
+        if (first) {
+            coursePick.value = String(first.offering.courses_id);
+        }
+        coursePick.disabled = !coursePick.options.length;
+    }
+
     function loadCourse() {
-        var cid = filters.course.value;
-        var panel = $('rhCoursePanel');
+        var cid = coursePick.value;
+        courseLoaded = cid;
+        renderLine();
         courseReport = null;
         $('rhCourseCsv').disabled = true;
-        if (!cid) {
-            panel.hidden = true;
-            return;
-        }
-        panel.hidden = false;
         var body = $('rhCourseRows');
         body.textContent = '';
         var tr = el('tr');
         var td = el('td');
         td.colSpan = 5;
-        td.appendChild(el('div', 'empty', 'กำลังโหลด…'));
+        td.appendChild(el('div', 'empty', cid ? 'กำลังโหลด…' : 'ยังไม่มีรายวิชาที่มีชุดสอบ'));
         tr.appendChild(td);
         body.appendChild(tr);
         $('rhCourseSub').textContent = '';
+        if (!cid) {
+            return;
+        }
         var seq = ++courseSeq;
         Api.get('/reports/courses/' + encodeURIComponent(cid) + '/scores').then(function (res) {
             if (seq !== courseSeq) {
@@ -438,7 +349,7 @@
             }
             courseReport = res.data;
             var done = (res.data.exams || []).filter(function (e) { return Number(e.submitted_attempts) > 0; }).length;
-            $('rhCourseSub').textContent = (res.data.course ? res.data.course.code + ' ' + res.data.course.name + ' · ' : '') + 'รวม ' + (res.data.exams || []).length + ' ชุดสอบ (มีผลแล้ว ' + done + ' ชุด) · ทุกภาคการศึกษา';
+            $('rhCourseSub').textContent = 'รวม ' + (res.data.exams || []).length + ' ชุดสอบ (มีผลแล้ว ' + done + ' ชุด) · ทุกภาคการศึกษา';
             var students = (res.data.students || []).slice().sort(function (a, b) { return String(a.student_code).localeCompare(String(b.student_code)); });
             if (!students.length) {
                 td.textContent = 'ยังไม่มีนิสิตที่มีผลสอบในรายวิชานี้';
@@ -458,7 +369,36 @@
         });
     }
 
-    filters.course.addEventListener('change', loadCourse);
+    coursePick.addEventListener('change', loadCourse);
+
+    // ---------- แท็บ ----------
+    var tabs = Array.prototype.slice.call(root.querySelectorAll('[data-tab]'));
+
+    function selectTab(key, focus) {
+        tabs.forEach(function (t) {
+            var on = t.dataset.tab === key;
+            t.setAttribute('aria-selected', String(on));
+            t.tabIndex = on ? 0 : -1;
+            $('rhPanel-' + t.dataset.tab).hidden = !on;
+            if (on && focus) {
+                t.focus();
+            }
+        });
+        window.history.replaceState(null, '', window.location.pathname + window.location.search + (key === 'course' ? '#course' : ''));
+        if (key === 'course' && courseLoaded !== coursePick.value) {
+            loadCourse();
+        }
+    }
+
+    tabs.forEach(function (t, i) {
+        t.addEventListener('click', function () { selectTab(t.dataset.tab, false); });
+        t.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                e.preventDefault();
+                selectTab(tabs[(i + 1) % tabs.length].dataset.tab, true);
+            }
+        });
+    });
 
     $('rhCourseCsv').addEventListener('click', function () {
         if (!courseReport) {

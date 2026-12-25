@@ -59,46 +59,78 @@
     }
 
     function histogram(box, percents, passPercent) {
-        box.textContent = '';
         box.classList.add('rc');
+        var drawn = 0;
+        var draw = function () {
+            var width = Math.round(box.clientWidth);
+            if (width && width !== drawn) {
+                drawn = width;
+                drawHistogram(box, percents, passPercent, width);
+            }
+        };
+        if (box.histogramWatcher) {
+            box.histogramWatcher.disconnect();
+        }
+        draw();
+        if (window.ResizeObserver) {
+            box.histogramWatcher = new ResizeObserver(draw);
+            box.histogramWatcher.observe(box);
+        }
+    }
+
+    function passLineX(passPercent, colW) {
+        for (var i = 0; i < BINS.length; i++) {
+            var from = BINS[i][0];
+            var end = i === BINS.length - 1 ? 100 : BINS[i][1] + 1;
+            if (passPercent >= from && passPercent < end) {
+                return colW * (i + (passPercent - from) / (end - from));
+            }
+        }
+        return colW * BINS.length;
+    }
+
+    function drawHistogram(box, percents, passPercent, W) {
+        box.textContent = '';
         var bins = binScores(percents);
         var max = Math.max(1, Math.max.apply(null, bins.map(function (b) { return b.count; })));
-        var W = 560;
-        var H = 240;
-        var top = 26;
+        var small = W < 560;
+        var H = small ? 230 : 290;
+        var top = 56;
         var bottom = 34;
         var plotH = H - top - bottom;
-        var gap = 10;
-        var barW = (W - gap * (bins.length - 1)) / bins.length;
-        var svg = node('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'การกระจายคะแนนร้อยละ' }, box);
-        node('line', { x1: 0, x2: W, y1: top + plotH, y2: top + plotH, class: 'rc-axis' }, svg);
+        var colW = W / bins.length;
+        var barW = Math.min(84, colW - (small ? 8 : 24));
+        var svg = node('svg', { viewBox: '0 0 ' + W + ' ' + H, height: H, role: 'group', 'aria-label': 'การกระจายคะแนนร้อยละ' }, box);
         var tip = tooltip(box);
         bins.forEach(function (b, i) {
-            var x = i * (barW + gap);
-            var h = b.count ? Math.max(4, plotH * b.count / max) : 0;
+            var mid = colW * (i + 0.5);
+            var x = mid - barW / 2;
+            var h = b.count ? Math.max(6, plotH * b.count / max) : 0;
             var y = top + plotH - h;
             var pass = passPercent === null || b.from >= passPercent;
+            var share = Math.round(100 * b.count / percents.length);
             var g = node('g', { class: 'rc-bar', tabindex: '0', role: 'img', 'aria-label': b.label + '%: ' + b.count + ' คน' }, svg);
-            node('rect', { x: x, y: top, width: barW, height: plotH, fill: 'transparent' }, g);
+            node('path', { d: roundedTop(x, top, barW, plotH, 10), class: 'rc-track' }, g);
             if (h) {
-                node('path', { d: roundedTop(x + 6, y, barW - 12, h, 4), class: pass ? 'rc-fill-pass' : 'rc-fill-low' }, g);
+                node('path', { d: roundedTop(x, y, barW, h, 10), class: pass ? 'rc-fill-pass' : 'rc-fill-low' }, g);
+                node('text', { x: mid, y: y - 8, class: 'rc-value rc-value--bar', 'text-anchor': 'middle' }, g).textContent = b.count + (small ? '' : ' คน');
             }
-            var t = node('text', { x: x + barW / 2, y: y - 8, class: 'rc-value', 'text-anchor': 'middle' }, g);
-            t.textContent = String(b.count);
-            var l = node('text', { x: x + barW / 2, y: H - 10, class: 'rc-label', 'text-anchor': 'middle' }, g);
-            l.textContent = b.label;
+            node('text', { x: mid, y: H - 10, class: 'rc-label' + (b.count ? ' is-on' : ''), 'text-anchor': 'middle' }, g).textContent = b.label;
             var show = function () {
-                var r = box.getBoundingClientRect();
-                var s = svg.getBoundingClientRect();
-                var scale = s.width / W;
-                tip.show((x + barW / 2) * scale + (s.left - r.left), y * scale + (s.top - r.top), b.count + ' คน', 'คะแนน ' + b.label + '%');
+                tip.show(mid, y, b.count + ' คน (' + share + '%)', 'คะแนน ' + b.label + '%', true);
             };
             g.addEventListener('pointerenter', show);
             g.addEventListener('focus', show);
             g.addEventListener('pointerleave', tip.hide);
             g.addEventListener('blur', tip.hide);
         });
-        return bins;
+        node('line', { x1: 0, x2: W, y1: top + plotH, y2: top + plotH, class: 'rc-axis' }, svg);
+        if (passPercent !== null) {
+            var px = passLineX(passPercent, colW);
+            node('line', { x1: px, x2: px, y1: 24, y2: top + plotH, class: 'rc-threshold' }, svg);
+            var anchor = px < 60 ? 'start' : px > W - 60 ? 'end' : 'middle';
+            node('text', { x: px, y: 15, class: 'rc-pass', 'text-anchor': anchor }, svg).textContent = 'เกณฑ์ผ่าน ' + passPercent + '%';
+        }
     }
 
     function roundedTop(x, y, w, h, r) {
@@ -224,5 +256,53 @@
         return wrap;
     }
 
-    window.ReportCharts = { histogram: histogram, line: line, meter: meter, binScores: binScores };
+    // ---------- คุณภาพข้อสอบ ----------
+    var MIN_TAKERS = 4;
+    var FEW_TEXT = 'ข้อมูลน้อย ยังสรุปไม่ได้';
+
+    function average(items, key) {
+        var vals = items.filter(function (x) { return x[key] !== null && x[key] !== undefined; }).map(function (x) { return Number(x[key]); });
+        return vals.length ? vals.reduce(function (a, v) { return a + v; }, 0) / vals.length : null;
+    }
+
+    function rated(value, few, good, goodText, badText) {
+        if (value === null) {
+            return { value: null, text: '—', tag: few ? FEW_TEXT : '', tone: 'mute' };
+        }
+        return { value: value, text: value.toFixed(2), tag: few ? FEW_TEXT : good ? goodText : badText, tone: few ? 'mute' : good ? 'good' : 'warn' };
+    }
+
+    function quality(data) {
+        var st = data && data.statistics;
+        if (!st) {
+            return null;
+        }
+        var items = data.item_statistics || [];
+        var few = Number(st.sample_size || 0) < MIN_TAKERS;
+        var p = average(items, 'p_value');
+        var r = average(items, 'r_value');
+        var kr = st.reliability_kr20 !== null && st.reliability_kr20 !== undefined ? Number(st.reliability_kr20) : null;
+        return {
+            few: few,
+            sample: Number(st.sample_size || 0),
+            items: items.length,
+            p: rated(p, false, p >= 0.2 && p <= 0.8, 'เหมาะสม', p < 0.2 ? 'ยากเกินไป' : 'ง่ายเกินไป'),
+            r: rated(r, few, r >= 0.2, r >= 0.3 ? 'ดี' : 'พอใช้', 'ต่ำ'),
+            kr: rated(kr, few, kr >= 0.7, 'เชื่อถือได้', 'ควรปรับปรุง')
+        };
+    }
+
+    // ---------- ป้ายชื่อช่องสำหรับตารางแบบการ์ด ----------
+    function labelCells(body) {
+        var heads = body.closest('table').querySelectorAll('thead th');
+        body.querySelectorAll('tr').forEach(function (tr) {
+            Array.prototype.forEach.call(tr.children, function (td, i) {
+                if (!td.hasAttribute('colspan') && heads[i]) {
+                    td.setAttribute('data-label', heads[i].textContent);
+                }
+            });
+        });
+    }
+
+    window.ReportCharts = { labelCells: labelCells, histogram: histogram, line: line, meter: meter, binScores: binScores, quality: quality, MIN_TAKERS: MIN_TAKERS, FEW_TEXT: FEW_TEXT };
 })();

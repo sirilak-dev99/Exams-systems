@@ -117,6 +117,7 @@
             var x = d.detail.exam;
             d.offering = (r[3].ok ? r[3].data.course_offerings || [] : []).filter(function (o) { return String(o.id_course_offerings) === String(x.course_offerings_id); })[0] || null;
             d.waiting = {};
+            d.waitingKnown = r[5].ok;
             (r[5].ok ? r[5].data.answers || [] : []).forEach(function (a) { d.waiting[a.attempts_id] = true; });
             d.qinfo = {};
             (r[4].ok ? r[4].data.questions || [] : []).forEach(function (q) { d.qinfo[q.id_questions] = q; });
@@ -174,10 +175,10 @@
         $('erTitle').textContent = x.title;
         $('erStatus').className = 'badge ex-status--' + st;
         $('erStatus').textContent = statusLabels[st] || st;
-        $('erMeta').textContent = [o ? o.course_code + ' ' + o.course_name : null, o ? 'ภาค ' + o.term_no + '/' + o.academic_year : null,
+        $('erMeta').textContent = [o ? o.course_code : null,
             (d.detail.sections || []).length ? 'กลุ่ม ' + d.detail.sections.map(function (z) { return z.section_no; }).join(', ') : null,
-            d.detail.total_questions + ' ข้อ ' + Number(d.detail.total_score) + ' คะแนน', fullDate(x.open_at) + (close ? (open && open.toDateString() === close.toDateString() ? '–' + pad(close.getHours()) + ':' + pad(close.getMinutes()) : ' – ' + fullDate(x.close_at)) : ''),
-            pass() !== null ? 'ผ่าน ' + pass() + '%' : null].filter(Boolean).join(' · ');
+            x.open_at ? 'สอบ ' + fullDate(x.open_at).replace(/ \d\d:\d\d$/, '') : null, d.detail.total_questions + ' ข้อ ' + Number(d.detail.total_score) + ' คะแนน',
+            pass() !== null ? 'เกณฑ์ผ่าน ' + pass() + '%' : null].filter(Boolean).join(' · ');
         $('erDetail').href = Api.url('/exams?exam=' + encodeURIComponent(x.id_exams));
 
         var students = d.report.students || [];
@@ -186,23 +187,26 @@
         var waiting = submitted.filter(function (z) { return resultOf(z) === 'wait'; }).length;
         var meanPct = meanPercent(submitted);
         $('erStatSent').textContent = (s.submitted_count || 0) + ' / ' + (s.eligible_count || 0);
-        $('erStatSentLabel').textContent = 'ส่งคำตอบ · ' + (isOver() ? 'ขาดสอบ ' : 'ยังไม่เข้าสอบ ') + (s.not_taken_count || 0);
-        $('erStatProgress').textContent = String(s.in_progress_count || 0);
+        $('erStatSentLabel').textContent = (isOver() ? 'ขาดสอบ ' : 'ยังไม่เข้าสอบ ') + (s.not_taken_count || 0) + ' คน';
         $('erStatMean').textContent = fmt(s.mean_score, 1);
-        $('erStatMeanLabel').textContent = 'คะแนนเฉลี่ย' + (meanPct !== null ? ' (' + fmt(meanPct) + '%)' : '') + (waiting ? ' · ยังตรวจไม่ครบ' : '');
+        $('erStatMeanLabel').textContent = (meanPct !== null ? 'คิดเป็น ' + fmt(meanPct) + '%' : '') + (waiting ? ' · ยังตรวจไม่ครบ' : '');
         $('erStatRange').textContent = s.max_score_val !== null && s.max_score_val !== undefined ? fmt(s.max_score_val, 1) + ' / ' + fmt(s.min_score_val, 1) : '—';
         $('erStatPass').textContent = submitted.length ? passed.length + ' คน' : '—';
-        $('erStatPassLabel').textContent = submitted.length ? 'ผ่านเกณฑ์ · ไม่ผ่าน ' + (submitted.length - passed.length - waiting) + (waiting ? ' · รอตรวจ ' + waiting : '') : 'ผ่านเกณฑ์';
+        $('erStatPassLabel').textContent = submitted.length ? 'ไม่ผ่าน ' + (submitted.length - passed.length - waiting) + ' คน' + (waiting ? ' · รอตรวจ ' + waiting + ' คน' : '') : '';
 
-        renderOverview(students, submitted, passed);
+        renderSummary(submitted);
         renderStudents();
         renderTopics();
         renderAnalysis();
         renderExport();
-        selectTab((window.location.hash || '').replace('#', '') || 'overview', false);
+        var hash = (window.location.hash || '').replace('#', '');
+        selectTab({ topics: 'analysis' }[hash] || hash || 'students', false);
+        if (hash === 'export') {
+            exportDialog.open($('erExportOpen'));
+        }
     }
 
-    // ---------- ภาพรวม ----------
+    // ---------- สรุปผล ----------
     function itemGroups(key) {
         var groups = {};
         (d.stats.item_statistics || []).forEach(function (it) {
@@ -221,61 +225,42 @@
         return ch ? Api.chapterLabel(ch) : 'ไม่ระบุบท';
     }
 
-    function bars(box, rows) {
-        box.textContent = '';
-        rows.forEach(function (row) {
-            var item = el('div', 'er-bar');
-            var head = el('div', 'er-bar__head');
-            head.appendChild(el('span', '', row.label));
-            head.appendChild(el('b', row.value < (pass() || 0) ? 'is-low' : '', fmt(row.value) + '%'));
-            item.appendChild(head);
-            item.appendChild(ReportCharts.meter(row.value, pass()));
-            item.appendChild(el('small', 'muted', row.sub));
-            box.appendChild(item);
+    function fillQuality(q, ids, suffix) {
+        ids.forEach(function (k) {
+            var v = q ? q[k[1]] : { text: '—', tag: '', tone: 'mute' };
+            $(k[0]).textContent = v.text;
+            $(k[0]).className = v.tone === 'mute' ? 'is-mute' : '';
+            $(k[0] + suffix).textContent = v.tag;
+            $(k[0] + suffix).className = 'is-' + v.tone;
         });
     }
 
-    function renderOverview(students, submitted, passed) {
+    function renderSummary(submitted) {
         var todo = $('erTodo');
         todo.textContent = '';
-        var s = d.report.summary || {};
-        var addTodo = function (kind, title, sub, label, go, filter) {
-            var li = el('li', 'er-todo__item er-todo--' + kind);
+        var addTodo = function (kind, title, sub, label, go) {
+            var li = el('li', 'er-stats-note er-stats-note--' + kind);
             var t = el('div');
             t.appendChild(el('b', '', title));
-            t.appendChild(el('span', 'muted', sub));
+            t.appendChild(el('span', '', sub));
             li.appendChild(t);
             if (label) {
                 var b = el('button', 'btn btn--secondary btn--sm', label);
                 b.type = 'button';
                 b.dataset.goto = go;
-                if (filter) {
-                    b.dataset.filter = filter;
-                }
                 li.appendChild(b);
             }
             todo.appendChild(li);
         };
-        var bad = (d.stats.item_statistics || []).filter(function (it) { return Number(it.r_value) < 0; });
+        var bad = (d.stats.item_statistics || []).filter(function (it) { return itemVerdict(it) === 'check'; });
         bad.forEach(function (it) {
-            addTodo('bad', 'ข้อ ' + it.sort_order + ' ค่าอำนาจจำแนกติดลบ (r = ' + fmt(it.r_value, 2) + ')', 'คนเก่งตอบผิดมากกว่าคนอ่อน · อาจเฉลยผิด', 'ดูข้อ ' + it.sort_order, 'analysis');
+            addTodo('warn', 'ข้อ ' + it.sort_order + ' ค่าอำนาจจำแนกติดลบ (r = ' + fmt(it.r_value, 2) + ')', 'คนเก่งตอบผิดมากกว่าคนอ่อน · อาจเฉลยผิด', 'ดูข้อ ' + it.sort_order, 'analysis');
         });
         var waiting = submitted.filter(function (z) { return resultOf(z) === 'wait'; }).length;
         if (waiting) {
-            addTodo('warn', 'รอตรวจข้อเขียน ' + waiting + ' คน', 'คะแนนยังไม่รวมข้อที่รอตรวจ · ยังไม่นับเป็นผ่านหรือไม่ผ่าน', 'ดูงานตรวจ', 'grade');
+            addTodo('warn', 'รอตรวจข้อเขียน ' + waiting + ' คน', 'คะแนนยังไม่รวมข้อที่รอตรวจ · ยังไม่นับเป็นผ่านหรือไม่ผ่าน', 'ดูข้อเขียน', 'grade');
         }
-        if (s.in_progress_count) {
-            addTodo('warn', 'กำลังทำข้อสอบอยู่ ' + s.in_progress_count + ' คน', 'ยังไม่ส่งคำตอบ · คะแนนยังไม่รวม', 'ดูรายชื่อ', 'students', 'progress');
-        }
-        if (s.not_taken_count) {
-            addTodo('mute', absentText() + ' ' + s.not_taken_count + ' คน', 'มีสิทธิ์สอบแต่ยังไม่เริ่มทำข้อสอบ', 'ดูรายชื่อ', 'students', 'absent');
-        }
-        if (!d.stats.statistics && submitted.length) {
-            addTodo('warn', 'ยังไม่มีสถิติข้อสอบ', 'ระบบคำนวณให้อัตโนมัติเมื่อมีผู้ส่งคำตอบหรือตรวจเสร็จ · กดคำนวณเองได้ถ้ายังไม่ขึ้น', 'คำนวณสถิติ', 'analysis');
-        }
-        if (!todo.children.length) {
-            addTodo('ok', submitted.length ? 'ไม่มีเรื่องที่ต้องจัดการ' : 'ยังไม่มีผู้ส่งข้อสอบ', submitted.length ? 'ผลสอบพร้อมใช้งาน' : 'รายงานจะแสดงเมื่อมีนิสิตส่งคำตอบ', null);
-        }
+        todo.hidden = !todo.children.length;
 
         var percents = submitted.filter(function (z) { return z.percent !== null && resultOf(z) !== 'wait'; }).map(function (z) { return Number(z.percent); });
         $('erDistTitle').textContent = 'การกระจายคะแนน (' + percents.length + ' คน' + (waiting ? 'ที่ตรวจครบ' : '') + ')';
@@ -285,39 +270,26 @@
             var mid = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
             var mean = percents.reduce(function (a, b) { return a + b; }, 0) / percents.length;
             var sd = Math.sqrt(percents.reduce(function (a, b) { return a + (b - mean) * (b - mean); }, 0) / percents.length);
-            $('erDistNote').textContent = 'มัธยฐาน ' + fmt(mid) + '% · ส่วนเบี่ยงเบน ' + fmt(sd, 1);
+            $('erDistNote').textContent = '';
+            [['ค่าเฉลี่ย', fmt(mean) + '%'], ['มัธยฐาน', fmt(mid) + '%'], ['ส่วนเบี่ยงเบนมาตรฐาน', fmt(sd, 1)]].forEach(function (x) {
+                var item = el('span', '', x[0] + ' ');
+                item.appendChild(el('b', '', x[1]));
+                $('erDistNote').appendChild(item);
+            });
         } else {
+            if ($('erDist').histogramWatcher) {
+                $('erDist').histogramWatcher.disconnect();
+            }
             empty($('erDist'), waiting ? 'แสดงเมื่อตรวจข้อเขียนครบแล้ว' : 'ยังไม่มีผู้ส่งข้อสอบ');
             $('erDistNote').textContent = '';
         }
 
-        var all = students.length || 1;
-        var counts = { pass: passed.length, fail: submitted.length - passed.length - waiting, wait: waiting, absent: students.length - submitted.length };
-        var stack = $('erStack');
-        stack.textContent = '';
-        stack.setAttribute('aria-label', 'ผ่าน ' + counts.pass + ' ไม่ผ่าน ' + counts.fail + (waiting ? ' รอตรวจ ' + waiting : '') + (isOver() ? ' ไม่ได้ส่ง ' : ' ยังไม่ส่ง ') + counts.absent + ' คน');
-        var legend = $('erStackLegend');
-        legend.textContent = '';
-        [['pass', 'ผ่านเกณฑ์'], ['fail', 'ไม่ผ่านเกณฑ์'], ['wait', 'รอตรวจข้อเขียน'], ['absent', isOver() ? 'ไม่ได้ส่งคำตอบ' : 'ยังไม่ส่งคำตอบ']].forEach(function (k) {
-            if (k[0] === 'wait' && !waiting) {
-                return;
-            }
-            if (counts[k[0]]) {
-                var seg = el('span', 'er-stack__' + k[0]);
-                seg.style.width = (100 * counts[k[0]] / all) + '%';
-                stack.appendChild(seg);
-            }
-            var li = el('li');
-            li.appendChild(el('i', 'er-key er-key--' + k[0]));
-            li.appendChild(el('span', '', k[1]));
-            li.appendChild(el('b', '', counts[k[0]] + ' คน · ' + fmt(students.length ? 100 * counts[k[0]] / all : 0) + '%'));
-            legend.appendChild(li);
-        });
         var secBox = $('erSections');
+        var secs = d.detail.sections || [];
         secBox.textContent = '';
-        (d.detail.sections || []).forEach(function (sec) {
+        (secs.length > 1 ? secs : []).forEach(function (sec) {
             var mine = submitted.filter(function (z) { return String(z.sections_id) === String(sec.sections_id); });
-            var all2 = students.filter(function (z) { return String(z.sections_id) === String(sec.sections_id); });
+            var all2 = (d.report.students || []).filter(function (z) { return String(z.sections_id) === String(sec.sections_id); });
             var ok = mine.filter(function (z) { return resultOf(z) === 'pass'; }).length;
             var avg = mine.length ? mine.reduce(function (a, z) { return a + Number(z.percent || 0); }, 0) / mine.length : null;
             var card = el('div', 'er-sec');
@@ -326,16 +298,6 @@
             secBox.appendChild(card);
         });
 
-        var noStats = 'ยังไม่มีสถิติข้อสอบ · ระบบคำนวณอัตโนมัติเมื่อมีผู้ส่งคำตอบ หรือกดคำนวณที่แท็บ "วิเคราะห์ข้อสอบ"';
-        if (!d.stats.statistics) {
-            empty($('erChBars'), noStats);
-            empty($('erBlBars'), noStats);
-            return;
-        }
-        var ch = itemGroups('chapter');
-        bars($('erChBars'), Object.keys(ch).map(function (k) { return { label: chapterName(k), value: 100 * ch[k].sum / ch[k].n, sub: ch[k].n + ' ข้อ' }; }));
-        var bl = itemGroups('bloom');
-        bars($('erBlBars'), bloomCodes.filter(function (k) { return bl[k]; }).map(function (k) { return { label: bloom[k], value: 100 * bl[k].sum / bl[k].n, sub: bl[k].n + ' ข้อ' }; }));
     }
 
     // ---------- ผลรายคน ----------
@@ -350,7 +312,7 @@
         var count = { '': students.length, fail: 0, wait: 0, progress: 0, absent: 0, pass: 0 };
         students.forEach(function (s) { count[resultOf(s)]++; });
         [['', 'ทั้งหมด'], ['fail', 'ไม่ผ่าน'], ['wait', 'รอตรวจ'], ['progress', 'กำลังทำ'], ['absent', absentText()], ['pass', 'ผ่าน']].forEach(function (c) {
-            if (c[0] === 'wait' && !count.wait) {
+            if (c[0] && !count[c[0]] && stuFilter !== c[0]) {
                 return;
             }
             var b = el('button', 'er-chip' + (stuFilter === c[0] ? ' is-on' : ''), c[1] + ' ' + count[c[0]]);
@@ -360,7 +322,7 @@
             chips.appendChild(b);
         });
         var term = $('erSearch').value.trim().toLowerCase();
-        var ranked = students.filter(function (s) { return s.participation_status === 'submitted'; })
+        var ranked = students.filter(function (s) { return resultOf(s) === 'pass' || resultOf(s) === 'fail'; })
             .sort(function (a, b) { return Number(b.score) - Number(a.score); });
         var rank = {};
         ranked.forEach(function (s, i) { rank[s.id_exam_eligibilities] = i + 1; });
@@ -405,7 +367,7 @@
                 tr.appendChild(rk);
                 var pc = el('td', 'er-pct');
                 if (s.percent !== null) {
-                    pc.appendChild(ReportCharts.meter(Number(s.percent), pass()));
+                    pc.appendChild(ReportCharts.meter(Number(s.percent), res === 'wait' ? null : pass()));
                     pc.appendChild(el('span', '', fmt(s.percent) + '%'));
                 } else {
                     pc.textContent = '—';
@@ -417,7 +379,7 @@
                 body.appendChild(tr);
             });
         }
-        $('erStudentsNote').textContent = 'แสดง ' + list.length + ' จาก ' + students.length + ' คน · กลุ่มสูง ≥ 80% · กลุ่มกลาง 60–79% · กลุ่มต่ำ < 60%';
+        $('erStudentsNote').textContent = 'แสดง ' + list.length + ' จาก ' + students.length + ' คน · กลุ่มสูง ≥ 80% · กลุ่มกลาง 60–79% · กลุ่มต่ำ < 60%' + (count.wait ? ' · คนที่รอตรวจจะจัดลำดับเมื่อตรวจครบ' : '');
     }
 
     $('erChips').addEventListener('click', function (e) {
@@ -445,31 +407,46 @@
         body.textContent = '';
         keys.forEach(function (k) {
             var v = 100 * g[k].sum / g[k].n;
-            var tr = el('tr', pass() !== null && v < pass() ? 'is-low' : '');
-            tr.appendChild(el('td', '', mode === 'bloom' ? bloom[k] : chapterName(k)));
-            tr.appendChild(el('td', 'center', g[k].n + ' ข้อ'));
+            var low = pass() !== null && v < pass();
+            var tr = el('tr');
+            var name = el('td');
+            name.appendChild(el('b', 'er-topics__name', mode === 'bloom' ? bloom[k] : chapterName(k)));
+            name.appendChild(el('span', 'er-topics__sub', g[k].n + ' ข้อ'));
+            tr.appendChild(name);
             var m = el('td');
             m.appendChild(ReportCharts.meter(v, pass()));
             tr.appendChild(m);
-            tr.appendChild(el('td', 'center' + (pass() !== null && v < pass() ? ' er-low' : ''), fmt(v) + '%'));
+            tr.appendChild(el('td', 'er-topics__num' + (low ? ' er-low' : ''), fmt(v) + '%'));
+            var res = el('td');
+            res.appendChild(pass() === null ? el('span', 'muted', '—') : el('span', 'badge ex-status--' + (low ? 'ended' : 'published'), low ? 'ต่ำกว่าเกณฑ์' : 'ถึงเกณฑ์'));
+            tr.appendChild(res);
             body.appendChild(tr);
         });
-        $('erTopicsNote').textContent = 'อัตราตอบถูก = สัดส่วนคนตอบถูกเฉลี่ยของข้อในกลุ่มนั้น (จากสถิติรอบปัจจุบัน) · ข้อเขียนนับว่าถูกเมื่อได้คะแนนเต็ม';
+        ReportCharts.labelCells(body);
+        $('erTopicsNote').textContent = (pass() !== null ? 'เส้นดำ = เกณฑ์ผ่าน ' + pass() + '% · ' : '') + 'อัตราตอบถูก = ค่าเฉลี่ยของสัดส่วนคนตอบถูกในแต่ละข้อ · ข้อเขียนนับว่าถูกเมื่อได้คะแนนเต็ม';
     }
 
     root.addEventListener('change', function (e) {
         if (e.target.name === 'erTopicMode') {
             renderTopics();
-        } else if (e.target.name === 'erKind' || e.target.name === 'erFormat' || e.target.id === 'erExSection') {
+        }
+    });
+
+    $('erExportModal').addEventListener('change', function (e) {
+        if (e.target.name === 'erKind' || e.target.name === 'erFormat' || e.target.id === 'erExSection') {
             updateDownload();
         }
     });
 
     // ---------- วิเคราะห์ข้อสอบ ----------
-    var MIN_R = 4;
+    var MIN_R = ReportCharts.MIN_TAKERS;
+
+    function isFew() {
+        return !!d.stats.statistics && Number(d.stats.statistics.sample_size || 0) < MIN_R;
+    }
 
     function itemVerdict(it) {
-        if (it.r_value === null || it.r_value === undefined || it.p_value === null) {
+        if (isFew() || it.r_value === null || it.r_value === undefined || it.p_value === null) {
             return 'na';
         }
         var p = Number(it.p_value);
@@ -486,61 +463,97 @@
         var st = d.stats.statistics;
         sel.textContent = '';
         runs.forEach(function (r) {
-            sel.appendChild(option(r.id_exam_statistics, 'รอบที่ ' + r.run_no + (Number(r.is_current) ? ' · รอบหลัก' : '') + ' · ' + fullDate(r.calculated_at)));
+            sel.appendChild(option(r.id_exam_statistics, fullDate(r.calculated_at) + ' · ' + (r.sample_size || 0) + ' คน' + (Number(r.is_current) ? ' · ใช้อยู่' : '')));
         });
-        sel.hidden = runs.length < 2;
+        $('erRunBox').hidden = runs.length < 2;
         if (st) {
             sel.value = String(st.id_exam_statistics);
         }
         $('erSetCurrent').hidden = !st || Number(st.is_current) === 1;
     }
 
-    // ---------- แจ้งสถานะสถิติ: ยังไม่คำนวณ / ผู้สอบน้อย / มีผู้ส่งเพิ่ม ----------
+    // ---------- สถานะสถิติ ----------
     function statsState() {
         var st = d.stats.statistics;
-        var students = (d.report.students || []).filter(function (z) { return z.participation_status === 'submitted'; });
-        var submitted = students.length || Number(d.report.summary && d.report.summary.submitted_count) || 0;
+        var students = (d.report.students || []).filter(function (z) {
+            return z.participation_status === 'submitted' && (!st || !st.sections_id || String(st.sections_id) === String(z.sections_id));
+        });
+        var ready = students.filter(function (z) { return !d.waiting[z.id_attempts]; });
+        var current = !!st && Number(st.is_current) === 1;
         var calcAt = st ? String(st.calculated_at || '') : '';
-        var newer = st ? students.filter(function (z) { return z.submitted_at && String(z.submitted_at) > calcAt; }).length : 0;
-        var gained = st ? Math.max(submitted - Number(st.sample_size || 0), 0) : 0;
-        return { st: st, submitted: submitted, fresh: Math.max(newer, gained), few: st && Number(st.sample_size || 0) < MIN_R };
+        var newer = ready.filter(function (z) { return z.submitted_at && String(z.submitted_at) > calcAt; }).length;
+        var gained = st ? Math.max(ready.length - Number(st.sample_size || 0), 0) : 0;
+        return { st: st, ready: ready.length, waiting: students.length - ready.length, fresh: current ? Math.max(newer, gained) : 0 };
     }
 
     function renderStatsNotes() {
         var s = statsState();
-        var canCalc = !$('erCalc').disabled;
         root.querySelectorAll('[data-stats-note]').forEach(function (box) {
             box.textContent = '';
             var msg = null;
-            var tone = 'info';
             var action = null;
-            if (!s.st) {
-                if (!s.submitted) {
-                    box.hidden = true;
-                    return;
-                }
-                msg = 'ยังไม่ได้คำนวณสถิติ · มีผู้ส่งคำตอบแล้ว ' + s.submitted + ' คน';
-                tone = 'warn';
+            if (autoState === 'busy') {
+                msg = 'กำลังคำนวณสถิติ…';
+            } else if (!s.st && s.ready) {
+                msg = 'ยังไม่ได้คำนวณสถิติ · พร้อมคำนวณ ' + s.ready + ' คน';
                 action = 'คำนวณสถิติ';
+            } else if (!s.st && s.waiting) {
+                msg = 'รอตรวจข้อเขียน ' + s.waiting + ' คน · ระบบคำนวณสถิติให้เมื่อตรวจเสร็จ';
             } else if (s.fresh) {
                 msg = 'มีผู้ส่งคำตอบเพิ่ม ' + s.fresh + ' คนหลังคำนวณล่าสุด · ค่าที่แสดงยังไม่รวมคนกลุ่มนี้';
-                tone = 'warn';
                 action = 'คำนวณใหม่';
-            } else if (s.few) {
-                msg = 'ผู้สอบ ' + (s.st.sample_size || 0) + ' คน · ค่า r และ KR-20 ต้องมีผู้สอบอย่างน้อย ' + MIN_R + ' คนที่คะแนนต่างกัน · ค่า p (ความยาก) ใช้ได้แล้ว';
             }
+            box.hidden = !msg;
             if (!msg) {
-                box.hidden = true;
                 return;
             }
-            box.hidden = false;
-            box.className = 'er-stats-note er-stats-note--' + tone;
+            box.className = 'er-stats-note er-stats-note--' + (action ? 'warn' : 'info');
             box.appendChild(el('span', '', msg));
-            if (action && canCalc) {
+            if (action && Api.can('exam.manage')) {
                 var b = el('button', 'btn btn--secondary btn--sm', action);
                 b.type = 'button';
-                b.addEventListener('click', function () { $('erCalc').click(); });
+                b.addEventListener('click', function () { openCalc(b); });
                 box.appendChild(b);
+            }
+        });
+    }
+
+    // ---------- คำนวณเองเมื่อสอบจบ ----------
+    var autoState = '';
+
+    function autoCalculate() {
+        var s = statsState();
+        var stale = s.st ? s.fresh > 0 : s.ready > 0;
+        if (autoState || !stale || !isOver() || !d.waitingKnown || !Api.can('exam.manage')) {
+            return;
+        }
+        var last = (d.report.students || []).reduce(function (a, z) { return String(z.submitted_at || '') > a ? String(z.submitted_at) : a; }, '');
+        var key = 'er-auto-' + examId;
+        var mark = s.ready + '|' + last;
+        try {
+            if (window.sessionStorage.getItem(key) === mark) {
+                return;
+            }
+            window.sessionStorage.setItem(key, mark);
+        } catch (err) {
+            return;
+        }
+        var body = { attempt_selection_mode: s.st && s.st.attempt_selection_mode || 'highest_score' };
+        if (s.st && s.st.sections_id) {
+            body.sections_id = Number(s.st.sections_id);
+        }
+        autoState = 'busy';
+        renderStatsNotes();
+        Api.post('/exams/' + encodeURIComponent(examId) + '/statistics/calculate', body, { quiet: true }).then(function (res) {
+            return res.ok ? Api.get('/exams/' + encodeURIComponent(examId) + '/statistics') : null;
+        }).then(function (res) {
+            autoState = 'done';
+            if (res && res.ok) {
+                d.stats = res.data;
+                rerenderStats();
+                UI.toast('อัปเดตสถิติให้แล้ว');
+            } else {
+                renderStatsNotes();
             }
         });
     }
@@ -549,34 +562,24 @@
         renderRuns();
         var st = d.stats.statistics;
         var items = d.stats.item_statistics || [];
-        $('erCalc').textContent = st ? 'คำนวณใหม่' : 'คำนวณสถิติ';
-        $('erCalc').disabled = !(d.report.summary && d.report.summary.submitted_count);
-        $('erCalc').title = $('erCalc').disabled ? 'ต้องมีผู้ส่งคำตอบก่อนจึงคำนวณได้' : '';
-        if (!st) {
-            $('erRunTitle').textContent = 'ยังไม่ได้คำนวณสถิติ';
-            $('erRunMeta').textContent = $('erCalc').disabled ? 'คำนวณได้เมื่อมีนิสิตส่งคำตอบ' : 'ระบบคำนวณอัตโนมัติเมื่อมีผู้ส่งคำตอบหรือตรวจเสร็จ · กด "คำนวณสถิติ" ถ้ายังไม่ขึ้น';
-        } else {
-            var runNo = st.run_no || (d.stats.runs || []).length;
-            $('erRunTitle').textContent = 'รอบคำนวณที่ ' + runNo + (Number(st.is_current) ? ' (รอบหลัก)' : '') + ' · คำนวณเมื่อ ' + fullDate(st.calculated_at || st.completed_at);
-            $('erRunMeta').textContent = [{ first: 'ใช้ครั้งแรกของแต่ละคน', latest: 'ใช้ครั้งล่าสุดของแต่ละคน', highest_score: 'ใช้ครั้งที่คะแนนสูงสุด', all: 'ใช้ทุกครั้งที่สอบ' }[st.attempt_selection_mode] || 'ใช้ครั้งล่าสุดของแต่ละคน',
-                'r แบบ ' + (st.r_method === 'point_biserial' ? 'Point-biserial' : st.r_method === 'upper_lower' ? 'กลุ่มสูง-ต่ำ' : 'กลุ่มสูง-ต่ำ และ Point-biserial'),
-                st.attempt_selection_mode === 'first' ? 'ไม่นับผลสอบซ่อม' : Number(st.include_makeup_attempts) === 0 ? 'ไม่รวมผลสอบซ่อม' : 'รวมผลสอบซ่อม',
-                'ผู้สอบ ' + (st.sample_size || 0) + ' คน'].filter(Boolean).join(' · ');
+        var waiting = statsState().waiting;
+        $('erCalc').hidden = !(d.report.summary && d.report.summary.submitted_count) || !Api.can('exam.manage');
+        $('erRunTitle').textContent = !st ? 'ยังไม่ได้คำนวณ · ระบบคำนวณให้หลังสอบจบ' : [
+            Number(st.is_current) === 1 ? null : 'กำลังดูผลเก่า ' + fullDate(st.calculated_at || st.completed_at),
+            'คิดจากผู้สอบ ' + (st.sample_size || 0) + ' คน',
+            waiting ? 'อีก ' + waiting + ' คนรอตรวจข้อเขียน' : null
+        ].filter(Boolean).join(' · ');
+        fillQuality(ReportCharts.quality(d.stats), [['erP', 'p'], ['erR', 'r'], ['erKr', 'kr']], 'Note');
+        if (st && st.reliability_cronbach_alpha !== null && !isFew()) {
+            $('erKrNote').textContent += ' · Cronbach α ' + fmt(st.reliability_cronbach_alpha, 2);
         }
-        var kr = st && st.reliability_kr20 !== null ? Number(st.reliability_kr20) : null;
-        $('erKr').textContent = fmt(kr, 2);
-        $('erKr').className = kr === null ? '' : kr >= 0.7 ? 'is-good' : 'is-warn';
-        $('erKrNote').textContent = kr === null ? '' : (kr >= 0.7 ? 'เชื่อถือได้ (≥ 0.70)' : 'ควรปรับปรุง (< 0.70)') + (st.reliability_cronbach_alpha !== null ? ' · Cronbach α ' + fmt(st.reliability_cronbach_alpha, 2) : '');
         var count = { good: 0, adjust: 0, check: 0, na: 0 };
         items.forEach(function (it) { count[itemVerdict(it)]++; });
-        $('erGood').textContent = st ? count.good + ' ข้อ' : '—';
-        $('erAdjust').textContent = st ? count.adjust + ' ข้อ' : '—';
-        $('erCheck').textContent = st ? count.check + ' ข้อ' : '—';
         $('erItemsTitle').textContent = 'รายข้อ (' + items.length + ' ข้อ)';
 
         var chips = $('erItemChips');
         chips.textContent = '';
-        [['', 'ทั้งหมด', items.length], ['check', 'ต้องตรวจ', count.check], ['adjust', 'ควรปรับ', count.adjust], ['good', 'ดี', count.good], ['na', 'ข้อมูลไม่พอ', count.na]].filter(function (c) { return c[0] !== 'na' || c[2]; }).forEach(function (c) {
+        [['', 'ทั้งหมด', items.length], ['check', 'ต้องตรวจ', count.check], ['adjust', 'ควรปรับ', count.adjust], ['good', 'ดี', count.good], ['na', isFew() ? 'ข้อมูลน้อย' : 'ข้อมูลไม่พอ', count.na]].filter(function (c) { return !c[0] || c[2] || itemFilter === c[0]; }).forEach(function (c) {
             var b = el('button', 'er-chip' + (itemFilter === c[0] ? ' is-on' : ''), c[1] + ' ' + c[2]);
             b.type = 'button';
             b.dataset.verdict = c[0];
@@ -587,30 +590,41 @@
         var shown = items.filter(function (it) { return !itemFilter || itemVerdict(it) === itemFilter; })
             .sort(function (a, b) { return { check: 0, adjust: 1, good: 2, na: 3 }[itemVerdict(a)] - { check: 0, adjust: 1, good: 2, na: 3 }[itemVerdict(b)] || a.sort_order - b.sort_order; });
         if (!shown.length) {
-            emptyRow(body, 7, st ? 'ไม่มีข้อตามตัวกรอง' : 'ยังไม่มีสถิติรายข้อ');
+            emptyRow(body, 6, st ? 'ไม่มีข้อตามตัวกรอง' : 'ยังไม่มีสถิติรายข้อ');
         } else {
             body.textContent = '';
-            var labels = { good: ['ดี', 'published'], adjust: ['ควรปรับ', 'draft'], check: ['ต้องตรวจ', 'closed'], na: ['ข้อมูลไม่พอ', 'archived'] };
+            var labels = { good: ['ดี', 'published'], adjust: ['ควรปรับ', 'draft'], check: ['ต้องตรวจ', 'closed'], na: [isFew() ? 'ข้อมูลน้อย' : 'ข้อมูลไม่พอ', 'archived'] };
             shown.forEach(function (it) {
                 var v = itemVerdict(it);
                 var eq = (d.detail.questions || []).filter(function (q) { return String(q.id_exam_questions) === String(it.exam_question_id); })[0];
                 var qi = eq ? d.qinfo[eq.questions_id] : null;
                 var tr = el('tr', v === 'check' ? 'is-bad' : '');
                 var c1 = el('td');
-                c1.appendChild(el('b', 'block', 'ข้อ ' + it.sort_order));
-                c1.appendChild(el('small', 'muted', eq ? code(eq.questions_id) : ''));
+                c1.appendChild(el('b', 'block', 'ข้อ ' + it.sort_order + (eq ? ' · ' + code(eq.questions_id) : '')));
+                if (qi && qi.text) {
+                    c1.appendChild(el('span', 'er-qtext', String(qi.text).replace(/\s+/g, ' ').trim()));
+                }
                 tr.appendChild(c1);
                 var bk = Api.bloomKey(it.bloom_levels_code);
                 tr.appendChild(el('td', '', (qi && d.chapters[qi.chapters_id] ? 'บทที่ ' + d.chapters[qi.chapters_id].chapters_no : 'ไม่ระบุบท') + ' · ' + (bloom[bk] || bk)));
-                tr.appendChild(el('td', 'center', fmt(it.p_value, 2)));
-                var rc = el('td', 'center' + (it.r_value !== null && Number(it.r_value) < 0.2 ? ' er-low' : ''), it.r_value === null ? '—' : fmt(it.r_value, 2));
+                var hard = it.p_value !== null && Number(it.p_value) < 0.2;
+                var easy = it.p_value !== null && Number(it.p_value) > 0.8;
+                var pcell = el('td', 'center' + (hard || easy ? ' er-low' : ''), fmt(it.p_value, 2));
+                if (Number(it.answered_count)) {
+                    pcell.title = 'ตอบถูก ' + it.correct_count + ' จาก ' + it.answered_count + ' คน';
+                }
+                tr.appendChild(pcell);
+                var rc = el('td', 'center' + (it.r_value === null ? '' : isFew() ? ' muted' : Number(it.r_value) < 0.2 ? ' er-low' : ''), it.r_value === null ? '—' : fmt(it.r_value, 2));
                 if (it.r_value === null) {
                     rc.title = 'ผู้สอบน้อยเกินไป หรือทุกคนตอบข้อนี้เหมือนกัน';
                 }
                 tr.appendChild(rc);
-                tr.appendChild(el('td', 'center', Number(it.answered_count) ? Math.round(100 * it.correct_count / it.answered_count) + '%' : '—'));
                 var rs = el('td');
                 rs.appendChild(el('span', 'badge ex-status--' + labels[v][1], labels[v][0]));
+                var why = [hard ? 'ยากเกินไป' : easy ? 'ง่ายเกินไป' : '', v === 'check' ? 'r ติดลบ' : v === 'adjust' && Number(it.r_value) < 0.2 ? 'จำแนกต่ำ' : ''].filter(Boolean).join(' · ');
+                if (why && v !== 'good') {
+                    rs.appendChild(el('small', 'er-why', why));
+                }
                 tr.appendChild(rs);
                 var act = el('td', 'center');
                 if (eq) {
@@ -623,10 +637,14 @@
             });
         }
 
+        ReportCharts.labelCells(body);
         renderStatsNotes();
         var grid = $('erGrid');
         if (!st) {
-            emptyRow(grid, bloomCodes.length + 1, 'ยังไม่มีสถิติ');
+            $('erGridHead').textContent = '';
+            $('erGridLegend').hidden = true;
+            $('erGridNote').hidden = true;
+            emptyRow(grid, 1, 'ยังไม่มีสถิติ');
             return;
         }
         var cells = {};
@@ -640,17 +658,47 @@
             cells[ck][bk2].n++;
             cells[ck][bk2].sum += Number(it.p_value || 0);
         });
+        var has = function (code) {
+            return Object.keys(cells).some(function (ck) { return cells[ck][code]; });
+        };
+        var used = bloomCodes.filter(has);
+        var unused = bloomCodes.filter(function (code) { return !has(code); });
+        var head = $('erGridHead');
+        head.textContent = '';
+        ['บท'].concat(used.map(function (code) { return bloom[code]; })).forEach(function (label, i) {
+            var th = el('th', i ? 'center' : '', label);
+            th.scope = 'col';
+            head.appendChild(th);
+        });
+        $('erGridLegend').hidden = pass() === null;
         grid.textContent = '';
         Object.keys(cells).forEach(function (ck) {
             var tr = el('tr');
-            tr.appendChild(el('th', '', chapterName(ck)));
-            bloomCodes.forEach(function (bk3) {
-                var c = cells[ck][bk3];
-                var v2 = c ? 100 * c.sum / c.n : null;
-                tr.appendChild(el('td', 'center' + (v2 !== null && pass() !== null && v2 < pass() ? ' er-cell-low' : '') + (v2 === null ? ' muted' : ''), v2 === null ? '–' : fmt(v2) + '%'));
+            var th = el('th', '', chapterName(ck));
+            th.scope = 'row';
+            tr.appendChild(th);
+            used.forEach(function (code) {
+                var c = cells[ck][code];
+                var td = el('td');
+                var pct = c ? 100 * c.sum / c.n : null;
+                var low = c && pass() !== null && pct < pass();
+                var box = el('div', 'er-mx__cell' + (!c ? ' er-mx__cell--none' : low ? ' er-mx__cell--low' : ''));
+                if (c) {
+                    box.appendChild(el('b', '', fmt(pct) + '%'));
+                    box.appendChild(el('span', '', c.n + ' ข้อ'));
+                    if (low) {
+                        box.appendChild(el('span', 'sr-only', 'ต่ำกว่าเกณฑ์'));
+                    }
+                } else {
+                    box.appendChild(el('span', 'sr-only', 'ไม่มีข้อสอบ'));
+                }
+                td.appendChild(box);
+                tr.appendChild(td);
             });
             grid.appendChild(tr);
         });
+        $('erGridNote').hidden = !unused.length;
+        $('erGridNote').textContent = 'ชุดนี้ไม่มีข้อสอบระดับ ' + unused.map(function (code) { return bloom[code]; }).join(', ');
     }
 
     $('erItemChips').addEventListener('click', function (e) {
@@ -662,16 +710,14 @@
     });
 
     function rerenderStats() {
-        var students = d.report.students || [];
-        var submitted = students.filter(function (z) { return z.participation_status === 'submitted'; });
-        var passed = submitted.filter(function (z) { return resultOf(z) === 'pass'; });
-        renderOverview(students, submitted, passed);
+        renderSummary((d.report.students || []).filter(function (z) { return z.participation_status === 'submitted'; }));
         renderTopics();
         renderAnalysis();
     }
 
     $('erRun').addEventListener('change', function () {
         var sel = this;
+        calcDialog.close();
         sel.disabled = true;
         Api.get('/exams/' + encodeURIComponent(examId) + '/statistics?statistics_id=' + encodeURIComponent(sel.value)).then(function (res) {
             sel.disabled = false;
@@ -696,7 +742,7 @@
             }
             st.is_current = 1;
             (d.stats.runs || []).forEach(function (r) { r.is_current = String(r.id_exam_statistics) === String(st.id_exam_statistics) ? 1 : 0; });
-            UI.toast('ตั้งรอบที่ ' + st.run_no + ' เป็นรอบหลักแล้ว · รายงานและ dashboard จะใช้รอบนี้');
+            UI.toast('ใช้ผลนี้เป็นหลักแล้ว');
             renderAnalysis();
         });
     });
@@ -709,11 +755,13 @@
             UI.toast('ยังไม่มีผู้ส่งคำตอบ', 'info');
             return;
         }
+        calcDialog.close();
         UI.confirm({ title: 'ตรวจข้อปรนัยใหม่ ' + ids.length + ' คน?', text: 'ระบบจะตรวจข้อปรนัยตามเฉลยปัจจุบัน · ข้อที่มีประวัติการให้คะแนนแล้วระบบจะข้ามและคงคะแนนเดิม · คะแนนข้อเขียนไม่เปลี่ยน', ok: 'ตรวจใหม่' }).then(function (yes) {
             if (!yes) {
                 return;
             }
             btn.disabled = true;
+            $('erCalc').disabled = true;
             setAlert($('erError'), '');
             var fail = 0;
             var graded = 0;
@@ -722,7 +770,7 @@
             (function next() {
                 if (i >= ids.length) {
                     btn.disabled = false;
-                    btn.textContent = 'ตรวจปรนัยใหม่';
+                    $('erCalc').disabled = false;
                     load().then(function () {
                         selectTab('analysis', false);
                         if (fail) {
@@ -735,7 +783,7 @@
                     });
                     return;
                 }
-                btn.textContent = 'กำลังตรวจ ' + (i + 1) + '/' + ids.length + '…';
+                $('erRunTitle').textContent = 'กำลังตรวจใหม่ ' + (i + 1) + '/' + ids.length + '…';
                 Api.post('/attempts/' + encodeURIComponent(ids[i++]) + '/grade-objective', {}, { quiet: true }).then(function (res) {
                     if (!res.ok) {
                         fail++;
@@ -757,7 +805,7 @@
     // ---------- ตั้งค่าแล้วคำนวณ ----------
     var calcDialog = UI.modal($('erCalcModal'));
 
-    $('erCalc').addEventListener('click', function () {
+    function openCalc(trigger) {
         var sec = $('erCalcSection');
         if (sec.options.length === 1) {
             (d.detail.sections || []).forEach(function (s) { sec.appendChild(option(s.sections_id, 'กลุ่ม ' + s.section_no)); });
@@ -770,8 +818,10 @@
             pick.checked = true;
         }
         $('erCalcError').hidden = true;
-        calcDialog.open(this, $('erCalcGo'));
-    });
+        calcDialog.open(trigger, $('erCalcGo'));
+    }
+
+    $('erCalc').addEventListener('click', function () { openCalc(this); });
 
     $('erCalcForm').addEventListener('submit', function (e) {
         e.preventDefault();
@@ -784,7 +834,7 @@
         go.textContent = 'กำลังคำนวณ…';
         Api.post('/exams/' + encodeURIComponent(examId) + '/statistics/calculate', body).then(function (res) {
             go.disabled = false;
-            go.textContent = 'คำนวณ';
+            go.textContent = 'คำนวณใหม่';
             if (!res.ok) {
                 $('erCalcError').textContent = res.error.message;
                 $('erCalcError').hidden = false;
@@ -799,6 +849,12 @@
     });
 
     // ---------- ส่งออก ----------
+    var exportDialog = UI.modal($('erExportModal'));
+
+    $('erExportOpen').addEventListener('click', function () {
+        exportDialog.open(this);
+    });
+
     function renderExport() {
         var sel = $('erExSection');
         if (sel.options.length === 1) {
@@ -831,22 +887,23 @@
     }
 
     function updateDownload() {
-        var kind = root.querySelector('input[name="erKind"]:checked').value;
-        var format = root.querySelector('input[name="erFormat"]:checked').value;
+        var kind = $('erExportModal').querySelector('input[name="erKind"]:checked').value;
+        var format = $('erExportModal').querySelector('input[name="erFormat"]:checked').value;
         var sec = $('erExSection').value;
         $('erFormatBox').hidden = kind === 'essay';
         var q = sec ? 'sections_id=' + encodeURIComponent(sec) : '';
         var link = $('erDownload');
         if (kind === 'essay') {
             link.href = Api.url('/reports/exams/' + encodeURIComponent(examId) + '/subjective-export' + (q ? '?' + q : ''));
-            $('erDownloadLabel').textContent = 'สร้างไฟล์ Word';
+            $('erDownloadLabel').textContent = 'ดาวน์โหลด Word';
         } else {
             link.href = Api.url('/reports/exams/' + encodeURIComponent(examId) + '/export?format=' + format + (q ? '&' + q : ''));
-            $('erDownloadLabel').textContent = 'สร้างไฟล์ ' + (format === 'excel' ? 'Excel' : 'CSV');
+            $('erDownloadLabel').textContent = 'ดาวน์โหลด ' + (format === 'excel' ? 'Excel' : 'CSV');
         }
     }
 
     $('erDownload').addEventListener('click', function () {
+        setTimeout(exportDialog.close, 300);
         setTimeout(renderExport, 2500);
     });
 
@@ -925,13 +982,18 @@
         if (focus) {
             target.focus();
         }
-        window.history.replaceState(null, '', window.location.pathname + window.location.search + (target.dataset.tab === 'overview' ? '' : '#' + target.dataset.tab));
+        window.history.replaceState(null, '', window.location.pathname + window.location.search + (target.dataset.tab === 'students' ? '' : '#' + target.dataset.tab));
+        if (target.dataset.tab === 'analysis') {
+            autoCalculate();
+        }
     }
 
-    tabs.forEach(function (t, i) {
+    tabs.forEach(function (t) {
         t.addEventListener('click', function () { selectTab(t.dataset.tab, false); });
         t.addEventListener('keydown', function (e) {
-            var next = e.key === 'ArrowRight' ? tabs[(i + 1) % tabs.length] : e.key === 'ArrowLeft' ? tabs[(i - 1 + tabs.length) % tabs.length] : null;
+            var shown = tabs.filter(function (z) { return !z.hidden; });
+            var at = shown.indexOf(t);
+            var next = e.key === 'ArrowRight' ? shown[(at + 1) % shown.length] : e.key === 'ArrowLeft' ? shown[(at - 1 + shown.length) % shown.length] : null;
             if (next) {
                 e.preventDefault();
                 selectTab(next.dataset.tab, true);
@@ -967,58 +1029,9 @@
         if (!go) {
             return;
         }
-        if (go.dataset.filter !== undefined) {
-            stuFilter = go.dataset.filter;
-            renderStudents();
-        }
         selectTab(go.dataset.goto, true);
         UI.scrollTop();
     });
-
-    // ---------- แถบแท็บติดด้านบน ----------
-    var dock = $('erDock');
-    var topBar = document.querySelector('.topbar');
-    var mainBox = document.querySelector('.main');
-
-    function scroller() {
-        return mainBox && /auto|scroll/.test(window.getComputedStyle(mainBox).overflowY) ? mainBox : null;
-    }
-
-    function syncDock() {
-        var top = topBar ? Math.max(0, topBar.getBoundingClientRect().bottom) : 0;
-        root.style.setProperty('--er-dock-top', (topBar ? topBar.offsetHeight : 0) + 'px');
-        dock.classList.toggle('is-stuck', dock.getBoundingClientRect().top <= top + 9);
-    }
-
-    function alignPanel() {
-        var panel = currentTab() && $('erPanel-' + currentTab().dataset.tab);
-        if (!panel || !dock.classList.contains('is-stuck')) {
-            return;
-        }
-        var y = panel.getBoundingClientRect().top - dock.getBoundingClientRect().bottom - 12;
-        if (y >= 0) {
-            return;
-        }
-        var s = scroller();
-        (s || window).scrollTo({ top: Math.max(0, (s ? s.scrollTop : window.scrollY) + y), behavior: smooth ? 'smooth' : 'auto' });
-    }
-
-    if (dock) {
-        [window, mainBox].forEach(function (t) {
-            if (t) {
-                t.addEventListener('scroll', syncDock, { passive: true });
-            }
-        });
-        window.addEventListener('resize', syncDock);
-        if (tabList) {
-            tabList.addEventListener('click', function (e) {
-                if (e.target.closest('[role="tab"]')) {
-                    alignPanel();
-                }
-            });
-        }
-        syncDock();
-    }
 
     // ---------- เริ่มต้น ----------
     Api.loadQuestionCodes().then(load);
