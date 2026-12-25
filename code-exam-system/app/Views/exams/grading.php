@@ -22,7 +22,7 @@ $gqKpis   = $gqTab === 'manage'
     ];
 $gmShow   = ['all' => 'ทั้งหมด', 'open' => 'ยังไม่ได้ตรวจ', 'none' => 'ยังไม่มีผู้ตรวจ'];
 ?>
-<div class="gq" id="gradingQueue" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>">
+<div class="gq" id="gradingQueue" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-admin="<?= in_array('admin', (array)($authUser['roles'] ?? []), true) ? 1 : 0 ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
     <section class="home-head nw-head rh-banner" aria-labelledby="gqTitle">
         <div class="nw-head__top">
@@ -46,6 +46,17 @@ $gmShow   = ['all' => 'ทั้งหมด', 'open' => 'ยังไม่ไ�
             <?php endforeach; ?>
         </ul>
     </section>
+
+    <?php if ($gqTab === 'mine'): ?>
+        <?php /* ---------- งานที่ยังไม่มีผู้ตรวจ ---------- */ ?>
+        <section class="gq-free" id="gqFree" aria-labelledby="gqFreeTitle" hidden>
+            <span class="gq-free__icon" aria-hidden="true"><?= ui_icon('users', 20) ?></span>
+            <div class="gq-free__body">
+                <h2 id="gqFreeTitle"></h2>
+                <ul id="gqFreeList"></ul>
+            </div>
+        </section>
+    <?php endif; ?>
 
     <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
     <section class="home-sec qbk-sec gq-toolbar" id="gqSheet" aria-label="<?= $gqTab === 'manage' ? 'จัดการผู้ตรวจ' : 'งานตรวจของฉัน' ?>">
@@ -157,7 +168,7 @@ $gmShow   = ['all' => 'ทั้งหมด', 'open' => 'ยังไม่ไ�
                 <div class="home-sec__head"><h2 id="gmGradersHead"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('users', 18) ?></span>ความคืบหน้าแยกตามผู้ตรวจ</h2></div>
                 <div class="table-wrap">
                     <table class="table qb-table gq-table">
-                        <thead><tr><th scope="col">ผู้ตรวจ</th><th scope="col" class="center">ได้รับมอบหมาย</th><th scope="col" class="center">ตรวจแล้ว</th><th scope="col" class="center">ค้างตรวจ</th><th scope="col">ความคืบหน้า</th></tr></thead>
+                        <thead><tr><th scope="col">ผู้ตรวจ</th><th scope="col" class="center">ทั้งหมด</th><th scope="col" class="center">ตรวจแล้ว</th><th scope="col" class="center">ค้างตรวจ</th><th scope="col">ความคืบหน้า</th><th scope="col"><span class="sr-only">จัดการ</span></th></tr></thead>
                         <tbody id="gmGraders"></tbody>
                     </table>
                 </div>
@@ -168,12 +179,17 @@ $gmShow   = ['all' => 'ทั้งหมด', 'open' => 'ยังไม่ไ�
                 <div class="home-sec__head gm-ans-head">
                     <div>
                         <h2 id="gmAnsHead"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('file', 18) ?></span>คำตอบข้อเขียน</h2>
-                        <p class="muted" id="gmCount" aria-live="polite">ติ๊กเลือกคำตอบที่ต้องการ แล้วกดมอบหมายผู้ตรวจ · คำตอบที่ตรวจแล้วเลือกไม่ได้</p>
+                        <p class="muted" id="gmCount" aria-live="polite">ติ๊กเลือกคำตอบที่ต้องการ แล้วกดมอบหมายผู้ตรวจ</p>
                     </div>
                     <div class="gm-ans-head__actions">
                         <button class="btn btn--ghost" type="button" id="gmClear" hidden>ล้างที่เลือก</button>
+                        <button class="btn btn--secondary" type="button" id="gmMove" hidden><?= ui_icon('users', 18) ?> โอนงาน</button>
                         <button class="btn btn--primary" type="button" id="gmOpen" disabled><?= ui_icon('users', 18) ?> มอบหมายผู้ตรวจ</button>
                     </div>
+                </div>
+                <div class="gm-done" id="gmDone" role="status" hidden>
+                    <span class="gm-done__icon" aria-hidden="true"><?= ui_icon('check', 20) ?></span>
+                    <div><b>ตรวจครบทุกคำตอบแล้ว</b><span>ไม่มีงานให้มอบหมาย กดที่คะแนนเพื่อดูรายละเอียด</span></div>
                 </div>
                 <div class="table-wrap">
                     <table class="table qb-table gq-table">
@@ -222,22 +238,30 @@ $gmShow   = ['all' => 'ทั้งหมด', 'open' => 'ยังไม่ไ�
                 <div class="alert alert--danger" id="gmModalError" role="alert" hidden><b></b></div>
 
                 <div class="gm-sel">
-                    <b class="field__label">คำตอบที่เลือก</b>
+                    <b class="field__label" id="gmSelLabel">คำตอบที่เลือก</b>
                     <ul class="gm-sel__list" id="gmSel"></ul>
                 </div>
                 <div class="alert alert--warning" id="gmMoveNote" hidden><b></b></div>
 
                 <fieldset class="pp-choices gm-to">
-                    <legend class="field__label">ผู้ตรวจ<span class="req">*</span> <span class="muted">เลือกได้หลายคน ระบบแบ่งคำตอบให้ใกล้เคียงกัน</span></legend>
+                    <legend class="field__label">ผู้ตรวจ<span class="req">*</span> <span class="muted">เลือกได้หลายคน</span></legend>
                     <div class="gm-to__list" id="gmToList"></div>
                     <span class="field__error" id="gmToError" hidden>เลือกผู้ตรวจอย่างน้อย 1 คน</span>
                 </fieldset>
-                <div class="gm-sel gm-plan" id="gmPlan" aria-live="polite" hidden></div>
+                <fieldset class="pp-choices gm-mode" id="gmMode" hidden>
+                    <legend class="field__label">วิธีแบ่งงาน</legend>
+                    <div class="gm-mode__list">
+                        <label class="pp-choice"><input type="radio" name="gmMode" value="question" checked><span><b>แบ่งตามข้อ</b><small>แต่ละข้อมีผู้ตรวจคนเดียว ใช้เกณฑ์เดียวกัน</small></span></label>
+                        <label class="pp-choice"><input type="radio" name="gmMode" value="even"><span><b>เกลี่ยจำนวนเท่ากัน</b><small>ข้อเดียวกันอาจมีผู้ตรวจหลายคน</small></span></label>
+                    </div>
+                </fieldset>
+                <div class="gm-sel gm-plan" id="gmPlan" hidden></div>
 
                 <div class="field">
-                    <label class="field__label" for="gmNote">หมายเหตุถึงผู้ตรวจ <span class="muted">(ไม่บังคับ)</span></label>
-                    <textarea class="textarea" id="gmNote" rows="2" maxlength="255" aria-describedby="gmNoteHint"></textarea>
+                    <label class="field__label" for="gmNote"><span id="gmNoteLabel">หมายเหตุถึงผู้ตรวจ</span> <span class="req" id="gmNoteReq" hidden>*</span><span class="muted" id="gmNoteOpt">(ไม่บังคับ)</span></label>
+                    <textarea class="textarea" id="gmNote" rows="2" maxlength="180" aria-describedby="gmNoteHint"></textarea>
                     <span class="field__hint" id="gmNoteHint">แสดงในหน้างานตรวจของผู้ตรวจ เช่น ช่วยตรวจให้เสร็จภายในวันศุกร์</span>
+                    <span class="field__error" id="gmNoteError" hidden>ใส่เหตุผลที่โอน เพราะมีคนกำลังตรวจอยู่</span>
                 </div>
 
                 <div class="modal__foot">

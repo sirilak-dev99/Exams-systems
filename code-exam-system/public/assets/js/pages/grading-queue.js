@@ -187,6 +187,69 @@
         });
     }
 
+    // ---------- งานที่ยังไม่มีผู้ตรวจ ----------
+    function loadFree() {
+        return Api.get('/me/grading-summary').then(function (res) {
+            var list = (res.ok ? res.data.exams || [] : []).filter(function (x) {
+                return Number(x.pending_answers_count) > Number(x.assigned_to_me_count);
+            });
+            var found = [];
+            return eachLimited(list, function (x) {
+                var base = '/exams/' + encodeURIComponent(x.id_exams);
+                return Promise.all([Api.get(base + '/essay-answers'), Api.get(base + '/grading-assignments')]).then(function (rs) {
+                    if (!rs[0].ok || !rs[1].ok) {
+                        return;
+                    }
+                    var taken = {};
+                    (rs[1].data.assignments || []).forEach(function (ga) {
+                        if (ACTIVE.indexOf(ga.status) !== -1) {
+                            taken[ga.attempt_answer_id] = true;
+                        }
+                    });
+                    var free = {};
+                    (rs[0].data.answers || []).forEach(function (a) {
+                        if (a.score === null && !taken[a.id_attempt_answers]) {
+                            free[a.id_attempt_answers] = true;
+                        }
+                    });
+                    var n = Object.keys(free).length;
+                    if (n) {
+                        found.push({ exam: x, n: n });
+                    }
+                });
+            }).then(function () { renderFree(found); });
+        });
+    }
+
+    function renderFree(found) {
+        var box = $('gqFree');
+        box.hidden = !found.length;
+        if (!found.length) {
+            return;
+        }
+        found.sort(function (a, b) { return b.n - a.n; });
+        var total = found.reduce(function (s, f) { return s + f.n; }, 0);
+        $('gqFreeTitle').textContent = 'มี ' + total + ' คำตอบยังไม่มีผู้ตรวจ';
+        var ul = $('gqFreeList');
+        ul.textContent = '';
+        found.slice(0, 3).forEach(function (f) {
+            var li = el('li');
+            li.appendChild(el('span', '', f.exam.course_code + ' · ' + f.exam.exam_title + ' (' + f.n + ' คำตอบ)'));
+            var go = el('a', 'btn btn--secondary btn--sm', 'มอบหมายผู้ตรวจ');
+            go.href = Api.url('/exams?view=grading&manage=' + encodeURIComponent(f.exam.id_exams));
+            go.setAttribute('aria-label', 'มอบหมายผู้ตรวจ ' + f.exam.exam_title);
+            li.appendChild(go);
+            ul.appendChild(li);
+        });
+        if (found.length > 3) {
+            var more = el('li');
+            var link = el('a', '', 'และอีก ' + (found.length - 3) + ' ชุดสอบ ดูที่จัดการผู้ตรวจ');
+            link.href = Api.url('/exams?view=grading&tab=manage');
+            more.appendChild(link);
+            ul.appendChild(more);
+        }
+    }
+
     // ---------- จัดกลุ่มตามชุดสอบและโจทย์ ----------
     function build(exam, list) {
         var latest = {};
@@ -557,4 +620,5 @@
 
     // ---------- เริ่มต้น ----------
     load();
+    loadFree();
 })();

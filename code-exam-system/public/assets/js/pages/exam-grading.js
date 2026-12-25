@@ -434,11 +434,28 @@
         });
     }
 
-    $('grForm').addEventListener('input', function () {
-        if (cur) {
-            dirty = true;
+    // ---------- เริ่มตรวจเมื่อกรอกคะแนน ----------
+    var starting = Promise.resolve();
+
+    function touch() {
+        if (!cur) {
+            return;
         }
-    });
+        dirty = true;
+        var a = cur;
+        if (a.starting || a.score !== null || !isMine(a) || a.ga.status !== 'assigned') {
+            return;
+        }
+        a.starting = true;
+        starting = Api.post('/grading-assignments/' + encodeURIComponent(a.ga.id_grading_assignments) + '/status', { status: 'in_progress' }, { quiet: true }).then(function (r) {
+            a.starting = false;
+            if (r.ok) {
+                a.ga.status = 'in_progress';
+            }
+        });
+    }
+
+    $('grForm').addEventListener('input', touch);
 
     window.addEventListener('beforeunload', function (e) {
         if (dirty) {
@@ -525,13 +542,6 @@
             $('grSave').textContent = scored ? 'บันทึกการแก้คะแนน ›' : 'บันทึก แล้วไปคำตอบถัดไป ›';
             renderHistory(detail ? detail.score_versions || [] : []);
         });
-        if (isMine(a) && a.ga.status === 'assigned') {
-            Api.post('/grading-assignments/' + encodeURIComponent(a.ga.id_grading_assignments) + '/status', { status: 'in_progress' }, { quiet: true }).then(function (r) {
-                if (r.ok) {
-                    a.ga.status = 'in_progress';
-                }
-            });
-        }
     }
 
     function renderGrid(list) {
@@ -709,7 +719,7 @@
     $('grCrit').addEventListener('click', function (e) {
         var q = e.target.closest('[data-frac]');
         if (q) {
-            dirty = true;
+            touch();
             var row = q.closest('.gr-crit__row');
             var max = Number(row.querySelector('[data-f="max"]').value) || 0;
             row.querySelector('[data-f="score"]').value = Math.round(max * Number(q.dataset.frac) * 2) / 2;
@@ -718,7 +728,7 @@
         }
         var d = e.target.closest('[data-del]');
         if (d) {
-            dirty = true;
+            touch();
             var list = readCrit().map(function (c) { return { name: c.name, max: c.max, score: c.score }; });
             list.splice(Number(d.dataset.del), 1);
             renderCrit(list);
@@ -726,7 +736,7 @@
     });
 
     $('grAddCrit').addEventListener('click', function () {
-        dirty = true;
+        touch();
         var list = readCrit().map(function (c) { return { name: c.name, max: c.max, score: c.score }; });
         list.push({ name: '', max: 1, score: null });
         renderCrit(list);
@@ -835,7 +845,9 @@
         var btn = $('grSave');
         btn.disabled = true;
         var was = cur;
-        Api.post('/attempt-answers/' + encodeURIComponent(cur.id) + '/rubric-grade', body).then(function (res) {
+        starting.then(function () {
+            return Api.post('/attempt-answers/' + encodeURIComponent(was.id) + '/rubric-grade', body);
+        }).then(function (res) {
             btn.disabled = false;
             if (!res.ok) {
                 setAlert('grError', res.error.message);

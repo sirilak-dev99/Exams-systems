@@ -15,6 +15,7 @@
     var answers = [];
     var staff = [];
     var selected = {};
+    var moveList = null;
     var changed = {};
     var REFRESH_SEC = 10;
     var watcher = null;
@@ -103,6 +104,39 @@
         return a.ga.status === 'in_progress' ? 'busy' : 'wait';
     }
 
+    var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+    function whenOf(a) {
+        var st = stateOf(a);
+        if (st !== 'wait' && st !== 'busy') {
+            return '';
+        }
+        var auto = String(a.ga.note || '').indexOf('มอบหมายอัตโนมัติ') === 0;
+        var m = /^(\d+)-(\d+)-(\d+)/.exec((st === 'busy' && a.ga.started_at) || a.ga.assigned_at || '');
+        if (!m) {
+            return '';
+        }
+        return (st === 'busy' && a.ga.started_at ? 'เริ่มตรวจ ' : auto ? 'ระบบมอบหมายให้ ' : 'มอบหมายเมื่อ ') + Number(m[3]) + ' ' + months[m[2] - 1] + ' ' + (Number(m[1]) + 543);
+    }
+
+    function canMove(a) {
+        var me = String(root.dataset.user);
+        var st = stateOf(a);
+        return (st === 'wait' || st === 'busy') && (root.dataset.admin === '1' || String(a.ga.grader_id) === me || String(a.ga.assigned_by) === me);
+    }
+
+    function canPick(a) {
+        return stateOf(a) === 'none' || canMove(a);
+    }
+
+    function moveButton(label, name, value, aria) {
+        var b = el('button', 'btn btn--ghost btn--sm', label);
+        b.type = 'button';
+        b.dataset[name] = value;
+        b.setAttribute('aria-label', aria);
+        return b;
+    }
+
     // ---------- รายการชุดสอบ ----------
     function start() {
         if (started) {
@@ -131,7 +165,7 @@
                 sel.value = want;
                 pick();
             } else {
-                empty('เลือกชุดสอบเพื่อจัดการผู้ตรวจ', 'ระบบมอบงานให้อาจารย์ผู้สอนของกลุ่มเรียนอัตโนมัติเมื่อนิสิตส่งข้อสอบ · ใช้หน้านี้เมื่อต้องการแบ่งหรือโอนงาน');
+                empty('เลือกชุดสอบเพื่อจัดการผู้ตรวจ', 'ติ๊กคำตอบที่ยังไม่มีผู้ตรวจเพื่อมอบหมาย หรือติ๊กคำตอบที่มีผู้ตรวจแล้วเพื่อโอนงาน');
             }
         });
     }
@@ -183,6 +217,24 @@
         return [stateOf(a), a.ga ? a.ga.grader_id : '', a.score].join('|');
     }
 
+    function markTimes() {
+        var byCode = {};
+        answers.forEach(function (a) {
+            byCode[a.code] = byCode[a.code] || [];
+            if (byCode[a.code].indexOf(a.attempt) === -1) {
+                byCode[a.code].push(a.attempt);
+            }
+        });
+        answers.forEach(function (a) {
+            var list = byCode[a.code].sort(function (x, y) { return x - y; });
+            a.time = list.length > 1 ? list.indexOf(a.attempt) + 1 : 0;
+        });
+    }
+
+    function allDone() {
+        return answers.every(function (a) { return stateOf(a) === 'done'; });
+    }
+
     function loadAnswers(silent) {
         var mine = examId;
         var base = '/exams/' + encodeURIComponent(examId);
@@ -223,6 +275,7 @@
                 answers.push({
                     id: Number(r.id_attempt_answers),
                     qid: r.exam_question_id,
+                    attempt: Number(r.attempts_id),
                     no: qNo[r.exam_question_id],
                     type: r.question_type,
                     code: r.student_code || '—',
@@ -232,13 +285,14 @@
                     ga: gaOf[r.id_attempt_answers] || null
                 });
             });
+            markTimes();
             changed = {};
             if (silent) {
                 answers.forEach(function (a) {
                     if (before[a.id] !== undefined && before[a.id] !== signature(a)) {
                         changed[a.id] = true;
                     }
-                    if (selected[a.id] && stateOf(a) === 'done') {
+                    if (selected[a.id] && (changed[a.id] || !canPick(a))) {
                         delete selected[a.id];
                     }
                 });
@@ -308,21 +362,24 @@
         var byG = {};
         var list = [];
         answers.forEach(function (a) {
-            var key = a.ga ? String(a.ga.grader_id) : '';
+            var key = a.ga ? String(a.ga.grader_id) : stateOf(a) === 'done' ? 'graded' : '';
             if (!byG[key]) {
-                byG[key] = { name: a.ga ? a.ga.grader_name || 'ผู้ตรวจ' : 'ยังไม่มีผู้ตรวจ', none: !a.ga, all: 0, done: 0 };
+                byG[key] = { name: a.ga ? a.ga.grader_name || 'ผู้ตรวจ' : key ? 'ตรวจแล้วโดยไม่ได้มอบหมาย' : 'ยังไม่มีผู้ตรวจ', id: key, none: !a.ga, all: 0, done: 0, move: 0 };
                 list.push(byG[key]);
             }
             byG[key].all++;
             if (stateOf(a) === 'done') {
                 byG[key].done++;
             }
+            if (canMove(a)) {
+                byG[key].move++;
+            }
         });
         list.sort(function (a, b) { return a.none - b.none || String(a.name).localeCompare(String(b.name), 'th'); });
         var body = $('gmGraders');
         body.textContent = '';
         list.forEach(function (g) {
-            var tr = el('tr', g.none ? 'wr-row--none' : '');
+            var tr = el('tr', g.none && !g.id ? 'wr-row--none' : '');
             tr.appendChild(el('td', '', g.name));
             tr.appendChild(el('td', 'center', String(g.all)));
             tr.appendChild(el('td', 'center', String(g.done)));
@@ -331,6 +388,11 @@
             td.appendChild(bar(g.done, g.all));
             td.appendChild(el('small', 'muted', (g.all ? Math.round(g.done / g.all * 100) : 0) + '%'));
             tr.appendChild(td);
+            var act = el('td', 'gm-act');
+            if (g.move) {
+                act.appendChild(moveButton('โอนงานที่ค้าง ' + g.move, 'moveAll', g.id, 'โอนงานที่ค้าง ' + g.move + ' คำตอบของ ' + g.name));
+            }
+            tr.appendChild(act);
             body.appendChild(tr);
         });
     }
@@ -354,7 +416,11 @@
     function shownAnswers() {
         var q = $('gmQ').value;
         var show = showValue();
-        return answers.filter(function (a) { return (!q || String(a.no) === q) && matchesShow(a, show); });
+        var list = answers.filter(function (a) { return (!q || String(a.no) === q) && matchesShow(a, show); });
+        var rank = { none: 0, wait: 1, busy: 1, done: 2 };
+        return [0, 1, 2].reduce(function (all, r) {
+            return all.concat(list.filter(function (a) { return rank[stateOf(a)] === r; }));
+        }, []);
     }
 
     function renderRows() {
@@ -383,19 +449,35 @@
             var box = el('input');
             box.type = 'checkbox';
             box.value = a.id;
-            box.disabled = st === 'done';
             box.checked = !!selected[a.id];
             box.setAttribute('aria-label', 'เลือกคำตอบของ ' + a.code + ' ข้อเขียน ' + a.no);
+            if (!canPick(a)) {
+                var why = st === 'done' ? 'ตรวจแล้ว ไม่ต้องมอบหมาย' : 'โอนได้เฉพาะผู้ตรวจ ผู้มอบหมาย หรือผู้ดูแลระบบ';
+                box.disabled = true;
+                check.title = why;
+                box.setAttribute('aria-label', why);
+            }
             check.appendChild(box);
             tr.appendChild(check);
-            tr.appendChild(el('td', 'nowrap', a.code));
+            var who = el('td', 'nowrap', a.code);
+            if (a.time) {
+                who.appendChild(el('small', 'gm-time', 'ส่งครั้งที่ ' + a.time));
+            }
+            tr.appendChild(who);
             var qc = el('td', 'nowrap');
             qc.appendChild(document.createTextNode('ข้อเขียน ' + a.no + ' '));
             if (typeLabels[a.type]) {
                 qc.appendChild(el('span', 'gq-type', typeLabels[a.type]));
             }
             tr.appendChild(qc);
-            tr.appendChild(el('td', a.ga ? '' : 'muted', a.ga ? a.ga.grader_name || 'ผู้ตรวจ' : '—'));
+            var gr = el('td', a.ga ? '' : 'muted', a.ga ? '' : '—');
+            if (a.ga) {
+                gr.appendChild(document.createTextNode(a.ga.grader_name || 'ผู้ตรวจ'));
+                if (whenOf(a)) {
+                    gr.appendChild(el('small', 'gm-time', whenOf(a)));
+                }
+            }
+            tr.appendChild(gr);
             var stc = el('td');
             var chip = { none: 'badge--closed', wait: '', busy: 'ex-status--live', done: 'badge--published' }[st];
             stc.appendChild(el('span', 'badge ' + chip, stateLabels[st]));
@@ -417,24 +499,40 @@
     }
 
     function selectedAnswers() {
-        return answers.filter(function (a) { return selected[a.id] && stateOf(a) !== 'done'; });
+        return answers.filter(function (a) { return selected[a.id] && stateOf(a) === 'none'; });
+    }
+
+    function selectedMoves() {
+        return answers.filter(function (a) { return selected[a.id] && canMove(a); });
+    }
+
+    function targets() {
+        return moveList || selectedAnswers();
     }
 
     function syncBulk() {
-        var ids = Object.keys(selected);
-        var pickable = shownAnswers().filter(function (a) { return stateOf(a) !== 'done'; });
+        var pickable = shownAnswers().filter(function (a) { return stateOf(a) === 'none'; });
         var all = $('gmAll');
         all.checked = pickable.length > 0 && pickable.every(function (a) { return selected[a.id]; });
         all.indeterminate = !all.checked && pickable.some(function (a) { return selected[a.id]; });
         all.disabled = !pickable.length;
         var list = selectedAnswers();
-        var moving = list.filter(function (a) { return a.ga; }).length;
+        var moves = selectedMoves();
+        var total = list.length + moves.length;
+        var finished = allDone();
+        var free = answers.some(function (a) { return stateOf(a) === 'none'; });
+        $('gmBody').classList.toggle('is-finished', finished);
+        $('gmDone').hidden = !finished;
+        $('gmCount').hidden = finished;
+        $('gmOpen').hidden = finished || (!list.length && moves.length > 0);
+        $('gmMove').hidden = !moves.length;
+        $('gmMove').lastChild.textContent = ' โอนงาน (' + moves.length + ')';
         $('gmOpen').disabled = !list.length;
-        $('gmClear').hidden = !ids.length;
+        $('gmClear').hidden = !total;
         $('gmOpen').lastChild.textContent = list.length ? ' มอบหมายผู้ตรวจ (' + list.length + ')' : ' มอบหมายผู้ตรวจ';
-        $('gmCount').textContent = list.length
-            ? 'เลือกแล้ว ' + list.length + ' คำตอบ' + (moving ? ' · ' + moving + ' คำตอบมีผู้ตรวจอยู่แล้ว จะโอนจากผู้ตรวจเดิม' : '')
-            : 'ติ๊กเลือกคำตอบที่ต้องการ แล้วกดมอบหมายผู้ตรวจ · คำตอบที่ตรวจแล้วเลือกไม่ได้';
+        $('gmCount').textContent = total ? 'เลือกแล้ว ' + total + ' คำตอบ'
+            : free ? 'ติ๊กเลือกคำตอบที่ยังไม่มีผู้ตรวจ แล้วกดมอบหมายผู้ตรวจ'
+                : 'ทุกคำตอบมีผู้ตรวจแล้ว' + (answers.some(canMove) ? ' · ถ้าต้องเปลี่ยนคน ติ๊กคำตอบแล้วกดโอนงาน' : ' · โอนงานได้เฉพาะผู้ตรวจ ผู้มอบหมาย หรือผู้ดูแลระบบ');
     }
 
     // ---------- หน้าต่างดูคะแนน ----------
@@ -531,15 +629,71 @@
         return s ? s.display_name : 'ผู้ตรวจ';
     }
 
+    // ---------- แบ่งตามข้อ ----------
+    var questionTo = {};
+
+    function byQuestion() {
+        return $('gmForm').querySelector('input[name="gmMode"]:checked').value === 'question';
+    }
+
+    function questionPlan(tos) {
+        var qs = [];
+        var byQ = {};
+        targets().forEach(function (a) {
+            if (!byQ[a.qid]) {
+                byQ[a.qid] = { qid: a.qid, no: a.no, type: a.type, n: 0, own: {}, best: 0 };
+                qs.push(byQ[a.qid]);
+            }
+            byQ[a.qid].n++;
+        });
+        answers.forEach(function (a) {
+            var q = byQ[a.qid];
+            if (q && a.ga && tos.indexOf(String(a.ga.grader_id)) !== -1) {
+                var g = String(a.ga.grader_id);
+                q.own[g] = (q.own[g] || 0) + 1;
+                q.best = Math.max(q.best, q.own[g]);
+            }
+        });
+        var given = {};
+        var load = {};
+        tos.forEach(function (t) {
+            given[t] = 0;
+            load[t] = pendingOf(t);
+        });
+        qs.forEach(function (q) {
+            if (tos.indexOf(questionTo[q.qid]) !== -1) {
+                q.to = questionTo[q.qid];
+                given[q.to]++;
+                load[q.to] += q.n;
+            }
+        });
+        qs.slice().sort(function (a, b) { return b.best - a.best || a.no - b.no; }).forEach(function (q) {
+            if (q.to) {
+                return;
+            }
+            q.to = tos.slice().sort(function (x, y) {
+                return given[x] - given[y] || (q.own[y] || 0) - (q.own[x] || 0) || load[x] - load[y] || tos.indexOf(x) - tos.indexOf(y);
+            })[0];
+            given[q.to]++;
+            load[q.to] += q.n;
+        });
+        return qs.sort(function (a, b) { return a.no - b.no; });
+    }
+
     function makePlan() {
         var tos = chosenGraders();
         if (!tos.length) {
             return [];
         }
+        if (tos.length > 1 && byQuestion()) {
+            var toOf = {};
+            questionPlan(tos).forEach(function (q) { toOf[q.qid] = q.to; });
+            return targets().filter(function (a) { return !a.ga || String(a.ga.grader_id) !== toOf[a.qid]; }).map(function (a) { return { a: a, to: toOf[a.qid] }; });
+        }
         var load = {};
         tos.forEach(function (t) { load[t] = pendingOf(t); });
         var plan = [];
-        selectedAnswers().forEach(function (a) {
+        targets().forEach(function (a) {
             if (a.ga && tos.indexOf(String(a.ga.grader_id)) !== -1) {
                 return;
             }
@@ -550,13 +704,35 @@
         return plan;
     }
 
-    function openModal() {
-        var list = selectedAnswers();
+    function sources() {
+        var seen = {};
+        return (moveList || []).filter(function (a) {
+            var id = String(a.ga.grader_id);
+            var first = !seen[id];
+            seen[id] = true;
+            return first;
+        });
+    }
+
+    function busyIn(list) {
+        return list.filter(function (a) { return stateOf(a) === 'busy'; }).length;
+    }
+
+    function openModal(trigger) {
+        var list = targets();
         if (!list.length) {
             return;
         }
+        questionTo = {};
+        $('gmForm').querySelector('input[name="gmMode"][value="question"]').checked = true;
         $('gmModalError').hidden = true;
         $('gmToError').hidden = true;
+        $('gmNoteError').hidden = true;
+        var from = sources();
+        $('gmModalTitle').textContent = moveList ? 'โอนงานตรวจ' : 'มอบหมายผู้ตรวจ';
+        $('gmSelLabel').textContent = moveList ? 'โอนจาก ' + from.map(function (a) { return a.ga.grader_name || 'ผู้ตรวจ'; }).join(', ') : 'คำตอบที่เลือก';
+        $('gmNoteLabel').textContent = moveList ? 'เหตุผลที่โอน' : 'หมายเหตุถึงผู้ตรวจ';
+        $('gmNoteHint').textContent = moveList ? 'ผู้ตรวจคนใหม่จะเห็นข้อความนี้ เช่น ลาป่วยถึงวันศุกร์' : 'แสดงในหน้างานตรวจของผู้ตรวจ เช่น ช่วยตรวจให้เสร็จภายในวันศุกร์';
         $('gmModalSub').textContent = $('gmExam').options[$('gmExam').selectedIndex].textContent;
 
         var byQ = {};
@@ -585,10 +761,11 @@
 
         var box = $('gmToList');
         box.textContent = '';
-        if (!staff.length) {
-            box.appendChild(el('p', 'muted', 'ไม่พบอาจารย์ในกลุ่มเรียนของชุดสอบนี้ · เพิ่มผู้สอนได้ที่เมนูเปิดสอนรายวิชา'));
+        var people = staff.filter(function (s) { return from.length !== 1 || String(s.user_id) !== String(from[0].ga.grader_id); });
+        if (!people.length) {
+            box.appendChild(el('p', 'muted', (moveList ? 'ไม่มีอาจารย์คนอื่นในกลุ่มเรียนของชุดสอบนี้' : 'ไม่พบอาจารย์ในกลุ่มเรียนของชุดสอบนี้') + ' · เพิ่มผู้สอนได้ที่เมนูเปิดสอนรายวิชา'));
         }
-        staff.slice().sort(function (a, b) { return String(a.display_name).localeCompare(String(b.display_name), 'th'); }).forEach(function (s) {
+        people.sort(function (a, b) { return String(a.display_name).localeCompare(String(b.display_name), 'th'); }).forEach(function (s) {
             var label = el('label', 'pp-choice gm-to__item');
             var input = el('input');
             input.type = 'checkbox';
@@ -604,39 +781,73 @@
         });
         $('gmNote').value = '';
         syncModal();
-        dialog.open($('gmOpen'), box.querySelector('input') || $('gmNote'));
+        dialog.open(trigger || $('gmOpen'), box.querySelector('input') || $('gmNote'));
+    }
+
+    function used(plan) {
+        var seen = {};
+        plan.forEach(function (p) { seen[p.to] = true; });
+        return Object.keys(seen).length;
     }
 
     function syncModal() {
         var plan = makePlan();
         var tos = chosenGraders();
-        var moving = plan.filter(function (p) { return p.a.ga; });
-        var busy = moving.filter(function (p) { return stateOf(p.a) === 'busy'; }).length;
+        var moving = !moveList ? [] : tos.length ? plan.map(function (p) { return p.a; }) : moveList;
+        var busy = busyIn(moving);
+        var stay = moveList ? moveList.length - moving.length : 0;
         var note = $('gmMoveNote');
-        note.hidden = !moving.length;
-        note.querySelector('b').textContent = moving.length
-            ? moving.length + ' คำตอบมีผู้ตรวจอยู่แล้ว จะโอนมาให้ผู้ตรวจที่เลือก ผู้ตรวจเดิมจะไม่เห็นงานนี้อีก' + (busy ? ' · ' + busy + ' คำตอบกำลังตรวจอยู่' : '')
-            : '';
+        note.hidden = !moveList;
+        note.querySelector('b').textContent = !moveList ? '' : [
+            busy ? 'กำลังตรวจอยู่ ' + busy + ' คำตอบ' : '',
+            stay ? stay + ' คำตอบเป็นงานของผู้รับอยู่แล้ว จะไม่ถูกโอน' : '',
+            moving.length ? 'หลังโอนแล้ว ผู้ตรวจเดิมจะไม่เห็นงานนี้อีก' : ''
+        ].filter(Boolean).join(' · ');
+        $('gmNoteReq').hidden = !busy;
+        $('gmNoteOpt').hidden = busy > 0;
+        if (!busy) {
+            $('gmNoteError').hidden = true;
+        }
+        $('gmAssign').disabled = tos.length > 0 && !plan.length || !$('gmToList').querySelector('input');
 
         var box = $('gmPlan');
         box.textContent = '';
         box.hidden = tos.length < 2;
+        $('gmMode').hidden = tos.length < 2;
         if (tos.length >= 2) {
             var count = {};
             plan.forEach(function (p) { count[p.to] = (count[p.to] || 0) + 1; });
-            box.appendChild(el('b', 'field__label', 'ระบบจะแบ่งให้'));
             var ul = el('ul', 'gm-sel__list');
-            tos.forEach(function (t) {
-                var li = el('li');
-                li.appendChild(el('span', 'gm-sel__q', staffName(t)));
-                li.appendChild(el('b', '', '+' + (count[t] || 0) + ' คำตอบ · รวมค้าง ' + (pendingOf(t) + (count[t] || 0))));
-                ul.appendChild(li);
-            });
-            box.appendChild(ul);
+            if (byQuestion()) {
+                box.appendChild(el('b', 'field__label', 'ผู้ตรวจแต่ละข้อ'));
+                questionPlan(tos).forEach(function (q) {
+                    var li = el('li');
+                    li.appendChild(el('span', 'gm-sel__q', 'ข้อเขียน ' + q.no + ' · ' + q.n + ' คำตอบ'));
+                    var sel = el('select', 'select');
+                    sel.dataset.q = q.qid;
+                    sel.setAttribute('aria-label', 'ผู้ตรวจข้อเขียน ' + q.no);
+                    tos.forEach(function (t) { sel.appendChild(option(t, staffName(t))); });
+                    sel.value = q.to;
+                    li.appendChild(sel);
+                    ul.appendChild(li);
+                });
+                box.appendChild(ul);
+                var idle = tos.filter(function (t) { return !count[t]; }).map(staffName);
+                if (idle.length) {
+                    box.appendChild(el('p', 'gm-plan__idle', idle.join(', ') + ' ยังไม่ได้รับข้อใด · ถ้าต้องการให้ช่วยกันตรวจ เลือก "เกลี่ยจำนวนเท่ากัน"'));
+                }
+            } else {
+                box.appendChild(el('b', 'field__label', 'ระบบจะแบ่งให้'));
+                tos.forEach(function (t) {
+                    var li = el('li');
+                    li.appendChild(el('span', 'gm-sel__q', staffName(t)));
+                    li.appendChild(el('b', '', '+' + (count[t] || 0) + ' คำตอบ · รวมค้าง ' + (pendingOf(t) + (count[t] || 0))));
+                    ul.appendChild(li);
+                });
+                box.appendChild(ul);
+            }
         }
-        var skipped = selectedAnswers().length - plan.length;
-        $('gmAssign').textContent = 'มอบหมาย ' + plan.length + ' คำตอบ' + (tos.length >= 2 ? ' ให้ ' + tos.length + ' คน' : '');
-        $('gmAssign').title = skipped ? 'ข้าม ' + skipped + ' คำตอบที่เป็นของผู้ตรวจที่เลือกอยู่แล้ว' : '';
+        $('gmAssign').textContent = (moveList ? 'โอน ' : 'มอบหมาย ') + (tos.length ? plan.length : targets().length) + ' คำตอบ' + (used(plan) >= 2 ? ' ให้ ' + used(plan) + ' คน' : '');
     }
 
     // ---------- มอบหมาย ----------
@@ -650,18 +861,19 @@
             }
             return;
         }
+        var note = $('gmNote').value.trim();
+        var verb = moveList ? 'โอน' : 'มอบหมาย';
         var plan = makePlan();
-        var skipped = selectedAnswers().length - plan.length;
-        if (!plan.length) {
-            dialog.close();
-            UI.toast('คำตอบที่เลือกเป็นของผู้ตรวจที่เลือกอยู่แล้ว', 'info');
+        if (moveList && !note && busyIn(plan.map(function (p) { return p.a; }))) {
+            $('gmNoteError').hidden = false;
+            $('gmNote').focus();
             return;
         }
-        var note = $('gmNote').value.trim();
         var btn = $('gmAssign');
         btn.disabled = true;
         btn.setAttribute('aria-busy', 'true');
         var failed = [];
+        var bad = {};
         var i = 0;
         function next() {
             if (i >= plan.length) {
@@ -669,39 +881,70 @@
             }
             var p = plan[i++];
             var a = p.a;
-            btn.textContent = 'กำลังมอบหมาย ' + i + '/' + plan.length + '…';
+            btn.textContent = 'กำลัง' + verb + ' ' + i + '/' + plan.length + '…';
+            var fail = function (text) {
+                bad[a.id] = true;
+                failed.push(a.code + ' ข้อเขียน ' + a.no + ': ' + text);
+            };
+            if (graded[a.id]) {
+                fail('ตรวจเสร็จไปแล้ว');
+                return next();
+            }
             var body = { attempt_answer_id: a.id, grader_id: Number(p.to) };
             if (note) {
                 body.note = note;
             }
-            return Api.post('/exams/' + encodeURIComponent(examId) + '/grading-assignments', body, { quiet: true }).then(function (res) {
+            var create = function () {
+                return Api.post('/exams/' + encodeURIComponent(examId) + '/grading-assignments', body, { quiet: true });
+            };
+            if (!a.ga) {
+                return create().then(function (res) {
+                    if (!res.ok) {
+                        fail(res.error.message);
+                    }
+                }).then(next);
+            }
+            var old = '/grading-assignments/' + encodeURIComponent(a.ga.id_grading_assignments) + '/status';
+            return Api.post(old, { status: 'reassigned', note: 'โอนให้ ' + staffName(p.to) + (note ? ' · ' + note : '') }, { quiet: true }).then(function (res) {
                 if (!res.ok) {
-                    failed.push(a.code + ' ข้อเขียน ' + a.no + ': ' + res.error.message);
+                    fail(res.error.message);
                     return null;
                 }
-                if (!a.ga) {
-                    return null;
-                }
-                return Api.post('/grading-assignments/' + encodeURIComponent(a.ga.id_grading_assignments) + '/status', { status: 'reassigned', note: 'โอนให้ ' + staffName(p.to) }, { quiet: true });
+                return create().then(function (made) {
+                    if (made.ok) {
+                        return null;
+                    }
+                    fail(made.error.message);
+                    return Api.post(old, { status: a.ga.status, note: a.ga.note || 'โอนไม่สำเร็จ' }, { quiet: true }).then(function (back) {
+                        if (!back.ok) {
+                            fail('คืนงานให้ผู้ตรวจเดิมไม่สำเร็จ กรุณามอบหมายใหม่');
+                        }
+                    });
+                });
             }).then(next);
         }
-        next().then(function () {
+        var graded = {};
+        Api.get('/exams/' + encodeURIComponent(examId) + '/essay-answers').then(function (res) {
+            (res.ok ? res.data.answers || [] : []).forEach(function (r) {
+                if (r.score !== null) {
+                    graded[r.id_attempt_answers] = true;
+                }
+            });
+            return next();
+        }).then(function () {
             btn.disabled = false;
             btn.removeAttribute('aria-busy');
-            var ok = plan.length - failed.length;
-            if (failed.length) {
-                var err = $('gmModalError');
-                err.querySelector('b').textContent = 'มอบหมายไม่สำเร็จ ' + failed.length + ' คำตอบ · ' + failed.slice(0, 3).join(' · ');
-                err.hidden = false;
-                syncModal();
-            } else {
-                dialog.close();
-            }
+            var ok = plan.length - Object.keys(bad).length;
+            dialog.close();
             if (ok) {
-                var who = tos.length === 1 ? staffName(tos[0]) : tos.length + ' คน';
-                UI.toast('มอบหมาย ' + ok + ' คำตอบให้ ' + who + ' แล้ว' + (skipped ? ' · ข้าม ' + skipped + ' คำตอบที่เป็นของผู้ตรวจที่เลือกอยู่แล้ว' : ''), 'success');
+                UI.toast(verb + ' ' + ok + ' คำตอบให้ ' + (used(plan) === 1 ? staffName(plan[0].to) : used(plan) + ' คน') + ' แล้ว', 'success');
             }
+            var failText = failed.length ? verb + 'ไม่สำเร็จ ' + Object.keys(bad).length + ' คำตอบ · ' + failed.slice(0, 3).join(' · ') : '';
+            var keep = selected;
+            plan.forEach(function (p) { delete keep[p.a.id]; });
             pick();
+            selected = keep;
+            setAlert(failText);
         });
     }
 
@@ -723,7 +966,7 @@
     $('gmAll').addEventListener('change', function () {
         var on = $('gmAll').checked;
         shownAnswers().forEach(function (a) {
-            if (stateOf(a) === 'done') {
+            if (stateOf(a) !== 'none') {
                 return;
             }
             if (on) {
@@ -738,7 +981,23 @@
         selected = {};
         renderRows();
     });
-    $('gmOpen').addEventListener('click', openModal);
+    $('gmOpen').addEventListener('click', function () {
+        moveList = null;
+        openModal(this);
+    });
+    $('gmMove').addEventListener('click', function () {
+        moveList = selectedMoves();
+        openModal(this);
+    });
+    $('gmBody').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-move-all]');
+        if (!b) {
+            return;
+        }
+        moveList = answers.filter(function (a) { return canMove(a) && String(a.ga.grader_id) === b.dataset.moveAll; });
+        openModal(b);
+    });
+    $('gmNote').addEventListener('input', function () { $('gmNoteError').hidden = true; });
     $('gmRows').addEventListener('click', function (e) {
         var b = e.target.closest('[data-score]');
         if (!b) {
@@ -761,6 +1020,18 @@
     $('gmToList').addEventListener('change', function () {
         $('gmToError').hidden = true;
         syncModal();
+    });
+
+    $('gmMode').addEventListener('change', syncModal);
+    $('gmPlan').addEventListener('change', function (e) {
+        var q = e.target.dataset.q;
+        if (!q) {
+            return;
+        }
+        questionPlan(chosenGraders()).forEach(function (x) { questionTo[x.qid] = x.to; });
+        questionTo[q] = e.target.value;
+        syncModal();
+        $('gmPlan').querySelector('[data-q="' + q + '"]').focus();
     });
 
     // ---------- เริ่มต้น ----------

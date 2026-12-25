@@ -36500,7 +36500,7 @@ fieldset.field > legend {
   }
 
   .gq #gmGraders td:nth-child(2)::before {
-    content: "ได้รับ ";
+    content: "ทั้งหมด ";
     color: var(--c-text-2);
   }
 
@@ -39594,5 +39594,174 @@ fieldset.field > legend {
   .er .wr .ed-panel__head .qb-search {
     flex: 0 1 320px;
     margin-left: auto;
+  }
+}
+
+/* ---------- จัดการผู้ตรวจ: ตรวจครบแล้ว ---------- */
+
+.gm-body.is-finished .qb-table__check {
+  display: none;
+}
+
+.gm-done {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 18px 20px;
+  padding: 14px 18px;
+  border: 1px solid var(--c-success-line);
+  border-radius: 14px;
+  background: #F1FAF4;
+}
+
+.gm-done[hidden] {
+  display: none;
+}
+
+.gm-done__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #15803D;
+  color: #FFF;
+}
+
+.gm-done b,
+.gm-done div > span {
+  display: block;
+}
+
+.gm-done b {
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--c-success);
+}
+
+.gm-done div > span {
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.gm-time {
+  display: block;
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+.gq .gm-body .table thead th {
+  background: #F8FAFC;
+  border-bottom: 1px solid var(--c-line);
+}
+
+@media (min-width: 701px) {
+  .gq .gm-body.is-finished .qb-table__check + :is(th, td) {
+    padding-left: 20px;
+  }
+}
+
+.gm-act {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.gm-body .qb-table__check input:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+/* ---------- งานตรวจ: คำตอบที่ยังไม่มีผู้ตรวจ ---------- */
+.gq-free {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1px solid var(--c-warning-line);
+  border-radius: 16px;
+  background: #FFFBF2;
+}
+
+.gq-free[hidden] {
+  display: none;
+}
+
+.gq-free__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #C2410C;
+  color: #FFF;
+}
+
+.gq-free__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.gq-free h2 {
+  margin: 6px 0 8px;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.gq-free ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gq-free li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 8px 0;
+}
+
+/* ---------- มอบหมายผู้ตรวจ: วิธีแบ่งงาน ---------- */
+.gm-mode {
+  margin-bottom: 14px;
+}
+
+.gm-mode[hidden] {
+  display: none;
+}
+
+.gm-mode__list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.gm-plan .select {
+  width: auto;
+  min-width: 200px;
+  max-width: 60%;
+}
+
+.gm-plan__idle {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--c-warning);
+}
+
+@media (max-width: 700px) {
+  .gm-mode__list {
+    grid-template-columns: 1fr;
+  }
+
+  .gm-plan li {
+    flex-wrap: wrap;
+  }
+
+  .gm-plan .select {
+    width: 100%;
+    max-width: none;
   }
 }
