@@ -133,17 +133,24 @@ final class ReportStatisticsModel
         $stmt->execute($params);
         $allRows = $stmt->fetchAll();
 
+        $eligibleCount   = 0;
         $submittedScores = [];
         $notTakenCount   = 0;
         $inProgressCount = 0;
 
         foreach ($allRows as &$r) {
+            $isEligible = (($r['eligibility_status'] ?? 'eligible') === 'eligible');
+            if ($isEligible) {
+                $eligibleCount++;
+            }
+
             $r['switch_count']   = (int)($r['switch_count'] ?? 0);
             $r['answered_count'] = (int)($r['answered_count'] ?? 0);
-            $r['is_makeup'] = in_array((string)($r['grant_type'] ?? 'normal'), ['make_up', 'late'], true);
-            $r['raw_score'] = $r['raw_score'] !== null
+            $r['is_makeup']      = in_array((string)($r['grant_type'] ?? 'normal'), ['make_up', 'late'], true);
+            $r['raw_score']      = $r['raw_score'] !== null
                 ? round((float)$r['raw_score'], 2)
                 : ($r['score'] !== null ? round((float)$r['score'], 2) : null);
+
             $attStatus = $r['attempt_status'] ?? null;
             if ($attStatus === 'submitted' || $attStatus === 'auto_submitted') {
                 $r['participation_status'] = 'submitted';
@@ -159,20 +166,24 @@ final class ReportStatisticsModel
                     $scoreVal = round((float)$r['score'], 2);
                     $r['score']   = $scoreVal;
                     $r['percent'] = $maxVal > 0 ? round(($scoreVal / $maxVal) * 100, 2) : 0.0;
-                    $submittedScores[] = $scoreVal;
+                    if ($isEligible) {
+                        $submittedScores[] = $scoreVal;
+                    }
                 }
             } elseif ($attStatus === 'in_progress') {
                 $r['participation_status'] = 'in_progress';
                 $r['percent'] = null;
-                $inProgressCount++;
+                if ($isEligible) {
+                    $inProgressCount++;
+                }
             } else {
                 $r['participation_status'] = 'not_taken';
                 $r['percent'] = null;
-                $notTakenCount++;
+                if ($isEligible) {
+                    $notTakenCount++;
+                }
             }
         }
-
-
         unset($r);
 
         $rows = $allRows;
@@ -199,7 +210,7 @@ final class ReportStatisticsModel
                     'status'              => $exam['status'],
                 ],
                 'summary' => [
-                    'eligible_count'    => count($allRows),
+                    'eligible_count'    => $eligibleCount,
                     'submitted_count'   => $submittedCount,
                     'in_progress_count' => $inProgressCount,
                     'not_taken_count'   => $notTakenCount,
