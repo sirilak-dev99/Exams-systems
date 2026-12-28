@@ -2,23 +2,14 @@
 // ---------- ค่าพื้นฐาน ----------
 $teachersMode = ($usersMode ?? '') === 'teachers';
 $crumbTitle  = $teachersMode ? 'อาจารย์' : 'ผู้ใช้และสิทธิ์';
-if ($teachersMode) {
-    $pageTitle = 'อาจารย์';
-}
+$pageTitle   = $crumbTitle;
 $pageScripts = $teachersMode ? ['/js/pages/admin-users.js'] : ['/js/user-summary.js', '/js/pages/admin-users.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
-// ---------- หมวดผู้ใช้: [role, ชื่อ] ----------
-$roleTabs = [
-    ''               => 'ทั้งหมด',
-    'teacher'        => 'อาจารย์',
-    'academic_staff' => 'นักวิชาการ',
-    'student'        => 'นิสิต',
-    'admin'          => 'ผู้ดูแลระบบ',
-];
-$roleTab = (string)($_GET['role'] ?? '');
-if (!array_key_exists($roleTab, $roleTabs)) {
-    $roleTab = '';
+// ---------- หมวดผู้ใช้ ----------
+$userTab = (string)($_GET['role'] ?? '');
+if (!in_array($userTab, ['', 'teacher', 'academic_staff', 'student', 'admin'], true)) {
+    $userTab = '';
 }
 $secNo = $teachersMode ? 0 : 1;
 
@@ -31,55 +22,45 @@ $kpis = [
 ?>
 <div class="at-page" id="adminUsers" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-mode="<?= $teachersMode ? 'teachers' : '' ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
-    <?php if ($teachersMode): ?>
     <section class="home-head nw-head cat-head" aria-labelledby="auTitle">
         <div class="nw-head__top">
             <div class="home-head__text">
-                <h1 id="auTitle">อาจารย์</h1>
-                <p class="home-head__date"><?= ui_icon('user', 18) ?><span>ทะเบียนอาจารย์ผู้สอน ข้อมูลสังกัด และการเปิดหรือปิดใช้งานบัญชี</span></p>
+                <h1 id="auTitle"><?= Security::escape($crumbTitle) ?></h1>
+                <p class="home-head__date"><?= ui_icon($teachersMode ? 'user' : 'shield', 18) ?><span><?= $teachersMode ? 'ทะเบียนอาจารย์ผู้สอน ข้อมูลสังกัด และการเปิดหรือปิดใช้งานบัญชี' : 'บัญชีผู้ใช้ทุกบทบาท และการเปิดหรือปิดใช้งานบัญชี' ?></span></p>
             </div>
             <div class="qbk-actions">
-                <button class="btn slc-head__btn" type="button" id="auNew"><?= ui_icon('file-plus', 18) ?> เพิ่มอาจารย์</button>
+                <?php if ($teachersMode): ?>
+                    <a class="btn slc-head__btn" id="auNew" href="<?= Security::escape($appUrl) ?>/?view=teachers&amp;add=1"><?= ui_icon('file-plus', 18) ?> เพิ่มอาจารย์</a>
+                <?php else: ?>
+                    <button class="btn slc-head__btn" type="button" id="auNew"><?= ui_icon('file-plus', 18) ?> เพิ่มผู้ใช้</button>
+                <?php endif; ?>
             </div>
         </div>
-        <ul class="home-kpis cat-kpis au-kpis" aria-label="สรุปบัญชีอาจารย์">
-            <?php foreach ($kpis as [$key, $label, $icon]): ?>
-                <li class="cat-kpi">
-                    <span class="home-kpi__icon" aria-hidden="true"><?= ui_icon($icon, 20) ?></span>
-                    <span class="home-kpi__text"><b id="<?= Security::escape($key) ?>">—</b><span><?= Security::escape($label) ?></span></span>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-    </section>
-    <?php else: ?>
-    <?php $banner = [
-        'id'      => 'auTitle',
-        'icon'    => 'shield',
-        'title'   => 'ผู้ใช้และสิทธิ์',
-        'text'    => 'บัญชีผู้ใช้ทุกบทบาท แยกตามหมวด อาจารย์ นักวิชาการ และนิสิต',
-        'actions' => '<button class="btn btn--primary" type="button" id="auNew">+ เพิ่มผู้ใช้</button>',
-    ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
-        <?php require dirname(__DIR__) . '/includes/user-summary.php'; ?>
-    <?php endif; ?>
-
-    <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
-    <?php if ($teachersMode): ?>
-    <section class="home-sec qbk-sec cat-sheet as-sheet" aria-labelledby="auListTitle">
-        <div class="home-sec__head">
-            <h2 id="auListTitle">รายชื่ออาจารย์</h2>
-        </div>
-    <?php else: ?>
-    <div class="cat-card as-card">
-        <nav class="cv-tabbar cat-tabbar cat-tabbar--formal" aria-label="หมวดผู้ใช้">
-            <div class="cv-tabs cat-tabs">
-                <?php foreach ($roleTabs as $key => $label): ?>
-                    <a href="<?= Security::escape($appUrl . '/admin/users' . ($key !== '' ? '?role=' . $key : '')) ?>"<?= $key === $roleTab ? ' aria-current="page"' : '' ?>><?= ui_icon($key === '' ? 'users' : ($key === 'student' ? 'school' : ($key === 'admin' ? 'shield' : 'user')), 18) ?><span><?= Security::escape($label) ?></span></a>
+        <?php if ($teachersMode): ?>
+            <ul class="home-kpis cat-kpis au-kpis" aria-label="สรุปบัญชีอาจารย์">
+                <?php foreach ($kpis as [$key, $label, $icon]): ?>
+                    <li class="cat-kpi">
+                        <span class="home-kpi__icon" aria-hidden="true"><?= ui_icon($icon, 20) ?></span>
+                        <span class="home-kpi__text"><b id="<?= Security::escape($key) ?>">—</b><span><?= Security::escape($label) ?></span></span>
+                    </li>
                 <?php endforeach; ?>
-                <a href="<?= Security::escape($appUrl) ?>/admin/roles"><?= ui_icon('shield', 18) ?><span>บทบาทและสิทธิ์</span></a>
-            </div>
-        </nav>
+            </ul>
+        <?php else: ?>
+            <?php require dirname(__DIR__) . '/includes/user-summary.php'; ?>
         <?php endif; ?>
-        <section class="card qb-filters<?= $teachersMode ? ' qbk-filters' : '' ?>" role="search" aria-label="<?= $teachersMode ? 'ตัวกรองอาจารย์' : 'ตัวกรองผู้ใช้' ?>">
+    </section>
+
+    <?php /* ---------- แท็บ ตัวกรอง และตาราง ---------- */ ?>
+    <section class="home-sec qbk-sec cat-sheet as-sheet" aria-labelledby="auListTitle">
+        <?php if ($teachersMode): ?>
+            <div class="home-sec__head">
+                <h2 id="auListTitle">รายชื่ออาจารย์</h2>
+            </div>
+        <?php else: ?>
+            <h2 class="sr-only" id="auListTitle">รายชื่อผู้ใช้</h2>
+            <?php require dirname(__DIR__) . '/includes/user-tabs.php'; ?>
+        <?php endif; ?>
+        <section class="card qb-filters qbk-filters" role="search" aria-label="<?= $teachersMode ? 'ตัวกรองอาจารย์' : 'ตัวกรองผู้ใช้' ?>">
             <label class="qb-filter" for="auRole" hidden>
                 <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('shield', 22) ?></span>
                 <span class="qb-filter__text"><b>บทบาท</b><select id="auRole"><option value="">ทุกบทบาท</option></select></span>
@@ -108,43 +89,30 @@ $kpis = [
             </label>
             <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only"><?= $teachersMode ? 'ค้นหาอาจารย์' : 'ค้นหาผู้ใช้' ?></span><input type="search" id="auSearch" placeholder="<?= $teachersMode ? 'ชื่อ อีเมล หรือรหัสบุคลากร' : 'ชื่อ อีเมล หรือรหัส' ?>" autocomplete="off"></label>
         </section>
-    <?php if ($teachersMode): ?>
+
+        <?php /* ---------- รายการ ---------- */ ?>
         <div class="as-panel">
-    <?php else: ?>
-    </div>
-    <?php endif; ?>
-
-    <div class="alert alert--danger au-alert" id="auError" role="alert" hidden><b></b><button class="btn btn--secondary btn--sm" type="button" id="auRetry" hidden>ลองอีกครั้ง</button></div>
-
-    <?php /* ---------- รายการ ---------- */ ?>
-    <?php if (!$teachersMode): ?>
-    <section class="card card--flush" aria-labelledby="auListTitle">
-        <div class="card__head ex-head">
-            <h2 id="auListTitle"><?= ui_icon('users', 24) ?> รายชื่อผู้ใช้</h2>
+            <div class="alert alert--danger au-alert" id="auError" role="alert" hidden><b></b><button class="btn btn--secondary btn--sm" type="button" id="auRetry" hidden>ลองอีกครั้ง</button></div>
+            <div class="table-wrap">
+                <table class="table qb-table au-table cat-table cat-table--accounts">
+                    <thead>
+                        <tr>
+                            <th scope="col"><?= $teachersMode ? 'อาจารย์' : 'ผู้ใช้' ?></th>
+                            <th scope="col"><?= $teachersMode ? 'รหัสบุคลากร' : 'รหัส' ?></th>
+                            <th scope="col"><?= $teachersMode ? 'สาขาวิชา' : 'บทบาท' ?></th>
+                            <th scope="col">สถานะ</th>
+                            <th scope="col">สร้างเมื่อ</th>
+                            <th scope="col" class="center">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="auRows" aria-live="polite"></tbody>
+                </table>
+            </div>
+            <div class="ex-foot">
+                <span id="auCount"></span>
+                <nav class="pager" id="auPager" aria-label="เลือกหน้า"></nav>
+            </div>
         </div>
-    <?php endif; ?>
-        <div class="table-wrap">
-            <table class="table qb-table au-table<?= $teachersMode ? ' cat-table cat-table--teachers' : '' ?>">
-                <thead>
-                    <tr>
-                        <th scope="col"><?= $teachersMode ? 'อาจารย์' : 'ผู้ใช้' ?></th>
-                        <th scope="col"><?= $teachersMode ? 'รหัสบุคลากร' : 'รหัส' ?></th>
-                        <th scope="col"><?= $teachersMode ? 'สาขาวิชา' : 'บทบาท' ?></th>
-                        <th scope="col">สถานะ</th>
-                        <th scope="col">สร้างเมื่อ</th>
-                        <th scope="col" class="center">จัดการ</th>
-                    </tr>
-                </thead>
-                <tbody id="auRows" aria-live="polite"></tbody>
-            </table>
-        </div>
-        <div class="ex-foot">
-            <span id="auCount"></span>
-            <nav class="pager" id="auPager" aria-label="เลือกหน้า"></nav>
-        </div>
-    <?php if ($teachersMode): ?>
-        </div>
-    <?php endif; ?>
     </section>
 </div>
 

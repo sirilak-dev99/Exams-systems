@@ -25,6 +25,10 @@ if ($homeView === 'reports' && $isStaffHome) {
     return;
 }
 if ($homeView === 'teachers' && $isStaffHome) {
+    if (isset($_GET['add'])) {
+        require __DIR__ . '/admin/teacher-add.php';
+        return;
+    }
     $usersMode = 'teachers';
     require __DIR__ . '/admin/users.php';
     return;
@@ -154,7 +158,7 @@ $secHead = fn (string $id, string $title, string $moreHref = '', string $moreTex
                 <?php if (Security::hasPermission('course.manage')): ?>
                 <?php /* ---------- การสอบตอนนี้ ---------- */ ?>
                 <section class="home-sec" aria-labelledby="dashLiveTitle" id="dashLive">
-                    <?= $secHead('dashLiveTitle', 'การสอบตอนนี้', $appUrl . '/?view=results', 'ติดตามผลการสอบ') ?>
+                    <?= $secHead('dashLiveTitle', 'การสอบตอนนี้', $appUrl . '/?view=results&tab=live', 'ติดตามผลการสอบ') ?>
                     <dl class="hx-stats" id="dlStats" hidden>
                         <div><dt>กำลังทำข้อสอบ</dt><dd id="dlActive">—</dd></div>
                         <div><dt>ชุดสอบที่เปิดอยู่</dt><dd id="dlOpen">—</dd></div>

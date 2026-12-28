@@ -1,6 +1,8 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'ผู้ใช้และสิทธิ์';
+$pageTitle   = 'บทบาทและสิทธิ์';
+$userTab     = 'roles';
 $pageScripts = ['/js/user-summary.js', '/js/pages/admin-roles.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
@@ -47,32 +49,24 @@ $groupIcons = [
 ?>
 <div class="at-page" id="adminRoles" data-roles='<?= Security::escape(json_encode($roles, JSON_UNESCAPED_UNICODE)) ?>' data-groups='<?= Security::escape(json_encode($permissionGroups, JSON_UNESCAPED_UNICODE)) ?>'>
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
-    <?php $banner = [
-        'id'    => 'arTitle',
-        'icon'  => 'shield',
-        'title' => 'ผู้ใช้และสิทธิ์',
-        'text'  => 'กำหนดว่าแต่ละบทบาททำอะไรในระบบได้บ้าง การเปลี่ยนสิทธิ์มีผลกับผู้ใช้ทุกคนในบทบาทนั้น',
-    ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
-
-    <?php require dirname(__DIR__) . '/includes/user-summary.php'; ?>
-
-    <?php /* ---------- แท็บ ---------- */ ?>
-    <div class="cat-card as-card">
-        <nav class="cv-tabbar cat-tabbar cat-tabbar--formal" aria-label="ผู้ใช้และสิทธิ์">
-            <div class="cv-tabs cat-tabs">
-                <a href="<?= Security::escape($appUrl) ?>/admin/users"><?= ui_icon('users', 18) ?><span>ผู้ใช้</span></a>
-                <a href="<?= Security::escape($appUrl) ?>/admin/roles" aria-current="page"><?= ui_icon('shield', 18) ?><span>บทบาทและสิทธิ์</span></a>
+    <section class="home-head nw-head cat-head" aria-labelledby="arTitle">
+        <div class="nw-head__top">
+            <div class="home-head__text">
+                <h1 id="arTitle">ผู้ใช้และสิทธิ์</h1>
+                <p class="home-head__date"><?= ui_icon('shield', 18) ?><span>กำหนดว่าแต่ละบทบาททำอะไรในระบบได้บ้าง</span></p>
             </div>
-        </nav>
-    </div>
+        </div>
+        <?php require dirname(__DIR__) . '/includes/user-summary.php'; ?>
+    </section>
 
-    <div class="alert alert--danger" id="arError" role="alert" hidden><b></b></div>
-
-    <?php /* ---------- สิทธิ์ ---------- */ ?>
-    <section class="card card--flush" aria-labelledby="arMatrixTitle">
-        <div class="card__head ex-head ar-head">
+    <?php /* ---------- แท็บและสิทธิ์ ---------- */ ?>
+    <section class="home-sec qbk-sec cat-sheet as-sheet" aria-labelledby="arMatrixTitle">
+        <?php require dirname(__DIR__) . '/includes/user-tabs.php'; ?>
+        <div class="as-panel">
+        <div class="alert alert--danger" id="arError" role="alert" hidden><b></b></div>
+        <div class="home-sec__head ar-head">
             <div>
-                <h2 id="arMatrixTitle"><?= ui_icon('lock', 24) ?> สิทธิ์ของแต่ละบทบาท</h2>
+                <h2 id="arMatrixTitle">สิทธิ์ของแต่ละบทบาท</h2>
                 <p>ติ๊กช่องเพื่อให้สิทธิ์ แล้วกดบันทึก มีผลกับผู้ใช้ทุกคนในบทบาทนั้นตั้งแต่การใช้งานครั้งถัดไป</p>
             </div>
             <ul class="ar-legend" aria-label="คำอธิบายสัญลักษณ์">
@@ -94,6 +88,7 @@ $groupIcons = [
             <span id="arDirty" aria-live="polite"></span>
             <button class="btn btn--ghost" type="button" id="arReset">ยกเลิกการเปลี่ยนแปลง</button>
             <button class="btn btn--primary" type="button" id="arSave">บันทึกสิทธิ์</button>
+        </div>
         </div>
     </section>
 </div>

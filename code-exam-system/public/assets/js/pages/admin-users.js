@@ -282,7 +282,7 @@
             var e = el('div', 'empty empty--sm');
             var filtered = $('auSearch').value.trim() || $('auRole').value || $('auActive').value || $('auDept').value;
             e.appendChild(el('b', '', failed ? 'ยังแสดงรายชื่อไม่ได้' : filtered ? 'ไม่พบ' + noun + 'ตามที่ค้นหา' : 'ยังไม่มี' + noun));
-            e.appendChild(el('span', 'muted', failed ? 'กด "ลองอีกครั้ง" หรือแจ้งผู้ดูแลระบบถ้ายังไม่หาย' : filtered ? 'ลองเปลี่ยนคำค้นหรือตัวกรอง' : 'กด "' + (teachersOnly ? '' : '+ ') + 'เพิ่ม' + noun + '" เพื่อเริ่ม'));
+            e.appendChild(el('span', 'muted', failed ? 'กด "ลองอีกครั้ง" หรือแจ้งผู้ดูแลระบบถ้ายังไม่หาย' : filtered ? 'ลองเปลี่ยนคำค้นหรือตัวกรอง' : 'กด "เพิ่ม' + noun + '" เพื่อเริ่ม'));
             td0.appendChild(e);
             tr0.appendChild(td0);
             body.appendChild(tr0);
@@ -299,8 +299,8 @@
             who.appendChild(wrap);
             tr.appendChild(who);
             var code = teachersOnly ? u.staff_code : u.student_code || u.staff_code;
-            var cc = el('td', teachersOnly ? 'nowrap' : 'code nowrap', teachersOnly && code ? null : code || '—');
-            if (teachersOnly && code) {
+            var cc = el('td', 'nowrap', code ? null : '—');
+            if (code) {
                 cc.appendChild(el('span', 'cat-code', code));
             }
             tr.appendChild(cc);
@@ -471,14 +471,16 @@
         return Array.prototype.map.call(form.querySelectorAll('input[name="role"]:checked'), function (x) { return Number(x.value); });
     }
 
-    $('auNew').addEventListener('click', function () { openForm(null, this); });
+    if (!teachersOnly) {
+        $('auNew').addEventListener('click', function () { openForm(null, this); });
+    }
 
     function openForm(u, trigger) {
         editing = u || null;
         form.reset();
         clearErrors();
         $('auModalTitle').textContent = u ? 'แก้ไขข้อมูล' + noun : 'เพิ่ม' + noun;
-        $('auModalSub').textContent = u ? u.email : teachersOnly ? 'สร้างบัญชีอาจารย์ผู้สอนทีละคน' : 'สร้างบัญชีและกำหนดบทบาทในระบบ';
+        $('auModalSub').textContent = u ? u.email : 'สร้างบัญชีและกำหนดบทบาทในระบบ';
         $('fName').value = u ? u.display_name : '';
         $('fEmail').value = u ? u.email : '';
         $('fCode').value = u && u.student_code ? u.student_code : '';

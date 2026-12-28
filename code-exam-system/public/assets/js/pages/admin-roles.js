@@ -145,8 +145,12 @@
                         lk.setAttribute('aria-label', label(role.name) + ' · ' + name + ' · สิทธิ์จำเป็น แก้ไม่ได้');
                         lk.appendChild(icon('lock'));
                         td.appendChild(lk);
+                        td.appendChild(el('span', 'ar-pick__role', label(role.name)));
                     } else {
-                        td.appendChild(box);
+                        var pick = el('label', 'ar-pick');
+                        pick.appendChild(box);
+                        pick.appendChild(el('span', 'ar-pick__role', label(role.name)));
+                        td.appendChild(pick);
                     }
                     tr.appendChild(td);
                 });

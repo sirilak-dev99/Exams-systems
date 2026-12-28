@@ -17275,20 +17275,8 @@ input[type="radio"] {
   display: none !important;
 }
 
-.tk .qb-stat .tk-sub {
-  font-size: 13.5px;
-  font-weight: 400;
-  color: var(--c-muted);
-}
-
 .rh-stat--warn b {
   color: #B45309;
-}
-
-.tk-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
 }
 
 .tk-sent {
@@ -25197,20 +25185,6 @@ button.top-bell__item {
 
 /* ---------- 141. ติดตามผลการสอบ: สรุปผลคะแนนและนิสิตต่ำกว่าเกณฑ์ ---------- */
 
-.tk-score-head {
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.tk-score-head .qb-search {
-  flex: 0 1 320px;
-}
-
-.tk-term .select {
-  min-width: 220px;
-  min-height: 44px;
-}
-
 .tk-score-sum {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -25271,12 +25245,6 @@ button.top-bell__item {
     padding: 14px 16px;
   }
 
-  .tk-term,
-  .tk-term .select,
-  .tk-score-head .qb-search {
-    width: 100%;
-    flex-basis: 100%;
-  }
 }
 
 /* ---------- 142. หน้าหลักฝ่ายวิชาการ: การสอบตอนนี้และการ์ดล่าง ---------- */
@@ -25606,66 +25574,6 @@ button.top-bell__item {
 
 /* ---------- 145. ติดตามผลการสอบ: ปรับให้เข้ากับหน้าหลัก ---------- */
 
-.tk-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin: 0;
-}
-
-.tk-stats > div {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-  padding: 16px 18px;
-  border: 1px solid var(--c-line);
-  border-radius: 16px;
-  background: #FFF;
-  box-shadow: 0 1px 2px rgba(31, 58, 95, .04);
-}
-
-.tk-stats > div > span:last-child {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.tk-stats dt {
-  font-size: 14px;
-  color: var(--c-text-2);
-}
-
-.tk-stats dd {
-  margin: 2px 0 0;
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.25;
-  color: var(--c-ink);
-}
-
-.tk-stats small {
-  margin-top: 2px;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--c-muted);
-  overflow-wrap: anywhere;
-}
-
-.content .tk-card > .card__head {
-  padding: 18px 24px;
-}
-
-.tk-card .table th:first-child,
-.tk-card .table td:first-child {
-  padding-left: 24px;
-}
-
-.tk-card .table th:last-child,
-.tk-card .table td:last-child {
-  padding-right: 24px;
-}
-
 .tk-score-sum {
   gap: 14px;
   padding: 18px 24px;
@@ -25693,41 +25601,7 @@ button.top-bell__item {
   border-top: 1px solid var(--c-line-2);
 }
 
-@media (max-width: 1100px) {
-  .tk-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 700px) {
-  .tk-stats {
-    gap: 10px;
-  }
-
-  .tk-stats > div {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 14px;
-  }
-
-  .tk-stats dd {
-    font-size: 22px;
-  }
-
-  .content .tk-card > .card__head {
-    padding: 16px;
-  }
-
-  .tk-card .table th:first-child,
-  .tk-card .table td:first-child {
-    padding-left: 16px;
-  }
-
-  .tk-card .table th:last-child,
-  .tk-card .table td:last-child {
-    padding-right: 16px;
-  }
 
   .tk-score-sum {
     gap: 10px;
@@ -25742,9 +25616,6 @@ button.top-bell__item {
     padding: 12px 16px 16px;
   }
 
-  .tk-card .table {
-    min-width: 640px;
-  }
 }
 
 /* ---------- 146. ติดตามผลการสอบ: ภาพรวมรายชุดสอบ ---------- */
@@ -26001,90 +25872,6 @@ button.top-bell__item {
 }
 
 /* ---------- 148. ติดตามผลการสอบ: ตัวกรองและส่งออก ---------- */
-
-.tk-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.tk-tools .btn,
-.tk-score-head > .btn {
-  min-height: 44px;
-}
-
-.tk-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  padding: 0 24px 18px;
-  border-bottom: 1px solid var(--c-line-2);
-}
-
-.tk-filters .qb-search {
-  flex: 1 1 260px;
-  max-width: 360px;
-}
-
-.tk-filter {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 14px;
-  color: var(--c-muted);
-}
-
-.tk-filter .select {
-  min-width: 170px;
-  max-width: 240px;
-  min-height: 44px;
-  text-overflow: ellipsis;
-}
-
-.tk-filters__shown {
-  align-self: center;
-  margin-left: auto;
-  font-size: 14px;
-}
-
-@media (max-width: 700px) {
-  .tk-tools,
-  .tk-tools .btn,
-  .tk-score-head > .btn {
-    width: 100%;
-  }
-
-  .tk-tools .btn,
-  .tk-score-head > .btn {
-    justify-content: center;
-  }
-
-  .tk-filters {
-    padding: 0 16px 16px;
-  }
-
-  .tk-filters .qb-search {
-    max-width: none;
-    flex-basis: 100%;
-  }
-
-  .tk-filter {
-    flex: 1 1 calc(50% - 6px);
-  }
-
-  .tk-filter .select {
-    min-width: 0;
-    max-width: none;
-    width: 100%;
-  }
-
-  .tk-filters__shown {
-    margin-left: 0;
-    flex-basis: 100%;
-  }
-}
 
 /* ---------- 149. แก้ระยะหน้าเข้าสู่ระบบ และการ์ดผลสอบนิสิตที่ผ่านเกณฑ์ ---------- */
 
@@ -27450,42 +27237,6 @@ button.top-bell__item {
 
 /* ---------- 166. ติดตามผลการสอบ: เวลาอัปเดตล่าสุด ---------- */
 
-.tk-asof {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  font-size: 14px;
-}
-
-.tk-asof__btn {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.tk-asof__btn:disabled {
-  cursor: default;
-  opacity: .5;
-}
-
-.tk-asof__btn:disabled:hover {
-  background: transparent;
-  color: var(--c-text-2);
-}
-
-.tk-asof__btn.is-busy svg {
-  animation: spin .8s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tk-asof__btn.is-busy svg {
-    animation: none;
-  }
-}
-
 /* ---------- 167. ติดตามผลการสอบ: แบ่งหน้าสรุปผลคะแนน ---------- */
 
 .tk-pagefoot {
@@ -28491,15 +28242,6 @@ small.tk-wait {
   margin: 0;
 }
 
-.tk-stats dd {
-  overflow-wrap: anywhere;
-}
-
-.tk-stats small.is-warn {
-  font-weight: 700;
-  color: var(--c-danger);
-}
-
 #termNow {
   background: #FFF;
   border: 1px solid var(--c-line);
@@ -28660,40 +28402,6 @@ small.tk-wait {
 }
 
 /* ---------- 180. การ์ดสรุปติดตามผลการสอบ ---------- */
-
-.tk-tiles {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-@media (max-width: 1100px) {
-  .tk-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 600px) {
-  .tk-tiles > :first-child {
-    grid-column: auto;
-  }
-}
-
-/* ---------- 181. สรุปผู้ใช้ตามบทบาท ---------- */
-
-.au-tiles {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-@media (max-width: 1100px) {
-  .au-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 600px) {
-  .au-tiles > :first-child {
-    grid-column: auto;
-  }
-}
 
 /* ---------- 182. การ์ดสรุปบันทึกการใช้งาน ---------- */
 
@@ -40653,8 +40361,8 @@ fieldset.field > legend {
   color: var(--c-ink);
 }
 
-.si-save #isSaveTitle:focus,
-.si-save #isSaveTitle:focus-visible {
+.si-save .si-save__body h2:focus,
+.si-save .si-save__body h2:focus-visible {
   outline: none;
   box-shadow: none;
 }
@@ -40783,9 +40491,9 @@ fieldset.field > legend {
   }
 }
 
-/* ==================== อาจารย์: แบบเดียวกับหน้านิสิต ==================== */
+/* ==================== อาจารย์ และผู้ใช้และสิทธิ์: แบบเดียวกับหน้านิสิต ==================== */
 
-.cat-table--teachers .au-pills {
+.cat-table--accounts td:first-child .au-pills {
   margin-top: 6px;
 }
 
@@ -40794,44 +40502,523 @@ fieldset.field > legend {
     grid-column: 1 / -1;
   }
 
-  .cat-table--teachers td:nth-child(1):not([colspan]) {
+  .cat-table--accounts td:nth-child(1):not([colspan]) {
     order: -2;
     flex: 1 1 calc(100% - 110px);
     min-width: 0;
     overflow-wrap: anywhere;
   }
 
-  .cat-table--teachers td.qb-actions {
+  .cat-table--accounts td.qb-actions {
     order: -1;
     flex: none;
   }
 
-  .cat-table--teachers td:nth-child(3) {
+  [data-mode="teachers"] .cat-table--accounts td:nth-child(3) {
     flex: 1 1 100%;
     min-width: 0;
     overflow-wrap: anywhere;
   }
 
-  .cat-table--teachers tr.is-muted {
+  .cat-table--accounts tr.is-muted {
     background: #FAFAFA;
   }
 
-  .cat-table--teachers tr.is-muted td {
+  .cat-table--accounts tr.is-muted td {
     background: none;
   }
 
-  .cat-table--teachers td:nth-child(2)::before {
+  .cat-table--accounts td:nth-child(2)::before {
     content: "รหัส ";
     color: var(--c-muted);
   }
 
-  .cat-table--teachers td:nth-child(3)::before {
+  [data-mode="teachers"] .cat-table--accounts td:nth-child(3)::before {
     content: "สาขาวิชา ";
     color: var(--c-muted);
   }
 
-  .cat-table--teachers td:nth-child(5)::before {
+  .cat-table--accounts td:nth-child(5)::before {
     content: "สร้างเมื่อ ";
     color: var(--c-muted);
+  }
+}
+
+@media (min-width: 701px) {
+  .au-kpis--users {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  }
+
+  .au-kpis--users .cat-kpi {
+    min-width: 0;
+    padding-right: 10px;
+  }
+}
+
+@media (min-width: 701px) and (max-width: 1100px) {
+  .au-kpis--users {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------- ตารางสิทธิ์ ---------- */
+
+.as-sheet .ar-head {
+  border-bottom: 0;
+}
+
+.as-sheet .ar-head p {
+  margin: 4px 0 0;
+  padding-left: 14px;
+  font-size: 14.5px;
+  color: var(--c-text-2);
+}
+
+.as-sheet .ar-matrix thead th {
+  background: #E4EBF5;
+}
+
+.as-sheet .ar-matrix thead th:first-child,
+.as-sheet .ar-matrix .ar-group th {
+  padding-left: 20px;
+}
+
+.as-sheet .ar-matrix .ar-group th {
+  background: #F7FAFD;
+  padding-top: 12px;
+}
+
+.ar-pick {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.ar-pick__role {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .ar-matrix,
+  .ar-matrix tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .ar-matrix thead {
+    display: none;
+  }
+
+  .ar-matrix tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ar-matrix tr > th {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .ar-matrix .ar-perm {
+    padding: 14px 16px 4px;
+  }
+
+  .as-sheet .ar-matrix .ar-group th {
+    padding-left: 16px;
+  }
+
+  .ar-matrix tbody tr:not(.ar-group) > .ar-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 4px 16px;
+    border-top: 0;
+    font-size: 14.5px;
+    text-align: left;
+  }
+
+  .ar-pick {
+    display: flex;
+    flex: 1;
+    gap: 10px;
+    min-height: 40px;
+  }
+
+  .ar-matrix .ar-check {
+    flex: none;
+    margin: 0;
+  }
+
+  .ar-bar .btn {
+    flex: 1 1 auto;
+    padding-inline: 12px;
+  }
+
+  .ar-bar span {
+    flex-basis: 100%;
+  }
+
+  .ar-pick__role {
+    display: inline;
+    color: var(--c-text);
+  }
+
+  .ar-lock {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+  }
+}
+
+/* ==================== เพิ่มอาจารย์: 3 ขั้นตอน ==================== */
+
+.si-sheet .eb-actions .ta-go {
+  order: 4;
+}
+
+.si-sheet .eb-actions .ta-back {
+  order: 1;
+}
+
+.ta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ta-card {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--c-line);
+  border-radius: 16px;
+  background: #FFFFFF;
+}
+
+.ta-card__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--c-line-2);
+  border-radius: 16px 16px 0 0;
+  background: #F7FAFD;
+}
+
+.ta-card__no {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--c-primary);
+  font-size: 14px;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+.ta-card__name {
+  flex: 1;
+  min-width: 0;
+  color: var(--c-ink);
+  overflow-wrap: anywhere;
+}
+
+.ta-card .qb-act[hidden] {
+  display: none;
+}
+
+.ta-card .form-grid {
+  padding: 16px;
+}
+
+.ta-more {
+  align-self: flex-start;
+}
+
+.si-body .au-seg,
+.si-body .au-switch {
+  margin: 0;
+}
+
+#taReview > .table-wrap {
+  margin-top: 20px;
+  border-top: 1px solid var(--c-line-2);
+}
+
+@media (min-width: 701px) {
+  .cat-table--add th:first-child,
+  .cat-table--add td:first-child {
+    padding-left: 24px;
+  }
+}
+
+.cat-table--add tr.is-bad td {
+  background: #FFF7F6;
+}
+
+@media (max-width: 700px) {
+  .ta-more {
+    align-self: stretch;
+  }
+
+  .cat-table--add tr.is-bad {
+    background: #FFF7F6;
+  }
+
+  .cat-table--add tr.is-bad td {
+    background: none;
+  }
+
+  .cat-table--add td:nth-child(1) {
+    order: -2;
+    flex: 1 1 calc(100% - 110px);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cat-table--add td.qb-actions {
+    order: -1;
+    flex: none;
+  }
+
+  .cat-table--add td:nth-child(2)::before {
+    content: "รหัส ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--add td:nth-child(3),
+  .cat-table--add td:nth-child(4) {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .cat-table--add td:nth-child(3)::before {
+    content: "สาขาวิชา ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--add .si-temp-cell::before {
+    content: "รหัสผ่านชั่วคราว ";
+    font-size: 14px;
+    color: var(--c-muted);
+  }
+
+  .cat-table--add .si-temp-none {
+    display: none;
+  }
+}
+
+/* ==================== ผลสอบ: แบบเดียวกับหน้านิสิต ==================== */
+
+.tk-update {
+  align-items: center;
+}
+
+.tk-update > span {
+  font-size: 14px;
+  color: rgba(255, 255, 255, .88);
+}
+
+.tk-update .is-busy svg {
+  animation: spin .8s linear infinite;
+}
+
+.tk-num {
+  min-width: 24px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--c-primary-soft);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--c-primary);
+}
+
+.tk-export {
+  align-self: center;
+  min-height: 48px;
+}
+
+.tk-risk-filters {
+  border-top: 1px solid var(--c-line-2);
+}
+
+.tk-shown {
+  margin: 0;
+  padding: 10px 24px;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.tk-shown:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tk-update .is-busy svg {
+    animation: none;
+  }
+}
+
+@media (min-width: 701px) {
+  .tk-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .tk-kpis .cat-kpi {
+    min-width: 0;
+    padding-right: 10px;
+  }
+}
+
+@media (max-width: 700px) {
+  .tk-export {
+    width: 100%;
+  }
+
+  .tk .cat-table td:nth-child(1):not([colspan]) {
+    flex: 1 1 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .tk .cat-table .tk-sent {
+    flex: 1 1 100%;
+  }
+
+  .cat-table--scores td:nth-child(2)::before,
+  .cat-table--live td:nth-child(3)::before {
+    content: "ผู้มีสิทธิ์ ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--scores td:nth-child(3)::before {
+    content: "ส่งแล้ว ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--scores td:nth-child(4)::before {
+    content: "เฉลี่ย ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--live td:nth-child(2) {
+    flex: 1 1 100%;
+  }
+
+  .cat-table--live td:nth-child(2)::before {
+    content: "ปิดสอบ ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--live td:nth-child(4)::before {
+    content: "กำลังทำ ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--live td.tk-sent > span::before {
+    content: "ส่งแล้ว ";
+    color: var(--c-muted);
+  }
+}
+
+@media (max-width: 700px) {
+  .cat-table--risk .sr-row--more td.tk-col-more {
+    order: -1;
+    flex: none;
+    width: auto;
+  }
+
+  .tk .cat-table--risk .sr-row--more td:nth-child(1) {
+    order: -2;
+    flex: 1 1 calc(100% - 70px);
+  }
+
+  .cat-table--risk > tbody > tr:not(.sr-sub) > td:nth-child(3)::before {
+    content: "ชั้นปี ";
+    color: var(--c-muted);
+  }
+
+  .cat-table .tk-res {
+    display: table;
+    min-width: 560px;
+  }
+
+  .cat-table .tk-res thead {
+    display: table-header-group;
+  }
+
+  .cat-table .tk-res tbody {
+    display: table-row-group;
+  }
+
+  .cat-table .tk-res tr:not([hidden]) {
+    display: table-row;
+  }
+
+  .tk .cat-table .tk-res th,
+  .tk .cat-table .tk-res td:nth-child(n) {
+    display: table-cell;
+    padding: 10px 12px;
+  }
+
+  .cat-table--risk tr.sr-sub > td {
+    max-width: 100%;
+  }
+}
+
+@media (min-width: 701px) {
+  .tk .cat-table > thead > tr > th:last-child,
+  .tk .cat-table > tbody > tr:not(.sr-sub) > td:last-child {
+    padding-right: 24px;
+  }
+}
+
+@media (max-width: 700px) {
+  .cat-table--risk .sr-row--more.is-open {
+    background: var(--c-primary-soft);
+  }
+
+  #tkRisk .cat-table--risk .sr-row--more > td {
+    background: none;
+  }
+
+  .cat-table--risk tr.sr-sub {
+    background: var(--c-primary-soft);
+  }
+
+  .cat-table--risk tr.sr-sub:not([hidden]) {
+    padding: 0 8px 12px;
+  }
+
+  #tkRisk .cat-table--risk tr.sr-sub > td {
+    padding: 0;
+    background: none;
+  }
+
+  .cat-table--scores td.center {
+    text-align: left;
+  }
+
+  .cat-table--scores td:nth-child(3),
+  .cat-table--scores td:nth-child(4) {
+    flex: 1 1 100%;
+  }
+
+  .cat-table--scores td small.block {
+    display: inline;
+    margin-left: 6px;
+  }
+
+  .cat-table--scores tr:hover > td {
+    background: none;
   }
 }

@@ -50,12 +50,70 @@
         $('tkRows').appendChild(tr);
     }
 
+    // ---------- แท็บ ----------
+    var tabs = Array.prototype.slice.call(root.querySelectorAll('[role="tab"]'));
+    var ink = el('span', 'cv-tabs__ink is-instant');
+    ink.setAttribute('aria-hidden', 'true');
+    tabs[0].parentNode.insertBefore(ink, tabs[0]);
+
+    function placeInk(instant) {
+        var on = tabs.filter(function (t) { return t.getAttribute('aria-selected') === 'true'; })[0];
+        ink.classList.toggle('is-instant', instant);
+        ink.style.width = on.offsetWidth + 'px';
+        ink.style.transform = 'translateX(' + on.offsetLeft + 'px)';
+        ink.classList.add('is-ready');
+    }
+
+    function selectTab(tab, focus) {
+        var panel = tab.getAttribute('aria-controls');
+        tabs.forEach(function (t) {
+            var on = t === tab;
+            t.setAttribute('aria-selected', String(on));
+            t.tabIndex = on ? 0 : -1;
+            $(t.getAttribute('aria-controls')).hidden = !on;
+        });
+        root.querySelectorAll('[data-panel]').forEach(function (n) {
+            n.hidden = n.dataset.panel.split(' ').indexOf(panel) === -1;
+        });
+        placeInk(false);
+        if (focus) {
+            tab.focus();
+        }
+        if (tab.scrollIntoView && tab.parentNode.scrollWidth > tab.parentNode.clientWidth) {
+            tab.parentNode.scrollLeft = tab.offsetLeft - 16;
+        }
+    }
+
+    tabs.forEach(function (t, i) {
+        t.addEventListener('click', function () { selectTab(t); });
+        t.addEventListener('keydown', function (e) {
+            var n = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+            if (n) {
+                e.preventDefault();
+                selectTab(tabs[(i + n + tabs.length) % tabs.length], true);
+            }
+        });
+    });
+
+    window.addEventListener('resize', function () { placeInk(true); });
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function () { placeInk(true); });
+    }
+    selectTab({ live: $('tabLive'), risk: $('tabRisk') }[new URLSearchParams(window.location.search).get('tab')] || tabs[0]);
+    placeInk(true);
+
+    function setCount(id, n) {
+        $(id).textContent = num(n);
+        $(id).hidden = !n;
+        placeInk(true);
+    }
+
     // ---------- สรุป ----------
     function renderStats(o) {
         var ex = (o.summary || {}).exams || {};
         $('tkAll').textContent = num((+ex.draft || 0) + (+ex.published || 0) + (+ex.closed || 0) + (+ex.archived || 0));
-        $('tkAllSub').textContent = 'ร่าง ' + num(ex.draft) + ' · เผยแพร่ ' + num(ex.published) + (+ex.archived ? ' · เก็บถาวร ' + num(ex.archived) : '');
         $('tkOpen').textContent = num((o.live_exams || []).length);
+        setCount('tkLiveCount', (o.live_exams || []).length);
         $('tkActive').textContent = num((o.security || {}).active_attempts_now);
         $('tkClosed').textContent = num(ex.closed);
     }
@@ -195,7 +253,7 @@
                 return;
             }
             go(Number(b.dataset.page));
-            var card = $(prefix + 'Pager').closest('.tk-card');
+            var card = $(prefix + 'Pager').closest('.cat-sheet');
             if (card.getBoundingClientRect().top < 0) {
                 card.scrollIntoView({ block: 'start' });
             }
@@ -437,7 +495,8 @@
             $('tkRiskYear').value = '';
             $('tkRiskProgram').value = '';
             filterRisk();
-            $('tkRisk').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            selectTab($('tabRisk'));
+            $('tkSheet').scrollIntoView({ behavior: 'smooth', block: 'start' });
             $('tkRiskSearch').focus({ preventScroll: true });
         });
     }
@@ -514,8 +573,7 @@
             return;
         }
         var list = riskShown = filteredRisk();
-        $('tkRiskCount').textContent = num(riskList.length) + ' คน';
-        $('tkRiskCount').hidden = !riskList.length;
+        setCount('tkRiskCount', riskList.length);
         $('tkRiskShown').textContent = riskList.length && list.length !== riskList.length ? 'พบ ' + num(list.length) + ' จาก ' + num(riskList.length) + ' คน' : '';
         $('tkRiskExport').disabled = !list.length;
         if (!list.length) {
@@ -727,7 +785,7 @@
                 riskList = [];
                 riskShown = [];
                 buildRiskFilters();
-                $('tkRiskCount').hidden = true;
+                setCount('tkRiskCount', 0);
                 $('tkRiskShown').textContent = '';
                 $('tkRiskFoot').hidden = true;
                 $('tkRiskExport').disabled = true;
@@ -1155,16 +1213,20 @@
             });
             var cur = terms.filter(function (t) { return t.status === 'active'; })[0];
             if (cur) {
+                Array.prototype.forEach.call(sel.options, function (o) { o.defaultSelected = o.value === String(cur.id_academic_terms); });
                 sel.value = String(cur.id_academic_terms);
             }
             sel.disabled = false;
         });
     }
 
+    var courseTerm = null;
+
     function loadCourses() {
         var sel = $('tkCourse');
         var keep = sel.value;
         var term = $('tkTerm').value;
+        courseTerm = term;
         sel.disabled = true;
         return Api.get('/api/reports/tracking-courses' + (term ? '?academic_terms_id=' + encodeURIComponent(term) : ''), { quiet: true }).then(function (res) {
             var list = res.ok ? (res.data || {}).courses || [] : [];
@@ -1217,7 +1279,7 @@
         $(id).addEventListener('change', function () {
             scorePage = 1;
             riskPage = 1;
-            loadScores();
+            (courseTerm === $('tkTerm').value ? Promise.resolve() : loadCourses()).then(loadScores);
         });
     });
     if ($('tkRiskSearch')) {
