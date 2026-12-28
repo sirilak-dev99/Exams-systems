@@ -1,7 +1,10 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $teachersMode = ($usersMode ?? '') === 'teachers';
-$crumbTitle  = $teachersMode ? 'จัดการอาจารย์' : 'ผู้ใช้และสิทธิ์';
+$crumbTitle  = $teachersMode ? 'อาจารย์' : 'ผู้ใช้และสิทธิ์';
+if ($teachersMode) {
+    $pageTitle = 'อาจารย์';
+}
 $pageScripts = $teachersMode ? ['/js/pages/admin-users.js'] : ['/js/user-summary.js', '/js/pages/admin-users.js'];
 require dirname(__DIR__) . '/includes/header.php';
 
@@ -18,30 +21,55 @@ if (!array_key_exists($roleTab, $roleTabs)) {
     $roleTab = '';
 }
 $secNo = $teachersMode ? 0 : 1;
+
+// ---------- ตัวเลขสรุปอาจารย์: [id, ชื่อ, ไอคอน] ----------
+$kpis = [
+    ['auKpiTotal', 'อาจารย์ทั้งหมด', 'users'],
+    ['auKpiOn', 'ใช้งานอยู่', 'check'],
+    ['auKpiOff', 'ปิดใช้งาน', 'lock'],
+];
 ?>
 <div class="at-page" id="adminUsers" data-user="<?= (int)($authUser['id_users'] ?? 0) ?>" data-mode="<?= $teachersMode ? 'teachers' : '' ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
-    <?php $banner = $teachersMode ? [
-        'id'      => 'auTitle',
-        'icon'    => 'user',
-        'title'   => 'อาจารย์',
-        'text'    => 'เพิ่มอาจารย์ทีละคนผ่านฟอร์ม แก้ไขข้อมูล และเปิดหรือปิดการใช้งานบัญชี',
-        'actions' => '<button class="btn btn--primary" type="button" id="auNew">+ เพิ่มอาจารย์</button>',
-    ] : [
+    <?php if ($teachersMode): ?>
+    <section class="home-head nw-head cat-head" aria-labelledby="auTitle">
+        <div class="nw-head__top">
+            <div class="home-head__text">
+                <h1 id="auTitle">อาจารย์</h1>
+                <p class="home-head__date"><?= ui_icon('user', 18) ?><span>ทะเบียนอาจารย์ผู้สอน ข้อมูลสังกัด และการเปิดหรือปิดใช้งานบัญชี</span></p>
+            </div>
+            <div class="qbk-actions">
+                <button class="btn slc-head__btn" type="button" id="auNew"><?= ui_icon('file-plus', 18) ?> เพิ่มอาจารย์</button>
+            </div>
+        </div>
+        <ul class="home-kpis cat-kpis au-kpis" aria-label="สรุปบัญชีอาจารย์">
+            <?php foreach ($kpis as [$key, $label, $icon]): ?>
+                <li class="cat-kpi">
+                    <span class="home-kpi__icon" aria-hidden="true"><?= ui_icon($icon, 20) ?></span>
+                    <span class="home-kpi__text"><b id="<?= Security::escape($key) ?>">—</b><span><?= Security::escape($label) ?></span></span>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    </section>
+    <?php else: ?>
+    <?php $banner = [
         'id'      => 'auTitle',
         'icon'    => 'shield',
         'title'   => 'ผู้ใช้และสิทธิ์',
         'text'    => 'บัญชีผู้ใช้ทุกบทบาท แยกตามหมวด อาจารย์ นักวิชาการ และนิสิต',
         'actions' => '<button class="btn btn--primary" type="button" id="auNew">+ เพิ่มผู้ใช้</button>',
     ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
-
-    <?php if (!$teachersMode): ?>
         <?php require dirname(__DIR__) . '/includes/user-summary.php'; ?>
     <?php endif; ?>
 
     <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
+    <?php if ($teachersMode): ?>
+    <section class="home-sec qbk-sec cat-sheet as-sheet" aria-labelledby="auListTitle">
+        <div class="home-sec__head">
+            <h2 id="auListTitle">รายชื่ออาจารย์</h2>
+        </div>
+    <?php else: ?>
     <div class="cat-card as-card">
-        <?php if (!$teachersMode): ?>
         <nav class="cv-tabbar cat-tabbar cat-tabbar--formal" aria-label="หมวดผู้ใช้">
             <div class="cv-tabs cat-tabs">
                 <?php foreach ($roleTabs as $key => $label): ?>
@@ -51,7 +79,7 @@ $secNo = $teachersMode ? 0 : 1;
             </div>
         </nav>
         <?php endif; ?>
-        <section class="card qb-filters" role="search" aria-label="ตัวกรองผู้ใช้">
+        <section class="card qb-filters<?= $teachersMode ? ' qbk-filters' : '' ?>" role="search" aria-label="<?= $teachersMode ? 'ตัวกรองอาจารย์' : 'ตัวกรองผู้ใช้' ?>">
             <label class="qb-filter" for="auRole" hidden>
                 <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('shield', 22) ?></span>
                 <span class="qb-filter__text"><b>บทบาท</b><select id="auRole"><option value="">ทุกบทบาท</option></select></span>
@@ -78,24 +106,30 @@ $secNo = $teachersMode ? 0 : 1;
                     <option value="email_asc">อีเมล A → Z</option>
                 </select></span>
             </label>
-            <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาผู้ใช้</span><input type="search" id="auSearch" placeholder="ชื่อ อีเมล หรือรหัส" autocomplete="off"></label>
+            <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only"><?= $teachersMode ? 'ค้นหาอาจารย์' : 'ค้นหาผู้ใช้' ?></span><input type="search" id="auSearch" placeholder="<?= $teachersMode ? 'ชื่อ อีเมล หรือรหัสบุคลากร' : 'ชื่อ อีเมล หรือรหัส' ?>" autocomplete="off"></label>
         </section>
+    <?php if ($teachersMode): ?>
+        <div class="as-panel">
+    <?php else: ?>
     </div>
+    <?php endif; ?>
 
     <div class="alert alert--danger au-alert" id="auError" role="alert" hidden><b></b><button class="btn btn--secondary btn--sm" type="button" id="auRetry" hidden>ลองอีกครั้ง</button></div>
 
     <?php /* ---------- รายการ ---------- */ ?>
+    <?php if (!$teachersMode): ?>
     <section class="card card--flush" aria-labelledby="auListTitle">
         <div class="card__head ex-head">
-            <h2 id="auListTitle"><?= ui_icon('users', 24) ?> <?= $teachersMode ? 'รายชื่ออาจารย์' : 'รายชื่อผู้ใช้' ?></h2>
+            <h2 id="auListTitle"><?= ui_icon('users', 24) ?> รายชื่อผู้ใช้</h2>
         </div>
+    <?php endif; ?>
         <div class="table-wrap">
-            <table class="table qb-table au-table">
+            <table class="table qb-table au-table<?= $teachersMode ? ' cat-table cat-table--teachers' : '' ?>">
                 <thead>
                     <tr>
-                        <th scope="col">ผู้ใช้</th>
-                        <th scope="col">รหัส</th>
-                        <th scope="col">บทบาท</th>
+                        <th scope="col"><?= $teachersMode ? 'อาจารย์' : 'ผู้ใช้' ?></th>
+                        <th scope="col"><?= $teachersMode ? 'รหัสบุคลากร' : 'รหัส' ?></th>
+                        <th scope="col"><?= $teachersMode ? 'สาขาวิชา' : 'บทบาท' ?></th>
                         <th scope="col">สถานะ</th>
                         <th scope="col">สร้างเมื่อ</th>
                         <th scope="col" class="center">จัดการ</th>
@@ -108,6 +142,9 @@ $secNo = $teachersMode ? 0 : 1;
             <span id="auCount"></span>
             <nav class="pager" id="auPager" aria-label="เลือกหน้า"></nav>
         </div>
+    <?php if ($teachersMode): ?>
+        </div>
+    <?php endif; ?>
     </section>
 </div>
 
@@ -188,7 +225,7 @@ $secNo = $teachersMode ? 0 : 1;
             </label>
         </fieldset>
         <div class="modal__foot au-foot">
-            <button class="btn btn--danger-outline" type="button" id="auDelete" hidden>ลบผู้ใช้</button>
+            <button class="btn btn--danger-outline" type="button" id="auDelete" hidden><?= $teachersMode ? 'ลบอาจารย์' : 'ลบผู้ใช้' ?></button>
             <span class="grow"></span>
             <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
             <button class="btn btn--primary" type="submit" id="auSave">บันทึก</button>

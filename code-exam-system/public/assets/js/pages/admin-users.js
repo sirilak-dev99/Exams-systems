@@ -125,6 +125,22 @@
         if (window.UserSummary) {
             window.UserSummary.refresh();
         }
+        if (teachersOnly) {
+            loadKpis();
+        }
+    }
+
+    // ---------- ตัวเลขสรุปอาจารย์ ----------
+    function loadKpis() {
+        var path = '/api/admin/users?role=teacher&per_page=1&active=';
+        Promise.all([Api.get(path + '1'), Api.get(path + '0')]).then(function (res) {
+            var ok = res[0].ok && res[1].ok;
+            var on = ok ? Number(res[0].data.total) || 0 : 0;
+            var off = ok ? Number(res[1].data.total) || 0 : 0;
+            $('auKpiTotal').textContent = ok ? (on + off).toLocaleString('th-TH') : '—';
+            $('auKpiOn').textContent = ok ? on.toLocaleString('th-TH') : '—';
+            $('auKpiOff').textContent = ok ? off.toLocaleString('th-TH') : '—';
+        });
     }
 
     function query() {
@@ -161,7 +177,7 @@
             }
             body.removeAttribute('aria-busy');
             if (!res.ok) {
-                setAlert('auError', 'โหลดรายชื่อผู้ใช้ไม่สำเร็จ (' + res.error.message + ')');
+                setAlert('auError', 'โหลดรายชื่อ' + noun + 'ไม่สำเร็จ (' + res.error.message + ')');
                 $('auRetry').hidden = false;
                 users = [];
                 total = 0;
@@ -264,9 +280,9 @@
             var td0 = el('td');
             td0.colSpan = 6;
             var e = el('div', 'empty empty--sm');
-            var filtered = $('auSearch').value.trim() || $('auRole').value || $('auActive').value;
+            var filtered = $('auSearch').value.trim() || $('auRole').value || $('auActive').value || $('auDept').value;
             e.appendChild(el('b', '', failed ? 'ยังแสดงรายชื่อไม่ได้' : filtered ? 'ไม่พบ' + noun + 'ตามที่ค้นหา' : 'ยังไม่มี' + noun));
-            e.appendChild(el('span', 'muted', failed ? 'กด "ลองอีกครั้ง" หรือแจ้งผู้ดูแลระบบถ้ายังไม่หาย' : filtered ? 'ลองเปลี่ยนคำค้นหรือตัวกรอง' : 'กด "+ เพิ่ม' + noun + '" เพื่อเริ่ม'));
+            e.appendChild(el('span', 'muted', failed ? 'กด "ลองอีกครั้ง" หรือแจ้งผู้ดูแลระบบถ้ายังไม่หาย' : filtered ? 'ลองเปลี่ยนคำค้นหรือตัวกรอง' : 'กด "' + (teachersOnly ? '' : '+ ') + 'เพิ่ม' + noun + '" เพื่อเริ่ม'));
             td0.appendChild(e);
             tr0.appendChild(td0);
             body.appendChild(tr0);
@@ -278,20 +294,32 @@
             wrap.appendChild(el('span', 'au-avatar', initials(u.display_name)));
             var t = el('div');
             t.appendChild(el('b', 'block', fullName(u)));
-            t.appendChild(el('small', 'muted', u.email + (u.department ? ' · ' + u.department : '')));
+            t.appendChild(el('small', 'muted', u.email + (u.department && !teachersOnly ? ' · ' + u.department : '')));
             wrap.appendChild(t);
             who.appendChild(wrap);
             tr.appendChild(who);
-            tr.appendChild(el('td', 'code nowrap', u.student_code || u.staff_code || '—'));
-            var rc = el('td');
+            var code = teachersOnly ? u.staff_code : u.student_code || u.staff_code;
+            var cc = el('td', teachersOnly ? 'nowrap' : 'code nowrap', teachersOnly && code ? null : code || '—');
+            if (teachersOnly && code) {
+                cc.appendChild(el('span', 'cat-code', code));
+            }
+            tr.appendChild(cc);
+            var rc = el('td', teachersOnly && !u.department ? 'muted' : '', teachersOnly ? u.department || 'ยังไม่ระบุ' : null);
             var pills = el('div', 'au-pills');
             (u.roles || []).forEach(function (r) {
+                if (teachersOnly && r.name === 'teacher') {
+                    return;
+                }
                 pills.appendChild(el('span', 'au-pill au-pill--' + r.name, roleLabels[r.name] || r.name));
             });
             if (!(u.roles || []).length) {
                 pills.appendChild(el('span', 'muted', 'ไม่มีบทบาท'));
             }
-            rc.appendChild(pills);
+            if (!teachersOnly) {
+                rc.appendChild(pills);
+            } else if (pills.firstChild) {
+                t.appendChild(pills);
+            }
             tr.appendChild(rc);
             var st = el('td');
             st.appendChild(el('span', 'badge ' + (u.active ? 'badge--active' : 'badge--archived'), u.active ? 'ใช้งานอยู่' : 'ปิดใช้งาน'));
@@ -651,9 +679,9 @@
             return;
         }
         UI.confirm({
-            title: 'ลบผู้ใช้ ' + u.display_name + '?',
+            title: 'ลบ' + noun + ' ' + u.display_name + '?',
             text: 'บัญชีจะถูกลบออกจากรายการและเข้าสู่ระบบไม่ได้อีก ถ้าแค่ต้องการระงับชั่วคราว ให้ใช้ "ปิดใช้งาน" แทน',
-            ok: 'ลบผู้ใช้',
+            ok: 'ลบ' + noun,
             danger: true
         }).then(function (yes) {
             if (!yes) {
@@ -667,7 +695,7 @@
                     return;
                 }
                 dialog.close();
-                UI.toast('ลบผู้ใช้ ' + u.display_name + ' แล้ว');
+                UI.toast('ลบ' + noun + ' ' + u.display_name + ' แล้ว');
                 loadUsers();
                 loadRoles().then(loadStats);
             });
@@ -681,5 +709,8 @@
             $('auRole').value = want;
         }
         loadUsers();
+        if (teachersOnly) {
+            loadKpis();
+        }
     });
 })();

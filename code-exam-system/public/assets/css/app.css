@@ -14391,7 +14391,7 @@ button {
 
 .au-staff {
   margin-top: 14px;
-  padding: 14px 16px 4px;
+  padding: 14px 16px 16px;
   border: 1px solid var(--c-line);
   border-radius: 14px;
   background: #F7FAFD;
@@ -40780,5 +40780,58 @@ fieldset.field > legend {
   .si-stat__icon {
     width: 36px;
     height: 36px;
+  }
+}
+
+/* ==================== อาจารย์: แบบเดียวกับหน้านิสิต ==================== */
+
+.cat-table--teachers .au-pills {
+  margin-top: 6px;
+}
+
+@media (max-width: 700px) {
+  .au-kpis .cat-kpi:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .cat-table--teachers td:nth-child(1):not([colspan]) {
+    order: -2;
+    flex: 1 1 calc(100% - 110px);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cat-table--teachers td.qb-actions {
+    order: -1;
+    flex: none;
+  }
+
+  .cat-table--teachers td:nth-child(3) {
+    flex: 1 1 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cat-table--teachers tr.is-muted {
+    background: #FAFAFA;
+  }
+
+  .cat-table--teachers tr.is-muted td {
+    background: none;
+  }
+
+  .cat-table--teachers td:nth-child(2)::before {
+    content: "รหัส ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--teachers td:nth-child(3)::before {
+    content: "สาขาวิชา ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--teachers td:nth-child(5)::before {
+    content: "สร้างเมื่อ ";
+    color: var(--c-muted);
   }
 }
