@@ -100,11 +100,18 @@ $kpis = [
         <?php /* ---------- ทะเบียนนิสิต ---------- */ ?>
         <section id="panelReg" role="tabpanel" aria-labelledby="tabReg" class="as-panel">
             <div class="alert alert--danger" id="arError" role="alert" hidden><b></b></div>
+            <div class="qb-bulk" id="regBulk" role="region" aria-label="จัดการหลายคน" hidden>
+                <b id="regBulkCount" aria-live="polite"></b>
+                <button class="btn qb-bulk__btn" type="button" data-bulk="activate">เปิดบัญชี</button>
+                <button class="btn qb-bulk__btn" type="button" data-bulk="deactivate">ปิดบัญชี</button>
+                <button class="btn qb-bulk__btn" type="button" id="regBulkClear">ยกเลิกการเลือก</button>
+            </div>
+            <label class="as-all"><input type="checkbox" id="regAllMobile"> เลือกทุกคนที่แสดง</label>
             <div class="table-wrap">
                 <table class="table qb-table cat-table cat-table--students">
                     <thead>
                         <tr>
-                            <th scope="col">นิสิต</th>
+                            <th scope="col"><label class="as-pick"><input type="checkbox" id="regAll" aria-label="เลือกทุกคนที่แสดง"> นิสิต</label></th>
                             <th scope="col">รหัสนิสิต</th>
                             <th scope="col">หลักสูตร</th>
                             <th scope="col" class="center">ชั้นปี</th>
@@ -227,5 +234,41 @@ $kpis = [
     </form>
 </div>
 
+<?php /* ---------- รายวิชาที่ลงเรียน ---------- */ ?>
+<template id="asTrash"><?= ui_icon('trash', 18) ?></template>
+<div class="modal" id="cyModal" role="dialog" aria-modal="true" aria-labelledby="cyTitle">
+    <div class="modal__box cy">
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="cyTitle">จัดรายวิชาที่ลงเรียน</h2>
+                <p class="muted" id="cySub"></p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="alert alert--danger" id="cyError" role="alert" hidden><b></b></div>
+        <div class="field">
+            <label class="field__label" for="cyTerm">ภาคการศึกษา</label>
+            <select class="select" id="cyTerm"></select>
+        </div>
+        <ul class="cy-list" id="cyList" aria-live="polite" aria-label="รายวิชาในภาคนี้"></ul>
+        <fieldset class="cy-add" id="cyAdd">
+            <legend>เพิ่มรายวิชา</legend>
+            <div class="field">
+                <label class="field__label" for="cyCourse">รายวิชาที่เปิดสอน</label>
+                <select class="select" id="cyCourse"></select>
+            </div>
+            <div class="field">
+                <label class="field__label" for="cySection">กลุ่ม</label>
+                <select class="select" id="cySection" disabled></select>
+            </div>
+            <button class="btn btn--secondary" type="button" id="cyPut" disabled>เพิ่ม</button>
+        </fieldset>
+        <div class="modal__foot">
+            <span class="muted grow" id="cySum" aria-live="polite"></span>
+            <button class="btn btn--ghost" type="button" data-modal-close>ยกเลิก</button>
+            <button class="btn btn--primary" type="button" id="cySave" disabled>บันทึก</button>
+        </div>
+    </div>
+</div>
 <?php endif; ?>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

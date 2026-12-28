@@ -38,6 +38,8 @@
         VIEW_STUDENT_EXAM_RESULTS: 'เปิดดูผลสอบรายบุคคลของนิสิต',
         UPDATE_SYSTEM_SETTINGS: 'แก้ไขการตั้งค่าระบบ',
         CREATE_STUDENT_ENROLLMENT: 'ลงทะเบียนนิสิตเข้าหลักสูตร',
+        BULK_STUDENT_ACTIVATE: 'เปิดบัญชีนิสิตหลายคน',
+        BULK_STUDENT_DEACTIVATE: 'ปิดบัญชีนิสิตหลายคน',
         GRADUATE_STUDENTS_BATCH: 'บันทึกจบการศึกษา',
         CREATE_USER: 'เพิ่มผู้ใช้',
         UPDATE_USER: 'แก้ไขข้อมูลผู้ใช้',

@@ -197,6 +197,7 @@
 
     // ---------- ทะเบียนนิสิต ----------
     var students = [];
+    var picked = {};
     var offset = 0;
     var timer = null;
 
@@ -229,6 +230,9 @@
             setAlert('arError', '');
             var list = res.data.students || [];
             students = more ? students.concat(list) : list;
+            if (!more) {
+                picked = {};
+            }
             offset = students.length;
             $('regMore').hidden = list.length < PAGE;
             renderStudents();
@@ -271,6 +275,12 @@
             var tr = el('tr', s.active ? '' : 'is-muted');
             var who = el('td');
             var wrap = el('div', 'au-user');
+            var pick = el('input', 'as-pick__box');
+            pick.type = 'checkbox';
+            pick.dataset.pick = s.id_users;
+            pick.checked = !!picked[s.id_users];
+            pick.setAttribute('aria-label', 'เลือก ' + s.display_name);
+            wrap.appendChild(pick);
             wrap.appendChild(el('span', 'au-avatar', initials(s.display_name)));
             var t = el('div');
             t.appendChild(el('b', 'block', s.display_name));
@@ -295,6 +305,9 @@
             } else {
                 st.appendChild(el('span', 'muted', '—'));
             }
+            if (!s.active) {
+                st.appendChild(el('span', 'badge badge--closed as-off', 'ปิดบัญชี'));
+            }
             tr.appendChild(st);
             var act = el('td', 'qb-actions');
             var b = el('button', 'qb-act');
@@ -308,7 +321,96 @@
             body.appendChild(tr);
         });
         $('regCount').textContent = students.length ? 'แสดง ' + students.length + ' คน' + ($('regMore').hidden ? '' : ' · ยังมีอีก') : '';
+        renderBulk();
     }
+
+    // ---------- เปิดหรือปิดบัญชีหลายคน ----------
+    function pickedStudents() {
+        return students.filter(function (s) { return picked[s.id_users]; });
+    }
+
+    function renderBulk() {
+        var n = pickedStudents().length;
+        $('regBulk').hidden = !n;
+        $('regBulkCount').textContent = 'เลือกแล้ว ' + n + ' คน';
+        [$('regAll'), $('regAllMobile')].forEach(function (box) {
+            box.checked = n > 0 && n === students.length;
+            box.indeterminate = n > 0 && n < students.length;
+            box.disabled = !students.length;
+        });
+    }
+
+    function pickAll() {
+        var on = this.checked;
+        picked = {};
+        if (on) {
+            students.forEach(function (s) { picked[s.id_users] = true; });
+        }
+        root.querySelectorAll('[data-pick]').forEach(function (b) { b.checked = on; });
+        renderBulk();
+    }
+
+    function runBulk(btn) {
+        var on = btn.dataset.bulk === 'activate';
+        var word = on ? 'เปิดบัญชี' : 'ปิดบัญชี';
+        var list = pickedStudents().filter(function (s) { return !!s.active !== on; });
+        if (!list.length) {
+            UI.toast('นิสิตที่เลือก' + word + 'อยู่แล้วทุกคน', 'info');
+            return;
+        }
+        var names = list.slice(0, 3).map(function (s) { return s.display_name; }).join(', ') + (list.length > 3 ? ' และอีก ' + (list.length - 3) + ' คน' : '');
+        UI.confirm({
+            title: word + ' ' + list.length + ' คน?',
+            text: names + (on ? ' จะเข้าสู่ระบบได้อีกครั้ง' : ' จะเข้าสู่ระบบไม่ได้ รวมถึงคนที่กำลังทำข้อสอบอยู่ · ข้อมูลเดิมไม่หาย และเปิดบัญชีคืนได้'),
+            ok: word,
+            danger: !on
+        }).then(function (yes) {
+            if (!yes) {
+                return;
+            }
+            busy(btn, true);
+            Api.post('/api/admin/students/bulk-action', {
+                action: btn.dataset.bulk,
+                user_ids: list.map(function (s) { return Number(s.id_users); })
+            }, { quiet: true }).then(function (res) {
+                busy(btn, false);
+                if (!res.ok) {
+                    setAlert('arError', word + 'ไม่สำเร็จ: ' + res.error.message);
+                    return;
+                }
+                setAlert('arError', '');
+                picked = {};
+                list.forEach(function (s) { s.active = on; });
+                renderStudents();
+                UI.toast(word + 'แล้ว ' + res.data.affected_count + ' คน', 'success');
+            });
+        });
+    }
+
+    $('regAll').addEventListener('change', pickAll);
+    $('regAllMobile').addEventListener('change', pickAll);
+    $('regBulkClear').addEventListener('click', function () {
+        picked = {};
+        renderStudents();
+    });
+    $('regBulk').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-bulk]');
+        if (b) {
+            runBulk(b);
+        }
+    });
+    $('regRows').addEventListener('change', function (e) {
+        var id = e.target.dataset.pick;
+        if (!id) {
+            return;
+        }
+        if (e.target.checked) {
+            picked[id] = true;
+        } else {
+            delete picked[id];
+        }
+        renderBulk();
+    });
 
     $('regSearch').addEventListener('input', function () {
         clearTimeout(timer);
@@ -385,7 +487,15 @@
             edit.type = 'button';
             edit.dataset.enroll = en.id_enrollments;
             edit.setAttribute('aria-label', 'แก้ไขการลงทะเบียน ' + (en.program_code || en.program_name));
-            card.appendChild(edit);
+            var acts = el('div', 'as-enroll__acts');
+            if (en.status === 'studying') {
+                var cy = el('button', 'btn btn--secondary btn--sm', 'จัดรายวิชาที่ลงเรียน');
+                cy.type = 'button';
+                cy.dataset.courses = en.id_enrollments;
+                acts.appendChild(cy);
+            }
+            acts.appendChild(edit);
+            card.appendChild(acts);
             box.appendChild(card);
         });
         renderProgress(box);
@@ -482,6 +592,11 @@
         if (b) {
             var en = (current.enrollments || []).filter(function (x) { return String(x.id_enrollments) === b.dataset.enroll; })[0];
             openEnroll(en, b);
+            return;
+        }
+        var c = e.target.closest('[data-courses]');
+        if (c) {
+            openCourses((current.enrollments || []).filter(function (x) { return String(x.id_enrollments) === c.dataset.courses; })[0], c);
         }
     });
     $('stAddEnroll').addEventListener('click', function () { openEnroll(null, this); });
@@ -562,6 +677,233 @@
             loadStudents(false);
         });
     });
+
+    // ---------- จัดรายวิชาที่ลงเรียน ----------
+    var cyDialog = UI.modal($('cyModal'));
+    var cyEnroll = null;
+    var cyTermNow = '';
+    var cyToken = 0;
+    var cyKeep = [];
+    var cyNew = [];
+    var cyOfferings = [];
+
+    function syncPath() {
+        return '/api/admin/students/' + encodeURIComponent(current.student.id_users) + '/sync-courses';
+    }
+
+    function syncBody(courses, dry) {
+        return { enrollments_id: Number(cyEnroll.id_enrollments), academic_terms_id: Number(cyTermNow), courses: courses, dry_run: dry };
+    }
+
+    function cyRemoved() {
+        return cyKeep.filter(function (c) { return c.remove; });
+    }
+
+    function openCourses(en, trigger) {
+        cyEnroll = en;
+        $('cySub').textContent = current.student.display_name + ' · ' + Api.programLabel(en.program_code, en.program_name) + ' ฉบับ ' + en.version_no;
+        var sel = $('cyTerm');
+        sel.textContent = '';
+        terms.slice().sort(function (a, b) { return b.academic_year - a.academic_year || b.term_no - a.term_no; }).forEach(function (t) {
+            sel.appendChild(option(t.id_academic_terms, 'ภาค ' + t.term_no + '/' + t.academic_year + (t.status === 'active' ? ' (ปัจจุบัน)' : '')));
+        });
+        var active = terms.filter(function (t) { return t.status === 'active'; })[0];
+        if (active) {
+            sel.value = String(active.id_academic_terms);
+        }
+        cyDialog.open(trigger, sel);
+        loadCourses();
+    }
+
+    function loadCourses() {
+        var mine = ++cyToken;
+        cyTermNow = $('cyTerm').value;
+        cyKeep = [];
+        cyNew = [];
+        cyOfferings = [];
+        setAlert('cyError', '');
+        renderCourses();
+        $('cyList').textContent = '';
+        if (!cyTermNow) {
+            $('cyList').appendChild(el('li', 'as-empty', 'ยังไม่มีภาคการศึกษาในระบบ'));
+            return;
+        }
+        $('cyList').appendChild(el('li', 'muted', 'กำลังโหลด…'));
+        Promise.all([
+            Api.post(syncPath(), syncBody([], true), { quiet: true }),
+            Api.get('/course-offerings?status=open&academic_terms_id=' + encodeURIComponent(cyTermNow))
+        ]).then(function (r) {
+            if (mine !== cyToken) {
+                return;
+            }
+            var bad = r.filter(function (x) { return !x.ok; })[0];
+            if (bad) {
+                $('cyList').textContent = '';
+                setAlert('cyError', 'โหลดรายวิชาไม่สำเร็จ: ' + bad.error.message);
+                return;
+            }
+            cyKeep = (r[0].data.dropped || []).map(function (c) {
+                return { id: String(c.course_offerings_id), code: c.course_code, name: c.course_name, section: c.section_no, remove: false };
+            });
+            cyOfferings = (r[1].data.course_offerings || []).filter(function (o) {
+                return String(o.program_versions_id) === String(cyEnroll.program_versions_id) && Number(o.sections_count) > 0;
+            }).sort(function (a, b) { return String(a.course_code).localeCompare(String(b.course_code)); });
+            renderCourses();
+        });
+    }
+
+    function courseRow(c, added) {
+        var li = el('li', added ? 'is-new' : c.remove ? 'is-out' : '');
+        var t = el('div', 'grow');
+        t.appendChild(el('b', 'block', c.code + ' ' + c.name));
+        t.appendChild(el('small', 'muted', 'กลุ่ม ' + c.section));
+        li.appendChild(t);
+        if (added || c.remove) {
+            li.appendChild(el('span', 'badge badge--' + (added ? 'published' : 'closed'), added ? 'จะเพิ่ม' : 'จะนำออก'));
+        }
+        var b = el('button', 'btn btn--ghost btn--sm');
+        b.type = 'button';
+        b.dataset.course = c.id;
+        if (c.remove) {
+            b.textContent = 'เลิกนำออก';
+        } else {
+            b.appendChild($('asTrash').content.cloneNode(true));
+            b.appendChild(document.createTextNode(added ? ' ไม่เพิ่ม' : ' นำออก'));
+        }
+        b.setAttribute('aria-label', b.textContent.trim() + ' ' + c.code);
+        li.appendChild(b);
+        return li;
+    }
+
+    function renderCourses() {
+        var box = $('cyList');
+        box.textContent = '';
+        cyKeep.forEach(function (c) { box.appendChild(courseRow(c, false)); });
+        cyNew.forEach(function (c) { box.appendChild(courseRow(c, true)); });
+        if (!box.children.length) {
+            box.appendChild(el('li', 'as-empty', 'ภาคนี้ยังไม่ได้ลงเรียนวิชาใด'));
+        }
+        var used = {};
+        cyKeep.concat(cyNew).forEach(function (c) { used[c.id] = true; });
+        var free = cyOfferings.filter(function (o) { return !used[String(o.id_course_offerings)]; });
+        var sel = $('cyCourse');
+        sel.textContent = '';
+        sel.appendChild(option('', free.length ? 'เลือกรายวิชา' : 'ไม่มีวิชาอื่นที่เปิดสอนในหลักสูตรนี้'));
+        free.forEach(function (o) { sel.appendChild(option(o.id_course_offerings, o.course_code + ' ' + o.course_name)); });
+        sel.disabled = !free.length;
+        loadCySections();
+        var out = cyRemoved().length;
+        $('cySum').textContent = cyNew.length || out ? [cyNew.length ? 'เพิ่ม ' + cyNew.length + ' วิชา' : '', out ? 'นำออก ' + out + ' วิชา' : ''].filter(Boolean).join(' · ') : 'ยังไม่มีการเปลี่ยนแปลง';
+        $('cySave').disabled = !cyNew.length && !out;
+    }
+
+    function loadCySections() {
+        var id = $('cyCourse').value;
+        var sel = $('cySection');
+        sel.textContent = '';
+        sel.disabled = true;
+        $('cyPut').disabled = true;
+        if (!id) {
+            return;
+        }
+        Api.get('/course-offerings/' + encodeURIComponent(id) + '/sections').then(function (res) {
+            if ($('cyCourse').value !== id) {
+                return;
+            }
+            if (!res.ok) {
+                setAlert('cyError', 'โหลดกลุ่มเรียนไม่สำเร็จ: ' + res.error.message);
+                return;
+            }
+            sel.textContent = '';
+            (res.data.sections || []).forEach(function (x) { sel.appendChild(option(x.section_no, 'กลุ่ม ' + x.section_no)); });
+            sel.disabled = !sel.options.length;
+            $('cyPut').disabled = !sel.options.length;
+        });
+    }
+
+    function idsOf(list, key) {
+        return list.map(function (x) { return String(x[key]); }).sort().join(',');
+    }
+
+    function saveCourses() {
+        var btn = $('cySave');
+        var out = cyRemoved();
+        var courses = cyKeep.filter(function (c) { return !c.remove; }).concat(cyNew).map(function (c) {
+            return { course_code: c.code, section_no: c.section };
+        });
+        setAlert('cyError', '');
+        busy(btn, true);
+        Api.post(syncPath(), syncBody(courses, true), { quiet: true }).then(function (res) {
+            busy(btn, false);
+            if (!res.ok) {
+                setAlert('cyError', res.error.message);
+                return null;
+            }
+            var d = res.data;
+            if ((d.unmatched || []).length || idsOf(d.added || [], 'id_course_offerings') !== idsOf(cyNew, 'id') || idsOf(d.dropped || [], 'course_offerings_id') !== idsOf(out, 'id')) {
+                setAlert('cyError', 'ข้อมูลรายวิชาในระบบไม่ตรงกับที่แสดง จึงยังไม่บันทึก · เปิดหน้าต่างนี้ใหม่ หรือจัดกลุ่มที่แท็บ "รายชื่อตามรายวิชา"');
+                return null;
+            }
+            return out.length ? UI.confirm({
+                title: 'นำออก ' + out.length + ' วิชา?',
+                text: out.map(function (c) { return c.code + ' ' + c.name; }).join(', ') + ' · ' + current.student.display_name + ' จะไม่อยู่ในรายชื่อของวิชานี้ และเพิ่มกลับได้ภายหลัง',
+                ok: 'นำออกและบันทึก',
+                danger: true
+            }) : true;
+        }).then(function (yes) {
+            if (!yes) {
+                return;
+            }
+            busy(btn, true);
+            Api.post(syncPath(), syncBody(courses, false), { quiet: true }).then(function (res) {
+                busy(btn, false);
+                if (!res.ok) {
+                    setAlert('cyError', res.error.message);
+                    return;
+                }
+                cyDialog.close();
+                UI.toast('บันทึกรายวิชาแล้ว · เพิ่ม ' + res.data.added_count + ' วิชา นำออก ' + res.data.dropped_count + ' วิชา', 'success');
+                openStudent(current.student.id_users);
+            });
+        });
+    }
+
+    $('cyTerm').addEventListener('change', function () {
+        if ($('cySave').disabled) {
+            loadCourses();
+            return;
+        }
+        UI.confirm({ title: 'เปลี่ยนภาคการศึกษา?', text: 'รายการที่แก้ไว้ยังไม่ได้บันทึก และจะถูกยกเลิก', ok: 'เปลี่ยนภาค' }).then(function (yes) {
+            if (yes) {
+                loadCourses();
+            } else {
+                $('cyTerm').value = cyTermNow;
+            }
+        });
+    });
+    $('cyCourse').addEventListener('change', loadCySections);
+    $('cyPut').addEventListener('click', function () {
+        var id = $('cyCourse').value;
+        var o = cyOfferings.filter(function (x) { return String(x.id_course_offerings) === id; })[0];
+        if (o && $('cySection').value) {
+            cyNew.push({ id: id, code: o.course_code, name: o.course_name, section: $('cySection').value });
+            renderCourses();
+        }
+    });
+    $('cyList').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-course]');
+        if (!b) {
+            return;
+        }
+        cyNew = cyNew.filter(function (c) { return c.id !== b.dataset.course; });
+        cyKeep.forEach(function (c) {
+            if (c.id === b.dataset.course) {
+                c.remove = !c.remove;
+            }
+        });
+        renderCourses();
+    });
+    $('cySave').addEventListener('click', saveCourses);
 
     // ---------- ประวัติเลื่อนชั้นและจบการศึกษา ----------
     var historyLoaded = false;

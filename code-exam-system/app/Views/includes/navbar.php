@@ -14,6 +14,7 @@ if ($isStaff && !$isTeacher) {
         ['หลักสูตรและรายวิชา', 'school', '/programs', 'programs/index', $catalog],
         ['นิสิต',               'users',  '/admin/students', 'admin/students', []],
         ['อาจารย์',             'user',   '/?view=teachers', 'admin/users', []],
+        ['นำเข้าข้อมูล',        'upload', '/import', 'import/index', ['/import/students', '/import/courses']],
         ['ผลสอบ',              'chart',  '/?view=results', 'exams/results', []],
         ['รายงาน',             'list',   '/?view=reports', 'reports/system', []],
         ['ข่าวประกาศ',          'news',   '/admin/news',     'admin/news',     []],
