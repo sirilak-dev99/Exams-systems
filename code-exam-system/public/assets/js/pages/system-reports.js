@@ -53,8 +53,13 @@
 
     var chevron = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 
-    function table(head, rows) {
-        var box = el('div', 'sr-paged');
+    var rateHint = 'สีเขียว ≥ 80% · สีเหลือง 60–79% · สีแดง < 60%';
+
+    function table(head, rows, title, hint) {
+        var box = el('div', 'sr-paged' + (title ? ' sr-paged--titled' : ''));
+        if (title) {
+            box.appendChild(blockHead(title, hint, rows.length));
+        }
         var wrap = el('div', 'table-wrap');
         var t = el('table', 'table qb-table sr-table');
         var thead = el('thead');
@@ -269,13 +274,9 @@
         var back = el('button', 'sr-crumb__back');
         back.type = 'button';
         back.insertAdjacentHTML('beforeend', '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>');
-        back.appendChild(el('span', '', $('srTitle').textContent));
+        back.appendChild(el('span', '', 'กลับไปรายการทั้งหมด'));
         back.addEventListener('click', leaveDrill);
         nav.appendChild(back);
-        nav.appendChild(el('span', 'sr-crumb__sep', '›'));
-        var cur = el('span', 'sr-crumb__current', r.label);
-        cur.setAttribute('aria-current', 'page');
-        nav.appendChild(cur);
         top.appendChild(nav);
         if (drill.list.length > 1) {
             var step = el('div', 'sr-dv__step');
@@ -333,22 +334,48 @@
         }
     });
 
+    function icon(name, className) {
+        var box = el('span', className);
+        box.setAttribute('aria-hidden', 'true');
+        box.appendChild($('srIcons').content.querySelector('[data-icon="' + name + '"]').firstElementChild.cloneNode(true));
+        return box;
+    }
+
+    function rateTone(v) {
+        return v === null ? 'none' : v >= 80 ? 'good' : v >= 60 ? 'mid' : 'low';
+    }
+
+    function blockHead(title, hint, count) {
+        var head = el('div', 'sr-block__head');
+        var text = el('div', 'sr-block__text');
+        text.appendChild(el('h3', '', title));
+        if (hint) {
+            text.appendChild(el('p', '', hint));
+        }
+        head.appendChild(text);
+        if (count !== undefined) {
+            head.appendChild(el('span', 'sr-group__count', num(count) + ' รายการ'));
+        }
+        return head;
+    }
+
     function bars(title, items, unit, emptyText) {
+        var percent = unit === '%';
         var box = el('section', 'sr-bars');
-        box.appendChild(el('h3', 'sr-bars__title', title));
+        box.appendChild(blockHead(title, percent && items.length ? rateHint : ''));
         if (!items.length) {
             box.appendChild(el('p', 'muted sr-bars__empty', emptyText));
             return box;
         }
-        var max = items.reduce(function (m, it) { return Math.max(m, Number(it[1]) || 0); }, 0) || 1;
+        var max = percent ? 100 : items.reduce(function (m, it) { return Math.max(m, Number(it[1]) || 0); }, 0) || 1;
         var list = el('ul', 'sr-bars__list');
         items.forEach(function (it) {
             var li = el('li', Number(it[1]) ? '' : 'is-zero');
             var top = el('div', 'sr-bars__top');
             top.appendChild(el('span', 'sr-bars__label', it[0]));
-            top.appendChild(el('b', '', num(it[1]) + ' ' + unit));
+            top.appendChild(el('b', '', percent ? pctText(it[1]) : num(it[1]) + ' ' + unit));
             li.appendChild(top);
-            var bar = el('span', 'sr-bars__bar');
+            var bar = el('span', 'sr-bars__bar' + (percent ? ' sr-bars__bar--' + rateTone(it[1]) : ''));
             bar.setAttribute('aria-hidden', 'true');
             var fill = el('span');
             fill.style.width = Math.round((Number(it[1]) || 0) / max * 100) + '%';
@@ -360,12 +387,41 @@
         return box;
     }
 
-    function note(title, text, tone) {
-        var box = el('div', 'empty sr-note' + (tone ? ' sr-note--' + tone : ''));
-        box.appendChild(el('b', '', title));
-        if (text) {
-            box.appendChild(el('span', 'muted', text));
+    function countBar(value, max) {
+        var box = el('div', 'sr-count');
+        box.appendChild(el('b', '', num(value)));
+        var bar = el('span', 'sr-count__bar');
+        bar.setAttribute('aria-hidden', 'true');
+        var fill = el('span');
+        fill.style.width = Math.round((Number(value) || 0) / (max || 1) * 100) + '%';
+        bar.appendChild(fill);
+        box.appendChild(bar);
+        return box;
+    }
+
+    function person(name, sub) {
+        var box = el('div', 'sr-person');
+        box.appendChild(el('b', '', name || '—'));
+        if (sub) {
+            box.appendChild(el('small', '', sub));
         }
+        return box;
+    }
+
+    function maxOf(list, fn) {
+        return list.reduce(function (m, x) { return Math.max(m, Number(fn(x)) || 0); }, 0);
+    }
+
+    function note(title, text, tone) {
+        var alert = tone === 'warn' || tone === 'danger';
+        var box = el('div', (alert ? 'sr-alert sr-alert--' : 'empty sr-note sr-note--') + (tone || 'plain'));
+        box.appendChild(icon(alert ? 'bell' : tone === 'good' ? 'check' : 'search', 'sr-note__icon'));
+        var body = el('div');
+        body.appendChild(el('b', '', title));
+        if (text) {
+            body.appendChild(el('span', '', text));
+        }
+        box.appendChild(body);
         return box;
     }
 
@@ -373,22 +429,32 @@
         if (/ผ่าน \/ ไม่ผ่าน/.test(label) || /^0(\D|$)/.test(String(value)) || value === '—') {
             return '';
         }
-        if (/ไม่ผ่าน|ไม่สำเร็จ|ขาดสอบ|มีผู้ไม่ผ่าน/.test(label)) {
+        if (/ไม่ผ่าน|ไม่สำเร็จ|ขาดสอบ/.test(label)) {
             return 'red';
         }
         if (/รอตรวจ|ยังไม่|ซ้ำ|เกินมา|พัก/.test(label)) {
             return 'amber';
         }
-        return /อัตราผ่าน|กำลังศึกษา|สำเร็จการศึกษา/.test(label) ? 'green' : '';
+        return /อัตราผ่าน|กำลังศึกษา|สำเร็จการศึกษา|ไม่มีคนขาด/.test(label) ? 'green' : '';
+    }
+
+    function sumIcon(label) {
+        return [[/^(นิสิต|อาจารย์|เจ้าหน้าที่|ผู้)|ไม่ผ่าน(ทั้ง|มาก)/, 'users'], [/อัตรา|สัดส่วน|เฉลี่ย|จาก/, 'chart'], [/รอตรวจ/, 'bell'], [/ล่าสุด$/, 'calendar'], [/ส่งออก(ทั้ง|คำ)|30 วัน/, 'download'], [/เข้าสู่ระบบ|ไม่สำเร็จ/, 'lock'],
+            [/ข้อสอบ.*ซ้ำ|เกินมา/, 'layers'], [/วิชา/, 'book'], [/ชุด/, 'clip'], [/ข้อสอบ|ระบุบท/, 'file'], [/แนวคิด|กลุ่ม|บทเรียน|เลื่อนชั้น/, 'layers'], [/ผ่าน|จบ|สำเร็จ/, 'check']]
+            .filter(function (r) { return r[0].test(label); }).map(function (r) { return r[1]; })[0] || 'users';
     }
 
     function summary(items) {
         var dl = el('dl', 'sr-sum');
+        dl.dataset.count = items.length;
         items.forEach(function (it) {
             var d = el('div');
             d.dataset.tone = sumTone(it[0], it[1]);
             d.appendChild(el('dt', '', it[0]));
-            d.appendChild(el('dd', '', it[1]));
+            var dd = el('dd', '');
+            dd.appendChild(icon(sumIcon(it[0]), 'sr-sum__icon'));
+            dd.appendChild(document.createTextNode(it[1]));
+            d.appendChild(dd);
             dl.appendChild(d);
         });
         return dl;
@@ -657,7 +723,9 @@
         }
         var sum = $('srContent').querySelector('.sr-sum');
         if (sum && isWhole(o)) {
-            paper.appendChild(sum.cloneNode(true));
+            var copy = sum.cloneNode(true);
+            copy.querySelectorAll('.sr-sum__icon').forEach(function (n) { n.remove(); });
+            paper.appendChild(copy);
         }
         var t = el('table', 'srp__table');
         var thead = el('thead');
@@ -742,10 +810,11 @@
                         return;
                     }
                     shown += list.length;
+                    var coded = byRole[k].some(function (u) { return u.student_code; });
                     holder.appendChild(group(label(k), list.length, table(
-                        [['ชื่อ'], ['อีเมล'], ['รหัสนิสิต'], ['สถานะ']],
+                        [['ชื่อและอีเมล']].concat(coded ? [['รหัสนิสิต', 'nowrap']] : [], [['สถานะ', 'sr-col-status']]),
                         list.map(function (u) {
-                            return [u.display_name, u.email, u.student_code, el('span', 'badge ex-status--' + (u.active ? 'published' : 'archived'), u.active ? 'ใช้งาน' : 'ระงับ')];
+                            return [person(u.display_name, u.email)].concat(coded ? [u.student_code] : [], el('span', 'badge ex-status--' + (u.active ? 'published' : 'archived'), u.active ? 'ใช้งาน' : 'ระงับ'));
                         })
                     )));
                 });
@@ -809,6 +878,7 @@
             });
             var emptyGroups = r.groups.filter(function (g) { return !byGroup[g.name]; }).length;
             $('srSub').textContent = 'รายวิชาทั้งหมด ' + num(r.courses.length) + ' วิชา · ' + num(r.groups.length) + ' กลุ่มวิชา' + (emptyGroups ? ' (ยังไม่มีวิชา ' + emptyGroups + ' กลุ่ม)' : '');
+            box.appendChild(summary([['รายวิชาทั้งหมด', num(r.courses.length) + ' วิชา'], ['กลุ่มวิชา', num(r.groups.length) + ' กลุ่ม'], ['กลุ่มที่ยังไม่มีวิชา', num(emptyGroups) + ' กลุ่ม']]));
             var holder = el('div', 'sr-stack');
             box.appendChild(holder);
             function draw(q) {
@@ -822,7 +892,7 @@
                     }
                     shown += list.length;
                     holder.appendChild(group(n, list.length, table(
-                        [['รหัสวิชา'], ['ชื่อวิชา'], ['ผู้สร้าง']],
+                        [['รหัสวิชา', 'sr-col-code'], ['ชื่อวิชา'], ['ผู้สร้าง', 'nowrap']],
                         list.map(function (c) { return [el('span', 'cat-code', c.code), c.name, c.created_by_name]; })
                     )));
                 });
@@ -897,7 +967,7 @@
                             pick: String(x.course.id_courses),
                             detail: function () { return conceptDetail(x); }
                         };
-                    })
+                    }), 'แนวคิดของแต่ละวิชา', 'กดแถวเพื่อดูชื่อแนวคิดหลักและแนวคิดย่อย'
                 ));
             }
             draw('');
@@ -980,8 +1050,12 @@
             ['ประวัติการเข้าสู่ระบบ', 'สำเร็จ / ไม่สำเร็จ · IP · ช่องทาง', '/admin/settings?view=logins', 'lock']].forEach(function (l) {
             var a = el('a', 'sr-link');
             a.href = Api.url(l[2]);
-            a.appendChild(el('b', '', l[0]));
-            a.appendChild(el('span', 'muted', l[1]));
+            a.appendChild(icon(l[3], 'sr-link__icon'));
+            var text = el('span', 'sr-link__text');
+            text.appendChild(el('b', '', l[0]));
+            text.appendChild(el('small', '', l[1]));
+            a.appendChild(text);
+            a.appendChild(icon('arrow', 'sr-link__go'));
             links.appendChild(a);
         });
         Api.get('/api/admin/login-logs/summary?window_min=1440').then(function (res) {
@@ -1153,8 +1227,8 @@
             $('srSub').textContent = 'นับข้อสอบที่ข้อความโจทย์ตรงกันในวิชาเดียวกัน · แสดงเฉพาะตัวเลข';
             box.appendChild(summary([['กลุ่มข้อสอบที่ซ้ำ', num(groups) + ' กลุ่ม'], ['ข้อที่เกินมา', num(extra) + ' ข้อ']]));
             box.appendChild(groups
-                ? note('พบข้อสอบที่โจทย์ซ้ำกัน', 'อาจารย์ผู้รับผิดชอบรายวิชาตรวจและลบข้อที่ซ้ำได้ที่คลังข้อสอบ')
-                : note('ไม่พบข้อสอบที่ซ้ำกัน'));
+                ? note('พบข้อสอบที่โจทย์ซ้ำกัน', 'อาจารย์ผู้รับผิดชอบรายวิชาตรวจและลบข้อที่ซ้ำได้ที่คลังข้อสอบ', 'warn')
+                : note('ไม่พบข้อสอบที่ซ้ำกัน', '', 'good'));
             exportReady({
                 file: 'duplicate-questions',
                 head: ['กลุ่มข้อสอบที่ซ้ำ', 'ข้อที่เกินมา'],
@@ -1218,12 +1292,12 @@
                         return {
                             label: c.course_code + ' ' + c.course_name,
                             sub: 'จำนวนข้อสอบในคลังของวิชานี้ แยกตามบทและแนวคิดหลัก',
-                            cells: [el('span', 'cat-code', c.course_code), c.course_name, num(c.question_count),
+                            cells: [el('span', 'cat-code', c.course_code), c.course_name, countBar(c.question_count, maxOf(courses, function (x) { return x.question_count; })),
                                 num((byCourse[c.courses_id] || []).length), num((conceptsBy[c.courses_id] || []).length)],
                             pick: String(c.courses_id),
                             detail: courseDetail(c)
                         };
-                    })
+                    }), 'จำนวนข้อสอบแต่ละวิชา', 'เรียงจากมากไปน้อย · กดแถวเพื่อดูแยกตามบทและแนวคิดหลัก'
                 ));
             }
             draw('');
@@ -1279,7 +1353,7 @@
                 box.appendChild(note('ยังไม่มีข้อมูลแนวคิดหลัก'));
                 return;
             }
-            var holder = el('div');
+            var holder = el('div', 'sr-stack');
             box.appendChild(holder);
             function draw(q) {
                 holder.textContent = '';
@@ -1293,8 +1367,8 @@
                 holder.appendChild(table(
                     [['รหัสวิชา'], ['แนวคิดหลัก'], ['จำนวนข้อสอบ', 'center']],
                     list.map(function (c) {
-                        return [el('span', 'cat-code', c.course_code), c.main_concept_name, num(c.question_count)];
-                    })
+                        return [el('span', 'cat-code', c.course_code), c.main_concept_name, countBar(c.question_count, maxOf(rows, function (x) { return x.question_count; }))];
+                    }), 'จำนวนข้อสอบแต่ละแนวคิด', 'เรียงจากมากไปน้อย'
                 ));
             }
             draw('');
@@ -1329,6 +1403,7 @@
                 box.appendChild(filterActive(bankKind[current]) ? note('ไม่พบข้อมูลตามตัวกรอง', 'ลองขยายช่วงวันที่หรือเลือกทุกสถานะ') : note('ยังไม่มีข้อมูล'));
                 return;
             }
+            box.appendChild(summary([[unit === 'ชุด' ? 'ชุดสอบที่ออก' : 'ข้อสอบที่ออก', num(total) + ' ' + unit], ['อาจารย์ผู้ออก', num(rows.length) + ' คน'], ['เฉลี่ยต่อคน', num(Math.round(total / rows.length * 10) / 10) + ' ' + unit]]));
             var holder = el('div', 'sr-stack');
             box.appendChild(holder);
             function draw(q) {
@@ -1339,8 +1414,9 @@
                     return;
                 }
                 holder.appendChild(table(
-                    [['ชื่อ'], ['อีเมล'], ['จำนวน (' + unit + ')', 'center']],
-                    list.map(function (u) { return [u.display_name, u.email, num(u[key])]; })
+                    [['ชื่อและอีเมล'], ['จำนวน (' + unit + ')', 'center']],
+                    list.map(function (u) { return [person(u.display_name, u.email), countBar(u[key], maxOf(rows, function (x) { return x[key]; }))]; }),
+                    unit === 'ชุด' ? 'จำนวนชุดสอบของแต่ละคน' : 'จำนวนข้อสอบของแต่ละคน', 'เรียงจากมากไปน้อย'
                 ));
             }
             draw('');
@@ -1458,8 +1534,7 @@
     }
 
     function rateBadge(v) {
-        var tone = v === null ? 'none' : v >= 80 ? 'good' : v >= 60 ? 'mid' : 'low';
-        return el('span', 'sr-rate sr-rate--' + tone, pctText(v));
+        return el('span', 'sr-rate sr-rate--' + rateTone(v), pctText(v));
     }
 
     function groupBy(list, keyFn) {
@@ -1477,17 +1552,12 @@
     }
 
     function resultNotes() {
-        var n = el('ul', 'sr-defs');
-        [
+        return defBox([
             'อัตราผ่าน = ผ่าน ÷ (ผ่าน + ไม่ผ่าน) นับเฉพาะคนที่ตรวจครบแล้ว ใช้เกณฑ์ผ่านของแต่ละรายวิชา',
             'รอตรวจ = ส่งแล้วแต่ยังมีข้อเขียนที่อาจารย์ยังไม่ได้ให้คะแนน จึงยังไม่นับผ่านหรือไม่ผ่าน',
             'ขาดสอบ = มีสิทธิ์สอบแต่ไม่ได้ส่งจนหมดเวลา · ยังไม่ได้สอบ = ชุดสอบยังไม่หมดเวลา ยังเข้าสอบได้',
             'นับเฉพาะชุดสอบที่เผยแพร่หรือปิดแล้ว · คะแนนเป็นคะแนนดิบของแต่ละชุดสอบ · ไม่มีคำตอบหรือเนื้อหาข้อสอบ'
-        ].forEach(function (t) { n.appendChild(el('li', '', t)); });
-        var box = el('section', 'sr-defbox');
-        box.appendChild(el('h3', '', 'คำอธิบาย'));
-        box.appendChild(n);
-        return box;
+        ]);
     }
 
     function examCards(list) {
@@ -1497,33 +1567,37 @@
             var li = el('li', 'sr-ex__item');
             var top = el('div', 'sr-ex__top');
             top.appendChild(el('b', 'sr-ex__title', e.title));
-            top.appendChild(rateBadge(t.rate));
+            top.appendChild(t.rate === null ? el('span', 'sr-rate sr-rate--none', 'ยังไม่มีผล') : rateBadge(t.rate));
             li.appendChild(top);
             li.appendChild(el('small', 'sr-ex__meta', [examStatusLabels[examStatus(e)] || e.status, 'เกณฑ์ผ่าน ' + num(e.pass_percent) + '%', e.mean_score === null ? 'ยังไม่มีคะแนน' : 'เฉลี่ย ' + num(e.mean_score) + ' (ต่ำสุด ' + num(e.min_score) + ' · สูงสุด ' + num(e.max_score) + ')'].join(' · ')));
-            var bar = el('div', 'sr-ex__bar');
-            bar.setAttribute('aria-hidden', 'true');
-            [['pass', t.passed], ['fail', t.failed], ['wait', t.pending], ['doing', t.doing], ['notyet', t.notyet], ['absent', t.absent]].forEach(function (p) {
-                if (p[1] && t.eligible) {
-                    var seg = el('span', 'sr-ex__seg sr-ex__seg--' + p[0]);
-                    seg.style.width = (p[1] / t.eligible * 100) + '%';
-                    bar.appendChild(seg);
-                }
-            });
-            li.appendChild(bar);
-            var legend = el('ul', 'sr-ex__legend');
-            [['pass', 'ผ่าน', t.passed], ['fail', 'ไม่ผ่าน', t.failed], ['wait', 'รอตรวจ', t.pending], ['doing', 'กำลังทำ', t.doing], ['notyet', 'ยังไม่ได้สอบ', t.notyet], ['absent', 'ขาดสอบ', t.absent]].filter(function (p) {
-                return p[2] || (p[0] !== 'doing' && p[0] !== 'notyet');
-            }).forEach(function (p) {
-                var item = el('li');
-                item.appendChild(el('i', 'sr-ex__dot sr-ex__dot--' + p[0]));
-                item.appendChild(document.createTextNode(p[1] + ' ' + num(p[2])));
-                legend.appendChild(item);
-            });
-            legend.appendChild(el('li', 'sr-ex__of', 'จากผู้มีสิทธิ์ ' + num(t.eligible) + ' คน'));
-            li.appendChild(legend);
+            stackBar(li, t);
             ul.appendChild(li);
         });
         return ul;
+    }
+
+    function stackBar(li, t, unit) {
+        var bar = el('div', 'sr-ex__bar');
+        bar.setAttribute('aria-hidden', 'true');
+        [['pass', t.passed], ['fail', t.failed], ['wait', t.pending], ['doing', t.doing], ['notyet', t.notyet], ['absent', t.absent]].forEach(function (p) {
+            if (p[1] && t.eligible) {
+                var seg = el('span', 'sr-ex__seg sr-ex__seg--' + p[0]);
+                seg.style.width = (p[1] / t.eligible * 100) + '%';
+                bar.appendChild(seg);
+            }
+        });
+        li.appendChild(bar);
+        var legend = el('ul', 'sr-ex__legend');
+        [['pass', 'ผ่าน', t.passed], ['fail', 'ไม่ผ่าน', t.failed], ['wait', 'รอตรวจ', t.pending], ['doing', 'กำลังทำ', t.doing], ['notyet', 'ยังไม่ได้สอบ', t.notyet], ['absent', 'ขาดสอบ', t.absent]].filter(function (p) {
+            return p[2] || (p[0] !== 'doing' && p[0] !== 'notyet');
+        }).forEach(function (p) {
+            var item = el('li');
+            item.appendChild(el('i', 'sr-ex__dot sr-ex__dot--' + p[0]));
+            item.appendChild(document.createTextNode(p[1] + ' ' + num(p[2])));
+            legend.appendChild(item);
+        });
+        legend.appendChild(el('li', 'sr-ex__of', 'จากผู้มีสิทธิ์ ' + num(t.eligible) + ' ' + (unit || 'คน')));
+        li.appendChild(legend);
     }
 
     function examExportRow(e, lead) {
@@ -1591,7 +1665,7 @@
                             return d;
                         }
                     };
-                })));
+                }), isCourse ? 'ผลสอบแต่ละรายวิชา' : 'ผลสอบแต่ละหลักสูตร', 'กดแถวเพื่อดูผลรายชุดสอบ'));
             }
             draw('');
             searchFn = draw;
@@ -1670,7 +1744,7 @@
                 holder.appendChild(table(head, list.map(function (g) {
                     var p = g.key.split('|');
                     return [el('span', 'cat-code', p[0]), p[1]].concat(yearKeys.map(function (y) { var c = cnt(g, y); return c ? num(c) : '–'; }), [el('b', '', num(g.t.failed))]);
-                })));
+                }), 'จำนวนผลไม่ผ่านแต่ละรายวิชา', 'หน่วยเป็นคน-ชุด'));
             }
             draw('');
             searchFn = draw;
@@ -1727,18 +1801,13 @@
                     list.map(function (c) {
                         var tone = c.rate >= 20 ? 'low' : c.rate >= 10 ? 'mid' : 'good';
                         return [c.e.title, el('span', 'cat-code', c.e.course_code), num(c.e.eligible_count), num(c.e.submitted_count), num(c.e.absent_count), el('span', 'sr-rate sr-rate--' + tone, pctText(c.rate))];
-                    })
+                    }), 'อัตราขาดสอบแต่ละชุดสอบ', 'สีแดง ≥ 20% · สีเหลือง 10–19% · สีเขียว < 10%'
                 ));
             }
             draw('');
             searchFn = draw;
             $('srSearchWrap').hidden = false;
-            var defs = el('section', 'sr-defbox');
-            defs.appendChild(el('h3', '', 'คำอธิบาย'));
-            var ul = el('ul', 'sr-defs');
-            ['ขาดสอบ = มีสิทธิ์สอบแต่ไม่เข้าสอบจนชุดสอบสิ้นสุด · อัตราขาดสอบ = ขาดสอบ ÷ มีสิทธิ์', 'สีแดง ≥ 20% · สีเหลือง 10–19% · สีเขียว < 10%', 'นับเฉพาะชุดสอบที่ปิดหรือหมดเวลาสอบแล้ว ชุดที่ยังเปิดอยู่ดูได้ในหน้าติดตามผลการสอบ'].forEach(function (x) { ul.appendChild(el('li', '', x)); });
-            defs.appendChild(ul);
-            box.appendChild(defs);
+            box.appendChild(defBox(['ขาดสอบ = มีสิทธิ์สอบแต่ไม่เข้าสอบจนชุดสอบสิ้นสุด · อัตราขาดสอบ = ขาดสอบ ÷ มีสิทธิ์', 'นับเฉพาะชุดสอบที่ปิดหรือหมดเวลาสอบแล้ว ชุดที่ยังเปิดอยู่ดูได้ในหน้าผลสอบ']));
             exportReady({
                 file: 'exam-absence',
                 unit: 'ชุดสอบ',
@@ -1753,7 +1822,7 @@
     // ---------- ภาพรวมภาคการศึกษา ----------
     function kv(title, rows) {
         var sec = el('section', 'sr-kv');
-        sec.appendChild(el('h3', 'sr-kv__title', title));
+        sec.appendChild(blockHead(title));
         var dl = el('dl', 'sr-kv__list');
         rows.forEach(function (r) {
             var d = el('div');
@@ -1775,8 +1844,8 @@
     }
 
     function defBox(lines) {
-        var box = el('section', 'sr-defbox');
-        box.appendChild(el('h3', '', 'คำอธิบาย'));
+        var box = el('details', 'sr-defbox');
+        box.appendChild(el('summary', '', 'คำอธิบายตัวเลขในรายงาน'));
         var ul = el('ul', 'sr-defs');
         lines.forEach(function (x) { ul.appendChild(el('li', '', x)); });
         box.appendChild(ul);
@@ -1827,6 +1896,12 @@
                 ['อัตราขาดสอบ (ชุดที่สิ้นสุดแล้ว)', pctText(pct(closed.absent, closed.eligible))],
                 ['รอตรวจ (คน-ชุด)', num(t.pending)]
             ]));
+            if (t.eligible) {
+                var whole = el('section', 'sr-bars');
+                whole.appendChild(blockHead('ผลของผู้มีสิทธิ์สอบทั้งหมด', 'หน่วยเป็นคน-ชุด'));
+                stackBar(whole, t, 'คน-ชุด');
+                box.appendChild(whole);
+            }
             var grid = el('div', 'sr-kv-grid');
             grid.appendChild(kv('การเรียนการสอน · ' + term, [
                 ['รายวิชาที่เปิดสอน', num(Object.keys(courses).length) + ' วิชา'],
@@ -1954,7 +2029,7 @@
                             return d;
                         }
                     };
-                })));
+                }), 'จำนวนนิสิตแต่ละหลักสูตร', 'หน่วยเป็นคน · กดแถวเพื่อดูสถานภาพและรุ่นที่เข้าศึกษา'));
             }
             draw('');
             searchFn = draw;
@@ -2077,7 +2152,7 @@
                                 return d;
                             }
                         };
-                    })
+                    }), 'รายวิชาที่เปิดสอน', 'กดแถวเพื่อดูกลุ่มเรียนและผู้สอน'
                 ));
             }
             draw('');
@@ -2158,7 +2233,7 @@
                     [['วันที่บันทึก', 'nowrap'], ['ประเภท', 'nowrap'], ['หลักสูตร'], ['ภาค', 'center nowrap'], ['รายการ'], ['จำนวน', 'center nowrap'], ['ผู้บันทึก']],
                     shown.map(function (r) {
                         return [thaiDate(String(r.when).slice(0, 10)), el('span', 'sr-rate ' + (r.kind === 'grad' ? 'sr-rate--good' : 'sr-rate--none'), r.kind === 'grad' ? 'จบการศึกษา' : 'เลื่อนชั้นปี'), r.program, r.term || '—', r.what + (r.note ? ' · ' + r.note : ''), num(r.n) + ' คน', r.by || '—'];
-                    })
+                    }), 'รายการที่บันทึก', 'เรียงจากล่าสุด'
                 ));
             }
             draw('');
@@ -2269,7 +2344,7 @@
                         what.appendChild(el('span', 'sr-rate ' + (l.action === 'EXPORT_EXAM_SCORES' ? 'sr-rate--none' : 'sr-rate--mid'), exportActions[l.action] || l.action));
                         what.appendChild(el('span', 'sr-exp__exam', examName(l)));
                         return [thaiDate(String(l.created_at).slice(0, 10)) + ' ' + String(l.created_at).slice(11, 16), l.actor_name || 'ระบบ', what, String(v.format || '—').toUpperCase(), n === undefined ? '—' : num(n)];
-                    })
+                    }), 'รายการส่งออก', 'เรียงจากล่าสุด'
                 ));
             }
             draw('');

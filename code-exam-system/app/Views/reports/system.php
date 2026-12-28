@@ -134,6 +134,13 @@ $reportGroups = [
     </div>
 </div>
 
+<?php /* ---------- ไอคอนสำหรับเนื้อหารายงาน ---------- */ ?>
+<template id="srIcons">
+    <?php foreach (['arrow', 'bell', 'book', 'calendar', 'chart', 'check', 'clip', 'download', 'file', 'layers', 'list', 'lock', 'log', 'search', 'users'] as $icon): ?>
+        <span data-icon="<?= $icon ?>"><?= ui_icon($icon, 20) ?></span>
+    <?php endforeach; ?>
+</template>
+
 <?php /* ---------- หน้าต่างส่งออก ---------- */ ?>
 <div class="modal" id="srExport" role="dialog" aria-modal="true" aria-labelledby="srExTitle">
     <form class="modal__box sr-export" id="srExForm" novalidate>
