@@ -83,8 +83,8 @@
         box.textContent = '';
         var e = el('div', 'ed-panel empty gr-done');
         e.appendChild(el('span', 'gr-done__icon', '✓'));
-        e.appendChild(el('b', '', 'ตรวจครบแล้ว ' + mine.length + ' คำตอบ'));
-        e.appendChild(el('span', 'muted', 'งานตรวจที่มอบหมายให้คุณในชุดสอบนี้เสร็จทั้งหมดแล้ว · แก้คะแนนได้โดยเลือกคำตอบจากรายการด้านซ้าย'));
+        e.appendChild(el('b', '', mine.length ? 'ตรวจครบแล้ว ' + mine.length + ' คำตอบ' : 'ไม่มีคำตอบที่รอให้คุณตรวจแล้ว'));
+        e.appendChild(el('span', 'muted', (mine.length ? 'งานตรวจที่มอบหมายให้คุณในชุดสอบนี้เสร็จทั้งหมดแล้ว' : 'คำตอบที่ยังไม่มอบหมายผู้ตรวจในชุดสอบนี้ตรวจหมดแล้ว') + ' · แก้คะแนนได้โดยเลือกคำตอบจากรายการด้านซ้าย'));
         var acts = el('div', 'gr-done__acts');
         var back = el('a', 'btn btn--ghost', '← กลับไปงานตรวจของฉัน');
         back.href = Api.url('/exams?view=grading');
@@ -204,6 +204,27 @@
     function firstToOpen(list) {
         var wait = list.filter(function (a) { return stateOf(a) === 'wait'; });
         return wait.filter(canEdit)[0] || wait[0] || list[0] || null;
+    }
+
+    // ---------- คำตอบถัดไปที่ต้องตรวจ ----------
+    function questionOf(a) {
+        for (var i = 0; i < questions.length; i++) {
+            if (questions[i].items.indexOf(a) !== -1) {
+                return i;
+            }
+        }
+        return qIndex;
+    }
+
+    function nextToGrade(was, onlyMine) {
+        var here = questionOf(was);
+        var order = questions.slice(here).concat(questions.slice(0, here)).reduce(function (all, q) { return all.concat(q.items); }, []);
+        var at = order.indexOf(was);
+        var items = questions[here].items;
+        var rest = items.slice(at + 1).concat(items.slice(0, at), order.slice(items.length));
+        return rest.filter(function (a) {
+            return stateOf(a) !== 'done' && (isMine(a) || (!onlyMine && !a.ga && canEdit(a)));
+        })[0] || null;
     }
 
     function graderName(a) {
@@ -865,12 +886,15 @@
             var list2 = visible();
             var after = list2.slice(list2.indexOf(was) + 1).filter(function (a) { return stateOf(a) === 'wait'; })[0];
             var first = was.score === null;
-            var left = answers.filter(function (a) { return a !== was && isMine(a) && stateOf(a) !== 'done'; }).length;
-            if (solo && first && !left) {
+            var next = first ? nextToGrade(was, mine || $('grMine').checked) : null;
+            if (solo && first && !next) {
                 load(was.id).then(showDone);
                 return;
             }
-            load(first && after ? after.id : was.id);
+            if (next) {
+                qIndex = questionOf(next);
+            }
+            load(next ? next.id : first && after ? after.id : was.id);
         });
     }
 
