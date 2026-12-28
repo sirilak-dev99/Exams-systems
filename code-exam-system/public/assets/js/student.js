@@ -262,6 +262,7 @@
         var close = parseSql(x.close_at);
         var used = Number(x.attempts_used) || 0;
         var max = Number(x.max_attempts) || 1;
+        var submitted = Number(x.submitted_count) || 0;
         if (x.active_attempt_id) {
             return 'in_progress';
         }
@@ -269,10 +270,10 @@
             return 'upcoming';
         }
         var inWindow = (!open || now >= open) && (!close || now <= close);
-        if (x.status === 'published' && inWindow && used < max) {
+        if ((x.status === 'published' || x.student_status === 'open') && inWindow && used < max) {
             return 'open';
         }
-        return used > 0 ? 'done' : 'missed';
+        return used > 0 || submitted > 0 ? 'done' : 'missed';
     }
 
     var examLabels = {

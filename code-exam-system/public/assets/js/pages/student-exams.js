@@ -420,7 +420,10 @@
             if (x.total_questions) {
                 facts.push(x.total_questions + ' ข้อ');
             }
-            facts.push('สอบแล้ว ' + (Number(x.attempts_used) || 0) + '/' + (Number(x.max_attempts) || 1) + ' ครั้ง');
+            var usedNow = Number(x.attempts_used) || 0;
+            facts.push(x._state === 'done' && !usedNow
+                ? 'สอบแล้ว ' + (Number(x.submitted_count) || 0) + ' ครั้ง'
+                : 'สอบแล้ว ' + usedNow + '/' + (Number(x.max_attempts) || 1) + ' ครั้ง');
             body.appendChild(el('span', 'home-card__sub se-card__facts', facts.join(' · ')));
             var flags = el('div', 'se-card__flags');
             if (Number(x.require_exam_code) === 1) {
