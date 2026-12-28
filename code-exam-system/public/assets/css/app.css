@@ -42111,3 +42111,362 @@ fieldset.field > legend {
     grid-column: 1 / -1;
   }
 }
+
+/* ==================== นำเข้าข้อสอบ ==================== */
+
+.qi .qi-tabs {
+  width: 100%;
+  max-width: 320px;
+}
+
+.si-file[hidden],
+.si-picked[hidden],
+.iq-drop[hidden] {
+  display: none;
+}
+
+.qi-sample {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+  padding: 16px;
+  border-top: 1px solid var(--c-line);
+  border-bottom: 1px solid var(--c-line);
+  background: #F7F9FC;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.qi-sample p {
+  margin: 0;
+}
+
+.qi-sample em {
+  font-style: normal;
+  color: var(--c-primary);
+}
+
+.qi-sample .is-right {
+  font-weight: 700;
+  color: #15803D;
+}
+
+.qi-preview {
+  min-width: 640px;
+}
+
+.qi-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.qi-table td {
+  vertical-align: top;
+}
+
+@media (min-width: 701px) {
+  .qi-table .qi-q {
+    width: 36%;
+    min-width: 280px;
+  }
+
+  .qi-table th:first-child,
+  .qi-table td:first-child {
+    padding-left: 20px;
+  }
+}
+
+.qi-q .qi-text {
+  display: block;
+  color: var(--c-ink);
+}
+
+.qi-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 15px;
+  color: var(--c-text-2);
+  overflow-wrap: anywhere;
+}
+
+.qi-ans {
+  display: block;
+  margin-top: 6px;
+  font-size: 15px;
+}
+
+.qi-q .is-right {
+  font-weight: 700;
+  color: #15803D;
+}
+
+.qi-right {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--c-success-bg);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.qi-exp {
+  display: block;
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.qi-bloom .select {
+  min-width: 132px;
+}
+
+.qi-topic {
+  max-width: 190px;
+}
+
+.qi-table .qi-hint {
+  color: var(--c-warning);
+}
+
+.si-stat--look {
+  --tone: #B45309;
+}
+
+.qi-opts {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.qi-opts[hidden],
+#qeScoreBox[hidden] {
+  display: none;
+}
+
+.qi-opts .field__hint {
+  margin: 0 0 8px;
+}
+
+.qi-opts .au-seg {
+  margin: 0;
+}
+
+.qi-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.qi-opt .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.qi-opt .qb-act {
+  flex: none;
+}
+
+.qi-opt__tick {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.qi-opt__tick input {
+  width: 20px;
+  height: 20px;
+  accent-color: #15803D;
+}
+
+.qi-opt__tick b,
+.qi-opt__no {
+  min-width: 16px;
+  text-align: center;
+}
+
+.qi-status {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+  text-align: left;
+}
+
+.qi-status[hidden] {
+  display: none;
+}
+
+.qi-status label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1.5px solid var(--c-line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.qi-status label:has(input:checked) {
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
+}
+
+.qi-status label:has(input:focus-visible) {
+  outline: 3px solid var(--c-dewy);
+  outline-offset: 2px;
+}
+
+.qi-status input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--c-primary);
+}
+
+.qi-status b,
+.qi-status small {
+  display: block;
+}
+
+.qi-status b {
+  color: var(--c-ink);
+}
+
+.qi-status small {
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+@media (max-width: 700px) {
+  .qi-sample {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qi .qi-tabs {
+    max-width: none;
+  }
+
+  .qi-preview {
+    min-width: 0;
+  }
+
+  .qi-preview th,
+  .qi-preview td {
+    padding: 10px 8px;
+    font-size: 14px;
+  }
+
+  .qi-table td.qi-topic.is-none {
+    display: none;
+  }
+
+  .qi-table td:nth-child(1):not([colspan])::before {
+    content: "ข้อ ";
+  }
+
+  .qi-table td:nth-child(2) {
+    flex: 1 1 100%;
+  }
+
+  .qi-table td:nth-child(3) {
+    order: -1;
+  }
+
+  .qi-table td:nth-child(1) {
+    order: -2;
+  }
+
+  .qi-table .qi-topic,
+  .qi-table .qi-bloom {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .qi-table .qi-bloom::before {
+    content: "ระดับ Bloom ";
+    color: var(--c-muted);
+  }
+
+  .qi-table .qi-topic::before {
+    content: "แนวคิด ";
+    color: var(--c-muted);
+  }
+}
+
+/* ==================== ชุดสอบ: กำลังสอบตอนนี้ ==================== */
+
+.ex-live[hidden] {
+  display: none;
+}
+
+.ex-live .home-sec__icon {
+  background: #15803D;
+}
+
+.ex-live .home-sec__head h2::before {
+  background: #15803D;
+}
+
+.ex-live__count {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--c-success-bg);
+  color: #166534;
+  font-size: 14px;
+}
+
+.ex-live__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ex-live__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px auto;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 14px 20px;
+}
+
+.ex-live__row + .ex-live__row {
+  border-top: 1px solid var(--c-line-2);
+}
+
+.ex-live__title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-ink);
+  overflow-wrap: anywhere;
+}
+
+.ex-live__text span,
+.ex-live__time span {
+  display: block;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.ex-live__time b {
+  color: #166534;
+}
+
+.ex-live__time .is-soon {
+  color: var(--c-danger);
+}
+
+@media (max-width: 700px) {
+  .ex-live__row {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px 16px;
+  }
+}

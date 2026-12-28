@@ -191,5 +191,5 @@
         });
     }
 
-    window.ImportFile = { read: read, toCsv: toCsv, sizeText: sizeText };
+    window.ImportFile = { read: read, decode: decodeText, toCsv: toCsv, sizeText: sizeText };
 })();

@@ -91,6 +91,15 @@ $stats = [
     </ul>
 </section>
 
+<?php /* ---------- กำลังสอบตอนนี้ ---------- */ ?>
+<section class="home-sec ex-live" id="exLive" aria-labelledby="exLiveTitle" hidden>
+    <div class="home-sec__head">
+        <h2 id="exLiveTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('users', 18) ?></span>กำลังสอบตอนนี้<span class="ex-live__count" id="exLiveCount"></span></h2>
+        <button class="btn btn--secondary btn--sm" type="button" id="exLiveAll" hidden></button>
+    </div>
+    <ul class="ex-live__list" id="exLiveRows"></ul>
+</section>
+
 <section class="home-sec qbk-sec" id="exRoundsCard" aria-labelledby="exListTitle">
 <div class="home-sec__head">
     <h2 id="exListTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('clip', 18) ?></span>รายการชุดสอบ</h2>

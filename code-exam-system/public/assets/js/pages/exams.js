@@ -234,7 +234,88 @@
         document.querySelectorAll('[data-stat]').forEach(function (n) {
             n.textContent = (count[n.dataset.stat] || 0).toLocaleString('th-TH');
         });
+        renderLive();
     }
+
+    // ---------- กำลังสอบตอนนี้ ----------
+    var LIVE_MAX = 3;
+    var liveKey = '';
+
+    function liveExams() {
+        return exams.filter(function (e) { return statusOf(e) === 'live'; })
+            .sort(function (a, b) { return parseDate(a.close_at) - parseDate(b.close_at); });
+    }
+
+    function keyOf(list) {
+        return list.map(function (e) { return e.id_exams; }).join(',');
+    }
+
+    function leftText(close) {
+        var min = Math.max(0, Math.ceil((close - new Date()) / 60000));
+        if (min >= 1440) {
+            return 'เหลือ ' + Math.floor(min / 1440) + ' วัน';
+        }
+        var h = Math.floor(min / 60);
+        return 'เหลือ ' + [h ? h + ' ชม.' : '', min % 60 || !h ? min % 60 + ' นาที' : ''].filter(Boolean).join(' ');
+    }
+
+    function paintLeft() {
+        $('exLiveRows').querySelectorAll('[data-close]').forEach(function (n) {
+            var close = parseDate(n.dataset.close);
+            n.textContent = leftText(close);
+            n.classList.toggle('is-soon', close - new Date() <= 30 * 60000);
+        });
+    }
+
+    function renderLive() {
+        var list = liveExams();
+        var box = $('exLiveRows');
+        liveKey = keyOf(list);
+        $('exLive').hidden = !list.length;
+        $('exLiveCount').textContent = list.length + ' ชุด';
+        $('exLiveAll').hidden = list.length <= LIVE_MAX;
+        $('exLiveAll').textContent = 'ดูทั้งหมด ' + list.length + ' ชุด';
+        box.textContent = '';
+        list.slice(0, LIVE_MAX).forEach(function (e) {
+            var o = offerings[e.course_offerings_id];
+            var close = parseDate(e.close_at);
+            var li = el('li', 'ex-live__row');
+            var text = el('div', 'ex-live__text');
+            var title = el('a', 'ex-live__title', e.title);
+            title.href = Api.url('/exams?exam=' + encodeURIComponent(e.id_exams));
+            text.appendChild(title);
+            text.appendChild(el('span', '', [o ? o.course_code + ' ' + o.course_name : '', kindLabels[e.kind] || e.kind, e.duration_min + ' นาที'].filter(Boolean).join(' · ')));
+            li.appendChild(text);
+            var time = el('div', 'ex-live__time');
+            var left = el('b');
+            left.dataset.close = e.close_at;
+            time.appendChild(left);
+            time.appendChild(el('span', '', 'ปิดสอบ ' + (sameDay(close, new Date()) ? 'วันนี้' : thaiDate(close)) + ' ' + hm(close) + ' น.'));
+            li.appendChild(time);
+            var go = el('a', 'btn btn--primary', 'คุมสอบ');
+            go.href = Api.url('/exams?proctor=' + encodeURIComponent(e.id_exams));
+            go.setAttribute('aria-label', 'คุมสอบ ' + e.title);
+            li.appendChild(go);
+            box.appendChild(li);
+        });
+        paintLeft();
+    }
+
+    $('exLiveAll').addEventListener('click', function () {
+        document.querySelector('[data-stat-filter="live"]').click();
+        $('exRoundsCard').scrollIntoView({ block: 'start' });
+    });
+
+    window.setInterval(function () {
+        if (keyOf(liveExams()) === liveKey) {
+            paintLeft();
+            return;
+        }
+        renderStats();
+        if (menu.hidden) {
+            render();
+        }
+    }, 15000);
 
     document.querySelectorAll('[data-stat-filter]').forEach(function (b) {
         b.addEventListener('click', function () {
