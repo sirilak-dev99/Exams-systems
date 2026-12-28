@@ -15,6 +15,7 @@ final class StudentRegistryService
      * ค้นหาข้อมูลนิสิตและรายวิชาจากรหัสนิสิต (8 หลัก)
      * ตรวจสอบว่ามีบัญชีในระบบหรือยัง และคืนรายวิชาที่จับคู่กับ course_offerings/sections
      */
+    /** @return array<string, mixed> */
     public function lookupByStudentCode(string $studentCode, ?int $academicTermId = null): array
     {
         $code = trim($studentCode);
@@ -88,6 +89,10 @@ final class StudentRegistryService
     /**
      * เปรียบเทียบและ sync รายวิชาของนิสิตในเทอมที่ระบุ
      * ถ้าระบุ $dryRun = true จะคืนเฉพาะ diff (added, dropped, unchanged) โดยไม่แก้ DB
+     */
+    /**
+     * @param array<int, array<string, mixed>> $incomingCoursePairs
+     * @return array<string, mixed>
      */
     public function syncCourses(
         int $userId,
@@ -245,6 +250,10 @@ final class StudentRegistryService
      * จุดเชื่อมแหล่งข้อมูลต้นทาง:
      * ตอนนี้อ่านจากฐานข้อมูลภายใน — หากมี API ระบบทะเบียนจริงในอนาคต ให้แก้เฉพาะเมธอดนี้
      */
+    /**
+     * @param array<string, mixed> $existingUser
+     * @return array<string, mixed>
+     */
     private function fetchFromSource(string $studentCode, ?array $existingUser, ?int $academicTermId): array
     {
         $profile = [
@@ -284,6 +293,8 @@ final class StudentRegistryService
         ];
     }
 
+
+    /** @return array<string, mixed>|null */
     private function matchCourseOffering(string $courseCode, ?string $sectionNo, ?int $academicTermId): ?array
     {
         $sql = "

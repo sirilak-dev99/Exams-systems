@@ -16,6 +16,7 @@ final class ExamModel
         $this->db = Database::getConnection();
     }
 
+    /** @return array<string, mixed>|null */
     public function findCourseOffering(int $offeringId): ?array
     {
         $stmt = $this->db->prepare("
@@ -30,6 +31,10 @@ final class ExamModel
         return $row ?: null;
     }
 
+    /**
+     * @param array<int, int> $sectionIds
+     * @return array<int, int>
+     */
     public function findInvalidSectionIds(int $offeringId, array $sectionIds): array
     {
         if ($sectionIds === []) {
@@ -48,6 +53,7 @@ final class ExamModel
         return array_values(array_diff($sectionIds, $valid));
     }
 
+    /** @return array<string, mixed>|null */
     public function findQuestionVersionWithCourse(int $versionId): ?array
     {
         $stmt = $this->db->prepare("
@@ -67,6 +73,7 @@ final class ExamModel
         return $row ?: null;
     }
 
+    /** @return array<int, array<string, mixed>> */
     public function listExams(
         ?int $courseId = null,
         ?int $offeringId = null,
@@ -129,6 +136,7 @@ final class ExamModel
         return $stmt->fetchAll();
     }
 
+    /** @return array<string, mixed>|null */
     public function findExamDetail(int $examId): ?array
     {
         $stmt = $this->db->prepare("
@@ -168,6 +176,10 @@ final class ExamModel
         ];
     }
 
+    /**
+     * @param array<string, mixed> $data
+     * @param array<int, int> $sectionIds
+     */
     public function createExam(array $data, array $sectionIds): int
     {
         $this->db->beginTransaction();
@@ -243,6 +255,7 @@ final class ExamModel
         }
     }
 
+    /** @param array<int, int> $sectionIds */
     public function syncExamSections(int $examId, int $offeringId, array $sectionIds): void
     {
         $this->db->beginTransaction();
@@ -259,6 +272,7 @@ final class ExamModel
         }
     }
 
+    /** @param array<int, array{questions_id: int, question_version_id: int, sort_order: int, score: float}> $items */
     public function syncExamQuestions(int $examId, int $courseId, array $items): void
     {
         $this->db->beginTransaction();
@@ -325,6 +339,7 @@ final class ExamModel
         return $stmt->execute([':id' => $examId]);
     }
 
+    /** @return array<int, array<string, mixed>> */
     public function getExamSections(int $examId): array
     {
         $stmt = $this->db->prepare("
@@ -339,6 +354,7 @@ final class ExamModel
         return $stmt->fetchAll();
     }
 
+    /** @return array<int, array<string, mixed>> */
     public function getExamQuestions(int $examId): array
     {
         $stmt = $this->db->prepare("
@@ -377,6 +393,7 @@ final class ExamModel
         return (int)$stmt->fetchColumn();
     }
 
+    /** @param array<int, int> $sectionIds */
     private function insertExamSections(int $examId, int $offeringId, array $sectionIds): void
     {
         $stmt = $this->db->prepare("

@@ -210,8 +210,15 @@ final class AttemptModel
         return $questions;
     }
 
-    public function getSavedAnswers(int $attemptId): array
+   /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function getSavedAnswers(int $attemptId, bool $includeGrading = false): array
     {
+        $gradingSelect = $includeGrading
+            ? ",\n                is_correct,\n                score"
+            : '';
+
         $stmt = $this->db->prepare("
             SELECT
                 id_attempt_answers,
@@ -219,7 +226,7 @@ final class AttemptModel
                 question_version_id,
                 answer_text,
                 answered_at,
-                displayed_order
+                displayed_order{$gradingSelect}
             FROM attempt_answers
             WHERE attempts_id = :aid
             ORDER BY id_attempt_answers ASC
@@ -242,7 +249,6 @@ final class AttemptModel
 
         return $rows;
     }
-
     /**
      * [Task 37] เริ่มสอบใน Transaction พร้อม SELECT ... FOR UPDATE ที่ Grant
      */

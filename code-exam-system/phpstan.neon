@@ -1,0 +1,10 @@
+parameters:
+    level: 6
+    paths:
+        - app
+        - core
+    excludePaths:
+        - database/seed_test_data.php
+        - app/Views
+    bootstrapFiles:
+        - config/env.php

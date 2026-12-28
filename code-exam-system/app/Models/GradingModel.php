@@ -14,6 +14,9 @@ final class GradingModel
         $this->db = Database::getConnection();
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function findExamById(int $examId): ?array
     {
         $stmt = $this->db->prepare("
@@ -46,6 +49,9 @@ final class GradingModel
     /**
      * [Task 42] ตรวจคำตอบปรนัยและหลายตัวเลือกตาม question_options.is_correct และ scoring_logic
      * พร้อมคำนวณคะแนนรวม attempts.score ให้เท่ากับผลรวมรายข้อ
+     */
+    /**
+     * @return array<string, mixed>
      */
     public function gradeObjectiveAttempt(int $attemptId, int $graderUserId): array
     {
@@ -238,6 +244,9 @@ final class GradingModel
         }
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function listEssayAnswersByExam(int $examId, ?string $statusFilter = null): array
     {
         $sql = "
@@ -291,6 +300,9 @@ final class GradingModel
     /**
      * ดึงรายการเปลี่ยนแปลงงานตรวจข้อเขียนหลังเวลา since (ไม่ส่งข้อมูลชื่อนิสิต)
      * หากไม่ส่ง since มา จะคืนเฉพาะ server_time สำหรับใช้เป็นจุดเริ่มต้นรอบถัดไป
+     */
+    /**
+     * @return array<string, mixed>
      */
     public function getGradingChanges(int $examId, ?string $since): array
     {
@@ -392,6 +404,9 @@ final class GradingModel
     /**
      * [Task 43] มอบหมายผู้ตรวจอัตนัยรายข้อ พร้อมกันมอบหมายซ้ำในงานที่ยังไม่เสร็จ
      */
+    /**
+     * @return array<string, mixed>
+     */
     public function createGradingAssignment(
         int $examId,
         int $attemptAnswerId,
@@ -473,6 +488,9 @@ final class GradingModel
         }
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function listAssignmentsByExam(int $examId, ?int $graderId = null, ?string $status = null): array
     {
         $sql = "
@@ -511,6 +529,9 @@ final class GradingModel
         return $stmt->fetchAll();
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function findAssignmentById(int $assignmentId): ?array
     {
         $stmt = $this->db->prepare("
@@ -525,6 +546,9 @@ final class GradingModel
         return $row ?: null;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function updateAssignmentStatus(int $assignmentId, string $status, ?string $note, int $actorUserId): array
     {
         $this->db->beginTransaction();
@@ -607,6 +631,10 @@ final class GradingModel
     /**
      * [Task 45] บันทึกคะแนนตามเกณฑ์ Rubric (grading_details), บังคับเหตุผลเมื่อแก้คะแนน
      * และบันทึกประวัติลง score_versions อัตโนมัติผ่าน Trigger
+     */
+    /**
+     * @param array<int, array{criterion_name: string, max_score: float, score_given: float, comments: ?string}> $criteria
+     * @return array<string, mixed>
      */
     public function saveRubricGrade(
         int $attemptAnswerId,
@@ -825,6 +853,9 @@ final class GradingModel
     /**
      * [Task 45] ดึงรายละเอียดเกณฑ์ Rubric (grading_details) และประวัติการแก้คะแนน (score_versions)
      */
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getAnswerGradingDetail(int $attemptAnswerId): ?array
     {
         $stmtAns = $this->db->prepare("
@@ -885,6 +916,9 @@ final class GradingModel
         ];
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function listAssignmentsByGrader(int $graderId, ?string $status = null): array
     {
         $sql = "
@@ -1031,5 +1065,76 @@ final class GradingModel
         ]);
 
         return (bool)$stmt->fetchColumn();
+    }
+
+    public function findAttemptIdByAnswer(int $attemptAnswerId): ?int
+    {
+        $stmt = $this->db->prepare("
+            SELECT attempts_id
+            FROM attempt_answers
+            WHERE id_attempt_answers = :id
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $attemptAnswerId]);
+        $val = $stmt->fetchColumn();
+
+        return $val !== false ? (int)$val : null;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listPendingGradingSummaryByUser(int $userId): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT
+                e.id_exams,
+                e.title AS exam_title,
+                e.status AS exam_status,
+                c.id_courses,
+                c.code AS course_code,
+                c.name AS course_name,
+                COUNT(DISTINCT aa.id_attempt_answers) AS pending_answers_count,
+                COUNT(DISTINCT CASE
+                    WHEN ga.grader_id = :uid_assigned AND ga.status IN ('assigned', 'in_progress')
+                    THEN aa.id_attempt_answers
+                END) AS assigned_to_me_count,
+                MAX(a.submitted_at) AS latest_submitted_at
+            FROM exams e
+            JOIN courses c ON c.id_courses = e.courses_id
+            JOIN attempts a ON a.exams_id = e.id_exams AND a.status IN ('submitted', 'auto_submitted')
+            JOIN attempt_answers aa ON aa.attempts_id = a.id_attempts
+            JOIN exam_questions eq ON eq.id_exam_questions = aa.exam_question_id
+            JOIN questions q ON q.id_questions = eq.questions_id
+            LEFT JOIN grading_assignments ga
+                ON ga.attempt_answer_id = aa.id_attempt_answers
+                AND ga.status IN ('assigned', 'in_progress')
+                WHERE e.deleted_at IS NULL
+                AND c.deleted_at IS NULL
+                AND q.type IN ('short_answer', 'essay', 'matching')
+                AND aa.score IS NULL
+                AND TRIM(COALESCE(aa.answer_text, '')) <> ''
+                AND (
+                    e.created_by = :uid_creator
+                    OR EXISTS (
+                        SELECT 1
+                        FROM section_staff ss
+                        JOIN sections s ON s.id_sections = ss.section_id
+                        WHERE ss.user_id = :uid_staff
+                            AND s.course_offerings_id = e.course_offerings_id
+                    )
+                    OR ga.grader_id = :uid_grader
+                )
+            GROUP BY e.id_exams
+            ORDER BY assigned_to_me_count DESC, pending_answers_count DESC, latest_submitted_at DESC
+        ");
+        $stmt->execute([
+            ':uid_assigned' => $userId,
+            ':uid_creator'  => $userId,
+            ':uid_staff'    => $userId,
+            ':uid_grader'   => $userId,
+        ]);
+
+        return $stmt->fetchAll();
     }
 }

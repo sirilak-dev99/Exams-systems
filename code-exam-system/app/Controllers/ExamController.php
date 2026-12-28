@@ -5,13 +5,14 @@ declare(strict_types=1);
 final class ExamController extends Controller
 {
     private ExamModel $model;
+    private ExamPublishService $service;
 
     public function __construct()
     {
-        $this->model = new ExamModel();
+        $this->model   = new ExamModel();
+        $this->service = new ExamPublishService($this->model);
     }
 
-    // GET /exams
     // GET /exams
     public function index(): void
     {
@@ -32,7 +33,7 @@ final class ExamController extends Controller
             : null;
 
         $allExams = array_values(array_filter(
-            $this->model->listExams($courseId, $offeringId, $search, $status, $sectionId),
+            $this->service->listExams($courseId, $offeringId, $search, $status, $sectionId),
             fn(array $exam): bool => $this->canAccessExam($exam)
         ));
 
@@ -71,7 +72,7 @@ final class ExamController extends Controller
         Security::requirePermission('exam.manage');
 
         $exams = array_values(array_filter(
-            $this->model->listExams(),
+            $this->service->listExams(),
             fn(array $exam): bool => $this->canAccessExam($exam)
         ));
 
@@ -113,7 +114,7 @@ final class ExamController extends Controller
             return;
         }
 
-        $detail = $this->model->findExamDetail($examId);
+        $detail = $this->service->getExamDetail($examId);
         if (!$detail) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
@@ -139,7 +140,7 @@ final class ExamController extends Controller
             return;
         }
 
-        $offering = $this->model->findCourseOffering($offeringId);
+        $offering = $this->service->findCourseOffering($offeringId);
         if (!$offering) {
             $this->json(404, null, ['code' => 'OFFERING_NOT_FOUND', 'message' => 'ไม่พบการเปิดสอนรายวิชา (course_offerings)']);
             return;
@@ -178,7 +179,6 @@ final class ExamController extends Controller
         $closeAt     = trim((string)($input['close_at'] ?? ''));
         $status      = 'draft';
 
-        // เพิ่มตรวจ parent_exam_id ก่อนเรียก $this->model->createExam(...)
         $parentExamId = null;
         if (array_key_exists('parent_exam_id', $input) && $input['parent_exam_id'] !== null && $input['parent_exam_id'] !== '') {
             $parentExamId = $this->parsePositiveId($input['parent_exam_id']);
@@ -186,12 +186,13 @@ final class ExamController extends Controller
                 $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'parent_exam_id ต้องเป็นจำนวนเต็มบวก']);
                 return;
             }
-            $parentDetail = $this->model->findExamDetail($parentExamId);
+            $parentDetail = $this->service->getExamDetail($parentExamId);
             if (!$parentDetail) {
                 $this->json(404, null, ['code' => 'PARENT_EXAM_NOT_FOUND', 'message' => 'ไม่พบชุดข้อสอบหลัก (parent_exam_id) ที่ระบุ']);
                 return;
             }
-            if ((int)$parentDetail['exam']['courses_id'] !== $courseId) {
+            $parentExam = is_array($parentDetail['exam'] ?? null) ? $parentDetail['exam'] : [];
+            if ((int)($parentExam['courses_id'] ?? 0) !== $courseId) {
                 $this->json(422, null, [
                     'code'    => 'PARENT_EXAM_COURSE_MISMATCH',
                     'message' => 'ชุดข้อสอบหลัก (parent_exam_id) ต้องอยู่ในรายวิชาเดียวกัน',
@@ -200,14 +201,13 @@ final class ExamController extends Controller
             }
         }
 
-        $showAnswer  = isset($input['show_answer']) && trim((string)$input['show_answer']) !== ''
+        $showAnswer = isset($input['show_answer']) && trim((string)$input['show_answer']) !== ''
             ? trim((string)$input['show_answer'])
             : null;
 
         if (
             !in_array($kind, ExamModel::ALLOWED_KINDS, true)
             || !in_array($mode, ExamModel::ALLOWED_MODES, true)
-            || !in_array($status, ExamModel::ALLOWED_STATUSES, true)
             || ($showAnswer !== null && !in_array($showAnswer, ExamModel::ALLOWED_SHOW_ANSWER, true))
         ) {
             $this->json(422, null, ['code' => 'VALIDATION_ERROR', 'message' => 'ค่า kind, mode, status หรือ show_answer ไม่ถูกต้อง']);
@@ -230,7 +230,7 @@ final class ExamController extends Controller
             return;
         }
 
-        $invalidSections = $this->model->findInvalidSectionIds($offeringId, $sectionIds);
+        $invalidSections = $this->service->findInvalidSectionIds($offeringId, $sectionIds);
         if ($invalidSections !== []) {
             $this->json(422, null, [
                 'code'    => 'SECTION_OFFERING_MISMATCH',
@@ -239,16 +239,16 @@ final class ExamController extends Controller
             return;
         }
 
-        $examId = $this->model->createExam([
+        $detail = $this->service->createExam([
             'course_offerings_id'      => $offeringId,
             'courses_id'               => $courseId,
             'parent_exam_id'           => $parentExamId,
-            'created_by'               => $this->currentUserId(),
+            'created_by'               => $currentUserId,
             'kind'                     => $kind,
             'title'                    => $title,
             'mode'                     => $mode,
             'duration_min'             => $durationMin,
-            'grace_period_min' => isset($input['grace_period_min']) && $input['grace_period_min'] !== ''
+            'grace_period_min'         => isset($input['grace_period_min']) && $input['grace_period_min'] !== ''
                 ? max(0, (int)$input['grace_period_min'])
                 : $defaultGraceMin,
             'max_attempts'             => $maxAttempts,
@@ -263,7 +263,7 @@ final class ExamController extends Controller
             'status'                   => $status,
         ], $sectionIds);
 
-        $this->json(201, $this->model->findExamDetail($examId), null);
+        $this->json(201, $detail, null);
     }
 
     // POST /exams/{id} (รองรับ _method=DELETE)
@@ -278,7 +278,7 @@ final class ExamController extends Controller
             return;
         }
 
-        $input = $this->readInput();
+        $input  = $this->readInput();
         $method = strtoupper(trim((string)($input['_method'] ?? ($_SERVER['REQUEST_METHOD'] ?? 'POST'))));
         if ($method === 'DELETE') {
             $this->destroy($examId);
@@ -300,7 +300,7 @@ final class ExamController extends Controller
             return;
         }
 
-        $detail = $this->model->findExamDetail($examId);
+        $detail = $this->service->getExamDetail($examId);
         if (!$detail) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
@@ -308,25 +308,15 @@ final class ExamController extends Controller
         if (!$this->assertCanAccessExam($detail)) {
             return;
         }
-        $examStatus = (string)($detail['exam']['status'] ?? '');
-        if ($examStatus !== 'draft') {
-            $this->json(409, null, [
-                'code'    => 'EXAM_NOT_DRAFT',
-                'message' => 'สามารถลบชุดข้อสอบได้เฉพาะสถานะ draft เท่านั้น',
-            ]);
+
+        $result = $this->service->deleteDraftExam($examId);
+        if (isset($result['error']) && is_array($result['error'])) {
+            [$status, $code, $message] = $result['error'];
+            $this->json((int)$status, null, ['code' => (string)$code, 'message' => (string)$message]);
             return;
         }
 
-        if ($this->model->countExamAttempts($examId) > 0) {
-            $this->json(409, null, [
-                'code'    => 'EXAM_HAS_ATTEMPTS',
-                'message' => 'ไม่สามารถลบชุดข้อสอบได้เนื่องจากมีผู้เข้าสอบหรือประวัติการสอบในระบบแล้ว',
-            ]);
-            return;
-        }
-
-        $this->model->softDeleteExam($examId);
-        $this->json(200, ['deleted_id' => $examId], null);
+        $this->json(200, $result['data'] ?? ['deleted_id' => $examId], null);
     }
 
     // POST /exams/{id}/sections
@@ -341,7 +331,7 @@ final class ExamController extends Controller
             return;
         }
 
-        $detail = $this->model->findExamDetail($examId);
+        $detail = $this->service->getExamDetail($examId);
         if (!$detail) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
@@ -349,7 +339,9 @@ final class ExamController extends Controller
         if (!$this->assertCanAccessExam($detail)) {
             return;
         }
-        if (($detail['exam']['status'] ?? '') !== 'draft') {
+
+        $exam = is_array($detail['exam'] ?? null) ? $detail['exam'] : [];
+        if (($exam['status'] ?? '') !== 'draft') {
             $this->json(409, null, [
                 'code'    => 'EXAM_NOT_DRAFT',
                 'message' => 'สามารถแก้ไขกลุ่มเรียนหรือข้อสอบในชุดสอบได้เฉพาะสถานะ draft เท่านั้น',
@@ -364,8 +356,8 @@ final class ExamController extends Controller
             return;
         }
 
-        $offeringId = (int)$detail['exam']['course_offerings_id'];
-        $invalidSections = $this->model->findInvalidSectionIds($offeringId, $sectionIds);
+        $offeringId = (int)($exam['course_offerings_id'] ?? 0);
+        $invalidSections = $this->service->findInvalidSectionIds($offeringId, $sectionIds);
         if ($invalidSections !== []) {
             $this->json(422, null, [
                 'code'    => 'SECTION_OFFERING_MISMATCH',
@@ -374,8 +366,8 @@ final class ExamController extends Controller
             return;
         }
 
-        $this->model->syncExamSections($examId, $offeringId, $sectionIds);
-        $this->json(200, $this->model->findExamDetail($examId), null);
+        $result = $this->service->syncSections($examId, $offeringId, $sectionIds);
+        $this->json(200, $result['data'] ?? null, null);
     }
 
     // POST /exams/{id}/questions
@@ -390,7 +382,7 @@ final class ExamController extends Controller
             return;
         }
 
-        $detail = $this->model->findExamDetail($examId);
+        $detail = $this->service->getExamDetail($examId);
         if (!$detail) {
             $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลชุดข้อสอบ']);
             return;
@@ -398,7 +390,9 @@ final class ExamController extends Controller
         if (!$this->assertCanAccessExam($detail)) {
             return;
         }
-        if (($detail['exam']['status'] ?? '') !== 'draft') {
+
+        $exam = is_array($detail['exam'] ?? null) ? $detail['exam'] : [];
+        if (($exam['status'] ?? '') !== 'draft') {
             $this->json(409, null, [
                 'code'    => 'EXAM_NOT_DRAFT',
                 'message' => 'สามารถแก้ไขกลุ่มเรียนหรือข้อสอบในชุดสอบได้เฉพาะสถานะ draft เท่านั้น',
@@ -413,8 +407,8 @@ final class ExamController extends Controller
             return;
         }
 
-        $examCourseId = (int)$detail['exam']['courses_id'];
-        $prepared = [];
+        $examCourseId = (int)($exam['courses_id'] ?? 0);
+        $prepared     = [];
         $seenVersions = [];
         $seenOrders   = [];
 
@@ -442,7 +436,7 @@ final class ExamController extends Controller
                 return;
             }
 
-            $qv = $this->model->findQuestionVersionWithCourse($versionId);
+            $qv = $this->service->findQuestionVersionWithCourse($versionId);
             if (!$qv || $qv['courses_id'] === null || (int)$qv['courses_id'] !== $examCourseId) {
                 $this->json(422, null, [
                     'code'    => 'QUESTION_VERSION_COURSE_MISMATCH',
@@ -461,19 +455,19 @@ final class ExamController extends Controller
             ];
         }
 
-        try {
-            $this->model->syncExamQuestions($examId, $examCourseId, $prepared);
-        } catch (PDOException $e) {
-            if ($e->getCode() === '45000') {
-                $this->json(409, null, ['code' => 'EXAM_IN_PROGRESS', 'message' => $e->getMessage()]);
-                return;
-            }
-            throw $e;
+        $result = $this->service->syncQuestions($examId, $examCourseId, $prepared);
+        if (isset($result['error']) && is_array($result['error'])) {
+            [$status, $code, $message] = $result['error'];
+            $this->json((int)$status, null, ['code' => (string)$code, 'message' => (string)$message]);
+            return;
         }
 
-        $this->json(200, $this->model->findExamDetail($examId), null);
+        $this->json(200, $result['data'] ?? null, null);
     }
 
+    /**
+     * @param array<string, mixed> $examDetail
+     */
     private function canAccessExam(array $examDetail): bool
     {
         $currentUserId = $this->currentUserId();
@@ -481,7 +475,7 @@ final class ExamController extends Controller
             return false;
         }
 
-        $exam = $examDetail['exam'] ?? $examDetail;
+        $exam      = is_array($examDetail['exam'] ?? null) ? $examDetail['exam'] : $examDetail;
         $createdBy = isset($exam['created_by']) ? (int)$exam['created_by'] : 0;
         $courseId  = isset($exam['courses_id']) ? (int)$exam['courses_id'] : 0;
 
@@ -501,6 +495,9 @@ final class ExamController extends Controller
         return (int)$uid;
     }
 
+    /**
+     * @param array<string, mixed> $examDetail
+     */
     private function assertCanAccessExam(array $examDetail): bool
     {
         if (!$this->canAccessExam($examDetail)) {

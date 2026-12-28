@@ -67,6 +67,7 @@ final class QuestionModel
         return (bool)$stmt->fetchColumn();
     }
 
+    /** @return array<int, array<string, mixed>> */
     public function listQuestions(?int $courseId = null, ?string $status = null): array
     {
         $sql = "
@@ -113,6 +114,7 @@ final class QuestionModel
         return $stmt->fetchAll();
     }
 
+    /** @return array<string, mixed>|null */
     public function findQuestionWithLatestVersion(int $questionId): ?array
     {
         $stmt = $this->db->prepare("
@@ -138,6 +140,7 @@ final class QuestionModel
         ];
     }
 
+    /** @return array<int, array<string, mixed>> */
     public function getVersionsByQuestion(int $questionId): array
     {
         $stmt = $this->db->prepare("
@@ -171,6 +174,7 @@ final class QuestionModel
         return $versions;
     }
 
+    /** @return array<string, mixed>|null */
     public function findVersionById(int $questionId, int $versionId): ?array
     {
         $stmt = $this->db->prepare("
@@ -197,6 +201,7 @@ final class QuestionModel
         return $row;
     }
 
+    /** @return array<int, array<string, mixed>> */
     public function getOptionsByVersion(int $versionId): array
     {
         $stmt = $this->db->prepare("
@@ -220,6 +225,11 @@ final class QuestionModel
     /**
      * สร้างโจทย์ + เวอร์ชันแรก (v1) + ตัวเลือกใน Transaction เดียว
      */
+    /**
+     * @param array<string, mixed> $qData
+     * @param array<int, array<string, mixed>> $options
+     * @return array<string, mixed>
+     */
     public function createQuestionWithInitialVersion(array $qData, array $options, int $userId): array
     {
         $this->db->beginTransaction();
@@ -242,9 +252,9 @@ final class QuestionModel
 
     /**
      * นำเข้าหลายข้อใน Transaction เดียว ถ้าข้อใดล้มเหลวจะไม่บันทึกเลยสักข้อ
-     *
-     * @param array<int, array{q: array, options: array, main_concept_id: ?int, sub_concept_id: ?int}> $items
-     * @return int[] รหัสข้อสอบที่สร้าง
+     **
+     * @param array<int, array{q: array<string, mixed>, options: array<int, array<string, mixed>>, main_concept_id: ?int, sub_concept_id: ?int}> $items
+     * @return int[]
      */
     public function importQuestions(array $items, int $userId): array
     {
@@ -297,7 +307,11 @@ final class QuestionModel
         return $map;
     }
 
-    /** @return array{question_id: int, version_id: int, options: array} ต้องเรียกภายใน Transaction */
+    /**
+     * @param array<string, mixed> $qData
+     * @param array<int, array<string, mixed>> $options
+     * @return array{question_id: int, version_id: int, options: array<int, array<string, mixed>>}
+     */
     private function insertQuestionWithInitialVersion(array $qData, array $options, int $userId): array
     {
         $now = date('Y-m-d H:i:s');
@@ -357,6 +371,11 @@ final class QuestionModel
 
     /**
      * แก้ไขโจทย์: หากถูกใช้ในชุดสอบแล้ว หรือมีการแก้เนื้อหา/ตัวเลือก/Bloom จะสร้างเวอร์ชันใหม่เสมอ (ไม่ทับของเดิม)
+     */
+    /**
+     * @param array<string, mixed> $qData
+     * @param array<int, array<string, mixed>>|null $options
+     * @return array<string, mixed>
      */
     public function updateQuestionCreatingVersion(int $questionId, array $qData, ?array $options, int $userId): array
     {
@@ -556,6 +575,7 @@ final class QuestionModel
         return (bool)$stmt->fetchColumn();
     }
 
+    /** @return int[] */
     public function getTaughtCourseIds(int $userId): array
     {
         if ($userId <= 0) {
@@ -574,6 +594,7 @@ final class QuestionModel
         return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 
+    /** @return array<string, mixed>|null */
     private function findQuestionRow(int $questionId): ?array
     {
         $stmt = $this->db->prepare("SELECT * FROM questions WHERE id_questions = :id LIMIT 1");
@@ -582,6 +603,7 @@ final class QuestionModel
         return $row ?: null;
     }
 
+    /** @return array<string, mixed>|null */
     private function getLatestVersion(int $questionId): ?array
     {
         $stmt = $this->db->prepare("
@@ -596,6 +618,7 @@ final class QuestionModel
         return $row ?: null;
     }
 
+    /** @param array<string, mixed> $snapshot */
     private function insertVersionRow(
         int $questionId,
         int $versionNo,
@@ -631,6 +654,10 @@ final class QuestionModel
         return (int)$this->db->lastInsertId();
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $options
+     * @return array<int, array<string, mixed>>
+     */
     private function normalizeOptions(array $options): array
     {
         $clean = [];
@@ -650,6 +677,10 @@ final class QuestionModel
         return $clean;
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, array<string, mixed>>
+     */
     private function normalizeOptionsFromExisting(array $rows): array
     {
         $clean = [];
@@ -665,6 +696,10 @@ final class QuestionModel
         return $clean;
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $options
+     * @return array<int, array<string, mixed>>
+     */
     private function insertOptionsForVersion(int $versionId, array $options): array
     {
         $stmt = $this->db->prepare("
@@ -700,6 +735,11 @@ final class QuestionModel
         return $result;
     }
 
+    /**
+     * @param array<string, mixed> $qData
+     * @param array<int, array<string, mixed>> $options
+     * @return array<string, mixed>
+     */
     private function buildSnapshot(
         int $versionNo,
         ?int $parentVersionId,
