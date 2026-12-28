@@ -264,11 +264,8 @@ final class AcademicProgressionService
                 e.parent_exam_id,
                 EXISTS(
                     SELECT 1
-                    FROM exam_eligibilities ee
-                    JOIN exam_eligibility_grants g
-                        ON g.exam_eligibilities_id = ee.id_exam_eligibilities
-                    WHERE ee.exams_id = e.id_exams
-                        AND ee.users_id = :grant_user_id
+                    FROM exam_eligibility_grants g
+                    WHERE g.exam_eligibilities_id = ee.id_exam_eligibilities
                         AND g.grant_type = 'make_up'
                 ) AS is_makeup_exam,
                 MAX(COALESCE(a.score, 0)) AS best_score,
@@ -277,6 +274,10 @@ final class AcademicProgressionService
                     (SELECT COALESCE(SUM(eq.score), 0) FROM exam_questions eq WHERE eq.exams_id = e.id_exams)
                 ) AS max_score
             FROM exams e
+            INNER JOIN exam_eligibilities ee
+                    ON ee.exams_id = e.id_exams
+                AND ee.users_id = :elig_user_id
+                AND ee.status = 'eligible'
             LEFT JOIN attempts a
                     ON a.exams_id = e.id_exams
                 AND a.users_id = :user_id
@@ -284,12 +285,12 @@ final class AcademicProgressionService
             WHERE e.course_offerings_id = :offering_id
                 AND e.deleted_at IS NULL
                 AND e.status IN ('published', 'closed')
-            GROUP BY e.id_exams, e.parent_exam_id
+            GROUP BY e.id_exams, e.parent_exam_id, ee.id_exam_eligibilities
         ");
         $stmt->execute([
-            ':offering_id'   => $courseOfferingId,
-            ':user_id'       => $userId,
-            ':grant_user_id' => $userId,
+            ':offering_id'  => $courseOfferingId,
+            ':elig_user_id' => $userId,
+            ':user_id'      => $userId,
         ]);
 
         $groups = [];

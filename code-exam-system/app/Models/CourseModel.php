@@ -301,4 +301,109 @@ final class CourseModel
         $stmtExam->execute([':id' => $courseId]);
         return (bool)$stmtExam->fetchColumn();
     }
+
+    /**
+     * สร้างรายวิชาใหม่ หรือกู้คืนรายวิชาเดิมหากรหัสเคยถูก soft-delete
+     * ป้องกัน Race Condition ด้วย Transaction และจับ SQLSTATE 23000 (1062) เป็น 409
+     *
+     * @return array{id_courses: int, restored: bool}|array{error: array{0:int,1:string,2:string}}
+     */
+    public function createOrRestoreCourse(array $data): array
+    {
+        $code = strtoupper(trim((string)$data['code']));
+
+        $this->db->beginTransaction();
+        try {
+            $stmtFind = $this->db->prepare("
+                SELECT id_courses, deleted_at
+                FROM courses
+                WHERE UPPER(code) = :code
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $stmtFind->execute([':code' => $code]);
+            $existing = $stmtFind->fetch();
+
+            if ($existing) {
+                // ถ้ารหัสยัง Active อยู่ -> ตอบ 409 Conflict
+                if ($existing['deleted_at'] === null) {
+                    $this->db->rollBack();
+                    return ['error' => [409, 'COURSE_CODE_EXISTS', 'รหัสรายวิชานี้มีอยู่ในระบบแล้ว']];
+                }
+
+                // ถ้ารหัสเคยถูก soft-delete -> กู้คืน record เดิม
+                $courseId = (int)$existing['id_courses'];
+                $stmtRestore = $this->db->prepare("
+                    UPDATE courses
+                    SET course_groups_id = :course_groups_id,
+                        code = :code,
+                        name = :name,
+                        deleted_at = NULL,
+                        updated_at = NOW()
+                    WHERE id_courses = :id
+                ");
+                $stmtRestore->execute([
+                    ':course_groups_id' => $data['course_groups_id'],
+                    ':code'             => $code,
+                    ':name'             => $data['name'],
+                    ':id'               => $courseId,
+                ]);
+
+                $this->db->commit();
+                return [
+                    'id_courses' => $courseId,
+                    'restored'   => true,
+                ];
+            }
+
+            // รหัสใหม่ -> สร้าง record ใหม่
+            $stmtInsert = $this->db->prepare("
+                INSERT INTO courses (
+                    course_groups_id,
+                    created_by,
+                    code,
+                    name,
+                    created_at,
+                    updated_at,
+                    deleted_at
+                ) VALUES (
+                    :course_groups_id,
+                    :created_by,
+                    :code,
+                    :name,
+                    NOW(),
+                    NOW(),
+                    NULL
+                )
+            ");
+            $stmtInsert->execute([
+                ':course_groups_id' => $data['course_groups_id'],
+                ':created_by'       => $data['created_by'],
+                ':code'             => $code,
+                ':name'             => $data['name'],
+            ]);
+            $courseId = (int)$this->db->lastInsertId();
+
+            $this->db->commit();
+            return [
+                'id_courses' => $courseId,
+                'restored'   => false,
+            ];
+        } catch (PDOException $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            // ดัก Race Condition กรณี 2 Request ยิงรหัสเดียวกันเข้ามาพร้อมกัน
+            $driverCode = (int)($e->errorInfo[1] ?? 0);
+            if ($e->getCode() === '23000' && $driverCode === 1062) {
+                return ['error' => [409, 'COURSE_CODE_EXISTS', 'รหัสรายวิชานี้มีอยู่ในระบบแล้ว']];
+            }
+            throw $e;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
 }

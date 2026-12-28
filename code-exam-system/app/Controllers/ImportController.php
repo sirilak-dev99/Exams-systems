@@ -112,14 +112,14 @@ final class ImportController extends Controller
     {
         Security::requireRole(['admin', 'academic_staff']);
 
-        $csv = "\xEF\xBB\xBF"
-            . "student_code,email,display_name,password,program_versions_id,admission_year,current_year_level,started_at,academic_terms_id,courses\r\n"
-            . "66160101,66160101@go.buu.ac.th,นายสมชาย ใจดี,123456,1,2566,4,2023-06-01,1,\"IT401:1;IT402:1\"\r\n"
-            . "66160102,66160102@go.buu.ac.th,นางสาวสมหญิง รักเรียน,,1,2566,4,2023-06-01,1,\"IT401:2\"\r\n";
-
-        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Type: text/csv; charset=UTF-8');
         header('Content-Disposition: attachment; filename="students_import_template.csv"');
-        echo $csv;
+
+        // UTF-8 BOM เพื่อให้เปิดใน Excel ภาษาไทยไม่เพี้ยน
+        echo "\xEF\xBB\xBF";
+        echo "student_code,email,display_name\n";
+        echo "68160901,68160901@go.buu.ac.th,นายธนพล ตัวอย่าง\n";
+        echo "68160902,68160902@go.buu.ac.th,นางสาวปวีณา ตัวอย่าง\n";
     }
 
     // POST /api/import/students
