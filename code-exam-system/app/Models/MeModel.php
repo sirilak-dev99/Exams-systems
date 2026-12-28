@@ -394,11 +394,16 @@ final class MeModel
             $openTs  = strtotime((string)$effectiveOpen);
             $closeTs = strtotime((string)$effectiveClose);
 
-            if ($activeAttemptId !== null && $r['exam_status'] === 'published' && $nowTs <= $closeTs) {
+            $grantType      = $r['grant_type'] !== null ? (string)$r['grant_type'] : null;
+            $isMakeupActive = ($r['active_grant_id'] !== null && $grantType === 'make_up');
+            $canAccessExam  = ($r['exam_status'] === 'published')
+                || ($r['exam_status'] === 'closed' && $isMakeupActive);
+
+            if ($activeAttemptId !== null && $canAccessExam && $nowTs <= $closeTs) {
                 $studentStatus = 'open';
-            } elseif ($r['exam_status'] === 'published' && $nowTs < $openTs) {
+            } elseif ($canAccessExam && $nowTs < $openTs) {
                 $studentStatus = 'upcoming';
-            } elseif ($r['exam_status'] === 'published' && $nowTs >= $openTs && $nowTs <= $closeTs && $remaining > 0) {
+            } elseif ($canAccessExam && $nowTs >= $openTs && $nowTs <= $closeTs && $remaining > 0) {
                 $studentStatus = 'open';
             } elseif ($submittedCount > 0) {
                 $studentStatus = 'completed';
@@ -426,6 +431,7 @@ final class MeModel
                 'close_at'                 => $effectiveClose,
                 'exam_status'              => $r['exam_status'],
                 'student_status'           => $studentStatus,
+                'grant_type'               => $grantType,
                 'attempts_used'            => $attemptsUsed,
                 'submitted_count'          => $submittedCount,
                 'max_attempts'             => $maxAttempts,

@@ -400,9 +400,9 @@ final class SectionMemberModel
             JOIN user_roles ur ON ur.users_id = u.id_users
             JOIN roles r ON r.id_roles = ur.roles_id
             WHERE u.deleted_at IS NULL
-              AND u.active = 1
-              AND r.name IN ('teacher', 'instructor', 'academic_staff', 'admin', 'super_admin')
-              AND (u.display_name LIKE :kw1 OR u.email LIKE :kw2)
+                AND u.active = 1
+                AND r.name IN ('teacher')
+                AND (u.display_name LIKE :kw1 OR u.email LIKE :kw2)
             ORDER BY u.display_name ASC
             LIMIT :lim
         ");

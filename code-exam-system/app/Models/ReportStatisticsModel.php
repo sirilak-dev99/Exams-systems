@@ -370,12 +370,19 @@ final class ReportStatisticsModel
         $highAttemptIds = $groupN > 0 ? array_map(fn($a) => (int)$a['id_attempts'], array_slice($sortedAttempts, 0, $groupN)) : [];
         $lowAttemptIds  = $groupN > 0 ? array_map(fn($a) => (int)$a['id_attempts'], array_slice($sortedAttempts, -$groupN)) : [];
 
-        $stmtAnsByEq = $this->db->prepare("
-            SELECT attempts_id, is_correct, score
-            FROM attempt_answers
-            WHERE exam_question_id = :eq_id
-                AND question_version_id = :vid
-        ");
+        $selectedAttemptIds = array_map(static fn(array $a): int => (int)$a['id_attempts'], $selectedAttempts);
+        $ansPh = $selectedAttemptIds !== []
+            ? implode(',', array_fill(0, count($selectedAttemptIds), '?'))
+            : '';
+
+        $stmtAnsByVer = $ansPh !== ''
+            ? $this->db->prepare("
+                SELECT attempts_id, is_correct, score
+                FROM attempt_answers
+                WHERE question_version_id = ?
+                    AND attempts_id IN ({$ansPh})
+            ")
+            : null;
 
         foreach ($examQuestions as $eq) {
             $eqId   = (int)$eq['id_exam_questions'];
@@ -383,10 +390,12 @@ final class ReportStatisticsModel
             $eqMax  = (float)$eq['item_max_score'];
             $bloom  = (string)$eq['bloom_levels_code'];
 
-            $stmtAnsByEq->execute([':eq_id' => $eqId, ':vid' => $vid]);
             $ansMap = [];
-            foreach ($stmtAnsByEq->fetchAll() as $aRow) {
-                $ansMap[(int)$aRow['attempts_id']] = $aRow;
+            if ($stmtAnsByVer !== null) {
+                $stmtAnsByVer->execute(array_merge([$vid], $selectedAttemptIds));
+                foreach ($stmtAnsByVer->fetchAll() as $aRow) {
+                    $ansMap[(int)$aRow['attempts_id']] = $aRow;
+                }
             }
 
             $correctCount  = 0;
@@ -952,12 +961,37 @@ final class ReportStatisticsModel
         string $mode,
         bool $includeMakeupAttempts = true
     ): array {
+        $params = [':eid' => $examId];
+
+        if ($includeMakeupAttempts) {
+            // รวมชุดแม่ + ชุดลูก (parent_exam_id = :eid) ที่ได้รับ grant แบบ make_up เท่านั้น
+            $examScopeSql = "
+                (
+                    a.exams_id = :eid
+                    OR (
+                        e.parent_exam_id = :parent_eid
+                        AND e.deleted_at IS NULL
+                        AND e.status IN ('published', 'closed')
+                        AND g.grant_type = 'make_up'
+                    )
+                )
+            ";
+            $params[':parent_eid'] = $examId;
+        } else {
+            // ไม่รวมสอบซ่อม (เอาเฉพาะชุดแม่และไม่ใช่ grant make_up/late)
+            $examScopeSql = "
+                a.exams_id = :eid
+                AND COALESCE(g.grant_type, 'normal') NOT IN ('make_up', 'late')
+            ";
+        }
+
         $sql = "
             SELECT a.*
             FROM attempts a
+            JOIN exams e ON e.id_exams = a.exams_id
             LEFT JOIN exam_eligibility_grants g
                 ON g.id_exam_eligibility_grants = a.exam_eligibility_grant_id
-            WHERE a.exams_id = :eid
+            WHERE {$examScopeSql}
                 AND a.status IN ('submitted', 'auto_submitted')
                 AND NOT EXISTS (
                     SELECT 1
@@ -969,15 +1003,13 @@ final class ReportStatisticsModel
                     AND aa.score IS NULL
                 )
         ";
-        if (!$includeMakeupAttempts) {
-            $sql .= " AND COALESCE(g.grant_type, 'normal') NOT IN ('make_up', 'late')";
-        }
-        $params = [':eid' => $examId];
+
         if ($sectionId !== null) {
             $sql .= " AND a.sections_id = :sid";
             $params[':sid'] = $sectionId;
         }
-        $sql .= " ORDER BY a.users_id ASC, COALESCE(a.score, 0) DESC, a.attempt_no DESC";
+
+        $sql .= " ORDER BY a.users_id ASC, COALESCE(a.score, 0) DESC, a.submitted_at ASC, a.id_attempts ASC";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
@@ -995,14 +1027,24 @@ final class ReportStatisticsModel
 
         $picked = [];
         foreach ($byUser as $userAttempts) {
-            usort($userAttempts, fn($a, $b) => ((int)$a['attempt_no']) <=> ((int)$b['attempt_no']));
             if ($mode === 'first') {
+                usort($userAttempts, static function (array $a, array $b): int {
+                    $cmp = strcmp((string)($a['submitted_at'] ?? ''), (string)($b['submitted_at'] ?? ''));
+                    return $cmp !== 0 ? $cmp : ((int)$a['id_attempts'] <=> (int)$b['id_attempts']);
+                });
                 $picked[] = $userAttempts[0];
             } elseif ($mode === 'latest') {
-                $picked[] = $userAttempts[count($userAttempts) - 1];
+                usort($userAttempts, static function (array $a, array $b): int {
+                    $cmp = strcmp((string)($b['submitted_at'] ?? ''), (string)($a['submitted_at'] ?? ''));
+                    return $cmp !== 0 ? $cmp : ((int)$b['id_attempts'] <=> (int)$a['id_attempts']);
+                });
+                $picked[] = $userAttempts[0];
             } else {
-                // highest_score
-                usort($userAttempts, fn($a, $b) => ((float)($b['score'] ?? 0)) <=> ((float)($a['score'] ?? 0)));
+                // highest_score + Tie-breaker คงที่ด้วย id_attempts น้อยกว่า
+                usort($userAttempts, static function (array $a, array $b): int {
+                    $cmp = ((float)($b['score'] ?? 0)) <=> ((float)($a['score'] ?? 0));
+                    return $cmp !== 0 ? $cmp : ((int)$a['id_attempts'] <=> (int)$b['id_attempts']);
+                });
                 $picked[] = $userAttempts[0];
             }
         }

@@ -167,7 +167,8 @@ final class ImportModel
             $resolvedGroupId = null;
             $newGroupName    = null;
 
-            if ($existingCourseId === null) {
+            // ถ้าวิชามีอยู่แล้ว (และไม่ได้ถูก soft-delete): หากไม่ผูกหลักสูตร หรือผูกเข้าหลักสูตรนี้ไปแล้ว ให้ข้าม
+            if ($existingCourseId === null || isset($deletedCourses[$code])) {
                 if ($groupIdRaw !== '') {
                     if (!ctype_digit($groupIdRaw) || !isset($groupsById[(int)$groupIdRaw])) {
                         $rowErrors[] = "ไม่พบ course_groups_id = {$groupIdRaw} ในระบบ";
@@ -256,7 +257,7 @@ final class ImportModel
             $seenInFile[$dedupKey] = true;
 
             // ถ้าวิชามีอยู่แล้ว: หากไม่ผูกหลักสูตร หรือผูกเข้าหลักสูตรนี้ไปแล้ว ให้ข้าม
-            if ($existingCourseId !== null) {
+            if ($existingCourseId !== null && !isset($deletedCourses[$code])) {
                 if ($resolvedPvId === null) {
                     $skipped[] = [
                         'row_no' => $rowNo,
@@ -473,6 +474,18 @@ final class ImportModel
         $today = date('Y-m-d');
         $currentThaiYear = (int)date('Y') + 543;
 
+        // ดึงปีการศึกษาของภาคเรียนที่ active ล่าสุด (ใช้คำนวณชั้นปีอัตโนมัติ)
+        $activeYearRaw = $this->db->query("
+            SELECT academic_year
+            FROM academic_terms
+            WHERE status = 'active'
+            ORDER BY academic_year DESC, term_no DESC
+            LIMIT 1
+        ")->fetchColumn();
+        $activeAcademicYear = ($activeYearRaw !== false && (int)$activeYearRaw >= 2500)
+            ? (int)$activeYearRaw
+            : $currentThaiYear;
+
         foreach ($rows as $entry) {
             $rowNo = $entry['row_no'];
             $d     = $entry['data'];
@@ -500,7 +513,7 @@ final class ImportModel
                 $rowErrors[] = 'password ต้องมีความยาวอย่างน้อย 6 ตัวอักษร';
             }
 
-            // ตรวจสอบข้อมูลการลงทะเบียนหลักสูตร (ทางเลือก)
+            // 3) บังคับต้องมีรุ่นหลักสูตร (จากคอลัมน์ในไฟล์ หรือ defaultProgramVersionId)
             $resolvedPvId = null;
             if ($pvRaw !== '') {
                 if (!ctype_digit($pvRaw) || !isset($validPvIds[(int)$pvRaw])) {
@@ -510,29 +523,39 @@ final class ImportModel
                 }
             } elseif ($defaultProgramVersionId !== null) {
                 $resolvedPvId = $defaultProgramVersionId;
+            } else {
+                $rowErrors[] = 'กรุณาระบุรุ่นหลักสูตร (program_versions_id)';
             }
 
-            $resolvedAdmYear  = null;
-            $resolvedYearLvl  = 1;
-            $resolvedStartAt  = $today;
+            $resolvedAdmYear = null;
+            $resolvedYearLvl = 1;
+            $resolvedStartAt = $today;
 
             if ($resolvedPvId !== null) {
+                // 2) ถ้าไม่ส่ง admission_year ให้ใช้ defaultAdmissionYear หรือคำนวณจากรหัสนิสิต 2 หลักแรก (เช่น 66xxxxxx -> 2566)
                 if ($admYearRaw !== '') {
                     if (!ctype_digit($admYearRaw) || (int)$admYearRaw < 2500) {
                         $rowErrors[] = 'admission_year ต้องเป็นปี พ.ศ. ตั้งแต่ 2500 ขึ้นไป';
                     } else {
                         $resolvedAdmYear = (int)$admYearRaw;
                     }
+                } elseif ($defaultAdmissionYear !== null) {
+                    $resolvedAdmYear = $defaultAdmissionYear;
+                } elseif (preg_match('/^[0-9]{2}/', $studentCode, $mCode)) {
+                    $resolvedAdmYear = 2500 + (int)$mCode[0];
                 } else {
-                    $resolvedAdmYear = $defaultAdmissionYear ?? $currentThaiYear;
+                    $resolvedAdmYear = $activeAcademicYear;
                 }
 
+                // 1) ถ้าไม่ส่ง current_year_level ให้คำนวณจาก (ปีการศึกษาที่ active - admission_year + 1) จำกัดช่วง 1-8
                 if ($yearLvlRaw !== '') {
                     if (!ctype_digit($yearLvlRaw) || (int)$yearLvlRaw < 1 || (int)$yearLvlRaw > 8) {
                         $rowErrors[] = 'current_year_level ต้องอยู่ระหว่าง 1 ถึง 8';
                     } else {
                         $resolvedYearLvl = (int)$yearLvlRaw;
                     }
+                } elseif ($resolvedAdmYear !== null) {
+                    $resolvedYearLvl = max(1, min(8, ($activeAcademicYear - $resolvedAdmYear) + 1));
                 }
 
                 if ($startedAt !== '') {

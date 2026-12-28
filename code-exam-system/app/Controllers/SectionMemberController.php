@@ -40,6 +40,7 @@ final class SectionMemberController extends Controller
     }
 
     // POST /sections/{id}/members
+    // รองรับทั้งเพิ่มรายบุคคล (user_id) และเพิ่มทีละหลายคน (user_ids หรือ members)
     public function memberStore(int|string $id): void
     {
         Security::requirePermission('course.manage');
@@ -57,7 +58,122 @@ final class SectionMemberController extends Controller
             return;
         }
 
-        $input        = $this->readInput();
+        $input      = $this->readInput();
+        $pvId       = (int)$section['program_versions_id'];
+        $offeringId = (int)$section['course_offerings_id'];
+
+        // โหมดเพิ่มทีละหลายคน (Bulk): รองรับทั้ง user_ids: [1, 2] และ members: [{user_id, enrollments_id?}]
+        if (isset($input['user_ids']) || isset($input['members'])) {
+            $rawItems = isset($input['members']) ? $input['members'] : $input['user_ids'];
+            if (!is_array($rawItems) || $rawItems === []) {
+                $this->json(422, null, [
+                    'code'    => 'VALIDATION_ERROR',
+                    'message' => 'กรุณาระบุรายการนิสิต (user_ids หรือ members) อย่างน้อย 1 คน',
+                ]);
+                return;
+            }
+
+            $added   = [];
+            $skipped = [];
+            $failed  = [];
+            $seenIds = [];
+
+            foreach ($rawItems as $idx => $item) {
+                $rawUid = is_array($item) ? ($item['user_id'] ?? '') : $item;
+                $rawEid = is_array($item) ? ($item['enrollments_id'] ?? '') : '';
+
+                $uid = $this->parsePositiveId($rawUid);
+                if ($uid === null) {
+                    $failed[] = [
+                        'index'   => $idx,
+                        'user_id' => $rawUid,
+                        'code'    => 'VALIDATION_ERROR',
+                        'message' => 'user_id ไม่ถูกต้อง',
+                    ];
+                    continue;
+                }
+
+                if (isset($seenIds[$uid])) {
+                    $skipped[] = [
+                        'user_id' => $uid,
+                        'code'    => 'DUPLICATE_IN_REQUEST',
+                        'message' => 'รหัสนิสิตซ้ำในรายการที่ส่งมา',
+                    ];
+                    continue;
+                }
+                $seenIds[$uid] = true;
+
+                $eid = ($rawEid !== '' && $rawEid !== null) ? $this->parsePositiveId($rawEid) : null;
+
+                $user = $this->model->findActiveUser($uid);
+                if (!$user || (int)$user['active'] !== 1) {
+                    $failed[] = [
+                        'user_id' => $uid,
+                        'code'    => 'USER_NOT_FOUND',
+                        'message' => 'ไม่พบบัญชีนิสิต หรือบัญชีถูกระงับการใช้งาน',
+                    ];
+                    continue;
+                }
+
+                $enrollment = $this->model->findStudentEnrollment($uid, $pvId, $eid);
+                if (!$enrollment) {
+                    $failed[] = [
+                        'user_id'      => $uid,
+                        'student_code' => $user['student_code'] ?? null,
+                        'code'         => 'ENROLLMENT_REQUIRED',
+                        'message'      => 'นิสิตยังไม่มีข้อมูล student_program_enrollments ในรุ่นหลักสูตรของรายวิชานี้',
+                    ];
+                    continue;
+                }
+
+                if ($enrollment['status'] !== 'studying') {
+                    $failed[] = [
+                        'user_id'      => $uid,
+                        'student_code' => $user['student_code'] ?? null,
+                        'code'         => 'ENROLLMENT_NOT_STUDYING',
+                        'message'      => 'สถานะการลงทะเบียนหลักสูตรของนิสิตไม่ใช่ studying',
+                    ];
+                    continue;
+                }
+
+                $existingMember = $this->model->findMemberByUserOffering($uid, $offeringId);
+                if ($existingMember) {
+                    $skipped[] = [
+                        'user_id'      => $uid,
+                        'student_code' => $user['student_code'] ?? null,
+                        'code'         => 'DUPLICATE_MEMBER',
+                        'message'      => 'นิสิตคนนี้มีประวัติอยู่ในรายวิชาที่เปิดสอนนี้แล้ว',
+                    ];
+                    continue;
+                }
+
+                $newId = $this->model->addMember([
+                    'user_id'             => $uid,
+                    'enrollments_id'      => (int)$enrollment['id_enrollments'],
+                    'program_versions_id' => $pvId,
+                    'section_id'          => $sectionId,
+                    'course_offerings_id' => $offeringId,
+                ]);
+
+                $added[] = $this->model->findMemberById($newId);
+            }
+
+            $statusCode = count($added) > 0 ? 201 : 200;
+            $this->json($statusCode, [
+                'summary' => [
+                    'requested' => count($rawItems),
+                    'added'     => count($added),
+                    'skipped'   => count($skipped),
+                    'failed'    => count($failed),
+                ],
+                'members' => $added,
+                'skipped' => $skipped,
+                'failed'  => $failed,
+            ], null);
+            return;
+        }
+
+        // โหมดเพิ่มรายบุคคลแบบเดิม (Backward Compatible)
         $userId       = $this->parsePositiveId($input['user_id'] ?? '');
         $enrollmentId = isset($input['enrollments_id']) && $input['enrollments_id'] !== ''
             ? $this->parsePositiveId($input['enrollments_id'])
@@ -73,9 +189,6 @@ final class SectionMemberController extends Controller
             $this->json(404, null, ['code' => 'USER_NOT_FOUND', 'message' => 'ไม่พบบัญชีนิสิต หรือบัญชีถูกระงับการใช้งาน']);
             return;
         }
-
-        $pvId       = (int)$section['program_versions_id'];
-        $offeringId = (int)$section['course_offerings_id'];
 
         $enrollment = $this->model->findStudentEnrollment($userId, $pvId, $enrollmentId);
         if (!$enrollment) {

@@ -187,25 +187,33 @@ final class CourseController extends Controller
             return;
         }
 
-        if ($this->courseModel->courseCodeExists($code)) {
-            $this->json(409, null, ['code' => 'DUPLICATE_COURSE_CODE', 'message' => 'รหัสวิชานี้มีอยู่ในระบบแล้ว']);
-            return;
-        }
-
         $creatorId = $this->resolveCreatorId($input);
         if ($creatorId === null || !$this->courseModel->userExists($creatorId)) {
             $this->json(422, null, ['code' => 'INVALID_CREATOR', 'message' => 'ไม่พบข้อมูลผู้สร้างรายวิชา (created_by) ในระบบ']);
             return;
         }
 
-        $newId = $this->courseModel->createCourse([
+        $result = $this->courseModel->createOrRestoreCourse([
             'course_groups_id' => $groupId,
             'created_by'       => $creatorId,
             'code'             => $code,
             'name'             => $name,
         ]);
 
-        $this->json(201, ['course' => $this->courseModel->findCourseById($newId)], null);
+        if (isset($result['error'])) {
+            [$status, $errCode, $errMsg] = $result['error'];
+            $this->json($status, null, [
+                'code'    => $errCode === 'COURSE_CODE_EXISTS' ? 'DUPLICATE_COURSE_CODE' : $errCode,
+                'message' => $errMsg,
+            ]);
+            return;
+        }
+
+        $courseId = (int)$result['id_courses'];
+        $this->json(201, [
+            'course'   => $this->courseModel->findCourseById($courseId),
+            'restored' => (bool)$result['restored'],
+        ], null);
     }
 
     // POST /courses/{id}
