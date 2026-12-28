@@ -64,6 +64,8 @@
         ink.classList.add('is-ready');
     }
 
+    var ready = false;
+
     function selectTab(tab, focus) {
         var panel = tab.getAttribute('aria-controls');
         tabs.forEach(function (t) {
@@ -76,6 +78,9 @@
             n.hidden = n.dataset.panel.split(' ').indexOf(panel) === -1;
         });
         placeInk(false);
+        if (ready) {
+            syncClear();
+        }
         if (focus) {
             tab.focus();
         }
@@ -449,12 +454,18 @@
 
         var rb = $('tkExRisk');
         if (rb) {
+            var courseId = '';
             var n = riskList.filter(function (s) {
-                return (s.at_risk_courses || []).some(function (c) { return c.course_code === x.course_code; });
+                return (s.at_risk_courses || []).some(function (c) {
+                    var same = c.course_code === x.course_code;
+                    courseId = same ? c.id_courses : courseId;
+                    return same;
+                });
             }).length;
             rb.hidden = !x.course_code || !n;
             rb.textContent = 'ดูนิสิตต่ำกว่าเกณฑ์ของวิชานี้ (' + num(n) + ' คน)';
             rb.dataset.code = x.course_code || '';
+            rb.dataset.course = courseId;
         }
 
         var q = $('tkExQuality');
@@ -489,21 +500,42 @@
 
     if ($('tkExRisk')) {
         $('tkExRisk').addEventListener('click', function () {
-            var code = this.dataset.code;
             exDialog.close();
-            $('tkRiskSearch').value = code;
+            $('tkRiskSearch').value = '';
             $('tkRiskYear').value = '';
             $('tkRiskProgram').value = '';
-            filterRisk();
             selectTab($('tabRisk'));
+            pickCourse(this.dataset.course, this.dataset.code);
             $('tkSheet').scrollIntoView({ behavior: 'smooth', block: 'start' });
-            $('tkRiskSearch').focus({ preventScroll: true });
         });
     }
 
     // ---------- นิสิตต่ำกว่าเกณฑ์ ----------
     var riskList = [];
     var riskShown = [];
+    var riskCourse = null;
+
+    function pickCourse(id, code) {
+        var sel = $('tkCourse');
+        sel.value = String(id);
+        if (sel.value === String(id) && id) {
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+            return;
+        }
+        sel.value = '';
+        $('tkRiskSearch').value = code;
+        filterRisk();
+        syncClear();
+    }
+
+    function renderRiskCourse(shown) {
+        $('tkRiskCourse').hidden = !riskCourse;
+        if (riskCourse) {
+            $('tkRiskCourseName').textContent = riskCourse.text;
+            $('tkRiskCourseFound').textContent = 'ต่ำกว่าเกณฑ์ ' + num(riskList.length) + ' คน';
+        }
+        $('tkRiskShown').textContent = riskList.length && shown !== riskList.length ? 'พบ ' + num(shown) + ' จาก ' + num(riskList.length) + ' คน ตามตัวกรอง' : '';
+    }
 
     function courseCount(s) {
         return Number(s.at_risk_course_count) || (s.at_risk_courses || []).length;
@@ -574,7 +606,7 @@
         }
         var list = riskShown = filteredRisk();
         setCount('tkRiskCount', riskList.length);
-        $('tkRiskShown').textContent = riskList.length && list.length !== riskList.length ? 'พบ ' + num(list.length) + ' จาก ' + num(riskList.length) + ' คน' : '';
+        renderRiskCourse(list.length);
         $('tkRiskExport').disabled = !list.length;
         if (!list.length) {
             $('tkRiskFoot').hidden = true;
@@ -595,8 +627,15 @@
             var cs = el('td');
             var wrap = el('div', 'tk-courses');
             (s.at_risk_courses || []).forEach(function (c) {
-                var t = el('span', 'tag tag--warm', c.course_code);
+                var t = el(riskCourse ? 'span' : 'button', 'tag tag--warm' + (riskCourse ? '' : ' tk-pick'), c.course_code);
                 t.title = c.course_name || '';
+                if (!riskCourse) {
+                    t.type = 'button';
+                    t.title = 'ดูเฉพาะวิชา ' + c.course_code + ' ' + (c.course_name || '');
+                    t.setAttribute('aria-label', t.title);
+                    t.dataset.course = c.id_courses;
+                    t.dataset.code = c.course_code;
+                }
                 wrap.appendChild(t);
             });
             cs.appendChild(wrap);
@@ -735,6 +774,20 @@
         renderRisk();
     }
 
+    if ($('tkRisk')) {
+        $('tkRiskRows').addEventListener('click', function (e) {
+            var b = e.target.closest('.tk-pick');
+            if (b) {
+                pickCourse(b.dataset.course, b.dataset.code);
+            }
+        });
+        $('tkRiskAll').addEventListener('click', function () {
+            $('tkCourse').value = '';
+            $('tkCourse').dispatchEvent(new Event('change', { bubbles: true }));
+            $('tkCourse').focus({ preventScroll: true });
+        });
+    }
+
     if ($('tkRiskPager')) {
         onPager('tkRisk', function (p) {
             riskPage = p;
@@ -757,6 +810,8 @@
             params.push('attempt_type=' + encodeURIComponent($('tkAttempt').value));
         }
         var qs = params.length ? '?' + params.join('&') : '';
+        var chosenCourse = course ? { id: course, text: courseText() } : null;
+        syncClear();
         Api.get('/api/admin/reports/exam-summary' + qs).then(function (res) {
             if (seq !== scoreSeq) {
                 return;
@@ -786,13 +841,16 @@
                 riskShown = [];
                 buildRiskFilters();
                 setCount('tkRiskCount', 0);
-                $('tkRiskShown').textContent = '';
+                riskCourse = chosenCourse;
+                renderRiskCourse(0);
+                $('tkRiskCourse').hidden = true;
                 $('tkRiskFoot').hidden = true;
                 $('tkRiskExport').disabled = true;
                 tableEmpty($('tkRiskRows'), 4, 'โหลดรายชื่อไม่สำเร็จ: ' + res.error.message);
                 return;
             }
             riskList = (res.data || {}).students || [];
+            riskCourse = chosenCourse;
             buildRiskFilters();
             renderRisk();
         });
@@ -1288,6 +1346,35 @@
             $(id).addEventListener('change', filterRisk);
         });
     }
+    // ---------- ล้างตัวกรอง ----------
+    function filterFields() {
+        return ['tkTerm', 'tkCourse', 'tkAttempt', 'tkRiskYear', 'tkRiskProgram', 'tkRiskSort', 'tkRiskSearch'].map($).filter(function (f) { return f && !f.closest('[hidden]'); });
+    }
+
+    function baseOf(f) {
+        if (f.tagName !== 'SELECT') {
+            return '';
+        }
+        var d = Array.prototype.filter.call(f.options, function (o) { return o.defaultSelected; })[0] || f.options[0];
+        return d ? d.value : '';
+    }
+
+    function syncClear() {
+        $('tkClear').hidden = !filterFields().some(function (f) { return f.value !== baseOf(f); });
+    }
+
+    $('tkSheet').addEventListener('input', syncClear);
+    $('tkSheet').addEventListener('change', syncClear);
+    $('tkClear').addEventListener('click', function () {
+        filterFields().forEach(function (f) { f.value = baseOf(f); });
+        scorePage = 1;
+        riskPage = 1;
+        syncClear();
+        loadCourses().then(loadScores);
+        $('tkTerm').focus({ preventScroll: true });
+    });
+    ready = true;
+    syncClear();
     load();
     loadTerms().then(loadCourses).then(loadScores);
 })();

@@ -63,10 +63,28 @@ $kpis = [
                     <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('book', 22) ?></span>
                     <span class="qb-filter__text"><b>รายวิชา</b><select id="tkCourse" disabled><option value="">ทุกรายวิชา</option></select></span>
                 </label>
+                <?php if ($canTrack): ?>
+                    <label data-panel="panelRisk" hidden class="qb-filter" for="tkRiskYear">
+                        <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('layers', 22) ?></span>
+                        <span class="qb-filter__text"><b>ชั้นปี</b><select id="tkRiskYear"><option value="">ทุกชั้นปี</option></select></span>
+                    </label>
+                    <label data-panel="panelRisk" hidden class="qb-filter" for="tkRiskProgram">
+                        <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('school', 22) ?></span>
+                        <span class="qb-filter__text"><b>หลักสูตร</b><select id="tkRiskProgram"><option value="">ทุกหลักสูตร</option></select></span>
+                    </label>
+                <?php endif; ?>
                 <label class="qb-filter" for="tkAttempt">
-                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('layers', 22) ?></span>
+                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('file', 22) ?></span>
                     <span class="qb-filter__text"><b>การสอบ</b><select id="tkAttempt"><option value="all">สอบครั้งแรกและสอบซ่อม</option><option value="first">เฉพาะสอบครั้งแรก</option><option value="retake">เฉพาะสอบซ่อม (ลงเรียนซ้ำ)</option></select></span>
                 </label>
+                <?php if ($canTrack): ?>
+                    <label data-panel="panelRisk" hidden class="qb-filter" for="tkRiskSort">
+                        <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('list', 22) ?></span>
+                        <span class="qb-filter__text"><b>เรียงตาม</b><select id="tkRiskSort"><option value="count">จำนวนวิชามากก่อน</option><option value="code">รหัสนิสิต</option><option value="year">ชั้นปี</option></select></span>
+                    </label>
+                    <label data-panel="panelRisk" hidden class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="tkRiskSearch" placeholder="รหัส ชื่อ หรือรหัสวิชา" autocomplete="off"></label>
+                <?php endif; ?>
+                <button class="btn btn--ghost btn--sm ad-clear" type="button" id="tkClear" hidden><?= ui_icon('refresh', 16) ?> ล้างตัวกรอง</button>
                 <button class="btn btn--secondary tk-export" type="button" id="tkScoreExport" data-panel="panelScore" aria-haspopup="dialog" disabled><?= ui_icon('download', 18) ?> ส่งออก</button>
                 <?php if ($canTrack): ?>
                     <button class="btn btn--secondary tk-export" type="button" id="tkRiskExport" data-panel="panelRisk" aria-haspopup="dialog" disabled hidden><?= ui_icon('download', 18) ?> ส่งออก</button>
@@ -117,21 +135,11 @@ $kpis = [
         <?php /* ---------- นิสิตต่ำกว่าเกณฑ์ ---------- */ ?>
         <section id="panelRisk" role="tabpanel" aria-labelledby="tabRisk" class="as-panel" hidden>
             <div id="tkRisk" data-results="<?= $canStudentResults ? '1' : '0' ?>">
-            <section class="card qb-filters qbk-filters tk-risk-filters" role="search" aria-label="กรองรายชื่อนิสิต">
-                <label class="qb-filter" for="tkRiskYear">
-                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('layers', 22) ?></span>
-                    <span class="qb-filter__text"><b>ชั้นปี</b><select id="tkRiskYear"><option value="">ทุกชั้นปี</option></select></span>
-                </label>
-                <label class="qb-filter" for="tkRiskProgram">
-                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('school', 22) ?></span>
-                    <span class="qb-filter__text"><b>หลักสูตร</b><select id="tkRiskProgram"><option value="">ทุกหลักสูตร</option></select></span>
-                </label>
-                <label class="qb-filter" for="tkRiskSort">
-                    <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('list', 22) ?></span>
-                    <span class="qb-filter__text"><b>เรียงตาม</b><select id="tkRiskSort"><option value="count">จำนวนวิชามากก่อน</option><option value="code">รหัสนิสิต</option><option value="year">ชั้นปี</option></select></span>
-                </label>
-                <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิต</span><input type="search" id="tkRiskSearch" placeholder="รหัส ชื่อ หรือรหัสวิชา" autocomplete="off"></label>
-            </section>
+            <div class="lg-focus" id="tkRiskCourse" role="status" hidden>
+                <span class="lg-focus__icon" aria-hidden="true"><?= ui_icon('book', 20) ?></span>
+                <span class="lg-focus__text"><small>กำลังดูเฉพาะรายวิชา</small><b id="tkRiskCourseName"></b><span id="tkRiskCourseFound"></span><small>นิสิตบางคนอาจต่ำกว่าเกณฑ์วิชาอื่นด้วย กด "ดูทุกรายวิชา" เพื่อดูให้ครบ</small></span>
+                <button class="btn btn--sm lg-focus__all" type="button" id="tkRiskAll">ดูทุกรายวิชา</button>
+            </div>
             <p class="tk-shown" id="tkRiskShown" aria-live="polite"></p>
             <div class="table-wrap">
                 <table class="table qb-table cat-table cat-table--risk">

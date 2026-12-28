@@ -39980,10 +39980,6 @@ fieldset.field > legend {
   min-height: 48px;
 }
 
-.tk-risk-filters {
-  border-top: 1px solid var(--c-line-2);
-}
-
 .tk-shown {
   margin: 0;
   padding: 10px 24px;
@@ -41895,4 +41891,22 @@ fieldset.field > legend {
 
 .modal__box *::-webkit-scrollbar-track {
   margin: 6px;
+}
+
+/* ==================== นิสิตต่ำกว่าเกณฑ์: กรองรายวิชา ==================== */
+
+.qbk-filters > label[hidden] {
+  display: none;
+}
+
+.tk-pick {
+  border: 1px solid transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.tk-pick:hover,
+.tk-pick:focus-visible {
+  border-color: #8A4B00;
+  text-decoration: underline;
 }
