@@ -5,14 +5,14 @@ declare(strict_types=1);
 final class AttemptController extends Controller
 {
     private AttemptModel $model;
-    private IdempotencyModel $idempotency;
+    private AttemptService $service;
     private const CODE_RATE_LIMIT_MAX        = 5;   // กรอกผิดได้สูงสุด 5 ครั้ง
     private const CODE_RATE_LIMIT_WINDOW_SEC = 300; // ภายใน 5 นาที (300 วินาที)
 
     public function __construct()
     {
-        $this->model       = new AttemptModel();
-        $this->idempotency = new IdempotencyModel();
+        $this->model   = new AttemptModel();
+        $this->service = new AttemptService($this->model);
     }
 
     // POST /exams/{id}/attempts/start (Task 37)
@@ -49,7 +49,7 @@ final class AttemptController extends Controller
             return;
         }
 
-        $result = $this->model->startAttempt(
+        $result = $this->service->startAttempt(
             $examId,
             $userId,
             $accessCode,
@@ -105,7 +105,7 @@ final class AttemptController extends Controller
             return;
         }
 
-        $result = $this->model->resumeAttempt(
+        $result = $this->service->resumeAttempt(
             $attemptId,
             $userId,
             $accessCode,
@@ -192,7 +192,7 @@ final class AttemptController extends Controller
 
         $this->json(200, [
             'attempt'       => $attempt,
-            'questions' => $this->model->getExamQuestionsForPlayer(
+            'questions'     => $this->model->getExamQuestionsForPlayer(
                 (int)$attempt['exams_id'],
                 $attemptId,
                 (int)($exam['shuffle_questions'] ?? 0) === 1
@@ -340,72 +340,33 @@ final class AttemptController extends Controller
             ? $this->parsePositiveId($input['sequence'])
             : null;
 
-        $recordId = 0;
-        if ($idemKey !== null) {
-            $sortedOpts = $selectedOptionIds;
-            sort($sortedOpts);
-            $requestHash = hash('sha256', json_encode([
-                'exam_question_id'    => $examQuestionId,
-                'answer_text'         => $answerText,
-                'selected_option_ids' => $sortedOpts,
-                'save_mode'           => $saveMode,
-                'displayed_order'     => $displayedOrder,
-            ], JSON_UNESCAPED_UNICODE));
+        $result = $this->service->saveAnswer(
+            $userId,
+            $attemptId,
+            $idemKey,
+            $examQuestionId,
+            $answerText,
+            $selectedOptionIds,
+            $saveMode,
+            $displayedOrder,
+            $sequence,
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
 
-            $claim = $this->idempotency->claimOrFetch(
-                $userId,
-                $attemptId,
-                'save_answer',
-                $idemKey,
-                $requestHash
-            );
-
-            if (isset($claim['replay'])) {
-                $rep = $claim['replay'];
-                $this->json($rep['status'], $rep['payload'], $rep['error']);
-                return;
-            }
-            $recordId = (int)($claim['record_id'] ?? 0);
+        if (isset($result['replay']) && is_array($result['replay'])) {
+            $rep = $result['replay'];
+            $this->json((int)$rep['status'], $rep['payload'] ?? null, $rep['error'] ?? null);
+            return;
         }
 
-        try {
-            $result = $this->model->upsertAnswer(
-                $attemptId,
-                $userId,
-                $examQuestionId,
-                $answerText,
-                $selectedOptionIds,
-                $saveMode,
-                $displayedOrder,
-                $this->clientIp(),
-                $this->clientUserAgent(),
-                $sequence
-            );
-
-            if (isset($result['error'])) {
-                [$status, $code, $message] = $result['error'];
-                $errObj = ['code' => $code, 'message' => $message];
-                if ($recordId > 0) {
-                    if ($status >= 500 || in_array($status, [423, 429], true)) {
-                        $this->idempotency->releaseFailed($recordId);
-                    } else {
-                        $this->idempotency->markCompleted($recordId, $status, null, $errObj);
-                    }
-                }
-                $this->json($status, null, $errObj);
-                return;
-            }
-
-            if ($recordId > 0) {
-                $this->idempotency->markCompleted($recordId, 200, $result['data'], null);
-            }
-            $this->json(200, $result['data'], null);
-        } catch (Throwable $e) {
-            if ($recordId > 0) {
-                $this->idempotency->releaseFailed($recordId);
-            }
-            throw $e;
+        if (isset($result['error'])) {
+            [$status, $code, $message] = $result['error'];
+            $this->json($status, null, ['code' => $code, 'message' => $message]);
+            return;
         }
+
+        $this->json(200, $result['data'], null);
     }
 
     // POST /attempts/{id}/submit (Task 39: Lock & Auto-Grade Objective)
@@ -430,61 +391,27 @@ final class AttemptController extends Controller
             return; // ตอบ 422 ไปแล้วใน readIdempotencyKey()
         }
 
-        $recordId = 0;
-        if ($idemKey !== null) {
-            $requestHash = hash('sha256', json_encode([
-                'attempt_id' => $attemptId,
-                'action'     => 'submit_attempt',
-            ], JSON_UNESCAPED_UNICODE));
+        $result = $this->service->submitAttempt(
+            $userId,
+            $attemptId,
+            $idemKey,
+            $this->clientIp(),
+            $this->clientUserAgent()
+        );
 
-            $claim = $this->idempotency->claimOrFetch(
-                $userId,
-                $attemptId,
-                'submit_attempt',
-                $idemKey,
-                $requestHash
-            );
-
-            if (isset($claim['replay'])) {
-                $rep = $claim['replay'];
-                $this->json($rep['status'], $rep['payload'], $rep['error']);
-                return;
-            }
-            $recordId = (int)($claim['record_id'] ?? 0);
+        if (isset($result['replay']) && is_array($result['replay'])) {
+            $rep = $result['replay'];
+            $this->json((int)$rep['status'], $rep['payload'] ?? null, $rep['error'] ?? null);
+            return;
         }
 
-        try {
-            $result = $this->model->submitAttempt(
-                $attemptId,
-                $userId,
-                $this->clientIp(),
-                $this->clientUserAgent()
-            );
-
-            if (isset($result['error'])) {
-                [$status, $code, $message] = $result['error'];
-                $errObj = ['code' => $code, 'message' => $message];
-                if ($recordId > 0) {
-                    if ($status >= 500 || in_array($status, [423, 429], true)) {
-                        $this->idempotency->releaseFailed($recordId);
-                    } else {
-                        $this->idempotency->markCompleted($recordId, $status, null, $errObj);
-                    }
-                }
-                $this->json($status, null, $errObj);
-                return;
-            }
-
-            if ($recordId > 0) {
-                $this->idempotency->markCompleted($recordId, 200, $result['data'], null);
-            }
-            $this->json(200, $result['data'], null);
-        } catch (Throwable $e) {
-            if ($recordId > 0) {
-                $this->idempotency->releaseFailed($recordId);
-            }
-            throw $e;
+        if (isset($result['error'])) {
+            [$status, $code, $message] = $result['error'];
+            $this->json($status, null, ['code' => $code, 'message' => $message]);
+            return;
         }
+
+        $this->json(200, $result['data'], null);
     }
 
     // GET /exams/{id}/attempts/active (Task 41: ตรวจ attempt ค้างอยู่ก่อนแสดงหน้าเข้าสอบ)
@@ -533,21 +460,20 @@ final class AttemptController extends Controller
         $raw = $_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? null;
         if (($raw === null || $raw === '') && function_exists('getallheaders')) {
             $headers = getallheaders();
-            if (is_array($headers)) {
-                foreach ($headers as $k => $v) {
-                    if (strtolower((string)$k) === 'idempotency-key') {
-                        $raw = (string)$v;
-                        break;
-                    }
+            /** @var array<string, mixed> $headers */
+            foreach ($headers as $k => $v) {
+                if (strtolower((string)$k) === 'idempotency-key') {
+                    $raw = is_scalar($v) ? (string)$v : null;
+                    break;
                 }
             }
         }
 
-        if ($raw === null) {
+        if (!is_string($raw)) {
             return null;
         }
 
-        $key = trim((string)$raw);
+        $key = trim($raw);
         if ($key === '') {
             return null;
         }
