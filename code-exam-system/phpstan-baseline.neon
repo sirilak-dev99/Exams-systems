@@ -1,0 +1,2821 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Method AcademicTermController\:\:validateTermPayload\(\) has parameter \$input with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/AcademicTermController.php
+
+		-
+			message: '#^Method AcademicTermController\:\:validateTermPayload\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/AcademicTermController.php
+
+		-
+			message: '#^Method AdminAnnouncementController\:\:parseAttachments\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/AdminAnnouncementController.php
+
+		-
+			message: '#^Method AdminDashboardController\:\:parseQuestionBankSummaryFilters\(\) has parameter \$query with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/AdminDashboardController.php
+
+		-
+			message: '#^Method AdminDashboardController\:\:parseQuestionBankSummaryFilters\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/AdminDashboardController.php
+
+		-
+			message: '#^Method AdminUserRoleController\:\:isAdminUser\(\) has parameter \$user with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/AdminUserRoleController.php
+
+		-
+			message: '#^Method AdminUserRoleController\:\:isTeacherOrStudentOnly\(\) has parameter \$user with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/AdminUserRoleController.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Controllers/AttemptController.php
+
+		-
+			message: '#^Method AttemptModel\:\:getSavedAnswers\(\) invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: app/Controllers/AttemptController.php
+
+		-
+			message: '#^Method AuthController\:\:sendJson\(\) has parameter \$error with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/AuthController.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: app/Controllers/AuthController.php
+
+		-
+			message: '#^Method CourseController\:\:resolveCreatorId\(\) has parameter \$input with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/CourseController.php
+
+		-
+			message: '#^Method CourseOfferingController\:\:parsePassPercent\(\) never assigns null to &\$isValid so it can be removed from the by\-ref type\.$#'
+			identifier: parameterByRef.unusedType
+			count: 1
+			path: app/Controllers/CourseOfferingController.php
+
+		-
+			message: '#^Method ExamBlueprintController\:\:parseRules\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/ExamBlueprintController.php
+
+		-
+			message: '#^Call to function in_array\(\) with arguments ''draft'', array\{''draft'', ''published'', ''closed'', ''archived''\} and true will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Controllers/ExamController.php
+
+		-
+			message: '#^Method ExamController\:\:assertCanAccessExam\(\) has parameter \$examDetail with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/ExamController.php
+
+		-
+			message: '#^Method ExamController\:\:canAccessExam\(\) has parameter \$examDetail with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/ExamController.php
+
+		-
+			message: '#^Constant ImportController\:\:MAX_FILE_SIZE_BYTES is unused\.$#'
+			identifier: classConstant.unused
+			count: 1
+			path: app/Controllers/ImportController.php
+
+		-
+			message: '#^Method ImportController\:\:extractUploadedFile\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/ImportController.php
+
+		-
+			message: '#^Offset ''doc''\|''docx''\|''gif''\|''jpeg''\|''jpg''\|''mov''\|''mp4''\|''pdf''\|''png''\|''ppt''\|''pptx''\|''webm''\|''webp''\|''xls''\|''xlsx'' on array\{pdf\: array\{''application/pdf''\}, doc\: array\{''application/msword'', ''application/octet…''\}, docx\: array\{''application/vnd…'', ''application/zip'', ''application/octet…''\}, ppt\: array\{''application/vnd\.ms…'', ''application/octet…''\}, pptx\: array\{''application/vnd…'', ''application/zip'', ''application/octet…''\}, xls\: array\{''application/vnd\.ms…'', ''application/octet…''\}, xlsx\: array\{''application/vnd…'', ''application/zip'', ''application/octet…''\}, jpg\: array\{''image/jpeg''\}, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Controllers/LearningContentController.php
+
+		-
+			message: '#^Offset ''jpeg''\|''jpg''\|''png''\|''webp'' on array\{jpg\: array\{''image/jpeg''\}, jpeg\: array\{''image/jpeg''\}, png\: array\{''image/png''\}, webp\: array\{''image/webp''\}\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Controllers/MeController.php
+
+		-
+			message: '#^Method ProgramVersionCourseController\:\:parseNullablePositiveInt\(\) never assigns null to &\$isValid so it can be removed from the by\-ref type\.$#'
+			identifier: parameterByRef.unusedType
+			count: 1
+			path: app/Controllers/ProgramVersionCourseController.php
+
+		-
+			message: '#^Method QuestionController\:\:processImageUpload\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/QuestionController.php
+
+		-
+			message: '#^Offset ''gif''\|''jpeg''\|''jpg''\|''png''\|''webp'' on array\{jpg\: array\{''image/jpeg''\}, jpeg\: array\{''image/jpeg''\}, png\: array\{''image/png''\}, webp\: array\{''image/webp''\}, gif\: array\{''image/gif''\}\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Controllers/QuestionController.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between ''all_or_nothing''\|''partial_credit'' and '''' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 2
+			path: app/Controllers/QuestionController.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Controllers/QuestionController.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Controllers/ReportStatisticsController.php
+
+		-
+			message: '#^Method ReportStatisticsController\:\:buildExportSummaryMetrics\(\) has parameter \$reportData with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/ReportStatisticsController.php
+
+		-
+			message: '#^Method ReportStatisticsController\:\:buildExportSummaryMetrics\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/ReportStatisticsController.php
+
+		-
+			message: '#^Method ReportStatisticsController\:\:stripQuestionContentFromStats\(\) has parameter \$bundle with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/ReportStatisticsController.php
+
+		-
+			message: '#^Method ReportStatisticsController\:\:stripQuestionContentFromStats\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Controllers/ReportStatisticsController.php
+
+		-
+			message: '#^Negated boolean expression is always false\.$#'
+			identifier: booleanNot.alwaysFalse
+			count: 1
+			path: app/Controllers/ReportStatisticsController.php
+
+		-
+			message: '#^Result of && is always false\.$#'
+			identifier: booleanAnd.alwaysFalse
+			count: 1
+			path: app/Controllers/ReportStatisticsController.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: app/Controllers/ReportStatisticsController.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Controllers/SectionMemberController.php
+
+		-
+			message: '#^Method AcademicTermModel\:\:create\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AcademicTermModel.php
+
+		-
+			message: '#^Method AcademicTermModel\:\:findById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AcademicTermModel.php
+
+		-
+			message: '#^Method AcademicTermModel\:\:getAll\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AcademicTermModel.php
+
+		-
+			message: '#^Method AcademicTermModel\:\:getAll\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AcademicTermModel.php
+
+		-
+			message: '#^Method AcademicTermModel\:\:update\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AcademicTermModel.php
+
+		-
+			message: '#^Method AdminAnnouncementModel\:\:createAnnouncement\(\) has parameter \$attachments with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminAnnouncementModel.php
+
+		-
+			message: '#^Method AdminAnnouncementModel\:\:createAnnouncement\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminAnnouncementModel.php
+
+		-
+			message: '#^Method AdminAnnouncementModel\:\:deleteAnnouncement\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminAnnouncementModel.php
+
+		-
+			message: '#^Method AdminAnnouncementModel\:\:findById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminAnnouncementModel.php
+
+		-
+			message: '#^Method AdminAnnouncementModel\:\:getAttachmentsByAnnouncementIds\(\) has parameter \$announcementIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminAnnouncementModel.php
+
+		-
+			message: '#^Method AdminAnnouncementModel\:\:getAttachmentsByAnnouncementIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminAnnouncementModel.php
+
+		-
+			message: '#^Method AdminAnnouncementModel\:\:listAll\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminAnnouncementModel.php
+
+		-
+			message: '#^Method AdminAnnouncementModel\:\:replaceAttachments\(\) has parameter \$attachments with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminAnnouncementModel.php
+
+		-
+			message: '#^Method AdminAnnouncementModel\:\:updateAnnouncement\(\) has parameter \$attachments with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminAnnouncementModel.php
+
+		-
+			message: '#^Method AdminAnnouncementModel\:\:updateAnnouncement\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminAnnouncementModel.php
+
+		-
+			message: '#^Method AdminAnnouncementModel\:\:updateAnnouncement\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminAnnouncementModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:buildExamFilterSql\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:buildQuestionFilterSql\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getCountsByCreator\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getCountsByCreator\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getCourseSummary\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getDuplicateQuestionsSummary\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getDuplicateQuestionsSummary\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getExamSummary\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getLiveExams\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getOverview\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getQuestionBankSummary\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getQuestionBankSummary\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getQuestionsByChapter\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getQuestionsByChapter\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getQuestionsByCourse\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getQuestionsByCourse\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getQuestionsByMainConcept\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getQuestionsByMainConcept\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getRecentControlEvents\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getSecuritySummary\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminDashboardModel\:\:getUsersByRole\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminDashboardModel.php
+
+		-
+			message: '#^Method AdminLoginLogModel\:\:getSummary\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminLoginLogModel.php
+
+		-
+			message: '#^Method AdminLoginLogModel\:\:listLogs\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminLoginLogModel.php
+
+		-
+			message: '#^Method AdminStudentModel\:\:createEnrollment\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminStudentModel.php
+
+		-
+			message: '#^Method AdminStudentModel\:\:createEnrollment\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminStudentModel.php
+
+		-
+			message: '#^Method AdminStudentModel\:\:findEnrollmentById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminStudentModel.php
+
+		-
+			message: '#^Method AdminStudentModel\:\:findGraduationBatchById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminStudentModel.php
+
+		-
+			message: '#^Method AdminStudentModel\:\:findPromotionBatchById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminStudentModel.php
+
+		-
+			message: '#^Method AdminStudentModel\:\:findStudentDetail\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminStudentModel.php
+
+		-
+			message: '#^Method AdminStudentModel\:\:graduateBatch\(\) has parameter \$enrollmentIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminStudentModel.php
+
+		-
+			message: '#^Method AdminStudentModel\:\:graduateBatch\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminStudentModel.php
+
+		-
+			message: '#^Method AdminStudentModel\:\:listGraduationBatches\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminStudentModel.php
+
+		-
+			message: '#^Method AdminStudentModel\:\:listPromotionBatches\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminStudentModel.php
+
+		-
+			message: '#^Method AdminStudentModel\:\:listStudents\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminStudentModel.php
+
+		-
+			message: '#^Method AdminStudentModel\:\:promoteBatch\(\) has parameter \$enrollmentIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminStudentModel.php
+
+		-
+			message: '#^Method AdminStudentModel\:\:promoteBatch\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminStudentModel.php
+
+		-
+			message: '#^Method AdminStudentModel\:\:updateEnrollment\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminStudentModel.php
+
+		-
+			message: '#^Method AdminStudentModel\:\:updateEnrollment\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminStudentModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:countUsers\(\) has parameter \$allowedRoles with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:countUsersByRole\(\) has parameter \$allowedRoles with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:countUsersByRole\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:createUser\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:createUser\(\) has parameter \$roleIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:createUser\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:findInvalidPermissionIds\(\) has parameter \$permissionIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:findInvalidPermissionIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:findInvalidRoleIds\(\) has parameter \$roleIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:findInvalidRoleIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:findUserById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:getRoleChangeImpact\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:getRolesByUserIds\(\) has parameter \$userIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:getRolesByUserIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:listPermissions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:listRolesWithPermissions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:listUsers\(\) has parameter \$allowedRoles with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:listUsers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:softDeleteUser\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:syncRolePermissions\(\) has parameter \$permissionIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:syncRolePermissions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:syncUserRoles\(\) has parameter \$roleIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:syncUserRoles\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:toggleUserActive\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:updateUser\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AdminUserRoleModel\:\:updateUser\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Right side of && is always false\.$#'
+			identifier: booleanAnd.rightAlwaysFalse
+			count: 6
+			path: app/Models/AdminUserRoleModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:autoSubmitIfExpired\(\) has parameter \$attempt with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:autoSubmitIfExpired\(\) has parameter \$exam with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:autoSubmitIfExpired\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:calculateObjectiveScore\(\) has parameter \$correctIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:calculateObjectiveScore\(\) has parameter \$selectedIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:calculateObjectiveScore\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:computeRemainingSeconds\(\) has parameter \$attempt with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:createEssayGradingAssignmentsIfMissing\(\) has parameter \$attemptAnswerIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:finalizeAttemptSubmission\(\) has parameter \$attempt with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:finalizeAttemptSubmission\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:findActiveAttemptForExam\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:findAttemptById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:findAttemptForUser\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:findExamById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:findValidAccessCode\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:getExamQuestionsForPlayer\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:getProctorSummaryForAttempt\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:getSavedAnswers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:isAttemptPaused\(\) has parameter \$attempt with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:parseMatchingPair\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:recordProctorEvent\(\) has parameter \$meta with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:recordProctorEvent\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:resolveEffectiveGraceMinutes\(\) has parameter \$attempt with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:resolveEffectiveGraceMinutes\(\) has parameter \$exam with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:resumeAttempt\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:sanitizeAttemptForClient\(\) has parameter \$attempt with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:sanitizeAttemptForClient\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:startAttempt\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:submitAttempt\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:upsertAnswer\(\) has parameter \$selectedOptionIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AttemptModel\:\:upsertAnswer\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between int\<min, \-1\>\|int\<1, max\>\|non\-falsy\-string\|null and false will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Models/AttemptModel.php
+
+		-
+			message: '#^Method AuditLogModel\:\:listLogs\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/AuditLogModel.php
+
+		-
+			message: '#^Method ChapterModel\:\:create\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ChapterModel.php
+
+		-
+			message: '#^Method ChapterModel\:\:findById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ChapterModel.php
+
+		-
+			message: '#^Method ChapterModel\:\:getByCourse\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ChapterModel.php
+
+		-
+			message: '#^Method ChapterModel\:\:update\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ChapterModel.php
+
+		-
+			message: '#^Method ClassScheduleModel\:\:create\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ClassScheduleModel.php
+
+		-
+			message: '#^Method ClassScheduleModel\:\:create\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ClassScheduleModel.php
+
+		-
+			message: '#^Method ClassScheduleModel\:\:findById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ClassScheduleModel.php
+
+		-
+			message: '#^Method ClassScheduleModel\:\:getStudentSchedule\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ClassScheduleModel.php
+
+		-
+			message: '#^Method ClassScheduleModel\:\:getTeacherSchedule\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ClassScheduleModel.php
+
+		-
+			message: '#^Method ClassScheduleModel\:\:listSchedules\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ClassScheduleModel.php
+
+		-
+			message: '#^Method ClassScheduleModel\:\:update\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ClassScheduleModel.php
+
+		-
+			message: '#^Method ClassScheduleModel\:\:update\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ClassScheduleModel.php
+
+		-
+			message: '#^Method ConceptModel\:\:createMain\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ConceptModel.php
+
+		-
+			message: '#^Method ConceptModel\:\:createSub\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ConceptModel.php
+
+		-
+			message: '#^Method ConceptModel\:\:findMainById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ConceptModel.php
+
+		-
+			message: '#^Method ConceptModel\:\:findSubById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ConceptModel.php
+
+		-
+			message: '#^Method ConceptModel\:\:getMainByCourse\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ConceptModel.php
+
+		-
+			message: '#^Method ConceptModel\:\:getSubByMain\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ConceptModel.php
+
+		-
+			message: '#^Method ConceptModel\:\:updateMain\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ConceptModel.php
+
+		-
+			message: '#^Method ConceptModel\:\:updateSub\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ConceptModel.php
+
+		-
+			message: '#^Method CourseModel\:\:createCourse\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/CourseModel.php
+
+		-
+			message: '#^Method CourseModel\:\:createOrRestoreCourse\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/CourseModel.php
+
+		-
+			message: '#^Method CourseModel\:\:findCourseById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/CourseModel.php
+
+		-
+			message: '#^Method CourseModel\:\:findGroupById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/CourseModel.php
+
+		-
+			message: '#^Method CourseModel\:\:getAllCourses\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/CourseModel.php
+
+		-
+			message: '#^Method CourseModel\:\:getAllCourses\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/CourseModel.php
+
+		-
+			message: '#^Method CourseModel\:\:getAllGroups\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/CourseModel.php
+
+		-
+			message: '#^Method CourseModel\:\:updateCourse\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/CourseModel.php
+
+		-
+			message: '#^Method CourseOfferingModel\:\:createOffering\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/CourseOfferingModel.php
+
+		-
+			message: '#^Method CourseOfferingModel\:\:findOfferingById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/CourseOfferingModel.php
+
+		-
+			message: '#^Method CourseOfferingModel\:\:findProgramVersionCourse\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/CourseOfferingModel.php
+
+		-
+			message: '#^Method CourseOfferingModel\:\:findSectionById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/CourseOfferingModel.php
+
+		-
+			message: '#^Method CourseOfferingModel\:\:getAllOfferings\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/CourseOfferingModel.php
+
+		-
+			message: '#^Method CourseOfferingModel\:\:getAllOfferings\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/CourseOfferingModel.php
+
+		-
+			message: '#^Method CourseOfferingModel\:\:getSectionsByOffering\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/CourseOfferingModel.php
+
+		-
+			message: '#^Method CourseOfferingModel\:\:updateOffering\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/CourseOfferingModel.php
+
+		-
+			message: '#^Method ExamAccessCodeModel\:\:findById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamAccessCodeModel.php
+
+		-
+			message: '#^Method ExamAccessCodeModel\:\:findExamById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamAccessCodeModel.php
+
+		-
+			message: '#^Method ExamAccessCodeModel\:\:listByExam\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamAccessCodeModel.php
+
+		-
+			message: '#^Method ExamAccessCodeModel\:\:revokeCode\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamAccessCodeModel.php
+
+		-
+			message: '#^Method ExamAccessCodeModel\:\:rotateAccessCode\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamAccessCodeModel.php
+
+		-
+			message: '#^Method ExamBlueprintModel\:\:applyGeneratedQuestions\(\) has parameter \$selected with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamBlueprintModel.php
+
+		-
+			message: '#^Method ExamBlueprintModel\:\:findBlueprintByExam\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamBlueprintModel.php
+
+		-
+			message: '#^Method ExamBlueprintModel\:\:findEligibleLatestVersions\(\) has parameter \$excludeQuestionIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamBlueprintModel.php
+
+		-
+			message: '#^Method ExamBlueprintModel\:\:findEligibleLatestVersions\(\) has parameter \$rule with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamBlueprintModel.php
+
+		-
+			message: '#^Method ExamBlueprintModel\:\:findEligibleLatestVersions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamBlueprintModel.php
+
+		-
+			message: '#^Method ExamBlueprintModel\:\:findExamById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamBlueprintModel.php
+
+		-
+			message: '#^Method ExamBlueprintModel\:\:getRulesByBlueprint\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamBlueprintModel.php
+
+		-
+			message: '#^Method ExamBlueprintModel\:\:sampleQuestionsByRules\(\) has parameter \$rules with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamBlueprintModel.php
+
+		-
+			message: '#^Method ExamBlueprintModel\:\:sampleQuestionsByRules\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamBlueprintModel.php
+
+		-
+			message: '#^Method ExamBlueprintModel\:\:saveBlueprintWithRules\(\) has parameter \$rules with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamBlueprintModel.php
+
+		-
+			message: '#^Method ExamControlEventModel\:\:findById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamControlEventModel.php
+
+		-
+			message: '#^Method ExamControlEventModel\:\:listByExam\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamControlEventModel.php
+
+		-
+			message: '#^Method ExamControlEventModel\:\:triggerEvent\(\) has parameter \$attemptIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamControlEventModel.php
+
+		-
+			message: '#^Method ExamControlEventModel\:\:triggerEvent\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamControlEventModel.php
+
+		-
+			message: '#^Variable \$minutes on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: app/Models/ExamControlEventModel.php
+
+		-
+			message: '#^Method ExamEligibilityModel\:\:createGrant\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamEligibilityModel.php
+
+		-
+			message: '#^Method ExamEligibilityModel\:\:createGrant\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamEligibilityModel.php
+
+		-
+			message: '#^Method ExamEligibilityModel\:\:findEligibilityByExamAndUser\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamEligibilityModel.php
+
+		-
+			message: '#^Method ExamEligibilityModel\:\:findEligibilityById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamEligibilityModel.php
+
+		-
+			message: '#^Method ExamEligibilityModel\:\:findExamById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamEligibilityModel.php
+
+		-
+			message: '#^Method ExamEligibilityModel\:\:findGrantById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamEligibilityModel.php
+
+		-
+			message: '#^Method ExamEligibilityModel\:\:getGrantsByEligibility\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamEligibilityModel.php
+
+		-
+			message: '#^Method ExamEligibilityModel\:\:getOfferingCandidates\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamEligibilityModel.php
+
+		-
+			message: '#^Method ExamEligibilityModel\:\:listEligibilitiesByExam\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamEligibilityModel.php
+
+		-
+			message: '#^Method ExamEligibilityModel\:\:revokeEligibility\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamEligibilityModel.php
+
+		-
+			message: '#^Method ExamEligibilityModel\:\:revokeGrant\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamEligibilityModel.php
+
+		-
+			message: '#^Method ExamEligibilityModel\:\:upsertEligibilityWithGrant\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamEligibilityModel.php
+
+		-
+			message: '#^Method ExamModel\:\:createExam\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamModel.php
+
+		-
+			message: '#^Method ExamModel\:\:createExam\(\) has parameter \$sectionIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamModel.php
+
+		-
+			message: '#^Method ExamModel\:\:findCourseOffering\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamModel.php
+
+		-
+			message: '#^Method ExamModel\:\:findExamDetail\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamModel.php
+
+		-
+			message: '#^Method ExamModel\:\:findInvalidSectionIds\(\) has parameter \$sectionIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamModel.php
+
+		-
+			message: '#^Method ExamModel\:\:findInvalidSectionIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamModel.php
+
+		-
+			message: '#^Method ExamModel\:\:findQuestionVersionWithCourse\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamModel.php
+
+		-
+			message: '#^Method ExamModel\:\:getExamQuestions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamModel.php
+
+		-
+			message: '#^Method ExamModel\:\:getExamSections\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamModel.php
+
+		-
+			message: '#^Method ExamModel\:\:insertExamSections\(\) has parameter \$sectionIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamModel.php
+
+		-
+			message: '#^Method ExamModel\:\:listExams\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamModel.php
+
+		-
+			message: '#^Method ExamModel\:\:syncExamQuestions\(\) has parameter \$items with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamModel.php
+
+		-
+			message: '#^Method ExamModel\:\:syncExamSections\(\) has parameter \$sectionIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamModel.php
+
+		-
+			message: '#^Method ExamScheduleModel\:\:closeExam\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamScheduleModel.php
+
+		-
+			message: '#^Method ExamScheduleModel\:\:findExamById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamScheduleModel.php
+
+		-
+			message: '#^Method ExamScheduleModel\:\:getPublishChecklist\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamScheduleModel.php
+
+		-
+			message: '#^Method ExamScheduleModel\:\:updateSchedule\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamScheduleModel.php
+
+		-
+			message: '#^Method ExamVersionReleaseModel\:\:findExamById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamVersionReleaseModel.php
+
+		-
+			message: '#^Method ExamVersionReleaseModel\:\:findExamQuestionRow\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamVersionReleaseModel.php
+
+		-
+			message: '#^Method ExamVersionReleaseModel\:\:listReleasesByExam\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamVersionReleaseModel.php
+
+		-
+			message: '#^Method ExamVersionReleaseModel\:\:releaseNewVersion\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamVersionReleaseModel.php
+
+		-
+			message: '#^Method ExamVersionReleaseModel\:\:syncInProgressAttempts\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ExamVersionReleaseModel.php
+
+		-
+			message: '#^Method GradingModel\:\:createGradingAssignment\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/GradingModel.php
+
+		-
+			message: '#^Method GradingModel\:\:findAssignmentById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/GradingModel.php
+
+		-
+			message: '#^Method GradingModel\:\:findExamById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/GradingModel.php
+
+		-
+			message: '#^Method GradingModel\:\:getAnswerGradingDetail\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/GradingModel.php
+
+		-
+			message: '#^Method GradingModel\:\:getGradingChanges\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/GradingModel.php
+
+		-
+			message: '#^Method GradingModel\:\:gradeObjectiveAttempt\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/GradingModel.php
+
+		-
+			message: '#^Method GradingModel\:\:listAssignmentsByExam\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/GradingModel.php
+
+		-
+			message: '#^Method GradingModel\:\:listAssignmentsByGrader\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/GradingModel.php
+
+		-
+			message: '#^Method GradingModel\:\:listEssayAnswersByExam\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/GradingModel.php
+
+		-
+			message: '#^Method GradingModel\:\:saveRubricGrade\(\) has parameter \$criteria with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/GradingModel.php
+
+		-
+			message: '#^Method GradingModel\:\:saveRubricGrade\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/GradingModel.php
+
+		-
+			message: '#^Method GradingModel\:\:updateAssignmentStatus\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/GradingModel.php
+
+		-
+			message: '#^Method IdempotencyModel\:\:claimOrFetch\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/IdempotencyModel.php
+
+		-
+			message: '#^Method ImportModel\:\:importCourses\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ImportModel.php
+
+		-
+			message: '#^Method ImportModel\:\:importCourses\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ImportModel.php
+
+		-
+			message: '#^Method ImportModel\:\:importStudents\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ImportModel.php
+
+		-
+			message: '#^Method ImportModel\:\:importStudents\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ImportModel.php
+
+		-
+			message: '#^Method ImportModel\:\:readCsvRows\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ImportModel.php
+
+		-
+			message: '#^Method ImportModel\:\:readXlsxRows\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ImportModel.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between int and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 2
+			path: app/Models/ImportModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:createWithConcepts\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:createWithConcepts\(\) has parameter \$mainIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:createWithConcepts\(\) has parameter \$subIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:findById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:findContentByStoredFilename\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:findInvalidMainConceptIds\(\) has parameter \$mainIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:findInvalidMainConceptIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:findInvalidSubConceptIds\(\) has parameter \$allowedMainIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:findInvalidSubConceptIds\(\) has parameter \$subIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:findInvalidSubConceptIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:getAttachmentsByContentIds\(\) has parameter \$contentIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:getAttachmentsByContentIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:getByCourse\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:getMainConceptIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:getSubConceptIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:syncConcepts\(\) has parameter \$mainIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:syncConcepts\(\) has parameter \$subIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:updateWithConcepts\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:updateWithConcepts\(\) has parameter \$mainIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningContentModel\:\:updateWithConcepts\(\) has parameter \$subIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningContentModel.php
+
+		-
+			message: '#^Method LearningOutcomeModel\:\:createOutcome\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningOutcomeModel.php
+
+		-
+			message: '#^Method LearningOutcomeModel\:\:deleteOutcome\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningOutcomeModel.php
+
+		-
+			message: '#^Method LearningOutcomeModel\:\:findById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningOutcomeModel.php
+
+		-
+			message: '#^Method LearningOutcomeModel\:\:findQuestionVersion\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningOutcomeModel.php
+
+		-
+			message: '#^Method LearningOutcomeModel\:\:findQuestionVersionForUpdate\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningOutcomeModel.php
+
+		-
+			message: '#^Method LearningOutcomeModel\:\:getVersionOutcomes\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningOutcomeModel.php
+
+		-
+			message: '#^Method LearningOutcomeModel\:\:listByCourse\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningOutcomeModel.php
+
+		-
+			message: '#^Method LearningOutcomeModel\:\:syncVersionOutcomes\(\) has parameter \$outcomeIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningOutcomeModel.php
+
+		-
+			message: '#^Method LearningOutcomeModel\:\:syncVersionOutcomes\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningOutcomeModel.php
+
+		-
+			message: '#^Method LearningOutcomeModel\:\:updateOutcome\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningOutcomeModel.php
+
+		-
+			message: '#^Method LearningOutcomeModel\:\:updateOutcome\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LearningOutcomeModel.php
+
+		-
+			message: '#^Method LocationConsentModel\:\:findConsentById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LocationConsentModel.php
+
+		-
+			message: '#^Method LocationConsentModel\:\:giveConsent\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LocationConsentModel.php
+
+		-
+			message: '#^Method LocationConsentModel\:\:logLocation\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LocationConsentModel.php
+
+		-
+			message: '#^Method LocationConsentModel\:\:revokeConsent\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/LocationConsentModel.php
+
+		-
+			message: '#^Method MakeUpRequestModel\:\:cancelMine\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MakeUpRequestModel.php
+
+		-
+			message: '#^Method MakeUpRequestModel\:\:createRequest\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MakeUpRequestModel.php
+
+		-
+			message: '#^Method MakeUpRequestModel\:\:createRequest\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MakeUpRequestModel.php
+
+		-
+			message: '#^Method MakeUpRequestModel\:\:findById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MakeUpRequestModel.php
+
+		-
+			message: '#^Method MakeUpRequestModel\:\:findGrantById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MakeUpRequestModel.php
+
+		-
+			message: '#^Method MakeUpRequestModel\:\:listByExam\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MakeUpRequestModel.php
+
+		-
+			message: '#^Method MakeUpRequestModel\:\:listMine\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MakeUpRequestModel.php
+
+		-
+			message: '#^Method MakeUpRequestModel\:\:reviewRequest\(\) has parameter \$grantOptions with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MakeUpRequestModel.php
+
+		-
+			message: '#^Method MakeUpRequestModel\:\:reviewRequest\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MakeUpRequestModel.php
+
+		-
+			message: '#^Method MeModel\:\:changePassword\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:evaluateScoreVisibility\(\) has parameter \$row with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:evaluateScoreVisibility\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:evaluateScoreVisibilityPolicy\(\) has parameter \$row with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:getAnnouncementsByTargetRoles\(\) has parameter \$roles with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:getAnnouncementsByTargetRoles\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:getAnnouncementsForAcademicStaff\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:getAnnouncementsForAdmin\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:getAnnouncementsForStudent\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:getAnnouncementsForTeacher\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:getInstructorsBySectionIds\(\) has parameter \$sectionIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:getInstructorsBySectionIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:getMyCourseLearningContents\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:getMyCoursesGroupedByTerm\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:getMyExams\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:getMyNotifications\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:getMyProfile\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:getMyResultDetail\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:getMyResults\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:getMyTeachingSections\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:markAllNotificationsRead\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method MeModel\:\:markNotificationRead\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between non\-empty\-string and false will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Models/MeModel.php
+
+		-
+			message: '#^Method PasswordResetModel\:\:createResetToken\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/PasswordResetModel.php
+
+		-
+			message: '#^Method PasswordResetModel\:\:resetPasswordWithToken\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/PasswordResetModel.php
+
+		-
+			message: '#^Method ProgramModel\:\:create\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ProgramModel.php
+
+		-
+			message: '#^Method ProgramModel\:\:createProgramWithVersionAndCourses\(\) has parameter \$courses with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ProgramModel.php
+
+		-
+			message: '#^Method ProgramModel\:\:createProgramWithVersionAndCourses\(\) has parameter \$programData with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ProgramModel.php
+
+		-
+			message: '#^Method ProgramModel\:\:createProgramWithVersionAndCourses\(\) has parameter \$versionData with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ProgramModel.php
+
+		-
+			message: '#^Method ProgramModel\:\:createProgramWithVersionAndCourses\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ProgramModel.php
+
+		-
+			message: '#^Method ProgramModel\:\:createVersion\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ProgramModel.php
+
+		-
+			message: '#^Method ProgramModel\:\:findById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ProgramModel.php
+
+		-
+			message: '#^Method ProgramModel\:\:findVersionById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ProgramModel.php
+
+		-
+			message: '#^Method ProgramModel\:\:getAll\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ProgramModel.php
+
+		-
+			message: '#^Method ProgramModel\:\:getAll\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ProgramModel.php
+
+		-
+			message: '#^Method ProgramModel\:\:getVersionsByProgramId\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ProgramModel.php
+
+		-
+			message: '#^Method ProgramModel\:\:update\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ProgramModel.php
+
+		-
+			message: '#^Method ProgramVersionCourseModel\:\:create\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ProgramVersionCourseModel.php
+
+		-
+			message: '#^Method ProgramVersionCourseModel\:\:findById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ProgramVersionCourseModel.php
+
+		-
+			message: '#^Method ProgramVersionCourseModel\:\:getByProgramVersion\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ProgramVersionCourseModel.php
+
+		-
+			message: '#^Method ProgramVersionCourseModel\:\:update\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ProgramVersionCourseModel.php
+
+		-
+			message: '#^Method QuestionImportParser\:\:normalize\(\) has parameter \$concepts with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionImportParser.php
+
+		-
+			message: '#^Method QuestionImportParser\:\:normalize\(\) has parameter \$raw with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionImportParser.php
+
+		-
+			message: '#^Method QuestionImportParser\:\:normalize\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionImportParser.php
+
+		-
+			message: '#^Method QuestionImportParser\:\:parseFile\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionImportParser.php
+
+		-
+			message: '#^Method QuestionImportParser\:\:parseWordText\(\) has parameter \$lines with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionImportParser.php
+
+		-
+			message: '#^Method QuestionImportParser\:\:parseWordText\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionImportParser.php
+
+		-
+			message: '#^Method QuestionImportParser\:\:readCsvRows\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionImportParser.php
+
+		-
+			message: '#^Method QuestionImportParser\:\:readDocxLines\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionImportParser.php
+
+		-
+			message: '#^Method QuestionImportParser\:\:readXlsxRows\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionImportParser.php
+
+		-
+			message: '#^Method QuestionImportParser\:\:rowsFromTable\(\) has parameter \$table with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionImportParser.php
+
+		-
+			message: '#^Method QuestionImportParser\:\:rowsFromTable\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionImportParser.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between null and null will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 1
+			path: app/Models/QuestionImportParser.php
+
+		-
+			message: '#^Method QuestionModel\:\:buildSnapshot\(\) has parameter \$options with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:buildSnapshot\(\) has parameter \$qData with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:buildSnapshot\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:createQuestionWithInitialVersion\(\) has parameter \$options with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:createQuestionWithInitialVersion\(\) has parameter \$qData with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:createQuestionWithInitialVersion\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:findQuestionRow\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:findQuestionWithLatestVersion\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:findVersionById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:getLatestVersion\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:getOptionsByVersion\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:getTaughtCourseIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:getVersionsByQuestion\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:importQuestions\(\) has parameter \$items with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:insertOptionsForVersion\(\) has parameter \$options with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:insertOptionsForVersion\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:insertQuestionWithInitialVersion\(\) has parameter \$options with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:insertQuestionWithInitialVersion\(\) has parameter \$qData with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:insertQuestionWithInitialVersion\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:insertVersionRow\(\) has parameter \$snapshot with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:listQuestions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:normalizeOptions\(\) has parameter \$options with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:normalizeOptions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:normalizeOptionsFromExisting\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:normalizeOptionsFromExisting\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:updateQuestionCreatingVersion\(\) has parameter \$options with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:updateQuestionCreatingVersion\(\) has parameter \$qData with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionModel\:\:updateQuestionCreatingVersion\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionModel.php
+
+		-
+			message: '#^Method QuestionScenarioModel\:\:createScenario\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionScenarioModel.php
+
+		-
+			message: '#^Method QuestionScenarioModel\:\:findInvalidMainConceptIds\(\) has parameter \$mainIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionScenarioModel.php
+
+		-
+			message: '#^Method QuestionScenarioModel\:\:findInvalidMainConceptIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionScenarioModel.php
+
+		-
+			message: '#^Method QuestionScenarioModel\:\:findInvalidSubConceptIds\(\) has parameter \$allowedMainIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionScenarioModel.php
+
+		-
+			message: '#^Method QuestionScenarioModel\:\:findInvalidSubConceptIds\(\) has parameter \$subIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionScenarioModel.php
+
+		-
+			message: '#^Method QuestionScenarioModel\:\:findInvalidSubConceptIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionScenarioModel.php
+
+		-
+			message: '#^Method QuestionScenarioModel\:\:findQuestionById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionScenarioModel.php
+
+		-
+			message: '#^Method QuestionScenarioModel\:\:findQuestionVersion\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionScenarioModel.php
+
+		-
+			message: '#^Method QuestionScenarioModel\:\:findScenarioById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionScenarioModel.php
+
+		-
+			message: '#^Method QuestionScenarioModel\:\:getTaughtCourseIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionScenarioModel.php
+
+		-
+			message: '#^Method QuestionScenarioModel\:\:getVersionConcepts\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionScenarioModel.php
+
+		-
+			message: '#^Method QuestionScenarioModel\:\:listScenarios\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionScenarioModel.php
+
+		-
+			message: '#^Method QuestionScenarioModel\:\:syncVersionConcepts\(\) has parameter \$mainIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionScenarioModel.php
+
+		-
+			message: '#^Method QuestionScenarioModel\:\:syncVersionConcepts\(\) has parameter \$subIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionScenarioModel.php
+
+		-
+			message: '#^Method QuestionScenarioModel\:\:updateScenario\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/QuestionScenarioModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:calculateAndStoreStatistics\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:calculateCronbachAlpha\(\) has parameter \$scoreMatrix with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:calculateKr20\(\) has parameter \$binaryMatrix with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:calculatePointBiserial\(\) has parameter \$allScores with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:calculatePointBiserial\(\) has parameter \$correctScores with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:calculatePointBiserial\(\) has parameter \$wrongScores with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:calculateSampleSd\(\) has parameter \$values with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:findCourseById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:findExamAccessMeta\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:findExamById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:getAtRiskStudentsReport\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:getCourseScoreReport\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:getExamScoreReport\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:getExamSummaryReport\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:getStatisticsBundle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:getStudentExamResultsReport\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:getSubjectiveAnswersForExport\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:getTeacherCourseIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:getTrackingCourses\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:loadAcademicTermLabels\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:recalculateAutoStatistics\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:selectAttemptsForRun\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method ReportStatisticsModel\:\:setCurrentRun\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ReportStatisticsModel.php
+
+		-
+			message: '#^Method SectionMemberModel\:\:addMember\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/SectionMemberModel.php
+
+		-
+			message: '#^Method SectionMemberModel\:\:findActiveUser\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/SectionMemberModel.php
+
+		-
+			message: '#^Method SectionMemberModel\:\:findMemberById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/SectionMemberModel.php
+
+		-
+			message: '#^Method SectionMemberModel\:\:findMemberByUserOffering\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/SectionMemberModel.php
+
+		-
+			message: '#^Method SectionMemberModel\:\:findSectionContext\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/SectionMemberModel.php
+
+		-
+			message: '#^Method SectionMemberModel\:\:findStaffById\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/SectionMemberModel.php
+
+		-
+			message: '#^Method SectionMemberModel\:\:findStudentEnrollment\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/SectionMemberModel.php
+
+		-
+			message: '#^Method SectionMemberModel\:\:getMembersBySection\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/SectionMemberModel.php
+
+		-
+			message: '#^Method SectionMemberModel\:\:getSectionIdsByOffering\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/SectionMemberModel.php
+
+		-
+			message: '#^Method SectionMemberModel\:\:getStaffBySection\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/SectionMemberModel.php
+
+		-
+			message: '#^Method SectionMemberModel\:\:searchTeachers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/SectionMemberModel.php
+
+		-
+			message: '#^Offset ''max'' on array\{type\: ''float'', default\: 50\.0, min\: 0, max\: 100, group\: ''exam_defaults'', group_label\: ''ค่าเริ่มต้นชุดข้อสอบ'', label\: ''เกณฑ์คะแนนผ่านเริ่ม…'', description\: ''เกณฑ์คะแนนผ่านเริ่ม…''\}\|array\{type\: ''int'', default\: 1, min\: 1, max\: 20, group\: ''exam_defaults'', group_label\: ''ค่าเริ่มต้นชุดข้อสอบ'', label\: ''จำนวนครั้งที่เข้าสอ…'', description\: ''จำนวนครั้งที่อนุญาต…''\}\|array\{type\: ''int'', default\: 10, min\: 1, max\: 100, group\: ''import'', group_label\: ''การนำเข้าข้อมูล'', label\: ''ขนาดไฟล์นำเข้าสูงสุ…'', description\: ''ขนาดไฟล์นำเข้าข้อมู…''\}\|array\{type\: ''int'', default\: 15, min\: 1, max\: 1440, group\: ''security'', group_label\: ''ความปลอดภัยและการเข…'', label\: ''ช่วงเวลานับการล็อกอ…'', description\: ''ช่วงเวลา \(นาที\)…''\}\|array\{type\: ''int'', default\: 30, min\: 5, max\: 1440, group\: ''security'', group_label\: ''ความปลอดภัยและการเข…'', label\: ''อายุลิงก์รีเซ็ตรหัส…'', description\: ''อายุการใช้งานลิงก์ร…''\}\|array\{type\: ''int'', default\: 30, min\: 5, max\: 1440, group\: ''security'', group_label\: ''ความปลอดภัยและการเข…'', label\: ''เวลาออกจากระบบอัตโน…'', description\: ''ระยะเวลา \(นาที\)…''\}\|array\{type\: ''int'', default\: 5, min\: 0, max\: 60, group\: ''exam_defaults'', group_label\: ''ค่าเริ่มต้นชุดข้อสอบ'', label\: ''เวลาผ่อนผันหลังหมดเ…'', description\: ''ระยะเวลาผ่อนผันหลัง…''\}\|array\{type\: ''int'', default\: 5, min\: 1, max\: 50, group\: ''security'', group_label\: ''ความปลอดภัยและการเข…'', label\: ''จำนวนครั้งล็อกอินผิ…'', description\: ''จำนวนครั้งที่ล็อกอิ…''\} in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.offset
+			count: 2
+			path: app/Models/SystemSettingModel.php
+
+		-
+			message: '#^Offset ''min'' on array\{type\: ''float'', default\: 50\.0, min\: 0, max\: 100, group\: ''exam_defaults'', group_label\: ''ค่าเริ่มต้นชุดข้อสอบ'', label\: ''เกณฑ์คะแนนผ่านเริ่ม…'', description\: ''เกณฑ์คะแนนผ่านเริ่ม…''\}\|array\{type\: ''int'', default\: 1, min\: 1, max\: 20, group\: ''exam_defaults'', group_label\: ''ค่าเริ่มต้นชุดข้อสอบ'', label\: ''จำนวนครั้งที่เข้าสอ…'', description\: ''จำนวนครั้งที่อนุญาต…''\}\|array\{type\: ''int'', default\: 10, min\: 1, max\: 100, group\: ''import'', group_label\: ''การนำเข้าข้อมูล'', label\: ''ขนาดไฟล์นำเข้าสูงสุ…'', description\: ''ขนาดไฟล์นำเข้าข้อมู…''\}\|array\{type\: ''int'', default\: 15, min\: 1, max\: 1440, group\: ''security'', group_label\: ''ความปลอดภัยและการเข…'', label\: ''ช่วงเวลานับการล็อกอ…'', description\: ''ช่วงเวลา \(นาที\)…''\}\|array\{type\: ''int'', default\: 30, min\: 5, max\: 1440, group\: ''security'', group_label\: ''ความปลอดภัยและการเข…'', label\: ''อายุลิงก์รีเซ็ตรหัส…'', description\: ''อายุการใช้งานลิงก์ร…''\}\|array\{type\: ''int'', default\: 30, min\: 5, max\: 1440, group\: ''security'', group_label\: ''ความปลอดภัยและการเข…'', label\: ''เวลาออกจากระบบอัตโน…'', description\: ''ระยะเวลา \(นาที\)…''\}\|array\{type\: ''int'', default\: 5, min\: 0, max\: 60, group\: ''exam_defaults'', group_label\: ''ค่าเริ่มต้นชุดข้อสอบ'', label\: ''เวลาผ่อนผันหลังหมดเ…'', description\: ''ระยะเวลาผ่อนผันหลัง…''\}\|array\{type\: ''int'', default\: 5, min\: 1, max\: 50, group\: ''security'', group_label\: ''ความปลอดภัยและการเข…'', label\: ''จำนวนครั้งล็อกอินผิ…'', description\: ''จำนวนครั้งที่ล็อกอิ…''\} in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.offset
+			count: 2
+			path: app/Models/SystemSettingModel.php
+
+		-
+			message: '#^Method UserModel\:\:findActiveByIdentifier\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/UserModel.php
+
+		-
+			message: '#^Method UserModel\:\:findByIdentifier\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/UserModel.php
+
+		-
+			message: '#^Method UserModel\:\:getPermissionCodes\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/UserModel.php
+
+		-
+			message: '#^Method UserModel\:\:getRoleNames\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/UserModel.php
+
+		-
+			message: '#^Method UserModel\:\:getUserPermissions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/UserModel.php
+
+		-
+			message: '#^Method UserModel\:\:getUserRoles\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/UserModel.php
+
+		-
+			message: '#^Method AcademicProgressionService\:\:calculateOfferingResults\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/AcademicProgressionService.php
+
+		-
+			message: '#^Method AcademicProgressionService\:\:getStudentOfferingScoreSummary\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/AcademicProgressionService.php
+
+		-
+			message: '#^Method AcademicProgressionService\:\:getStudentProgress\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/AcademicProgressionService.php
+
+		-
+			message: '#^Method AcademicProgressionService\:\:promoteStudyingStudentsForTerm\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/AcademicProgressionService.php
+
+		-
+			message: '#^Method ScoreCapService\:\:resolvePolicyForAttempt\(\) has parameter \$attempt with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/ScoreCapService.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 2
+			path: app/Services/ScoreCapService.php
+
+		-
+			message: '#^Method StudentRegistryService\:\:fetchFromSource\(\) has parameter \$existingUser with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/StudentRegistryService.php
+
+		-
+			message: '#^Method StudentRegistryService\:\:fetchFromSource\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/StudentRegistryService.php
+
+		-
+			message: '#^Method StudentRegistryService\:\:lookupByStudentCode\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/StudentRegistryService.php
+
+		-
+			message: '#^Method StudentRegistryService\:\:matchCourseOffering\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/StudentRegistryService.php
+
+		-
+			message: '#^Method StudentRegistryService\:\:syncCourses\(\) has parameter \$incomingCoursePairs with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/StudentRegistryService.php
+
+		-
+			message: '#^Method StudentRegistryService\:\:syncCourses\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/StudentRegistryService.php
+
+		-
+			message: '#^Method Controller\:\:json\(\) has parameter \$error with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: core/Controller.php
+
+		-
+			message: '#^Method Controller\:\:parseIdArray\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: core/Controller.php
+
+		-
+			message: '#^Method Controller\:\:readInput\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: core/Controller.php
+
+		-
+			message: '#^Method Controller\:\:validateImageField\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: core/Controller.php
+
+		-
+			message: '#^Method Controller\:\:view\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: core/Controller.php
+
+		-
+			message: '#^Method Mailer\:\:cmd\(\) has parameter \$socket with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: core/Mailer.php
+
+		-
+			message: '#^Method Mailer\:\:expect\(\) has parameter \$socket with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: core/Mailer.php
+
+		-
+			message: '#^Method Router\:\:get\(\) has parameter \$handler with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: core/Router.php
+
+		-
+			message: '#^Method Router\:\:post\(\) has parameter \$handler with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: core/Router.php
+
+		-
+			message: '#^Property Router\:\:\$routes type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: core/Router.php
+
+		-
+			message: '#^Method Security\:\:currentUser\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: core/Security.php
+
+		-
+			message: '#^Method Security\:\:hasAnyPermission\(\) has parameter \$permissionCodes with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: core/Security.php
+
+		-
+			message: '#^Method Security\:\:hasAnyRole\(\) has parameter \$roles with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: core/Security.php
+
+		-
+			message: '#^Method Security\:\:requirePermission\(\) has parameter \$permissions with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: core/Security.php
+
+		-
+			message: '#^Method Security\:\:requireRole\(\) has parameter \$roles with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: core/Security.php
+
+		-
+			message: '#^Ternary operator condition is always true\.$#'
+			identifier: ternary.alwaysTrue
+			count: 2
+			path: core/Security.php
