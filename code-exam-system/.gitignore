@@ -24,3 +24,6 @@ storage/uploads/*
 !storage/uploads/learning-contents/
 !storage/uploads/learning-contents/.gitkeep
 storage/uploads/learning-contents/*
+
+# PHPStan generated baseline (keep phpstan.neon tracked)
+*.neon
