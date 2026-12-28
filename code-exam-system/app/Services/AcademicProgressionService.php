@@ -17,6 +17,7 @@ final class AcademicProgressionService
      * - ข้ามนิสิตที่ยังมีข้อสอบอัตนัยรอตรวจ (score IS NULL)
      * - เทียบคะแนนรวมกับ pass_percent ด้วย >= เท่านั้น
      */
+    /** @return array<string, mixed> */
     public function calculateOfferingResults(int $courseOfferingId, float $defaultPassPercent = 50.0): array
     {
         $stmtOffering = $this->db->prepare("
@@ -123,6 +124,7 @@ final class AcademicProgressionService
      * 2. Job ปิดเทอม: เลื่อนชั้นปีอัตโนมัติ (นับเฉพาะ term_no = 2 ที่พ้น end_date และ status = 'studying')
      * - ป้องกันรันซ้ำด้วย unique key (enrollments_id, academic_terms_id, source = 'auto')
      */
+    /** @return array<string, mixed> */
     public function promoteStudyingStudentsForTerm(int $academicTermId, int $actorUserId): array
     {
         $stmtTerm = $this->db->prepare("
@@ -256,6 +258,7 @@ final class AcademicProgressionService
      * รวมคะแนนที่ได้ vs คะแนนเต็มของนิสิตใน offering
      * หากเป็นชุดสอบซ่อม (มี parent_exam_id และมี grant แบบ make_up) จะนับรวมกลุ่มกับชุดแม่และใช้คะแนนที่ดีที่สุดแทนการบวกซ้ำ
      */
+    /** @return array<string, mixed> */
     private function getStudentOfferingScoreSummary(int $courseOfferingId, int $userId): array
     {
         $stmt = $this->db->prepare("
@@ -333,6 +336,7 @@ final class AcademicProgressionService
      * 4. ดึงความก้าวหน้าการเรียนของนิสิต แยกตามปี/ภาคเรียนของหลักสูตร
      * พร้อมรายการวิชาที่ผ่าน, ตก, ค้าง และประวัติการลงเรียนซ้ำ
      */
+    /** @return array<string, mixed> */
     public function getStudentProgress(int $userId): ?array
     {
         $stmtEnroll = $this->db->prepare("

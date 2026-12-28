@@ -5,10 +5,12 @@ declare(strict_types=1);
 final class QuestionController extends Controller
 {
     private QuestionModel $model;
+    private QuestionVersionService $service;
 
     public function __construct()
     {
-        $this->model = new QuestionModel();
+        $this->model   = new QuestionModel();
+        $this->service = new QuestionVersionService($this->model);
     }
 
     // GET /questions
@@ -27,21 +29,14 @@ final class QuestionController extends Controller
             return;
         }
 
-        $questions = $this->model->listQuestions($courseId, $status);
-
-        if ($courseId === null) {
-            $userId = $this->currentUserId();
-            if ($userId === null) {
-                $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
-                return;
-            }
-
-            $taughtIds = array_map('intval', $this->model->getTaughtCourseIds($userId));
-            $questions = array_values(array_filter(
-                $questions,
-                static fn(array $q): bool => isset($q['courses_id']) && in_array((int)$q['courses_id'], $taughtIds, true)
-            ));
+        $userId = $this->currentUserId();
+        if ($courseId === null && $userId === null) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return;
         }
+
+        $taughtIds = $userId !== null ? $this->model->getTaughtCourseIds($userId) : [];
+        $questions = $this->service->listQuestionsForUser($courseId, $status, $userId, $taughtIds);
 
         if (Security::wantsJson()) {
             $this->json(200, ['questions' => $questions], null);
@@ -126,6 +121,12 @@ final class QuestionController extends Controller
     {
         Security::requirePermission('question.manage');
         $this->verifyCsrfIfWeb();
+
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return;
+        }
 
         $input = $this->readInput();
         $courseId = array_key_exists('courses_id', $input) && $input['courses_id'] !== null && $input['courses_id'] !== ''
@@ -240,11 +241,12 @@ final class QuestionController extends Controller
             'shuffle_options'     => !empty($input['shuffle_options']) ? 1 : 0,
             'student_visible'     => !empty($input['student_visible']) ? 1 : 0,
             'status'              => $status,
-            'scoring_logic'       => $scoringLogic !== '' ? $scoringLogic : 'all_or_nothing',
+            'scoring_logic'       => $scoringLogic,
         ];
 
-        $userId = $this->currentUserId();
-        $created = $this->model->createQuestionWithInitialVersion($qData, $options, $userId);
+        /** @var array<int, array<string, mixed>> $typedOptions */
+        $typedOptions = array_values(array_filter($options, 'is_array'));
+        $created = $this->service->createQuestion($qData, $typedOptions, $userId);
 
         $this->json(201, $created, null);
     }
@@ -254,6 +256,12 @@ final class QuestionController extends Controller
     {
         Security::requirePermission('question.manage');
         $this->verifyCsrfIfWeb();
+
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return;
+        }
 
         $isUpload = isset($_FILES['file']);
         $input = $isUpload ? $_POST : $this->readInput();
@@ -268,7 +276,7 @@ final class QuestionController extends Controller
             return;
         }
 
-        $chapterId = isset($input['chapters_id']) && $input['chapters_id'] !== '' && $input['chapters_id'] !== null
+        $chapterId = isset($input['chapters_id']) && $input['chapters_id'] !== ''
             ? $this->parsePositiveId($input['chapters_id'])
             : null;
         if ($chapterId !== null && !$this->model->chapterBelongsToCourse($chapterId, $courseId)) {
@@ -322,62 +330,27 @@ final class QuestionController extends Controller
             return;
         }
 
-        $items = [];
-        $problems = [];
-        foreach ($rawRows as $raw) {
-            if (!is_array($raw)) {
-                continue;
-            }
-            $level = (string)($raw['bloom_levels_code'] ?? '');
-            $row = $parser->normalize([
-                'no'          => $raw['no'] ?? 0,
-                'type'        => $raw['type'] ?? '',
-                'text'        => $raw['text'] ?? '',
-                'options'     => is_array($raw['options'] ?? null) ? $raw['options'] : [],
-                'answer'      => '',
-                'explanation' => $raw['explanation'] ?? '',
-                'level'       => $level,
-                'topic'       => $raw['topic'] ?? '',
-                'score'       => $raw['manual_max_score'] ?? '',
-            ], $concepts);
-            if ($row['errors'] !== [] || !$this->model->bloomCodeExists($row['bloom_levels_code'])) {
-                $problems[] = ['no' => $row['no'], 'errors' => $row['errors'] ?: ['ระดับ Bloom ไม่ถูกต้อง']];
-                continue;
-            }
-            $items[] = [
-                'q' => [
-                    'chapters_id'         => $chapterId,
-                    'courses_id'          => $courseId,
-                    'scenario_id'         => null,
-                    'scenario_sort_order' => null,
-                    'bloom_levels_code'   => $row['bloom_levels_code'],
-                    'type'                => $row['type'],
-                    'text'                => $row['text'],
-                    'image'               => null,
-                    'explanation'         => $row['explanation'] !== '' ? $row['explanation'] : null,
-                    'manual_max_score'    => $row['manual_max_score'],
-                    'shuffle_options'     => $row['type'] === 'multiple_choice' || $row['type'] === 'matching' ? 1 : 0,
-                    'student_visible'     => 1,
-                    'status'              => $status,
-                    'scoring_logic'       => $row['scoring_logic'],
-                ],
-                'options'         => $row['options'],
-                'main_concept_id' => $row['main_concept_id'],
-                'sub_concept_id'  => $row['sub_concept_id'],
-            ];
-        }
+        $result = $this->service->importQuestions(
+            $parser,
+            $rawRows,
+            $concepts,
+            $chapterId,
+            $courseId,
+            $status,
+            $userId
+        );
 
-        if ($problems !== []) {
-            $this->json(422, null, [
-                'code'    => 'IMPORT_ROWS_INVALID',
-                'message' => 'มีข้อสอบที่ยังไม่ถูกต้อง ' . count($problems) . ' ข้อ จึงยังไม่บันทึก',
-                'details' => $problems,
-            ]);
+        if (isset($result['error']) && is_array($result['error'])) {
+            [$statusCode, $errCode, $errMessage, $details] = array_pad($result['error'], 4, null);
+            $errPayload = ['code' => (string)$errCode, 'message' => (string)$errMessage];
+            if ($details !== null) {
+                $errPayload['details'] = $details;
+            }
+            $this->json((int)$statusCode, null, $errPayload);
             return;
         }
 
-        $ids = $this->model->importQuestions($items, $this->currentUserId());
-        $this->json(201, ['created' => count($ids), 'question_ids' => $ids, 'status' => $status], null);
+        $this->json(201, $result['data'] ?? null, null);
     }
 
     // POST /questions/{id} (แก้ไขโจทย์ สร้างเวอร์ชันใหม่เสมอ ไม่ทับของเดิม + รองรับ _method=DELETE)
@@ -385,6 +358,12 @@ final class QuestionController extends Controller
     {
         Security::requirePermission('question.manage');
         $this->verifyCsrfIfWeb();
+
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return;
+        }
 
         $questionId = $this->parsePositiveId($id);
         if ($questionId === null) {
@@ -546,11 +525,12 @@ final class QuestionController extends Controller
             'shuffle_options'     => array_key_exists('shuffle_options', $input) ? (!empty($input['shuffle_options']) ? 1 : 0) : (int)$existingQ['shuffle_options'],
             'student_visible'     => array_key_exists('student_visible', $input) ? (!empty($input['student_visible']) ? 1 : 0) : (int)$existingQ['student_visible'],
             'status'              => $status,
-            'scoring_logic'       => $scoringLogic !== '' ? $scoringLogic : 'all_or_nothing',
+            'scoring_logic'       => $scoringLogic,
         ];
 
-        $userId = $this->currentUserId();
-        $updated = $this->model->updateQuestionCreatingVersion($questionId, $qData, $options, $userId);
+        /** @var list<array<string, mixed>>|null $typedOptions */
+        $typedOptions = $options !== null ? array_values(array_filter($options, 'is_array')) : null;
+        $updated = $this->service->updateCreatingVersion($questionId, $qData, $typedOptions, $userId);
 
         $this->json(201, $updated, null);
     }
@@ -575,56 +555,25 @@ final class QuestionController extends Controller
             return;
         }
 
-        $version = $this->model->findVersionById($qid, $vid);
-        if (!$version) {
-            $this->json(404, null, ['code' => 'VERSION_NOT_FOUND', 'message' => 'ไม่พบเวอร์ชันข้อสอบที่ระบุ']);
+        $detail = $this->model->findQuestionWithLatestVersion($qid);
+        if (!$detail) {
+            $this->json(404, null, ['code' => 'NOT_FOUND', 'message' => 'ไม่พบข้อมูลข้อสอบ']);
             return;
         }
 
-        $detail = $this->model->findQuestionWithLatestVersion($qid);
         $qCourseId = isset($detail['question']['courses_id']) ? (int)$detail['question']['courses_id'] : null;
         if (!$this->canAccessCourse($qCourseId)) {
             return;
         }
 
-        if ($this->model->isVersionUsedInExam($qid, $vid)) {
-            $this->json(409, null, [
-                'code'    => 'VERSION_IN_USE',
-                'message' => 'ไม่สามารถลบเวอร์ชันข้อสอบนี้ได้ เนื่องจากถูกใช้งานอยู่ในชุดสอบแล้ว',
-            ]);
+        $result = $this->service->deleteVersion($qid, $vid);
+        if (isset($result['error']) && is_array($result['error'])) {
+            [$statusCode, $errCode, $errMessage] = $result['error'];
+            $this->json((int)$statusCode, null, ['code' => (string)$errCode, 'message' => (string)$errMessage]);
             return;
         }
 
-        if ($this->model->isLatestVersion($qid, $vid)) {
-            $this->json(409, null, [
-                'code'    => 'VERSION_IS_LATEST',
-                'message' => 'ลบฉบับล่าสุดไม่ได้ เพราะเป็นฉบับที่ข้อสอบใช้อยู่ตอนนี้',
-            ]);
-            return;
-        }
-
-        try {
-            $deleted = $this->model->deleteUnusedVersion($qid, $vid);
-        } catch (PDOException $e) {
-            if ($e->getCode() === '23000') {
-                $this->json(409, null, [
-                    'code'    => 'VERSION_IN_USE',
-                    'message' => 'ไม่สามารถลบเวอร์ชันข้อสอบนี้ได้ เนื่องจากมีข้อมูลอ้างอิงในระบบ',
-                ]);
-                return;
-            }
-            throw $e;
-        }
-
-        if (!$deleted) {
-            $this->json(409, null, [
-                'code'    => 'VERSION_IN_USE',
-                'message' => 'ลบฉบับนี้ไม่สำเร็จ เนื่องจากถูกใช้งานในชุดสอบหรือเป็นฉบับล่าสุด',
-            ]);
-            return;
-        }
-
-        $this->json(200, ['deleted_version_id' => $vid], null);
+        $this->json(200, $result['data'] ?? ['deleted_version_id' => $vid], null);
     }
 
     // POST /questions/{id}/delete
@@ -650,16 +599,14 @@ final class QuestionController extends Controller
             return;
         }
 
-        if ($this->model->isQuestionUsedInExam($qid)) {
-            $this->json(409, null, [
-                'code'    => 'QUESTION_IN_USE',
-                'message' => 'ไม่สามารถลบข้อสอบได้ เนื่องจากถูกใช้งานอยู่ในชุดสอบแล้ว',
-            ]);
+        $result = $this->service->deleteQuestion($qid);
+        if (isset($result['error']) && is_array($result['error'])) {
+            [$statusCode, $errCode, $errMessage] = $result['error'];
+            $this->json((int)$statusCode, null, ['code' => (string)$errCode, 'message' => (string)$errMessage]);
             return;
         }
 
-        $this->model->softDeleteQuestion($qid);
-        $this->json(200, ['deleted_id' => $qid, 'soft_deleted' => true], null);
+        $this->json(200, $result['data'] ?? ['deleted_id' => $qid, 'soft_deleted' => true], null);
     }
 
     private function currentUserId(): ?int
@@ -694,8 +641,6 @@ final class QuestionController extends Controller
     }
 
     /**
-     * ตรวจสอบความครบถ้วนของข้อมูลข้อสอบเดิม ($existingDetail) ก่อนนำไปใช้ต่อใน update()
-     *
      * @param mixed $existingDetail
      * @return array{ok: bool, error?: array{0: int, 1: string, 2: string}, question?: array<string, mixed>}
      */
@@ -716,7 +661,6 @@ final class QuestionController extends Controller
             ];
         }
 
-        // คีย์บังคับที่ต้องมี และค่าต้องไม่เป็น null หรือ string ว่าง
         $requiredNonEmptyKeys = [
             'type',
             'text',
@@ -741,7 +685,6 @@ final class QuestionController extends Controller
             }
         }
 
-        // คีย์ที่ต้องมีโครงสร้างคีย์อยู่เสมอ (ค่าเป็น null ได้ตาม schema)
         $requiredNullableKeys = [
             'chapters_id',
             'courses_id',
@@ -829,6 +772,12 @@ final class QuestionController extends Controller
         Security::requirePermission('question.manage');
         $this->verifyCsrfIfWeb();
 
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            $this->json(401, null, ['code' => 'UNAUTHORIZED', 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน']);
+            return;
+        }
+
         $questionId = $this->parsePositiveId($id);
         if ($questionId === null) {
             $this->json(400, null, ['code' => 'INVALID_ID', 'message' => 'รหัสข้อสอบต้องเป็นจำนวนเต็มบวก']);
@@ -871,8 +820,7 @@ final class QuestionController extends Controller
             'scoring_logic'       => (string)($existingQ['scoring_logic'] ?? 'all_or_nothing'),
         ];
 
-        $userId = (int)$this->currentUserId();
-        $updated = $this->model->updateQuestionCreatingVersion($questionId, $qData, null, $userId);
+        $updated = $this->service->updateCreatingVersion($questionId, $qData, null, $userId);
 
         $this->json(201, [
             'image_url' => $uploaded['image_url'],
@@ -882,6 +830,9 @@ final class QuestionController extends Controller
         ], null);
     }
 
+    /**
+     * @return array{file_name: string, image_url: string, file_type: string, size: int}|null
+     */
     private function processImageUpload(string $prefix): ?array
     {
         $fileKey = isset($_FILES['image']) ? 'image' : (isset($_FILES['file']) ? 'file' : null);
@@ -930,7 +881,7 @@ final class QuestionController extends Controller
             'webp' => ['image/webp'],
             'gif'  => ['image/gif'],
         ];
-        if ($detectedMime === '' || !in_array($detectedMime, $allowedMimes[$ext] ?? [], true)) {
+        if ($detectedMime === '' || !in_array($detectedMime, $allowedMimes[$ext], true)) {
             $this->json(422, null, ['code' => 'MIME_MISMATCH', 'message' => 'เนื้อหาไฟล์ไม่ตรงกับชนิดรูปภาพที่ระบุ']);
             return null;
         }

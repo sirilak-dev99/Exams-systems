@@ -42,14 +42,15 @@ final class ScoreCapService
     /**
      * ดึงนโยบายเพดานคะแนนจาก grant และ pass_percent ของรายวิชา
      *
+     * @param array<string, mixed> $attempt
      * @return array{score_cap_policy: string, pass_percent: ?float}
      */
     public static function resolvePolicyForAttempt(PDO $db, array $attempt): array
     {
-        $grantId = isset($attempt['exam_eligibility_grant_id']) && $attempt['exam_eligibility_grant_id'] !== null
+        $grantId = isset($attempt['exam_eligibility_grant_id'])
             ? (int)$attempt['exam_eligibility_grant_id']
             : 0;
-        $offeringId = isset($attempt['course_offerings_id']) && $attempt['course_offerings_id'] !== null
+        $offeringId = isset($attempt['course_offerings_id'])
             ? (int)$attempt['course_offerings_id']
             : 0;
 
