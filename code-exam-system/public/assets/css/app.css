@@ -31602,7 +31602,8 @@ button.qb-act[aria-expanded="true"] {
   max-height: calc(100vh - 48px);
   padding: 0 var(--pad-modal);
   gap: 16px;
-  border-radius: 12px;
+  border-radius: 20px;
+  clip-path: inset(0 round 20px);
   box-shadow: var(--shadow-lg);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -31787,15 +31788,15 @@ button.qb-act[aria-expanded="true"] {
 @media (max-width: 600px) {
   .modal {
     align-items: flex-end;
-    padding: 0;
+    padding: 10px;
   }
 
   .modal__box,
   .modal__box--sm,
   .modal__box--lg {
     max-width: none;
-    max-height: 92vh;
-    border-radius: 14px 14px 0 0;
+    max-height: calc(100vh - 20px);
+    max-height: calc(100dvh - 20px);
     --pad-modal: 18px;
   }
 
@@ -41854,4 +41855,44 @@ fieldset.field > legend {
     flex: 1 1 100%;
     justify-content: flex-start;
   }
+}
+
+/* ==================== แถบเลื่อนใน popup ==================== */
+
+.modal__box > .modal__foot,
+.modal__box > .sheet__foot,
+.modal__box > .qver__foot,
+.modal__box .qvh__body + .modal__foot,
+.modal__box > form > .modal__foot {
+  background: var(--c-surface);
+}
+
+.modal__box::-webkit-scrollbar,
+.modal__box *::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+.modal__box::-webkit-scrollbar-track,
+.modal__box *::-webkit-scrollbar-track {
+  margin: 20px 0;
+  background: transparent;
+}
+
+.modal__box::-webkit-scrollbar-thumb,
+.modal__box *::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: #A9B8CB;
+  background-clip: padding-box;
+}
+
+.modal__box::-webkit-scrollbar-thumb:hover,
+.modal__box *::-webkit-scrollbar-thumb:hover {
+  background: #7F93AC;
+  background-clip: padding-box;
+}
+
+.modal__box *::-webkit-scrollbar-track {
+  margin: 6px;
 }
