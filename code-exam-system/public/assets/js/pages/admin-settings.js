@@ -122,16 +122,10 @@
 
     // ---------- สรุป ----------
     function renderSummary() {
-        var groups = {};
-        var custom = settings.filter(function (x) {
-            groups[x.group || 'other'] = 1;
-            return Number(x.value) !== Number(x.default_value);
-        });
+        var custom = settings.filter(function (x) { return Number(x.value) !== Number(x.default_value); });
         $('stAll').textContent = settings.length + ' รายการ';
-        $('stAllSub').textContent = 'แบ่งเป็น ' + Object.keys(groups).length + ' หมวด';
         $('stCustom').textContent = custom.length + ' รายการ';
-        $('stCustomSub').textContent = custom.length ? custom.map(nameOf).slice(0, 2).join(', ') + (custom.length > 2 ? ' และอื่น ๆ' : '') : 'ทุกค่าเป็นค่าเริ่มต้นของระบบ';
-        $('stCustomSub').title = custom.map(nameOf).join(', ');
+        $('stCustom').title = custom.map(nameOf).join(', ');
         var idle = settings.filter(function (x) { return x.key === 'idle_timeout_min'; })[0];
         if (idle) {
             $('stIdle').textContent = fmtNum(idle.value) + ' นาที';
@@ -140,24 +134,26 @@
             return a.updated_at < b.updated_at ? 1 : -1;
         })[0];
         $('stLast').textContent = last ? dayTime(last.updated_at).replace(/ \d{2}:\d{2} น\.$/, '') : 'ยังไม่มี';
-        $('stLastSub').textContent = last ? 'โดย ' + last.updated_by_name : 'ยังไม่มีการแก้ไขจากผู้ดูแล';
-        $('stLastSub').title = last ? nameOf(last) : '';
+        $('stLast').title = last ? nameOf(last) + ' โดย ' + last.updated_by_name : '';
     }
 
     // ---------- แถบบันทึก ----------
     function syncBar() {
         var n = dirtyList().length;
-        $('asDirty').textContent = n ? 'แก้ไขแล้ว ' + n + ' รายการ' : 'ยังไม่มีการแก้ไข';
-        $('asSubmit').disabled = !n || saving;
-        $('asUndo').disabled = !n || saving;
-        $('asSave').classList.toggle('is-dirty', n > 0);
+        $('asDirty').textContent = 'แก้ไข ' + n + ' รายการ';
+        $('asSubmit').disabled = saving;
+        $('asUndo').disabled = saving;
+        $('asSave').hidden = !n;
         settings.forEach(function (s) {
             var box = inputs[s.key];
             if (box) {
                 box.row.classList.toggle('is-changed', isDirty(s));
                 box.reset.hidden = Number(current(s)) === Number(s.default_value);
-                box.state.textContent = isDirty(s) ? 'ยังไม่บันทึก' : Number(s.value) === Number(s.default_value) ? 'ใช้ค่าเริ่มต้น' : 'ปรับแล้ว';
-                box.state.className = 'st-state st-state--' + (isDirty(s) ? 'dirty' : Number(s.value) === Number(s.default_value) ? 'default' : 'custom');
+                var dirty = isDirty(s);
+                var custom = Number(s.value) !== Number(s.default_value);
+                box.state.textContent = dirty ? 'ยังไม่บันทึก' : 'ปรับจากค่าเริ่มต้น';
+                box.state.className = 'st-state' + (dirty ? ' st-state--dirty' : '');
+                box.state.hidden = !dirty && !custom;
             }
         });
     }
@@ -178,7 +174,7 @@
             byKey[g].items.push(s);
         });
         if (!groups.length) {
-            var card = el('div', 'card');
+            var card = el('div', 'home-sec cat-sheet');
             var e = el('div', 'empty empty--sm');
             e.appendChild(el('b', '', 'ยังไม่มีค่าที่ปรับได้'));
             card.appendChild(e);
@@ -186,24 +182,24 @@
             return;
         }
         groups.forEach(function (g) {
-            var sec = el('section', 'card card--flush as-group');
-            var head = el('div', 'card__head');
+            var sec = el('section', 'home-sec cat-sheet');
+            var head = el('div', 'home-sec__head');
             var h = el('h2');
             h.id = 'asG-' + g.key;
-            h.appendChild(groupIcon(g.key));
-            h.appendChild(el('span', '', g.label));
+            var ico = el('span', 'home-sec__icon');
+            ico.setAttribute('aria-hidden', 'true');
+            ico.appendChild(groupIcon(g.key));
+            h.appendChild(ico);
+            h.appendChild(document.createTextNode(g.label));
             head.appendChild(h);
-            head.appendChild(el('span', 'as-group__count', g.items.length + ' รายการ'));
+            head.appendChild(el('span', 'ad-range', g.items.length + ' รายการ'));
             sec.setAttribute('aria-labelledby', h.id);
             sec.appendChild(head);
-            var list = el('div', 'as-list');
             g.items.forEach(function (s) {
-                list.appendChild(row(s));
+                sec.appendChild(row(s));
             });
-            sec.appendChild(list);
             holder.appendChild(sec);
         });
-        $('asSave').hidden = false;
         renderSummary();
         syncBar();
     }
@@ -211,33 +207,33 @@
     function row(s) {
         var id = 'as-' + s.key;
         var unit = unitOf(s);
-        var r = el('div', 'as-row');
-        var info = el('div', 'as-row__info');
+        var r = el('div', 'st-row');
+        var info = el('div', 'st-row__info');
         var top = el('div', 'st-row__top');
-        var lab = el('label', 'field__label', nameOf(s));
+        var lab = el('label', '', nameOf(s));
         lab.htmlFor = id;
         top.appendChild(lab);
         var state = el('span', 'st-state');
         top.appendChild(state);
         info.appendChild(top);
         if (s.description) {
-            info.appendChild(el('p', 'as-row__desc', s.description));
+            info.appendChild(el('p', 'st-row__desc', s.description.replace(/\s*\((นาที|%|MB)\)\s*/g, '')));
         }
-        var meta = el('p', 'st-meta');
-        meta.id = id + '-meta';
-        meta.appendChild(el('span', 'st-chip', 'ค่าเริ่มต้น ' + withUnit(s.default_value, unit)));
+        var facts = ['ค่าเริ่มต้น ' + withUnit(s.default_value, unit)];
         if (s.min !== null && s.min !== undefined && s.max !== null && s.max !== undefined) {
-            meta.appendChild(el('span', 'st-chip', 'กรอกได้ ' + fmtNum(s.min) + '–' + withUnit(s.max, unit)));
+            facts.push('กรอกได้ ' + fmtNum(s.min) + '–' + withUnit(s.max, unit));
         }
-        if (s.updated_by_name) {
-            meta.appendChild(el('span', 'st-meta__who', 'แก้ล่าสุด ' + (s.updated_at ? dayTime(s.updated_at) + ' ' : '') + 'โดย ' + s.updated_by_name));
-        }
+        var meta = el('p', 'st-row__meta', facts.join(' · '));
+        meta.id = id + '-meta';
         info.appendChild(meta);
+        if (s.updated_by_name) {
+            info.appendChild(el('p', 'st-row__meta', 'แก้ล่าสุด ' + (s.updated_at ? dayTime(s.updated_at) + ' ' : '') + 'โดย ' + s.updated_by_name));
+        }
         r.appendChild(info);
 
-        var ctl = el('div', 'as-row__ctl');
+        var ctl = el('div', 'st-row__ctl');
         var wrap = el('div', 'st-input');
-        var input = el('input', 'input as-row__input');
+        var input = el('input', 'input');
         input.type = 'number';
         input.id = id;
         input.name = s.key;
@@ -267,7 +263,7 @@
             wrap.appendChild(u);
         }
         ctl.appendChild(wrap);
-        var reset = el('button', 'link-btn as-row__reset', 'ใช้ค่าเริ่มต้น (' + withUnit(s.default_value, unit) + ')');
+        var reset = el('button', 'link-btn st-row__reset', 'ใช้ค่าเริ่มต้น (' + withUnit(s.default_value, unit) + ')');
         reset.type = 'button';
         reset.setAttribute('aria-label', 'ใช้ค่าเริ่มต้นของ ' + nameOf(s));
         reset.addEventListener('click', function () {
@@ -292,7 +288,7 @@
             if (!res.ok) {
                 var holder = $('asGroups');
                 holder.textContent = '';
-                var card = el('div', 'card');
+                var card = el('div', 'home-sec cat-sheet');
                 var e = el('div', 'empty empty--sm');
                 e.appendChild(el('b', '', 'โหลดการตั้งค่าไม่สำเร็จ'));
                 e.appendChild(el('span', '', res.error && res.error.message ? res.error.message : 'ลองรีเฟรชหน้าอีกครั้ง'));

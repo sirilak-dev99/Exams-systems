@@ -35,6 +35,10 @@
         return n;
     }
 
+    function num(n) {
+        return Number(n || 0).toLocaleString('th-TH');
+    }
+
     function when(v) {
         var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(v || '');
         return m ? +m[3] + ' ' + months[+m[2] - 1] + ' ' + (+m[1] + 543) + ' ' + m[4] + ':' + m[5] : '—';
@@ -77,6 +81,20 @@
     }
 
     // ---------- สรุป ----------
+    function flag(value, name, text, kind) {
+        var li = el('li');
+        var t = el('span', 'lg-flag__text');
+        t.appendChild(el('b', '', name));
+        t.appendChild(el('small', '', text));
+        li.appendChild(t);
+        var b = el('button', 'btn btn--secondary btn--sm', 'ดูรายการ');
+        b.type = 'button';
+        b.setAttribute('aria-label', 'ดูรายการของ ' + name);
+        b.addEventListener('click', function () { pivot(value, kind); });
+        li.appendChild(b);
+        $('lgFlagList').appendChild(li);
+    }
+
     Api.get('/api/admin/login-logs/summary?window_min=1440').then(function (res) {
         if (!res.ok) {
             return;
@@ -87,21 +105,19 @@
         var fail = Number(o.failed_count) || 0;
         var ips = Number(o.unique_failed_ips) || 0;
         var limit = Number(res.data.failed_threshold) || 0;
-        $('lgStatTotal').textContent = total + ' ครั้ง';
-        $('lgStatOk').textContent = ok + ' ครั้ง';
-        $('lgStatOkSub').textContent = total ? 'คิดเป็น ' + Math.round(ok * 100 / total) + '% ของทั้งหมด' : 'ยังไม่มีการเข้าสู่ระบบ';
-        $('lgStatFail').textContent = fail + ' ครั้ง';
-        $('lgSumHint').textContent = limit ? 'เตือนเมื่อผิดซ้ำ ' + limit + ' ครั้ง' : 'รหัสผ่านหรือบัญชีไม่ถูกต้อง';
-        $('lgStatIps').textContent = ips + ' IP';
-        $('lgStatIpsSub').textContent = ips ? 'ดูได้ในตารางด้านล่าง' : 'ไม่พบ IP ที่น่าสงสัย';
-        var list = $('lgFlagList');
+        $('lgStatTotal').textContent = num(total) + ' ครั้ง';
+        $('lgStatOk').textContent = num(ok) + ' ครั้ง';
+        $('lgStatOkSub').textContent = total ? 'สำเร็จ ' + Math.floor(ok * 100 / total) + '%' : 'สำเร็จ';
+        $('lgStatFail').textContent = num(fail) + ' ครั้ง';
+        $('lgStatIps').textContent = num(ips) + ' IP';
+        $('lgSumHint').textContent = 'สรุป 24 ชั่วโมงล่าสุด' + (limit ? ' · เตือนเมื่อล็อกอินผิดซ้ำ ' + limit + ' ครั้ง' : '');
         (res.data.flagged_identifiers || []).forEach(function (f) {
-            list.appendChild(el('li', '', f.identifier + ' · ผิด ' + f.failed_attempts + ' ครั้ง จาก ' + f.distinct_ips + ' IP · ล่าสุด ' + when(f.last_attempt_at)));
+            flag(f.identifier, f.identifier, 'ผิด ' + f.failed_attempts + ' ครั้ง จาก ' + f.distinct_ips + ' IP · ล่าสุด ' + when(f.last_attempt_at) + ' น.', 'account');
         });
         (res.data.flagged_ips || []).forEach(function (f) {
-            list.appendChild(el('li', '', 'IP ' + f.ip_address + ' · ผิด ' + f.failed_attempts + ' ครั้ง กับ ' + f.distinct_identifiers + ' บัญชี · ล่าสุด ' + when(f.last_attempt_at)));
+            flag(f.ip_address, 'IP ' + f.ip_address, 'ผิด ' + f.failed_attempts + ' ครั้ง กับ ' + f.distinct_identifiers + ' บัญชี · ล่าสุด ' + when(f.last_attempt_at) + ' น.', 'ip');
         });
-        $('lgFlags').hidden = !list.children.length;
+        $('lgFlags').hidden = !$('lgFlagList').children.length;
     });
 
     // ---------- ไทม์ไลน์ ----------
@@ -112,8 +128,23 @@
     var monthNames = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
     var methods = { password: 'รหัสผ่าน', google: 'Google', sso: 'SSO' };
 
+    var shownTotal = null;
+    var FILTERS = ['lgFrom', 'lgTo', 'lgResult', 'lgSearch'];
+
     function load() {
         var my = ++seq;
+        if (focus && focus.kind === 'done') {
+            focus = focus.fresh ? focus : null;
+            if (focus) {
+                focus.fresh = false;
+            }
+        }
+        $('lgClear').hidden = !FILTERS.some(function (id) { return $(id).value.trim() !== ''; });
+        if ($('lgFrom').value && $('lgTo').value && $('lgFrom').value > $('lgTo').value) {
+            $('lgRows').removeAttribute('aria-busy');
+            setAlert($('lgError'), 'วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด');
+            return;
+        }
         $('lgRows').setAttribute('aria-busy', 'true');
         Api.get(query(PAGE_SIZE, (page - 1) * PAGE_SIZE)).then(function (res) {
             if (my !== seq) {
@@ -207,16 +238,62 @@
         });
     }
 
-    function pivot(value) {
+    var focus = null;
+
+    function renderFocus(total) {
+        if (focus && $('lgSearch').value.trim() !== focus.value) {
+            focus = null;
+        }
+        $('lgFocus').hidden = !focus;
+        if (!focus) {
+            return;
+        }
+        var done = focus.kind === 'done';
+        $('lgFocus').classList.toggle('is-done', done);
+        $('lgFocusAll').textContent = done ? 'ปิด' : 'ดูทั้งหมด';
+        if (done) {
+            $('lgFocusAlt').hidden = true;
+            $('lgFocusLabel').textContent = 'เลิกกรอง' + focus.from + ' แล้ว';
+            $('lgFocusText').textContent = 'กำลังแสดงทุกบัญชีและทุก IP';
+            $('lgFocusFound').textContent = 'ทั้งหมด ' + num(total) + ' ครั้ง';
+            return;
+        }
+        var ip = focus.kind === 'ip';
+        $('lgFocusAlt').hidden = !focus.alt;
+        $('lgFocusAlt').textContent = 'ดูที่กรอก' + (focus.alt.indexOf('@') > 0 ? 'อีเมล ' : 'รหัส ') + focus.alt;
+        var only = FILTERS.every(function (id) { return id === 'lgSearch' || $(id).value === ''; });
+        var found = 'พบ ' + num(total) + ' ครั้ง';
+        if (only && focus.all) {
+            found = total === focus.all ? 'ทุกรายการ (' + num(total) + ' ครั้ง) มาจาก' + (ip ? ' IP นี้' : 'บัญชีนี้') : 'พบ ' + num(total) + ' จากทั้งหมด ' + num(focus.all) + ' ครั้ง';
+        }
+        $('lgFocusLabel').textContent = ip ? 'กำลังดูเฉพาะ IP' : 'กำลังดูเฉพาะบัญชี';
+        $('lgFocusText').textContent = focus.value;
+        $('lgFocusFound').textContent = found;
+    }
+
+    function pivot(value, kind, alt) {
+        var mine = { value: value, kind: kind, alt: alt || '', all: 0 };
+        focus = mine;
+        Api.get('/api/admin/login-logs?limit=1&offset=0').then(function (res) {
+            if (res.ok) {
+                mine.all = Number(res.data.total) || 0;
+            }
+            if (focus === mine && !$('lgFocus').hidden && shownTotal !== null) {
+                renderFocus(shownTotal);
+            }
+        });
+        shownTotal = null;
+        FILTERS.forEach(function (id) { $(id).value = ''; });
         $('lgSearch').value = value;
-        $('lgResult').value = '';
         page = 1;
         load();
-        var f = document.querySelector('.au-filters');
-        if (f && f.scrollIntoView) {
-            f.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-        $('lgSearch').focus({ preventScroll: true });
+        $('lgSheet').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        $('lgFocus').classList.remove('is-done');
+        $('lgFocusLabel').textContent = 'กำลังกรองรายการ…';
+        $('lgFocusText').textContent = value;
+        $('lgFocusFound').textContent = '';
+        $('lgFocus').hidden = false;
+        $('lgFocus').focus({ preventScroll: true });
     }
 
     function detailItem(dl, label, value, mono) {
@@ -246,13 +323,13 @@
         if (l.identifier) {
             var b1 = el('button', 'btn btn--secondary btn--sm', 'ดูทุกครั้งของบัญชีนี้');
             b1.type = 'button';
-            b1.addEventListener('click', function () { pivot(l.identifier); });
+            b1.addEventListener('click', function () { pivot(l.user_email || l.identifier, 'account', l.user_email ? l.student_code : ''); });
             acts.appendChild(b1);
         }
         if (l.ip_address) {
             var b2 = el('button', 'btn btn--ghost btn--sm', 'ดูทุกครั้งจาก IP นี้');
             b2.type = 'button';
-            b2.addEventListener('click', function () { pivot(l.ip_address); });
+            b2.addEventListener('click', function () { pivot(l.ip_address, 'ip'); });
             acts.appendChild(b2);
         }
         box.appendChild(acts);
@@ -366,6 +443,11 @@
 
     function render(logs, total) {
         var box = $('lgRows');
+        shownTotal = total;
+        box.classList.remove('is-new');
+        void box.offsetWidth;
+        box.classList.add('is-new');
+        renderFocus(total);
         box.textContent = '';
         rowSeq = 0;
         $('lgTotal').textContent = total ? 'ทั้งหมด ' + total.toLocaleString('th-TH') + ' ครั้ง' : '';
@@ -411,33 +493,45 @@
         load();
     });
 
+    function pagerBtn(text, to, label, off) {
+        var b = el('button', 'pager__btn', text);
+        b.type = 'button';
+        b.dataset.page = to;
+        b.disabled = !!off;
+        b.setAttribute('aria-label', label);
+        return b;
+    }
+
     function pager(pages) {
         var nav = $('lgPager');
         nav.textContent = '';
         if (pages < 2) {
             return;
         }
+        nav.appendChild(pagerBtn('‹', page - 1, 'หน้าก่อนหน้า', page === 1));
         var nums = [1, page - 1, page, page + 1, pages].filter(function (n, i, a) { return n >= 1 && n <= pages && a.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
         nums.forEach(function (n, i) {
             if (i && n - nums[i - 1] > 1) {
                 nav.appendChild(el('span', 'pager__gap', '…'));
             }
-            var b = el('button', 'pager__btn' + (n === page ? ' is-current' : ''), String(n));
-            b.type = 'button';
-            b.dataset.page = n;
-            b.setAttribute('aria-label', 'หน้า ' + n);
+            var b = pagerBtn(String(n), n, 'หน้า ' + n);
             if (n === page) {
+                b.classList.add('is-current');
                 b.setAttribute('aria-current', 'page');
             }
             nav.appendChild(b);
         });
+        nav.appendChild(pagerBtn('›', page + 1, 'หน้าถัดไป', page === pages));
     }
 
     $('lgPager').addEventListener('click', function (e) {
         var b = e.target.closest('[data-page]');
-        if (b) {
+        if (b && !b.disabled) {
             page = Number(b.dataset.page);
             load();
+            if ($('lgSheet').getBoundingClientRect().top < 0) {
+                $('lgSheet').scrollIntoView({ block: 'start' });
+            }
         }
     });
 
@@ -448,6 +542,32 @@
     $('lgSearch').addEventListener('input', function () {
         clearTimeout(typing);
         typing = setTimeout(function () { page = 1; load(); }, 300);
+    });
+
+    $('lgFocusAlt').addEventListener('click', function () {
+        if (focus) {
+            pivot(focus.alt, 'account', focus.value);
+        }
+    });
+    $('lgFocusAll').addEventListener('click', function () {
+        if (focus && focus.kind === 'done') {
+            focus = null;
+            $('lgFocus').hidden = true;
+            $('lgSearch').focus({ preventScroll: true });
+            return;
+        }
+        $('lgClear').click();
+        $('lgFocus').focus({ preventScroll: true });
+    });
+    $('lgClear').addEventListener('click', function () {
+        clearTimeout(typing);
+        if (focus && focus.kind !== 'done') {
+            focus = { kind: 'done', value: '', from: (focus.kind === 'ip' ? ' IP ' : 'บัญชี ') + focus.value, fresh: true };
+        }
+        FILTERS.forEach(function (id) { $(id).value = ''; });
+        page = 1;
+        load();
+        $('lgFrom').focus();
     });
 
     // ---------- ส่งออก ----------
@@ -484,7 +604,7 @@
                 UI.toast(got < res.data.total ? 'ส่งออก ' + got + ' จาก ' + res.data.total + ' รายการ (สูงสุดต่อครั้ง) · กรองช่วงวันที่เพื่อแบ่งไฟล์' : 'ส่งออก ' + got + ' รายการแล้ว');
             }
             var rows = [['เวลา', 'ชื่อ', 'บัญชีที่กรอก', 'ผลลัพธ์', 'สาเหตุ', 'IP', 'อุปกรณ์']].concat((res.data.logs || []).map(function (l) {
-                return [l.attempted_at, l.display_name || '', l.identifier || '', l.is_success ? 'สำเร็จ' : 'ไม่สำเร็จ', l.is_success ? '' : reasonText(l.failure_reason), l.ip_address || '', l.user_agent || ''];
+                return [l.attempted_at, l.display_name || '', l.identifier || '', isOk(l) ? 'สำเร็จ' : 'ไม่สำเร็จ', isOk(l) ? '' : reasonText(l.failure_reason), l.ip_address || '', l.user_agent || ''];
             }));
             var csv = '﻿' + rows.map(function (r) { return r.map(Api.csvCell).join(','); }).join('\r\n');
             var a = el('a');

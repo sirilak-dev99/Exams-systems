@@ -116,6 +116,45 @@ $kpis = [
     </section>
 </div>
 
+<?php if ($teachersMode): ?>
+<?php /* ---------- รายละเอียดอาจารย์: [ชื่อค่าจาก API, ชื่อ, ไอคอน] ---------- */ ?>
+<?php $loads = [
+    ['teaching_sections', 'กลุ่มเรียนที่รับผิดชอบ', 'users'],
+    ['grading_assignments', 'งานตรวจที่ได้รับมอบหมาย', 'pencil'],
+    ['created_exams', 'ชุดสอบที่สร้าง', 'file'],
+    ['created_questions', 'ข้อสอบที่สร้าง', 'list'],
+]; ?>
+<div class="modal" id="tcModal" role="dialog" aria-modal="true" aria-labelledby="tcTitle">
+    <div class="modal__box as-detail">
+        <div class="modal__head">
+            <div class="au-user grow">
+                <span class="au-avatar" id="tcAvatar" aria-hidden="true"></span>
+                <div>
+                    <h2 id="tcTitle">อาจารย์</h2>
+                    <p class="muted" id="tcSub"></p>
+                </div>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <p class="tc-missing" id="tcMissing" hidden></p>
+        <h3 class="as-h">ข้อมูลบัญชี</h3>
+        <dl class="tc-facts" id="tcFacts"></dl>
+        <h3 class="as-h">ภาระงานในระบบ</h3>
+        <div class="alert alert--danger" id="tcError" role="alert" hidden><b></b></div>
+        <ul class="tc-loads" id="tcLoads" aria-live="polite">
+            <?php foreach ($loads as [$key, $label, $icon]): ?>
+                <li><span class="tc-loads__icon" aria-hidden="true"><?= ui_icon($icon, 20) ?></span><span><b data-load="<?= Security::escape($key) ?>">—</b><small><?= Security::escape($label) ?></small></span></li>
+            <?php endforeach; ?>
+        </ul>
+        <p class="tc-note" id="tcNote" hidden></p>
+        <div class="modal__foot">
+            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
+            <button class="btn btn--primary" type="button" id="tcEdit"><?= ui_icon('pencil', 18) ?> แก้ไขข้อมูล</button>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
 <?php /* ---------- ฟอร์มผู้ใช้ ---------- */ ?>
 <div class="modal" id="auModal" role="dialog" aria-modal="true" aria-labelledby="auModalTitle">
     <form class="modal__box" id="auForm" novalidate>

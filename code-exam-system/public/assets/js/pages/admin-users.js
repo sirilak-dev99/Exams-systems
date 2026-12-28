@@ -28,6 +28,7 @@
     var months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     var PAGE = 25;
     var icons = {
+        eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
         lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
         unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
         pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'
@@ -270,6 +271,10 @@
         return names.length === 1 && names[0] === 'teacher';
     }
 
+    function canOpen(u) {
+        return canAll || teacherOnly(u);
+    }
+
     // ---------- ตาราง ----------
     function renderRows(failed) {
         var body = $('auRows');
@@ -293,7 +298,15 @@
             var wrap = el('div', 'au-user');
             wrap.appendChild(el('span', 'au-avatar', initials(u.display_name)));
             var t = el('div');
-            t.appendChild(el('b', 'block', fullName(u)));
+            if (teachersOnly && canOpen(u)) {
+                var open = el('button', 'tc-name', fullName(u));
+                open.type = 'button';
+                open.dataset.view = u.id_users;
+                open.setAttribute('aria-label', 'ดูรายละเอียด ' + fullName(u));
+                t.appendChild(open);
+            } else {
+                t.appendChild(el('b', 'block', fullName(u)));
+            }
             t.appendChild(el('small', 'muted', u.email + (u.department && !teachersOnly ? ' · ' + u.department : '')));
             wrap.appendChild(t);
             who.appendChild(wrap);
@@ -326,11 +339,16 @@
             tr.appendChild(st);
             tr.appendChild(el('td', 'nowrap', dateText(u.created_at)));
             var act = el('td', 'qb-actions');
-            if (!canAll && !teacherOnly(u)) {
+            if (!canOpen(u)) {
                 act.appendChild(el('span', 'au-me', 'แก้ไขได้เฉพาะผู้ดูแลระบบ'));
                 tr.appendChild(act);
                 body.appendChild(tr);
                 return;
+            }
+            if (teachersOnly) {
+                var eye = iconButton('', 'eye', 'ดูรายละเอียด ' + u.display_name);
+                eye.dataset.view = u.id_users;
+                act.appendChild(eye);
             }
             var edit = iconButton('', 'pencil', 'แก้ไข ' + u.display_name);
             edit.dataset.edit = u.id_users;
@@ -365,6 +383,11 @@
             toggle(t);
             return;
         }
+        var v = e.target.closest('[data-view]');
+        if (v) {
+            openDetail(users.filter(function (u) { return String(u.id_users) === v.dataset.view; })[0], v);
+            return;
+        }
         var b = e.target.closest('[data-edit]');
         if (b) {
             openForm(users.filter(function (u) { return String(u.id_users) === b.dataset.edit; })[0], b);
@@ -397,6 +420,68 @@
                 loadUsers();
                 loadStats();
             });
+        });
+    }
+
+    // ---------- รายละเอียดอาจารย์ ----------
+    var tcDialog = teachersOnly ? UI.modal($('tcModal')) : null;
+    var viewing = null;
+    var viewTrigger = null;
+
+    function openDetail(u, trigger) {
+        if (!u) {
+            return;
+        }
+        viewing = u;
+        viewTrigger = trigger;
+        $('tcAvatar').textContent = initials(u.display_name);
+        $('tcTitle').textContent = fullName(u);
+        $('tcSub').textContent = u.email;
+        var facts = $('tcFacts');
+        facts.textContent = '';
+        [
+            ['ตำแหน่งวิชาการ', u.academic_title],
+            ['รหัสบุคลากร', u.staff_code],
+            ['สาขาวิชา', u.department],
+            ['บทบาท', (u.roles || []).map(function (r) { return roleLabels[r.name] || r.name; }).join(', ')],
+            ['สถานะบัญชี', u.active ? 'ใช้งานอยู่' : 'ปิดใช้งาน'],
+            ['สร้างเมื่อ', dateText(u.created_at)]
+        ].forEach(function (f) {
+            var d = el('div');
+            d.appendChild(el('dt', '', f[0]));
+            d.appendChild(el('dd', f[1] ? '' : 'is-empty', f[1] || 'ยังไม่ระบุ'));
+            facts.appendChild(d);
+        });
+        var missing = [['ตำแหน่งวิชาการ', u.academic_title], ['รหัสบุคลากร', u.staff_code], ['สาขาวิชา', u.department]].filter(function (f) { return !f[1]; }).map(function (f) { return f[0]; });
+        $('tcMissing').textContent = 'ข้อมูลยังไม่ครบ: ' + missing.join(' · ') + ' กด "แก้ไขข้อมูล" เพื่อเติม';
+        $('tcMissing').hidden = !missing.length;
+        setAlert('tcError', '');
+        $('tcNote').hidden = true;
+        $('tcLoads').hidden = false;
+        var counts = $('tcLoads').querySelectorAll('[data-load]');
+        Array.prototype.forEach.call(counts, function (b) { b.textContent = '…'; });
+        tcDialog.open(trigger);
+        Api.get('/api/admin/users/' + encodeURIComponent(u.id_users) + '/role-impact').then(function (res) {
+            if (viewing !== u) {
+                return;
+            }
+            if (!res.ok) {
+                $('tcLoads').hidden = true;
+                setAlert('tcError', 'โหลดภาระงานไม่สำเร็จ: ' + res.error.message);
+                return;
+            }
+            var impact = res.data.impact || {};
+            Array.prototype.forEach.call(counts, function (b) { b.textContent = Number(impact[b.dataset.load] || 0).toLocaleString('th-TH'); });
+            var busyNow = Number(impact.teaching_sections) || Number(impact.grading_assignments);
+            $('tcNote').textContent = 'นับรวมทุกภาคการศึกษา' + (busyNow ? ' · อาจารย์คนนี้มีกลุ่มเรียนหรืองานตรวจในชื่อ ควรตรวจสอบก่อนปิดใช้งานหรือลบบัญชี' : '');
+            $('tcNote').hidden = false;
+        });
+    }
+
+    if (teachersOnly) {
+        $('tcEdit').addEventListener('click', function () {
+            tcDialog.close();
+            openForm(viewing, viewTrigger);
         });
     }
 

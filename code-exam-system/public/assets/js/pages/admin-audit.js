@@ -10,9 +10,19 @@
     var LIMIT = 200;
     var MAX_ROWS = 2000;
     var PAGE_SIZE = 10;
+    var SHOWN = 4;
+    var kinds = [
+        [/^(EXPORT)/, 'export', 'ส่งออก'],
+        [/^(VIEW)/, 'view', 'เปิดดู'],
+        [/^(DELETE|REMOVE)/, 'delete', 'ลบ'],
+        [/^(CREATE|ADD|IMPORT|UPLOAD|GRADUATE)/, 'add', 'เพิ่ม'],
+        [/^(UPDATE|TOGGLE|SYNC|SET|PROMOTE)/, 'edit', 'แก้ไข'],
+        [/^CALCULATE/, 'other', 'คำนวณ'],
+        [/./, 'other', 'อื่น ๆ']
+    ];
     var tableLabels = {
         exams: 'ชุดสอบ', questions: 'ข้อสอบ', question_versions: 'ข้อสอบ', attempts: 'การสอบ', attempt_answers: 'คะแนน',
-        users: 'ผู้ใช้', user_roles: 'สิทธิ์ผู้ใช้', courses: 'รายวิชา', course_offerings: 'การเปิดสอน', sections: 'กลุ่มเรียน',
+        users: 'ผู้ใช้', user_roles: 'สิทธิ์ผู้ใช้', courses: 'รายวิชา', course_offerings: 'การเปิดสอน', sections: 'กลุ่มเรียน', section_staff: 'ผู้สอนในกลุ่มเรียน', section_members: 'นิสิตในกลุ่มเรียน',
         exam_access_codes: 'การคุมสอบ', exam_eligibilities: 'สิทธิ์สอบ', grading_assignments: 'การตรวจ', programs: 'หลักสูตร',
         exam_statistics: 'สถิติชุดสอบ', student_program_enrollments: 'ทะเบียนนิสิต', student_graduation_batches: 'จบการศึกษา',
         roles: 'บทบาท', learning_contents: 'เนื้อหาบทเรียน', system_settings: 'ตั้งค่าระบบ', announcements: 'ประกาศ',
@@ -39,10 +49,13 @@
         IMPORT_STUDENTS: 'นำเข้ารายชื่อนิสิตจาก Excel',
         UPLOAD_LEARNING_CONTENT_FILE: 'อัปโหลดไฟล์เนื้อหาบทเรียน',
         DELETE_LEARNING_CONTENT: 'ลบเนื้อหาบทเรียน',
+        UPDATE_SECTION_STAFF_ROLE: 'เปลี่ยนบทบาทผู้สอนในกลุ่มเรียน',
+        ADD_SECTION_STAFF: 'เพิ่มผู้สอนในกลุ่มเรียน',
+        DELETE_SECTION_STAFF: 'นำผู้สอนออกจากกลุ่มเรียน',
         CREATE: 'สร้าง', UPDATE: 'แก้ไข', DELETE: 'ลบ', LOGIN: 'เข้าสู่ระบบ', LOGOUT: 'ออกจากระบบ'
     };
     var fieldLabels = {
-        format: 'รูปแบบ', exported_row: 'จำนวนแถว', exported_rows: 'จำนวนแถว', sections_id: 'กลุ่มเรียน', status: 'สถานะ', score: 'คะแนน',
+        format: 'รูปแบบ', exported_row: 'จำนวนแถว', exported_rows: 'จำนวนแถว', sections_id: 'กลุ่มเรียน', section_id: 'กลุ่มเรียน', user_id: 'ผู้ใช้', staff_role: 'บทบาทในกลุ่ม', status: 'สถานะ', score: 'คะแนน',
         exam_question_id: 'ข้อ', exams_id: 'ชุดสอบ', target_user_id: 'ผู้ใช้', run_no: 'รอบที่', sample_size: 'จำนวนผู้สอบ',
         selection_mode: 'นับจาก', is_current: 'ใช้แสดงผล', program_versions_id: 'ฉบับหลักสูตร', admission_year: 'ปีที่เข้า',
         current_year_level: 'ชั้นปี', academic_terms_id: 'ภาคการศึกษา', graduated_date: 'วันที่จบ', affected_count: 'จำนวนนิสิต',
@@ -55,12 +68,13 @@
         graduated_at: 'จบเมื่อ', started_at: 'เริ่มเมื่อ', password_changed: 'เปลี่ยนรหัสผ่าน', reason: 'เหตุผล', total: 'ทั้งหมด', metric: 'ตัวชี้วัด',
         default_max_attempts: 'จำนวนครั้งที่สอบได้', login_rate_threshold: 'เข้าระบบผิดได้ก่อนล็อก'
     };
-    var userKeys = { target_user_id: true, users_id: true, student_id: true };
+    var userKeys = { user_id: true, target_user_id: true, users_id: true, student_id: true };
     var userNames = {};
     var valueLabels = {
         format: { csv: 'CSV', excel: 'Excel', xlsx: 'Excel', word: 'Word', docx: 'Word', pdf: 'PDF' },
         selection_mode: { latest: 'ครั้งล่าสุด', best: 'คะแนนสูงสุด', first: 'ครั้งแรก' },
         scope: { student_detail: 'รายบุคคล', summary_only: 'สรุปเท่านั้น' },
+        staff_role: { coordinator: 'ผู้ประสานงาน', teacher: 'ผู้สอน', assistant: 'ผู้ช่วยสอน' },
         active: { 1: 'ใช้งาน', 0: 'ปิดใช้งาน' },
         is_current: { 1: 'ใช่', 0: 'ไม่ใช่' },
         access_mode: { read_only: 'อ่านอย่างเดียว', edit: 'แก้ไขได้' },
@@ -85,6 +99,10 @@
             n.textContent = text;
         }
         return n;
+    }
+
+    function num(n) {
+        return Number(n || 0).toLocaleString('th-TH');
     }
 
     function when(v) {
@@ -309,7 +327,7 @@
                     $('auType').appendChild(o);
                 });
             }
-            $('auNote').textContent = total > logs.length ? 'แสดง ' + logs.length + ' รายการล่าสุดจากทั้งหมด ' + total + ' รายการ ใช้ตัวกรองวันที่หรือประเภทเพื่อดูรายการที่เก่ากว่า' : '';
+            $('auNote').textContent = total > logs.length ? 'แสดง ' + num(logs.length) + ' รายการล่าสุดจากทั้งหมด ' + num(total) + ' รายการ ใช้ตัวกรองวันที่หรือประเภทเพื่อดูรายการที่เก่ากว่า' : '';
             $('auNote').hidden = total <= logs.length;
             render();
         });
@@ -325,28 +343,97 @@
     function renderSummary(list) {
         var on = filtered();
         $('auClear').hidden = !on;
-        $('adHeroEyebrow').textContent = on ? 'รายการตามตัวกรอง' : 'รายการล่าสุด';
-        $('adHeroTitle').textContent = total + ' รายการ';
+        $('adHeroEyebrow').textContent = on ? 'รายการตามตัวกรอง' : 'รายการทั้งหมด';
+        $('adHeroTitle').textContent = num(total);
         var days = list.map(function (l) { return String(l.created_at || '').slice(0, 10); }).filter(Boolean).sort();
-        var range = days.length ? rangeText(days[0], days[days.length - 1]) : 'ยังไม่มีรายการ';
-        $('adHeroSub').textContent = range + (total > list.length ? ' · สรุปจาก ' + list.length + ' รายการล่าสุด' : '');
         var today = isoDay(new Date());
         var week = isoDay(new Date(Date.now() - 6 * 864e5));
         var actors = {};
-        var types = {};
-        list.forEach(function (l) {
-            actors[l.actor_email || l.actor_name || 'ระบบ'] = true;
-            types[typeOf(l)] = true;
+        list.forEach(function (l) { actors[l.actor_email || l.actor_name || 'ระบบ'] = true; });
+        $('adToday').textContent = num(days.filter(function (d) { return d === today; }).length);
+        $('adWeek').textContent = num(days.filter(function (d) { return d >= week; }).length);
+        $('adActors').textContent = num(Object.keys(actors).length) + ' คน';
+        $('auTotal').textContent = days.length ? rangeText(days[0], days[days.length - 1]) + ' · เรียงจากล่าสุด' : '';
+    }
+
+    function pagerBtn(text, to, label, off) {
+        var b = el('button', 'pager__btn', text);
+        b.type = 'button';
+        b.dataset.page = to;
+        b.disabled = !!off;
+        b.setAttribute('aria-label', label);
+        return b;
+    }
+
+    function renderPager(pages) {
+        var nav = $('auPager');
+        nav.textContent = '';
+        if (pages < 2) {
+            return;
+        }
+        nav.appendChild(pagerBtn('‹', page - 1, 'หน้าก่อนหน้า', page === 1));
+        var nums = [1, page - 1, page, page + 1, pages].filter(function (n, i, a) { return n >= 1 && n <= pages && a.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
+        nums.forEach(function (n, i) {
+            if (i && n - nums[i - 1] > 1) {
+                nav.appendChild(el('span', 'pager__gap', '…'));
+            }
+            var b = pagerBtn(String(n), n, 'หน้า ' + n);
+            if (n === page) {
+                b.classList.add('is-current');
+                b.setAttribute('aria-current', 'page');
+            }
+            nav.appendChild(b);
         });
-        var nToday = days.filter(function (d) { return d === today; }).length;
-        var nWeek = days.filter(function (d) { return d >= week; }).length;
-        $('adToday').textContent = nToday + ' รายการ';
-        $('adTodaySub').textContent = nToday ? 'ล่าสุด ' + timeText(list[0].created_at) : 'ยังไม่มีรายการวันนี้';
-        $('adWeek').textContent = nWeek + ' รายการ';
-        $('adWeekSub').textContent = 'เฉลี่ยวันละ ' + Math.round(nWeek / 7) + ' รายการ';
-        $('adActors').textContent = Object.keys(actors).length + ' คน';
-        $('adTypes').textContent = 'ทำรายการ ' + Object.keys(types).length + ' ประเภท';
-        $('auTotal').textContent = total ? total + ' รายการ' : '';
+        nav.appendChild(pagerBtn('›', page + 1, 'หน้าถัดไป', page === pages));
+    }
+
+    function kindOf(l) {
+        var a = String(l.action || '');
+        return kinds.filter(function (k) { return k[0].test(a); })[0] || kinds[kinds.length - 1];
+    }
+
+    function detailCell(l) {
+        var td = el('td', 'ad-detail');
+        var items = diffItems(l);
+        if (items.length) {
+            var ul = el('ul', 'ad-diff');
+            items.forEach(function (d, i) {
+                var li = el('li');
+                li.hidden = i >= SHOWN;
+                li.appendChild(el('span', 'ad-diff__key', d.label));
+                if (d.from !== null) {
+                    li.appendChild(el('span', 'ad-diff__old', d.from));
+                    li.appendChild(el('span', 'ad-diff__arrow', '→'));
+                    li.appendChild(el('span', 'ad-diff__new', d.to));
+                } else {
+                    li.appendChild(el('span', 'ad-diff__val', d.to));
+                }
+                ul.appendChild(li);
+            });
+            td.appendChild(ul);
+            if (items.length > SHOWN) {
+                var more = el('button', 'ad-more', 'ดูอีก ' + (items.length - SHOWN) + ' ค่า');
+                more.type = 'button';
+                more.setAttribute('aria-expanded', 'false');
+                more.addEventListener('click', function () {
+                    var open = more.getAttribute('aria-expanded') !== 'true';
+                    more.setAttribute('aria-expanded', String(open));
+                    more.textContent = open ? 'ย่อ' : 'ดูอีก ' + (items.length - SHOWN) + ' ค่า';
+                    Array.prototype.forEach.call(ul.children, function (li, i) { li.hidden = !open && i >= SHOWN; });
+                });
+                td.appendChild(more);
+            }
+        }
+        if (l.reason) {
+            var why = el('p', 'ad-reason');
+            why.appendChild(el('span', '', 'เหตุผล '));
+            why.appendChild(document.createTextNode(reasonText(l.reason)));
+            td.appendChild(why);
+        }
+        if (!items.length && !l.reason) {
+            td.appendChild(el('span', 'muted', '–'));
+        }
+        return td;
     }
 
     function render() {
@@ -354,24 +441,13 @@
         renderSummary(list);
         var pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
         page = Math.min(page, pages);
-        var nav = $('auPager');
-        nav.textContent = '';
-        for (var i = 1; i <= pages && pages > 1; i++) {
-            var b = el('button', 'pager__btn' + (i === page ? ' is-current' : ''), String(i));
-            b.type = 'button';
-            b.dataset.page = i;
-            b.setAttribute('aria-label', 'หน้า ' + i);
-            if (i === page) {
-                b.setAttribute('aria-current', 'page');
-            }
-            nav.appendChild(b);
-        }
+        renderPager(pages);
         var body = $('auRows');
         body.textContent = '';
         if (!list.length) {
             var tr0 = el('tr');
             var td0 = el('td');
-            td0.colSpan = 5;
+            td0.colSpan = 4;
             var e = el('div', 'empty empty--sm');
             e.appendChild(el('b', '', filtered() ? 'ไม่พบรายการตามตัวกรอง' : 'ยังไม่มีบันทึกการใช้งาน'));
             td0.appendChild(e);
@@ -398,48 +474,30 @@
             who.appendChild(wrap);
             tr.appendChild(who);
             var act = el('td', 'ad-act');
-            act.appendChild(el('span', 'au-type', typeLabel(typeOf(l))));
+            var kind = kindOf(l);
+            act.appendChild(el('span', 'ad-kind ad-kind--' + kind[1], kind[2]));
             act.appendChild(el('b', 'block', actionLabels[l.action] || String(l.action || '–')));
             var target = actionTarget(l);
-            if (target) {
-                act.appendChild(el('small', 'muted', target));
-            }
+            act.appendChild(el('small', 'muted', target.indexOf(typeLabel(typeOf(l))) === 0 ? target : typeLabel(typeOf(l)) + (target ? ' · ' + target : '')));
             tr.appendChild(act);
-            var diff = el('td', 'ad-diff');
-            var items = diffItems(l);
-            if (!items.length) {
-                diff.appendChild(el('span', 'muted', '–'));
-            } else {
-                var ul = el('ul', 'ad-diff__list');
-                items.slice(0, 4).forEach(function (d) {
-                    var li = el('li');
-                    li.appendChild(el('span', 'ad-diff__key', d.label));
-                    var vals = el('span', 'ad-diff__vals');
-                    if (d.from !== null) {
-                        vals.appendChild(el('span', 'ad-diff__old', d.from));
-                        vals.appendChild(el('span', 'ad-diff__arrow', '→'));
-                    }
-                    vals.appendChild(el('span', 'ad-diff__new', d.to));
-                    li.appendChild(vals);
-                    ul.appendChild(li);
-                });
-                if (items.length > 4) {
-                    ul.appendChild(el('li', 'muted', 'และอีก ' + (items.length - 4) + ' ค่า'));
-                }
-                diff.appendChild(ul);
-            }
-            tr.appendChild(diff);
-            tr.appendChild(el('td', 'ad-reason' + (l.reason ? '' : ' muted'), reasonText(l.reason) || '–'));
+            tr.appendChild(detailCell(l));
             body.appendChild(tr);
         });
-        $('auCount').textContent = 'แสดง ' + (start + 1) + ' – ' + (start + shown.length) + ' จาก ' + total + ' รายการ';
+        $('auCount').textContent = 'แสดง ' + num(start + 1) + ' – ' + num(start + shown.length) + ' จาก ' + num(total) + ' รายการ';
     }
 
     $('auPager').addEventListener('click', function (e) {
         var b = e.target.closest('[data-page]');
-        if (b) {
+        if (b && !b.disabled) {
             page = Number(b.dataset.page);
             render();
+            var cur = $('auPager').querySelector('[aria-current]');
+            if (cur) {
+                cur.focus({ preventScroll: true });
+            }
+            if ($('auSheet').getBoundingClientRect().top < 0) {
+                $('auSheet').scrollIntoView({ block: 'start' });
+            }
         }
     });
 
