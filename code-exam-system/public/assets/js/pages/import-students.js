@@ -10,7 +10,6 @@
     var MAX_MB = Number(root.dataset.maxMb) || 10;
     var MAX_BYTES = MAX_MB * 1024 * 1024;
     var file = null;
-    var upload = null;
     var unsaved = false;
     var rows = [];
     var versions = {};
@@ -85,6 +84,7 @@
             if (active.length === 1) {
                 sel.value = active[0].id;
             }
+            renderPreview();
         });
     });
 
@@ -245,6 +245,7 @@
         var head = rows[0].map(function (h) { return String(h || '').replace(/^\uFEFF/, '').trim().toLowerCase(); });
         rows[0] = head;
         var numAt = NUMERIC.map(function (k) { return head.indexOf(k); }).filter(function (i) { return i !== -1; });
+        var dateAt = head.indexOf('started_at');
         for (var i = 1; i < rows.length; i++) {
             var r = rows[i];
             numAt.forEach(function (k) {
@@ -252,6 +253,9 @@
                     r[k] = String(r[k]).trim().replace(/\.0+$/, '');
                 }
             });
+            if (dateAt !== -1 && /^\d{5}(\.\d+)?$/.test(String(r[dateAt] || '').trim())) {
+                r[dateAt] = new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(r[dateAt])) * 86400000).toISOString().slice(0, 10);
+            }
         }
         return rows;
     }
@@ -262,15 +266,6 @@
             return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
         };
         return new Blob(['﻿' + rows.map(function (r) { return r.map(esc).join(','); }).join('\r\n')], { type: 'text/csv' });
-    }
-
-    function prepare(f) {
-        var xlsx = /\.xlsx$/i.test(f.name);
-        return f.arrayBuffer().then(function (buf) {
-            return xlsx ? parseXlsx(buf) : parseCsv(decodeText(buf));
-        }).then(function (rows) {
-            return toCsvBlob(normalize(rows));
-        });
     }
 
     // ---------- เลือกไฟล์ ----------
@@ -308,6 +303,9 @@
     }
 
     function pick(f) {
+        if (checking) {
+            return;
+        }
         setAlert('');
         if (!/\.(xlsx|csv)$/i.test(f.name)) {
             setAlert('รองรับเฉพาะไฟล์ .xlsx หรือ .csv');
@@ -317,33 +315,193 @@
             setAlert('ไฟล์ต้องมีขนาดไม่เกิน ' + MAX_MB + ' MB');
             return;
         }
-        if (!defaultsOk()) {
+        checking = true;
+        $('isProgress').textContent = 'กำลังอ่าน ' + f.name + '…';
+        readTable(f).then(function (t) {
+            return { table: t };
+        }, function (err) {
+            return { failed: true, lost: err && err.name === 'NotReadableError' };
+        }).then(function (r) {
+            checking = false;
+            $('isProgress').textContent = '';
+            if (r.lost) {
+                setAlert('เปิดไฟล์นี้ไม่ได้ กรุณาปิดไฟล์ใน Excel แล้วเลือกอีกครั้ง');
+                return;
+            }
+            var problem = r.table ? tableProblem(r.table) : '';
+            if (problem) {
+                setAlert(problem);
+                return;
+            }
+            file = f;
+            table = r.table || null;
+            showAll = false;
+            renderFile();
+            $('isNext').focus({ preventScroll: true });
+        });
+    }
+
+    // ---------- ข้อมูลในไฟล์ ----------
+    var checking = false;
+    var table = null;
+    var sent = [];
+    var showAll = false;
+    var PREVIEW = 10;
+    var ALIAS = { display_name: ['display_name', 'name'], current_year_level: ['current_year_level', 'year_level'], courses: ['courses', 'course_code'] };
+
+    function columnOf(head, key) {
+        return (ALIAS[key] || [key]).map(function (k) { return head.indexOf(k); }).filter(function (i) { return i !== -1; })[0];
+    }
+
+    function readTable(f) {
+        var xlsx = /\.xlsx$/i.test(f.name);
+        return f.arrayBuffer().then(function (buf) {
+            return xlsx ? parseXlsx(buf) : parseCsv(decodeText(buf));
+        }).then(function (raw) {
+            var lines = normalize(raw);
+            var head = lines[0] || [];
+            var list = [];
+            lines.slice(1).forEach(function (cells, i) {
+                if (head.some(function (h, k) { return h && String(cells[k] || '').trim() !== ''; })) {
+                    list.push({ no: i + 2, cells: cells });
+                }
+            });
+            return { head: head, rows: list, removed: [], touched: false };
+        });
+    }
+
+    function tableProblem(t) {
+        var missing = ['student_code', 'email', 'display_name'].filter(function (k) { return columnOf(t.head, k) === undefined; });
+        if (missing.length) {
+            return 'ไฟล์นี้ไม่มีคอลัมน์ ' + missing.map(function (k) { return columnNames[k] + ' (' + k + ')'; }).join(', ') + ' · แถวแรกต้องเป็นชื่อคอลัมน์ตามแบบฟอร์ม';
+        }
+        return t.rows.length ? '' : 'ไม่พบรายชื่อในไฟล์ · ข้อมูลต้องเริ่มตั้งแต่แถวที่ 2';
+    }
+
+    function getCell(row, key) {
+        var i = columnOf(table.head, key);
+        return i === undefined ? '' : String(row.cells[i] === undefined || row.cells[i] === null ? '' : row.cells[i]).trim();
+    }
+
+    function setCell(row, key, value) {
+        var i = columnOf(table.head, key);
+        if (i === undefined) {
+            if (value === '') {
+                return;
+            }
+            i = table.head.push(key) - 1;
+        }
+        while (row.cells.length <= i) {
+            row.cells.push('');
+        }
+        row.cells[i] = value;
+    }
+
+    // ---------- ไฟล์ที่เลือก ----------
+    function sizeText(n) {
+        return n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)).toLocaleString('th-TH') + ' KB' : (n / 1024 / 1024).toFixed(1) + ' MB';
+    }
+
+    function renderFile() {
+        drop.hidden = !!file;
+        $('isPicked').hidden = !file;
+        if (file) {
+            $('isPickedName').textContent = file.name;
+            $('isPickedSize').textContent = (table ? 'พบ ' + num(table.rows.length) + ' คน · ' : '') + sizeText(file.size);
+        }
+        $('isNext').disabled = !file || (!!table && !table.rows.length);
+        $('isSaveHint').textContent = file ? 'ขั้นถัดไประบบจะตรวจรายชื่อให้ก่อน ยังไม่บันทึก' : 'เลือกไฟล์รายชื่อก่อน จึงจะไปขั้นถัดไปได้';
+        renderPreview();
+    }
+
+    function renderPreview() {
+        $('isPreview').hidden = !file;
+        if (!file) {
             return;
         }
-        file = f;
-        $('isProgress').textContent = 'กำลังตรวจ ' + f.name + ' กับข้อมูลในระบบ…';
-        drop.classList.add('is-busy');
-        prepare(f).catch(function () {
-            return f;
-        }).then(function (blob) {
-            upload = blob;
-            return send(true);
-        }).then(function (res) {
-            drop.classList.remove('is-busy');
-            $('isProgress').textContent = '';
+        var body = $('isPreviewRows');
+        body.textContent = '';
+        $('isPreviewTable').hidden = !table;
+        $('isPreviewNote').textContent = table ? '' : 'เบราว์เซอร์นี้แสดงรายชื่อในไฟล์ไม่ได้ กด "ถัดไป" เพื่อให้ระบบตรวจไฟล์';
+        $('isPreviewMore').hidden = !table || table.rows.length <= PREVIEW;
+        if (!table) {
+            return;
+        }
+        table.rows.slice(0, showAll ? undefined : PREVIEW).forEach(function (row) {
+            var tr = el('tr');
+            tr.appendChild(el('td', 'center', String(row.no)));
+            tr.appendChild(el('td', 'nowrap', getCell(row, 'student_code') || '—'));
+            tr.appendChild(el('td', '', getCell(row, 'display_name') || '—'));
+            tr.appendChild(el('td', '', getCell(row, 'email') || '—'));
+            var pv = getCell(row, 'program_versions_id');
+            tr.appendChild(el('td', pv ? 'nowrap' : 'nowrap muted', pv ? (versions[pv] ? versions[pv].label : 'รหัส ' + pv) : 'ค่าเริ่มต้น'));
+            body.appendChild(tr);
+        });
+        $('isPreviewMore').textContent = showAll ? 'แสดงเฉพาะ ' + PREVIEW + ' คนแรก' : 'ดูทั้งหมด ' + num(table.rows.length) + ' คน';
+    }
+
+    $('isPreviewMore').addEventListener('click', function () {
+        showAll = !showAll;
+        renderPreview();
+    });
+
+    $('isChange').addEventListener('click', function () {
+        (table && table.touched ? UI.confirm({
+            title: 'เปลี่ยนไฟล์?',
+            text: 'การแก้ไขที่ทำไว้ในหน้านี้จะหายไป',
+            ok: 'เปลี่ยนไฟล์'
+        }) : Promise.resolve(true)).then(function (ok) {
+            if (ok) {
+                $('isFile').click();
+            }
+        });
+    });
+
+    $('isNext').addEventListener('click', function () {
+        setAlert('');
+        if (!file || checking || !defaultsOk()) {
+            return;
+        }
+        setChecking(true);
+        check().then(function (res) {
+            setChecking(false);
             if (!res.ok) {
                 setAlert(res.error.message || 'ตรวจไฟล์ไม่สำเร็จ');
                 return;
             }
-            rows = merge(res.data, 'ready');
             showReview();
         });
+    });
+
+    function setChecking(on) {
+        checking = on;
+        $('isNext').disabled = on;
+        $('isChange').disabled = on;
+        $('isNext').textContent = on ? 'กำลังตรวจ…' : 'ถัดไป: ตรวจข้อมูล';
     }
 
     // ---------- ส่งไฟล์ให้ระบบ ----------
+    function check() {
+        if (table && !table.rows.length) {
+            rows = [];
+            return Promise.resolve({ ok: true });
+        }
+        return send(true).then(function (res) {
+            if (res.ok) {
+                rows = merge(res.data, 'ready');
+            }
+            return res;
+        });
+    }
+
     function send(dryRun) {
         var fd = new FormData();
-        fd.append('file', upload || file, file.name.replace(/\.xlsx$/i, '') + (upload && upload !== file ? '.csv' : ''));
+        if (table) {
+            sent = table.rows.slice();
+            fd.append('file', toCsvBlob([table.head].concat(sent.map(function (r) { return r.cells; }))), file.name.replace(/\.(xlsx|csv)$/i, '') + '.csv');
+        } else {
+            fd.append('file', file, file.name);
+        }
         if ($('isPv').value) {
             fd.append('program_versions_id', $('isPv').value);
         }
@@ -381,7 +539,16 @@
         (data.errors || []).forEach(function (r) {
             list.push({ row: r.row_no, code: r.student_code, email: r.email, state: 'bad', msgs: (r.reasons || []).map(thaiReason) });
         });
-        list.sort(function (a, b) { return a.row - b.row; });
+        list.forEach(function (r) {
+            r.src = table ? sent[r.row - 2] : null;
+            if (r.src) {
+                r.row = r.src.no;
+                r.name = r.name || getCell(r.src, 'display_name');
+                r.edited = r.src.edited;
+            }
+        });
+        var rank = okState === 'ready' ? { bad: 0, skip: 1, ready: 2 } : { done: 0, bad: 1, skip: 2 };
+        list.sort(function (a, b) { return rank[a.state] - rank[b.state] || a.row - b.row; });
         return list;
     }
 
@@ -407,12 +574,14 @@
         $('isStepDesc').textContent = stepItems[n - 1].dataset.desc;
         $('isPick').hidden = n !== 1;
         $('isReview').hidden = n === 1;
-        $('isActions').hidden = n === 1;
+        $('isBack').hidden = n === 1;
+        $('isNext').hidden = n !== 1;
         $('isPending').hidden = n !== 2;
         $('isDone').hidden = n !== 3;
+        $('isActHead').hidden = n !== 2;
         $('isSave').hidden = n !== 2;
         $('isToList').hidden = n !== 3;
-        $('isBack').textContent = n === 3 ? 'นำเข้าไฟล์อื่น' : 'เลือกไฟล์ใหม่';
+        $('isBack').textContent = n === 3 ? 'นำเข้าไฟล์อื่น' : 'ย้อนกลับ';
         if (n !== 3) {
             $('isPassBox').hidden = true;
         }
@@ -436,17 +605,41 @@
         return rows.filter(function (r) { return r.state === state; }).length;
     }
 
+    function iconOf(name, className) {
+        var span = el('span', className);
+        span.setAttribute('aria-hidden', 'true');
+        span.appendChild($('isIcons').content.querySelector('[data-icon="' + name + '"]').firstElementChild.cloneNode(true));
+        return span;
+    }
+
+    function renderVerdict(good, bad, skip) {
+        var x = !rows.length ? ['skip', 'ไม่มีรายชื่อเหลืออยู่', 'กดคืนแถวที่นำออก หรือย้อนกลับไปเลือกไฟล์ใหม่']
+            : bad && !good ? ['bad', 'ต้องแก้ ' + num(bad) + ' แถวก่อนนำเข้า', 'กดรูปดินสอท้ายแถวเพื่อแก้ไข แล้วระบบจะตรวจให้ใหม่ทันที']
+            : bad ? ['bad', 'พร้อมนำเข้า ' + num(good) + ' คน · ต้องแก้ ' + num(bad) + ' แถว', 'แก้แถวที่ผิดก่อน หรือนำเข้าเฉพาะแถวที่พร้อมก็ได้']
+            : !good ? ['skip', 'ไม่มีนิสิตใหม่ให้นำเข้า', 'ทั้ง ' + num(skip) + ' แถวซ้ำกับในระบบหรือซ้ำกันในไฟล์ · ถ้าเลือกผิดไฟล์ ให้ย้อนกลับไปเปลี่ยนไฟล์']
+            : ['ready', 'พร้อมนำเข้า ' + num(good) + ' คน', skip ? 'อีก ' + num(skip) + ' แถวซ้ำกับในระบบหรือซ้ำกันในไฟล์ ระบบจะข้ามให้' : 'ข้อมูลครบทุกแถว กดนำเข้าได้เลย'];
+        $('isPending').dataset.tone = x[0];
+        $('isVerdictIcon').textContent = '';
+        $('isVerdictIcon').appendChild(iconOf(x[0], ''));
+        $('isVerdict').textContent = x[1];
+        $('isVerdictHint').textContent = x[2];
+    }
+
     function renderStats(okState) {
         var box = $('isStats');
         box.textContent = '';
-        [['', 'ทั้งหมด', rows.length], [okState, badges[okState][1], countOf(okState)], ['bad', 'ต้องแก้', countOf('bad')], ['skip', 'ข้าม (ซ้ำ)', countOf('skip')]].forEach(function (s) {
+        [['', 'ทั้งหมด', rows.length], [okState, badges[okState][1], countOf(okState)], ['bad', 'ต้องแก้', countOf('bad')], ['skip', okState === 'done' ? 'ซ้ำ ข้ามแล้ว' : 'ซ้ำ จะข้าม', countOf('skip')]].forEach(function (s) {
             var b = el('button', 'si-stat si-stat--' + (s[0] || 'all'));
             b.type = 'button';
             b.dataset.filter = s[0];
             b.setAttribute('aria-pressed', String(filter === s[0]));
             b.disabled = s[0] !== '' && s[2] === 0;
-            b.appendChild(el('b', '', num(s[2])));
-            b.appendChild(el('span', '', s[1]));
+            b.appendChild(iconOf(s[0] || 'all', 'si-stat__icon'));
+            var text = el('span', 'si-stat__text');
+            text.appendChild(el('b', '', num(s[2])));
+            text.appendChild(el('span', '', s[1]));
+            b.appendChild(text);
+            b.classList.toggle('is-zero', s[2] === 0);
             box.appendChild(b);
         });
     }
@@ -462,20 +655,46 @@
     });
 
     function showReview() {
-        var good = countOf('ready');
-        var bad = countOf('bad');
         filter = '';
         goStep(2);
         $('isBack').disabled = false;
+        refreshReview();
+        focusStep();
+    }
+
+    function refreshReview() {
+        var good = countOf('ready');
+        var bad = countOf('bad');
+        if (filter && !countOf(filter)) {
+            filter = '';
+        }
         $('isFileName').textContent = file.name;
+        $('isRestore').hidden = !table || !table.removed.length;
+        $('isRestore').textContent = 'คืนแถวที่นำออก (' + (table ? num(table.removed.length) : 0) + ')';
         $('isSave').textContent = 'นำเข้า ' + num(good) + ' คน';
         $('isSave').disabled = good === 0;
-        $('isSaveHint').textContent = good
-            ? 'บันทึกเฉพาะแถวที่พร้อมนำเข้า' + (bad ? ' · แถวที่ต้องแก้จะไม่ถูกนำเข้า' : '')
-            : 'ไม่มีแถวที่พร้อมนำเข้า · แก้ไฟล์แล้วเลือกใหม่';
+        $('isSaveHint').textContent = !good ? 'ยังไม่มีแถวที่พร้อมนำเข้า'
+            : bad ? 'ถ้านำเข้าตอนนี้ แถวที่ต้องแก้ ' + num(bad) + ' แถวจะถูกข้าม' : 'บันทึกเฉพาะแถวที่พร้อมนำเข้า';
+        renderVerdict(good, bad, countOf('skip'));
         renderStats('ready');
         renderRows();
-        focusStep();
+    }
+
+    function rowActions(r) {
+        var td = el('td', 'qb-actions');
+        if (!r.src) {
+            return td;
+        }
+        [['edit', 'แก้ไข', 'isPencil'], ['remove', 'นำออก', 'isTrash']].forEach(function (a) {
+            var b = el('button', 'qb-act');
+            b.type = 'button';
+            b.title = a[1];
+            b.dataset[a[0]] = r.row;
+            b.setAttribute('aria-label', a[1] + 'แถวที่ ' + r.row + ' ' + (r.name || r.code || ''));
+            b.appendChild($(a[2]).content.cloneNode(true));
+            td.appendChild(b);
+        });
+        return td;
     }
 
     function renderRows() {
@@ -483,8 +702,8 @@
         body.textContent = '';
         if (!rows.length) {
             var tr0 = el('tr');
-            var td0 = el('td', 'muted center', 'ไม่พบรายชื่อในไฟล์ · แถวแรกต้องเป็นหัวคอลัมน์ และมีข้อมูลตั้งแต่แถวที่ 2');
-            td0.colSpan = 6;
+            var td0 = el('td', 'muted center', 'ไม่มีรายชื่อเหลืออยู่');
+            td0.colSpan = 7;
             tr0.appendChild(td0);
             body.appendChild(tr0);
             return;
@@ -493,10 +712,8 @@
             var tr = el('tr', r.state === 'bad' ? 'is-bad' : '');
             tr.appendChild(el('td', 'center', String(r.row)));
             var who = el('td');
-            who.appendChild(el('b', 'block', r.name || r.email || '—'));
-            if (r.name) {
-                who.appendChild(el('small', 'muted', r.email || ''));
-            }
+            who.appendChild(el('b', 'block', r.name || '—'));
+            who.appendChild(el('small', 'muted', r.email || 'ไม่มีอีเมล'));
             tr.appendChild(who);
             var code = el('td', 'nowrap');
             code.appendChild(r.code ? el('span', 'cat-code', r.code) : document.createTextNode('—'));
@@ -518,9 +735,157 @@
             if (r.courses) {
                 st.appendChild(el('small', 'block muted', 'รายวิชา ' + r.courses));
             }
-            r.msgs.forEach(function (m) { st.appendChild(el('small', 'block is-msg', m)); });
+            r.msgs.forEach(function (m) { st.appendChild(el('small', r.state === 'skip' ? 'block muted' : 'block is-msg', m)); });
+            if (r.edited) {
+                st.appendChild(el('small', 'block muted', 'แก้ไขในหน้านี้แล้ว'));
+            }
             tr.appendChild(st);
+            if (!$('isActHead').hidden) {
+                tr.appendChild(rowActions(r));
+            }
             body.appendChild(tr);
+        });
+    }
+
+    // ---------- แก้ไขแถว ----------
+    var editDialog = UI.modal($('isEditModal'));
+    var editing = null;
+    var fields = { ieCode: 'student_code', ieName: 'display_name', ieEmail: 'email', iePassword: 'password', iePv: 'program_versions_id', ieYear: 'admission_year', ieLevel: 'current_year_level', ieStarted: 'started_at', ieTerm: 'academic_terms_id', ieCourses: 'courses' };
+
+    function showReasons(r) {
+        var box = $('isEditError');
+        var ul = $('isEditReasons');
+        ul.textContent = '';
+        (r ? r.msgs : []).forEach(function (m) { ul.appendChild(el('li', '', m)); });
+        box.hidden = !ul.children.length;
+    }
+
+    function openEdit(r, trigger) {
+        editing = r.src;
+        $('isEditTitle').textContent = 'แก้ไขแถวที่ ' + r.row;
+        var pv = $('iePv');
+        pv.textContent = '';
+        var def = versions[$('isPv').value];
+        [['', 'ใช้ค่าเริ่มต้น (' + (def ? def.label : 'ไม่ลงทะเบียนหลักสูตร') + ')']].concat(Object.keys(versions).map(function (id) { return [id, versions[id].label + ' · ' + versions[id].name]; })).forEach(function (x) {
+            var o = el('option', '', x[1]);
+            o.value = x[0];
+            pv.appendChild(o);
+        });
+        var raw = getCell(editing, 'program_versions_id');
+        if (raw && !versions[raw]) {
+            var bad = el('option', '', 'รหัส ' + raw + ' (ไม่พบในระบบ)');
+            bad.value = raw;
+            pv.appendChild(bad);
+        }
+        Object.keys(fields).forEach(function (id) { $(id).value = getCell(editing, fields[id]); });
+        showReasons(r);
+        editDialog.open(trigger, $('ieCode'));
+    }
+
+    function editBusy(on) {
+        var btn = $('isEditSave');
+        btn.disabled = on;
+        btn.textContent = on ? 'กำลังตรวจ…' : 'บันทึกและตรวจอีกครั้ง';
+        if (on) {
+            btn.setAttribute('aria-busy', 'true');
+        } else {
+            btn.removeAttribute('aria-busy');
+        }
+    }
+
+    $('isEditForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (rechecking) {
+            return;
+        }
+        var row = editing;
+        var before = { cells: row.cells.slice(), head: table.head.slice(), edited: row.edited, touched: table.touched };
+        Object.keys(fields).forEach(function (id) { setCell(row, fields[id], $(id).value.trim()); });
+        row.edited = true;
+        table.touched = true;
+        editBusy(true);
+        recheck().then(function (res) {
+            editBusy(false);
+            if (!res.ok) {
+                row.cells = before.cells;
+                row.edited = before.edited;
+                table.head = before.head;
+                table.touched = before.touched;
+                showReasons({ msgs: ['ยังไม่ได้แก้ไข · ' + (res.error.message || 'ตรวจข้อมูลไม่สำเร็จ')] });
+                return;
+            }
+            var now = rows.filter(function (r) { return r.src === row; })[0];
+            if (now && now.state !== 'ready') {
+                showReasons(now);
+                $('isEditError').scrollIntoView({ block: 'nearest' });
+                return;
+            }
+            editDialog.close();
+            var again = $('isRows').querySelector('[data-edit="' + row.no + '"]');
+            (again || $('isStepNow')).focus({ preventScroll: true });
+            UI.toast('แก้ไขแถวที่ ' + row.no + ' แล้ว พร้อมนำเข้า');
+        });
+    });
+
+    // ---------- นำแถวออก ----------
+    $('isRows').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-edit], [data-remove]');
+        if (!b || rechecking) {
+            return;
+        }
+        var r = rows.filter(function (x) { return String(x.row) === (b.dataset.edit || b.dataset.remove); })[0];
+        if (b.dataset.edit) {
+            openEdit(r, b);
+            return;
+        }
+        changeRows(function () {
+            table.rows = table.rows.filter(function (x) { return x !== r.src; });
+            table.removed = table.removed.concat([r.src]);
+        }, 'นำแถวที่ ' + r.row + ' ออกแล้ว');
+    });
+
+    $('isRestore').addEventListener('click', function () {
+        if (rechecking) {
+            return;
+        }
+        changeRows(function () {
+            table.rows = table.rows.concat(table.removed).sort(function (a, b) { return a.no - b.no; });
+            table.removed = [];
+        }, 'คืนแถวที่นำออกแล้ว');
+    });
+
+    function changeRows(change, done) {
+        var before = { rows: table.rows, removed: table.removed, touched: table.touched };
+        change();
+        table.touched = true;
+        setAlert('');
+        recheck().then(function (res) {
+            if (!res.ok) {
+                table.rows = before.rows;
+                table.removed = before.removed;
+                table.touched = before.touched;
+                refreshReview();
+                setAlert(res.error.message || 'ตรวจข้อมูลไม่สำเร็จ');
+                return;
+            }
+            $('isStepNow').focus({ preventScroll: true });
+            UI.toast(done);
+        });
+    }
+
+    var rechecking = false;
+
+    function recheck() {
+        rechecking = true;
+        $('isSave').disabled = true;
+        $('isBack').disabled = true;
+        $('isRows').setAttribute('aria-busy', 'true');
+        return check().then(function (res) {
+            rechecking = false;
+            $('isBack').disabled = false;
+            $('isRows').removeAttribute('aria-busy');
+            refreshReview();
+            return res;
         });
     }
 
@@ -551,13 +916,20 @@
     });
 
     window.addEventListener('beforeunload', function (e) {
-        if (unsaved) {
+        if (unsaved || (table && table.touched)) {
             e.preventDefault();
             e.returnValue = '';
         }
     });
 
     $('isBack').addEventListener('click', function () {
+        if (!$('isSave').hidden) {
+            setAlert('');
+            goStep(1);
+            renderFile();
+            focusStep();
+            return;
+        }
         (unsaved ? UI.confirm({
             title: 'ยังไม่ได้ดาวน์โหลดรหัสผ่านชั่วคราว',
             text: 'รหัสผ่านแสดงครั้งเดียว ถ้าออกจากหน้านี้จะเปิดดูอีกไม่ได้',
@@ -573,26 +945,31 @@
         unsaved = false;
         rows = [];
         file = null;
-        upload = null;
+        table = null;
         setAlert('');
         goStep(1);
+        renderFile();
         focusStep();
     }
 
     // ---------- นำเข้า ----------
     $('isSave').addEventListener('click', function () {
-        if (!file) {
+        if (!file || rechecking) {
             return;
         }
         var btn = this;
+        $('isRows').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+        $('isRestore').disabled = true;
         setAlert('');
         btn.disabled = true;
         $('isBack').disabled = true;
         $('isSaveHint').textContent = 'กำลังนำเข้า…';
         send(false).then(function (res) {
             $('isBack').disabled = false;
+            $('isRestore').disabled = false;
             if (!res.ok) {
                 btn.disabled = false;
+                $('isRows').querySelectorAll('button').forEach(function (b) { b.disabled = false; });
                 setAlert((res.error && res.error.message) || 'นำเข้าไม่สำเร็จ · ยังไม่มีบัญชีใดถูกสร้าง');
                 $('isSaveHint').textContent = 'ลองใหม่ได้ทันที';
                 return;
@@ -611,6 +988,9 @@
                 }
                 return r;
             });
+            if (table) {
+                table.touched = false;
+            }
             showDone();
         });
     });
@@ -625,7 +1005,7 @@
         $('isDone').classList.toggle('is-empty', !done);
         $('isDoneIcon').textContent = done ? '✓' : '!';
         $('isDoneTitle').textContent = done ? 'นำเข้าเรียบร้อย ' + num(done) + ' คน' : 'ไม่มีรายชื่อที่นำเข้าได้';
-        $('isDoneText').textContent = left ? 'ไม่ได้นำเข้า ' + num(left) + ' แถว · ดูเหตุผลได้ในตาราง' : 'ทุกแถวในไฟล์ถูกบันทึกเข้าระบบแล้ว';
+        $('isDoneText').textContent = left ? 'ไม่ได้นำเข้า ' + num(left) + ' แถว · ดูเหตุผลได้ในตาราง' : table && table.removed.length ? 'บันทึกครบทุกแถวที่เหลือ · นำออกไว้ ' + num(table.removed.length) + ' แถว' : 'ทุกแถวในไฟล์ถูกบันทึกเข้าระบบแล้ว';
         unsaved = temps > 0;
         $('isPassBox').hidden = !temps;
         $('isPassBox').classList.remove('is-saved');
