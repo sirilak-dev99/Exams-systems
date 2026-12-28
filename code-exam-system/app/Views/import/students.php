@@ -1,7 +1,7 @@
 <?php
 // ---------- ค่าพื้นฐาน ----------
 $crumbTitle  = 'นำเข้าข้อมูล';
-$pageScripts = ['/js/pages/import-students.js'];
+$pageScripts = ['/js/import-file.js', '/js/pages/import-students.js'];
 require dirname(__DIR__) . '/includes/header.php';
 $maxImportMb = class_exists('SystemSettingModel') ? SystemSettingModel::getInt('max_import_file_mb', 10) : 10;
 

@@ -136,13 +136,18 @@
     }
 
     // ---------- สรุป ----------
-    function renderStats(o) {
+    function isEnded(x) {
+        var close = x.close_at ? new Date(String(x.close_at).replace(' ', 'T')) : null;
+        return x.status === 'closed' || (x.status === 'published' && !!close && new Date() > close);
+    }
+
+    function renderStats(o, exams) {
         var ex = (o.summary || {}).exams || {};
         $('tkAll').textContent = num((+ex.draft || 0) + (+ex.published || 0) + (+ex.closed || 0) + (+ex.archived || 0));
         $('tkOpen').textContent = num((o.live_exams || []).length);
         setCount('tkLiveCount', (o.live_exams || []).length);
         $('tkActive').textContent = num((o.security || {}).active_attempts_now);
-        $('tkClosed').textContent = num(ex.closed);
+        $('tkClosed').textContent = num(exams ? exams.filter(isEnded).length : ex.closed);
     }
 
     // ---------- ชุดสอบที่เปิดอยู่ ----------
@@ -296,6 +301,7 @@
     }
 
     function renderScoreSummary(list) {
+        list = list.filter(function (x) { return x.status !== 'draft'; });
         var withResult = list.filter(function (x) { return Number(x.submitted_count) > 0; });
         var eligible = 0, years = {};
         list.forEach(function (x) {
@@ -1252,7 +1258,8 @@
     function load() {
         $('tkReload').disabled = true;
         $('tkReload').classList.add('is-busy');
-        Api.get('/api/admin/dashboard/overview').then(function (res) {
+        Promise.all([Api.get('/api/admin/dashboard/overview'), Api.get('/api/admin/reports/exam-summary')]).then(function (r) {
+            var res = r[0];
             $('tkReload').disabled = false;
             $('tkReload').classList.remove('is-busy');
             if (!res.ok) {
@@ -1264,7 +1271,7 @@
                 return;
             }
             setError('');
-            renderStats(res.data || {});
+            renderStats(res.data || {}, r[1].ok ? (r[1].data || {}).exams || [] : null);
             renderRows((res.data || {}).live_exams || []);
             var d = new Date();
             $('tkAsOf').textContent = 'อัปเดตล่าสุด ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' น.';

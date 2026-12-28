@@ -31971,12 +31971,12 @@ button.qb-act[aria-expanded="true"] {
   color: var(--c-primary);
 }
 
-#importCourses .is-defaults {
+.ci-defaults {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 @media (max-width: 700px) {
-  #importCourses .is-defaults {
+  .ci-defaults {
     grid-template-columns: 1fr;
   }
 }
@@ -42075,4 +42075,39 @@ fieldset.field > legend {
   --tone: #BE185D;
   border-color: #ECA7C5;
   background: #FBE1EC;
+}
+
+/* ==================== นำเข้ารายวิชา ==================== */
+
+.ci-preview {
+  min-width: 760px;
+}
+
+/* ==================== ชุดสอบ: ตัวเลขสรุป ==================== */
+
+.home-kpis.ex-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.ex-kpis .qbk-kpi {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+}
+
+@media (max-width: 1100px) {
+  .home-kpis.ex-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .home-kpis.ex-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ex-kpis li:first-child {
+    grid-column: 1 / -1;
+  }
 }

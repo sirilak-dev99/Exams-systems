@@ -64,6 +64,7 @@ $filters = [
 $stats = [
     ['all',    'clip',   'ชุดสอบทั้งหมด', ''],
     ['live',   'users',  'กำลังสอบ',      'qb-stat--ok'],
+    ['ended',  'calendar', 'หมดเวลาสอบ',  ''],
     ['draft',  'pencil', 'ฉบับร่าง',      ''],
     ['closed', 'lock',   'ปิดการสอบ',     ''],
 ];
@@ -80,7 +81,7 @@ $stats = [
             <button class="btn qbk-ghost" type="button" id="examCopyBtn"><?= ui_icon('copy', 18) ?> คัดลอกจากชุดสอบเดิม</button>
         </div>
     </div>
-    <ul class="home-kpis qbk-kpis" aria-label="สรุปจำนวนชุดสอบ · กดเพื่อกรองตามสถานะ">
+    <ul class="home-kpis qbk-kpis ex-kpis" aria-label="สรุปจำนวนชุดสอบ · กดเพื่อกรองตามสถานะ">
         <?php foreach ($stats as [$key, $icon, $label, $mod]): ?>
             <li><button class="qbk-kpi <?= $mod ?>" type="button" data-stat-filter="<?= $key === 'all' ? '' : $key ?>">
                 <span class="home-kpi__icon" aria-hidden="true"><?= ui_icon($icon, 20) ?></span>
