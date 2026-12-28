@@ -10,6 +10,7 @@
     var canUsers = root.dataset.users === '1';
     var canSettings = root.dataset.settings === '1';
     var roleLabels = { admin: 'ผู้ดูแลระบบ', academic_staff: 'เจ้าหน้าที่วิชาการ', teacher: 'อาจารย์ผู้สอน', student: 'นิสิต' };
+    var roleLooks = { admin: ['violet', 'shield'], academic_staff: ['amber', 'clip'], teacher: ['green', 'user'], student: ['blue', 'users'] };
     var roleOrder = ['admin', 'academic_staff', 'teacher', 'student'];
     var cache = {};
     var current = null;
@@ -444,15 +445,18 @@
             .filter(function (r) { return r[0].test(label); }).map(function (r) { return r[1]; })[0] || 'users';
     }
 
+    var plainTones = ['blue', 'violet', 'teal', 'pink'];
+
     function summary(items) {
         var dl = el('dl', 'sr-sum');
+        var plain = 0;
         dl.dataset.count = items.length;
         items.forEach(function (it) {
             var d = el('div');
-            d.dataset.tone = sumTone(it[0], it[1]);
+            d.dataset.tone = it[2] || sumTone(it[0], it[1]) || plainTones[plain++ % plainTones.length];
             d.appendChild(el('dt', '', it[0]));
             var dd = el('dd', '');
-            dd.appendChild(icon(sumIcon(it[0]), 'sr-sum__icon'));
+            dd.appendChild(icon(it[3] || sumIcon(it[0]), 'sr-sum__icon'));
             dd.appendChild(document.createTextNode(it[1]));
             d.appendChild(dd);
             dl.appendChild(d);
@@ -794,9 +798,10 @@
             });
             var keys = roleOrder.filter(function (k) { return byRole[k]; }).concat(Object.keys(byRole).filter(function (k) { return roleOrder.indexOf(k) === -1; }));
             var label = function (k) { return roleLabels[k] || (k === 'none' ? 'ไม่มีบทบาท' : k); };
+            var lookOf = function (k) { return roleLooks[k] || ['gray', 'user']; };
             var active = r.users.filter(function (u) { return u.active; }).length;
             $('srSub').textContent = 'ผู้ใช้ทั้งหมด ' + num(r.users.length) + ' คน · ใช้งานอยู่ ' + num(active) + ' · ระงับ ' + num(r.users.length - active);
-            box.appendChild(summary(keys.map(function (k) { return [label(k), num(byRole[k].length) + ' คน']; })));
+            box.appendChild(summary(keys.map(function (k) { return [label(k), num(byRole[k].length) + ' คน'].concat(lookOf(k)); })));
             var holder = el('div', 'sr-stack');
             box.appendChild(holder);
             function draw(q) {

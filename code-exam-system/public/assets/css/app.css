@@ -25590,117 +25590,6 @@ button.top-bell__item {
   border-radius: 4px;
 }
 
-.tk-ex [hidden] {
-  display: none !important;
-}
-
-.modal__box.tk-ex {
-  max-width: 860px;
-}
-
-.tk-ex__body {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.tk-ex__sec {
-  padding: 18px;
-  border-radius: 16px;
-  background: var(--c-primary-soft);
-}
-
-.tk-ex__sec h3 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 14px;
-  font-size: 16px;
-  color: var(--c-ink);
-}
-
-.tk-ex__sec h3 svg {
-  color: var(--c-primary);
-}
-
-.tk-ex__grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0;
-}
-
-.tk-ex__grid > div {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--c-line);
-  border-radius: 14px;
-  background: #FFF;
-}
-
-.tk-ex__grid dt {
-  font-size: 13.5px;
-  color: var(--c-text-2);
-}
-
-.tk-ex__grid dd {
-  margin: 2px 0 0;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--c-ink);
-}
-
-.tk-ex__grid small {
-  margin-top: 2px;
-  font-size: 12.5px;
-  line-height: 1.4;
-  color: var(--c-muted);
-  overflow-wrap: anywhere;
-}
-
-.tk-ex__pass {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-top: 12px;
-}
-
-.tk-ex__label,
-.tk-ex__dist h4,
-.tk-ex__blooms h4 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--c-text-2);
-}
-
-.tk-ex__dists {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.tk-ex__dist,
-.tk-ex__blooms {
-  padding: 12px 14px;
-  border: 1px solid var(--c-line);
-  border-radius: 14px;
-  background: #FFF;
-}
-
-.tk-ex__blooms {
-  margin-top: 10px;
-}
-
-.tk-ex__blooms h4 {
-  margin-bottom: 8px;
-}
-
 .tk-ex__bar {
   display: flex;
   height: 10px;
@@ -25747,32 +25636,6 @@ button.top-bell__item {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-}
-
-.tk-ex__empty {
-  margin: 0;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: #FFF;
-}
-
-.tk-ex__note {
-  margin: 0;
-  font-size: 13.5px;
-}
-
-@media (max-width: 760px) {
-  .tk-ex__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .tk-ex__dists {
-    grid-template-columns: 1fr;
-  }
-
-  .tk-ex__sec {
-    padding: 14px;
-  }
 }
 
 /* ---------- 147. ทำข้อสอบ: คำเตือนการออกจากหน้าสอบ ---------- */
@@ -40024,8 +39887,7 @@ fieldset.field > legend {
     flex: 1 1 100%;
   }
 
-  .cat-table--scores td:nth-child(2)::before,
-  .cat-table--live td:nth-child(3)::before {
+  .cat-table--scores td:nth-child(2)::before {
     content: "ผู้มีสิทธิ์ ";
     color: var(--c-muted);
   }
@@ -40037,25 +39899,6 @@ fieldset.field > legend {
 
   .cat-table--scores td:nth-child(4)::before {
     content: "เฉลี่ย ";
-    color: var(--c-muted);
-  }
-
-  .cat-table--live td:nth-child(2) {
-    flex: 1 1 100%;
-  }
-
-  .cat-table--live td:nth-child(2)::before {
-    content: "ปิดสอบ ";
-    color: var(--c-muted);
-  }
-
-  .cat-table--live td:nth-child(4)::before {
-    content: "กำลังทำ ";
-    color: var(--c-muted);
-  }
-
-  .cat-table--live td.tk-sent > span::before {
-    content: "ส่งแล้ว ";
     color: var(--c-muted);
   }
 }
@@ -41909,4 +41752,327 @@ fieldset.field > legend {
 .tk-pick:focus-visible {
   border-color: #8A4B00;
   text-decoration: underline;
+}
+
+/* ==================== รายละเอียดผลสอบ ==================== */
+
+.xr [hidden] {
+  display: none !important;
+}
+
+.xr .tk-score-sum b {
+  overflow-wrap: anywhere;
+}
+
+.xr-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--c-line-2);
+  background: #FDF6E9;
+  color: var(--c-ink);
+}
+
+.xr-dists {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 0 24px 18px;
+}
+
+.xr-dists .tk-ex__dist {
+  padding: 14px 16px;
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+  background: #FFF;
+}
+
+.xr-dists h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.xr-rate {
+  min-width: 160px;
+}
+
+.xr-no {
+  font-weight: 700;
+}
+
+.xr-val {
+  display: inline-block;
+  min-width: 44px;
+}
+
+.xr-level {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.xr-level--ok {
+  background: #E0F4E7;
+  color: #14612F;
+}
+
+.xr-level--sky {
+  background: #DDF1FB;
+  color: #075985;
+}
+
+.xr-level--warn {
+  background: #FDF1DC;
+  color: #8A4B00;
+}
+
+.xr-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  justify-self: start;
+  gap: 8px;
+  min-height: 44px;
+  color: #FFF;
+  font-size: 17px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.xr-back:hover {
+  color: var(--c-sun);
+}
+
+.xr-back:focus-visible {
+  outline: 3px solid var(--c-sun);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.xr-back svg {
+  flex: none;
+  transform: rotate(180deg);
+}
+
+.xr-back--end {
+  color: var(--c-primary);
+}
+
+.xr-back--end:hover {
+  color: #1F3A5F;
+}
+
+.xr-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px;
+}
+
+.xr-end p {
+  margin: 0;
+  font-size: 14px;
+}
+
+@media (max-width: 1000px) {
+  .xr-dists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .xr-dists {
+    padding: 0 16px 16px;
+  }
+
+  .xr-next .btn {
+    width: 100%;
+  }
+
+  .xr td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--c-muted);
+  }
+
+  .xr td.center {
+    text-align: left;
+  }
+
+  .xr .xr-rate,
+  .xr-items td:nth-child(n + 4) {
+    flex: 1 1 100%;
+  }
+}
+
+/* ==================== ผลสอบ: กำลังเปิดสอบ ==================== */
+
+.tk .tk-score-sum > div[data-tone="amber"] {
+  --tone: #B45309;
+  --tint: #FDF1DC;
+  --edge: #EBC58A;
+}
+
+.tk-open:not(:hover) {
+  text-decoration: none;
+}
+
+.tk-left {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tk-left[hidden] {
+  display: none;
+}
+
+.tk-left[data-tone="green"] {
+  background: #E0F4E7;
+  color: #14612F;
+}
+
+.tk-left[data-tone="amber"] {
+  background: #FDF1DC;
+  color: #8A4B00;
+}
+
+.tk-left[data-tone="red"] {
+  background: #FDE9E7;
+  color: #B42318;
+}
+
+.tk-close small {
+  margin-top: 5px;
+  white-space: nowrap;
+}
+
+.tk-prog {
+  width: 36%;
+  min-width: 240px;
+}
+
+.tk-prog > span {
+  font-weight: 600;
+  color: var(--c-ink);
+}
+
+.tk-live__bar {
+  display: flex;
+  height: 10px;
+  margin: 7px 0 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #E3E9F1;
+}
+
+.tk-live__bar .is-done {
+  background: #2E9E5B;
+}
+
+.tk-live__bar .is-doing {
+  background: #38A3D8;
+}
+
+.tk-live__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.tk-live__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tk-live__legend span::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #B9C5D4;
+}
+
+.tk-live__legend .is-doing::before {
+  background: #38A3D8;
+}
+
+.tk-go {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .cat-table--live .tk-close,
+  .cat-table--live .tk-prog,
+  .cat-table--live .tk-go {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .cat-table--live .tk-close {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+  }
+
+  .tk-close small {
+    margin-top: 0;
+  }
+
+  .cat-table--live .tk-go .btn {
+    width: 100%;
+  }
+}
+
+/* ==================== รายงาน: สีการ์ดสรุป ==================== */
+
+.sr .sr-sum div[data-tone="blue"] {
+  --tone: #1D5FB0;
+  border-color: #86B2E8;
+  background: #D3E5FB;
+}
+
+.sr .sr-sum div[data-tone="violet"] {
+  --tone: #6D28D9;
+  border-color: #BB9DEE;
+  background: #E9DEFB;
+}
+
+.sr .sr-sum div[data-tone="gray"] {
+  --tone: #475569;
+  border-color: #A8B4C4;
+  background: #E2E8F0;
+}
+
+.sr .sr-sum div[data-tone="teal"] {
+  --tone: #0F766E;
+  border-color: #7FC8BD;
+  background: #D2F0EB;
+}
+
+.sr .sr-sum div[data-tone="pink"] {
+  --tone: #BE185D;
+  border-color: #ECA7C5;
+  background: #FBE1EC;
 }

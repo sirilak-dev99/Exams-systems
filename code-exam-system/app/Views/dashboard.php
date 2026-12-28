@@ -38,6 +38,10 @@ if ($homeView === 'ui' && $isStaffHome) {
     return;
 }
 if ($homeView === 'results' && $isStaffHome) {
+    if (ctype_digit((string)($_GET['exam'] ?? '')) && (int)$_GET['exam'] > 0) {
+        require __DIR__ . '/reports/exam-result.php';
+        return;
+    }
     require __DIR__ . '/reports/tracking.php';
     return;
 }

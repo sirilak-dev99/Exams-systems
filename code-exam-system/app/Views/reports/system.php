@@ -136,7 +136,7 @@ $reportGroups = [
 
 <?php /* ---------- ไอคอนสำหรับเนื้อหารายงาน ---------- */ ?>
 <template id="srIcons">
-    <?php foreach (['arrow', 'bell', 'book', 'calendar', 'chart', 'check', 'clip', 'download', 'file', 'layers', 'list', 'lock', 'log', 'search', 'users'] as $icon): ?>
+    <?php foreach (['user', 'shield', 'arrow', 'bell', 'book', 'calendar', 'chart', 'check', 'clip', 'download', 'file', 'layers', 'list', 'lock', 'log', 'search', 'users'] as $icon): ?>
         <span data-icon="<?= $icon ?>"><?= ui_icon($icon, 20) ?></span>
     <?php endforeach; ?>
 </template>

@@ -123,12 +123,31 @@ $kpis = [
 
         <?php /* ---------- ชุดสอบที่เปิดอยู่ ---------- */ ?>
         <section id="panelLive" role="tabpanel" aria-labelledby="tabLive" class="as-panel" hidden>
+            <div class="tk-score-sum" id="tkLiveSum" hidden>
+                <div data-tone="blue">
+                    <span class="tk-sum__icon" aria-hidden="true"><?= ui_icon('users', 20) ?></span>
+                    <div><small>ผู้มีสิทธิ์สอบทั้งหมด</small><b id="tkLiveAll">—</b></div>
+                </div>
+                <div data-tone="green">
+                    <span class="tk-sum__icon" aria-hidden="true"><?= ui_icon('check', 20) ?></span>
+                    <div><small>ส่งคำตอบแล้ว</small><b id="tkLiveSent">—</b></div>
+                </div>
+                <div data-tone="sky">
+                    <span class="tk-sum__icon" aria-hidden="true"><?= ui_icon('pencil', 20) ?></span>
+                    <div><small>กำลังทำข้อสอบ</small><b id="tkLiveDoing">—</b></div>
+                </div>
+                <div data-tone="amber">
+                    <span class="tk-sum__icon" aria-hidden="true"><?= ui_icon('calendar', 20) ?></span>
+                    <div><small>ยังไม่ได้สอบ</small><b id="tkLiveWait">—</b></div>
+                </div>
+            </div>
             <div class="table-wrap">
                 <table class="table qb-table cat-table cat-table--live">
-                    <thead><tr><th scope="col">ชุดสอบ</th><th scope="col">ปิดสอบ</th><th scope="col" class="center">ผู้มีสิทธิ์</th><th scope="col" class="center">กำลังทำ</th><th scope="col">ส่งแล้ว</th></tr></thead>
-                    <tbody id="tkRows"><tr><td colspan="5"><div class="empty"><b>กำลังโหลด…</b></div></td></tr></tbody>
+                    <thead><tr><th scope="col">ชุดสอบ</th><th scope="col">ปิดสอบ</th><th scope="col">ความคืบหน้า</th><th scope="col"><span class="sr-only">ผลสอบ</span></th></tr></thead>
+                    <tbody id="tkRows"><tr><td colspan="4"><div class="empty"><b>กำลังโหลด…</b></div></td></tr></tbody>
                 </table>
             </div>
+            <p class="tk-foot muted" id="tkLiveNote" hidden>เรียงจากชุดที่ใกล้ปิดสอบก่อน · ยอดรวมด้านบนนับทุกชุดสอบ นิสิตที่สอบหลายชุดจะถูกนับหลายครั้ง · กด "อัปเดตข้อมูล" ด้านบนเพื่อดูจำนวนล่าสุด</p>
         </section>
 
         <?php if ($canTrack): ?>
@@ -155,37 +174,6 @@ $kpis = [
     </section>
 </div>
 
-<?php /* ---------- ภาพรวมรายชุดสอบ ---------- */ ?>
-<div class="modal" id="tkExamModal" role="dialog" aria-modal="true" aria-labelledby="tkExTitle">
-    <div class="modal__box tk-ex">
-        <div class="modal__head">
-            <div class="grow">
-                <h2 id="tkExTitle">ภาพรวมชุดสอบ</h2>
-                <p class="muted" id="tkExSub"></p>
-            </div>
-            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
-        </div>
-        <div class="tk-ex__body">
-            <section class="tk-ex__sec" aria-labelledby="tkExResTitle">
-                <h3 id="tkExResTitle"><?= ui_icon('chart', 20) ?> ผลการสอบ</h3>
-                <dl class="tk-ex__grid" id="tkExResult"></dl>
-                <div class="tk-ex__pass" id="tkExPass"></div>
-            </section>
-            <section class="tk-ex__sec" aria-labelledby="tkExQTitle">
-                <h3 id="tkExQTitle"><?= ui_icon('file', 20) ?> คุณภาพข้อสอบ</h3>
-                <div id="tkExQuality" aria-live="polite"></div>
-            </section>
-            <p class="tk-ex__note muted">แสดงเฉพาะภาพรวม ไม่แสดงคำตอบ คะแนนรายบุคคล หรือเนื้อหาข้อสอบ</p>
-        </div>
-        <div class="modal__foot">
-            <span class="grow"></span>
-            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
-            <?php if ($canTrack): ?>
-                <button class="btn btn--primary" type="button" id="tkExRisk" hidden>ดูนิสิตต่ำกว่าเกณฑ์ของวิชานี้</button>
-            <?php endif; ?>
-        </div>
-    </div>
-</div>
 <?php /* ---------- หน้าต่างส่งออก ---------- */ ?>
 <div class="modal" id="tkExport" role="dialog" aria-modal="true" aria-labelledby="tkXTitle">
     <form class="modal__box sr-export" id="tkXForm" novalidate>
