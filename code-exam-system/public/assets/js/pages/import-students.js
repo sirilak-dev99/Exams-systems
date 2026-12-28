@@ -55,7 +55,7 @@
         return Promise.all(list.map(function (p) {
             return Api.get('/programs/' + encodeURIComponent(p.id_programs) + '/versions').then(function (v) {
                 return (v.ok ? v.data.versions || [] : []).map(function (ver) {
-                    return { id: ver.id_program_versions, label: (p.code || p.name) + ' ฉบับ ' + ver.version_no, name: p.name, status: ver.status };
+                    return { id: ver.id_program_versions, label: (p.code || p.name) + ' ฉบับ ' + ver.version_no, name: p.name, status: ver.status, years: Number(p.duration_years) || 0 };
                 });
             });
         })).then(function (groups) {
@@ -82,11 +82,74 @@
             });
             var active = all.filter(function (v) { return v.status === 'active'; });
             if (active.length === 1) {
-                sel.value = active[0].id;
+                shared[0].base = String(active[0].id);
+                if (table && !table.rows.some(function (row) { return getCell(row, 'program_versions_id'); })) {
+                    applyShared(shared[0], shared[0].base);
+                }
             }
-            renderPreview();
+            renderFile();
         });
     });
+
+    // ---------- ภาคการศึกษาในระบบ ----------
+    var terms = [];
+    var today = new Date();
+    var academicYear = today.getFullYear() + 543 - (today.getMonth() < 5 ? 1 : 0);
+    var termsReady = Api.get('/academic-terms').then(function (res) {
+        terms = res.ok ? res.data.academic_terms || [] : [];
+        var active = terms.filter(function (t) { return t.status === 'active'; }).map(function (t) { return Number(t.academic_year); });
+        if (active.length) {
+            academicYear = Math.max.apply(null, active);
+        }
+    }, function () {});
+
+    // ---------- ปีที่เข้าและชั้นปี ----------
+    function codeYear(code) {
+        var y = /^\d{8}$/.test(code) ? 2500 + Number(code.slice(0, 2)) : 0;
+        return y && y <= academicYear + 1 && y >= academicYear - 12 ? String(y) : '';
+    }
+
+    function maxLevel(pv) {
+        return Math.min(versions[pv] && versions[pv].years || 8, 8);
+    }
+
+    function autoLevel(year, pv) {
+        if (!/^\d{4}$/.test(year) || Number(year) < 2500) {
+            return '';
+        }
+        return String(Math.max(1, Math.min(maxLevel(pv), academicYear - Number(year) + 1)));
+    }
+
+    function keptLevel(row) {
+        return row.keep && row.keep.year === getCell(row, 'admission_year') ? row.keep.level : '';
+    }
+
+    function syncLevels() {
+        table.rows.concat(table.removed).forEach(function (row) {
+            setCell(row, 'current_year_level', keptLevel(row) || autoLevel(getCell(row, 'admission_year'), getCell(row, 'program_versions_id')));
+        });
+    }
+
+    function yearWarnings(row) {
+        var list = [];
+        var code = getCell(row, 'student_code');
+        var year = getCell(row, 'admission_year');
+        var pv = getCell(row, 'program_versions_id');
+        var expected = codeYear(code);
+        var kept = keptLevel(row);
+        var auto = autoLevel(year, pv);
+        if (expected && year && expected !== year) {
+            list.push('ปีที่เข้า ' + year + ' ไม่ตรงกับรหัสนิสิต (' + code.slice(0, 2) + ' คือปี ' + expected + ')');
+        }
+        if (kept && !row.keep.manual && auto && kept !== auto) {
+            list.push('ไฟล์ระบุชั้นปี ' + kept + ' แต่เข้าปี ' + year + ' ปกติอยู่ชั้นปี ' + auto);
+        } else if (!kept && auto && academicYear - Number(year) + 1 > maxLevel(pv)) {
+            list.push('เข้าปี ' + year + ' เกินระยะเวลาหลักสูตรแล้ว · ใส่ชั้นปี ' + auto + ' ให้ก่อน');
+        } else if (auto && Number(year) > academicYear) {
+            list.push('ปีที่เข้า ' + year + ' มากกว่าปีการศึกษาปัจจุบัน (' + academicYear + ')');
+        }
+        return list;
+    }
 
     $('isTemplate').href = Api.url('/api/import/students/template');
 
@@ -299,8 +362,180 @@
             $('isYear').focus();
             return false;
         }
+        var missing = missingOf('program_versions_id');
+        if (missing) {
+            markField('isPv', !Object.keys(versions).length ? 'ยังไม่มีรายการหลักสูตรให้เลือก ลองรีเฟรชหน้านี้'
+                : table && missing < table.rows.length ? 'มี ' + num(missing) + ' คนที่ยังไม่มีหลักสูตร · เลือกหลักสูตรให้ทุกคน หรือระบุในไฟล์ให้ครบ' : 'เลือกหลักสูตรก่อน');
+            $('isPv').focus();
+            return false;
+        }
+        missing = missingOf('admission_year');
+        if (missing) {
+            markField('isYear', table ? 'อ่านปีจากรหัสนิสิตไม่ได้ ' + num(missing) + ' คน · กรอกปีให้ทุกคน หรือระบุในไฟล์ให้ครบ' : 'กรอกปีที่เข้าศึกษา');
+            $('isYear').focus();
+            return false;
+        }
         return true;
     }
+
+    function missingOf(key) {
+        if (!table) {
+            return $(key === 'program_versions_id' ? 'isPv' : 'isYear').value ? 0 : 1;
+        }
+        return table.rows.concat(table.removed).filter(function (row) {
+            return !getCell(row, key) && (key !== 'admission_year' || /^\d{8}$/.test(getCell(row, 'student_code')));
+        }).length;
+    }
+
+    // ---------- หลักสูตรและปีที่ใช้กับทุกคน ----------
+    var shared = [
+        { key: 'program_versions_id', id: 'isPv', base: '', chosen: '' },
+        { key: 'admission_year', id: 'isYear', base: '', chosen: '' }
+    ];
+
+    function applyShared(s, value) {
+        table.rows.concat(table.removed).forEach(function (row) { setCell(row, s.key, value === null ? row.base[s.key] : value); });
+    }
+
+    function startShared() {
+        table.rows.forEach(function (row) {
+            row.file = {};
+            shared.forEach(function (s) { row.file[s.key] = getCell(row, s.key); });
+            setBase(row);
+            var level = getCell(row, 'current_year_level');
+            row.keep = level ? { year: row.base.admission_year, level: level } : null;
+        });
+        shared.forEach(function (s) {
+            var found = Object.keys(countValues(function (row) { return row.base[s.key]; })).filter(Boolean);
+            applyShared(s, (found.length > 1 ? '' : s.chosen || (found.length ? '' : s.base)) || null);
+        });
+    }
+
+    function setBase(row) {
+        row.base = {
+            program_versions_id: row.file.program_versions_id,
+            admission_year: row.file.admission_year || codeYear(getCell(row, 'student_code'))
+        };
+    }
+
+    function sourceOf(key) {
+        var fromFile = table.rows.some(function (row) { return row.file[key]; });
+        var fromCode = table.rows.some(function (row) { return !row.file[key] && row.base[key]; });
+        return fromFile && fromCode ? 'ไฟล์และรหัสนิสิต' : fromCode ? 'รหัสนิสิต' : fromFile ? 'ไฟล์' : '';
+    }
+
+    function valueName(key, value) {
+        if (!value) {
+            return 'ไม่ระบุ';
+        }
+        return key === 'admission_year' ? 'ปี ' + value : versions[value] ? versions[value].label : 'รหัส ' + value;
+    }
+
+    function countValues(read) {
+        var found = {};
+        table.rows.forEach(function (row) {
+            var value = read(row);
+            found[value] = (found[value] || 0) + 1;
+        });
+        return found;
+    }
+
+    function summary(key, found) {
+        var list = Object.keys(found);
+        return list.slice(0, 3).map(function (value) { return valueName(key, value) + ' (' + num(found[value]) + ' คน)'; }).join(', ') + (list.length > 3 ? ' และอื่น ๆ' : '');
+    }
+
+    function syncShared() {
+        if (table) {
+            syncLevels();
+        }
+        shared.forEach(function (s) {
+            var input = $(s.id);
+            var note = $(s.id + 'Note');
+            var isPv = s.id === 'isPv';
+            var mixed = input.querySelector('[value="mixed"]');
+            if (mixed) {
+                mixed.remove();
+            }
+            note.textContent = '';
+            note.hidden = true;
+            if (!table) {
+                input.value = s.chosen || s.base;
+                if (!isPv) {
+                    input.placeholder = 'อ่านจากรหัสนิสิต';
+                }
+                return;
+            }
+            var now = countValues(function (row) { return getCell(row, s.key); });
+            var list = Object.keys(now);
+            var single = list.length === 1 && (!isPv || !list[0] || versions[list[0]]);
+            if (single) {
+                input.value = list[0];
+            } else if (isPv && list.length) {
+                var o = el('option', '', now[''] ? 'บางคนยังไม่ระบุหลักสูตร' : list.length > 1 ? 'หลายหลักสูตร ตามรายชื่อด้านล่าง' : valueName(s.key, list[0]) + ' (ไม่พบในระบบ)');
+                o.value = 'mixed';
+                input.insertBefore(o, input.firstChild);
+                input.value = 'mixed';
+            } else {
+                input.value = '';
+            }
+            if (!isPv) {
+                input.placeholder = list.length > 1 ? 'หลายปี' : '';
+            }
+            var source = sourceOf(s.key);
+            var changed = table.rows.some(function (row) { return row.base[s.key] && row.base[s.key] !== getCell(row, s.key); });
+            var text = changed ? 'ตาม' + source + ': ' + summary(s.key, countValues(function (row) { return row.base[s.key]; }))
+                : list.length > 1 ? summary(s.key, now) + (source ? ' · อ่านจาก' + source : '')
+                : source && list[0] ? 'อ่านจาก' + source : '';
+            if (!text) {
+                return;
+            }
+            note.hidden = false;
+            note.appendChild(el('span', '', text));
+            if (changed) {
+                var b = el('button', 'si-note__btn', 'ใช้ตาม' + source);
+                b.type = 'button';
+                b.addEventListener('click', function () {
+                    s.chosen = '';
+                    applyShared(s, null);
+                    markField(s.id, '');
+                    renderFile();
+                    input.focus();
+                });
+                note.appendChild(b);
+            }
+        });
+    }
+
+    $('isPv').addEventListener('change', function () {
+        markField('isPv', '');
+        if (this.value === 'mixed') {
+            return;
+        }
+        shared[0].chosen = this.value;
+        if (table) {
+            applyShared(shared[0], this.value || null);
+        }
+        renderFile();
+    });
+
+    $('isYear').addEventListener('input', function () {
+        markField('isYear', '');
+        if (!/^\d{4}$/.test(this.value) || +this.value < 2500) {
+            return;
+        }
+        shared[1].chosen = this.value;
+        if (table) {
+            applyShared(shared[1], this.value);
+        }
+        renderFile();
+    });
+
+    $('isYear').addEventListener('change', function () {
+        if (!this.value) {
+            renderFile();
+        }
+    });
 
     function pick(f) {
         if (checking) {
@@ -318,7 +553,7 @@
         checking = true;
         $('isProgress').textContent = 'กำลังอ่าน ' + f.name + '…';
         readTable(f).then(function (t) {
-            return { table: t };
+            return termsReady.then(function () { return { table: t }; });
         }, function (err) {
             return { failed: true, lost: err && err.name === 'NotReadableError' };
         }).then(function (r) {
@@ -336,6 +571,11 @@
             file = f;
             table = r.table || null;
             showAll = false;
+            markField('isPv', '');
+            markField('isYear', '');
+            if (table) {
+                startShared();
+            }
             renderFile();
             $('isNext').focus({ preventScroll: true });
         });
@@ -403,6 +643,7 @@
     }
 
     function renderFile() {
+        syncShared();
         drop.hidden = !!file;
         $('isPicked').hidden = !file;
         if (file) {
@@ -410,7 +651,7 @@
             $('isPickedSize').textContent = (table ? 'พบ ' + num(table.rows.length) + ' คน · ' : '') + sizeText(file.size);
         }
         $('isNext').disabled = !file || (!!table && !table.rows.length);
-        $('isSaveHint').textContent = file ? 'ขั้นถัดไประบบจะตรวจรายชื่อให้ก่อน ยังไม่บันทึก' : 'เลือกไฟล์รายชื่อก่อน จึงจะไปขั้นถัดไปได้';
+        $('isSaveHint').textContent = file && missingOf('program_versions_id') ? 'เลือกหลักสูตรก่อน จึงจะไปขั้นถัดไปได้' : file ? 'ขั้นถัดไประบบจะตรวจรายชื่อให้ก่อน ยังไม่บันทึก' : 'เลือกไฟล์รายชื่อก่อน จึงจะไปขั้นถัดไปได้';
         renderPreview();
     }
 
@@ -434,7 +675,9 @@
             tr.appendChild(el('td', '', getCell(row, 'display_name') || '—'));
             tr.appendChild(el('td', '', getCell(row, 'email') || '—'));
             var pv = getCell(row, 'program_versions_id');
-            tr.appendChild(el('td', pv ? 'nowrap' : 'nowrap muted', pv ? (versions[pv] ? versions[pv].label : 'รหัส ' + pv) : 'ค่าเริ่มต้น'));
+            var year = getCell(row, 'admission_year');
+            tr.appendChild(el('td', pv ? 'nowrap' : 'nowrap si-none', pv ? valueName('program_versions_id', pv) : 'ยังไม่ระบุ'));
+            tr.appendChild(el('td', year ? 'nowrap' : 'nowrap si-none', year ? year + ' · ปี ' + (getCell(row, 'current_year_level') || '—') : 'ยังไม่ระบุ'));
             body.appendChild(tr);
         });
         $('isPreviewMore').textContent = showAll ? 'แสดงเฉพาะ ' + PREVIEW + ' คนแรก' : 'ดูทั้งหมด ' + num(table.rows.length) + ' คน';
@@ -486,6 +729,9 @@
             rows = [];
             return Promise.resolve({ ok: true });
         }
+        if (table) {
+            syncLevels();
+        }
         return send(true).then(function (res) {
             if (res.ok) {
                 rows = merge(res.data, 'ready');
@@ -502,10 +748,10 @@
         } else {
             fd.append('file', file, file.name);
         }
-        if ($('isPv').value) {
+        if (!table && $('isPv').value) {
             fd.append('program_versions_id', $('isPv').value);
         }
-        if ($('isYear').value.trim()) {
+        if (!table && $('isYear').value.trim()) {
             fd.append('admission_year', $('isYear').value.trim());
         }
         if (dryRun) {
@@ -517,7 +763,10 @@
     var columnNames = { student_code: 'รหัสนิสิต', email: 'อีเมล', display_name: 'ชื่อ-นามสกุล', password: 'รหัสผ่าน', program_versions_id: 'รหัสฉบับหลักสูตร', admission_year: 'ปีที่เข้าศึกษา', current_year_level: 'ชั้นปี', started_at: 'วันที่เริ่มเรียน' };
 
     function thaiReason(text) {
-        return String(text).replace(/\b[a-z]+(?:_[a-z]+)*\b/g, function (w) { return columnNames.hasOwnProperty(w) ? columnNames[w] : w; });
+        if (/started_at/.test(text)) {
+            return 'วันที่เริ่มเรียนไม่ถูกต้อง ใช้รูปแบบ วัน/เดือน/ปี เช่น 01/06/2569';
+        }
+        return String(text).replace(/ ?\b([a-z]+(?:_[a-z]+)*)\b ?/g, function (all, w) { return columnNames.hasOwnProperty(w) ? columnNames[w] : all; }).replace(/= /, ' ');
     }
 
     function merge(data, okState) {
@@ -545,10 +794,16 @@
                 r.row = r.src.no;
                 r.name = r.name || getCell(r.src, 'display_name');
                 r.edited = r.src.edited;
+                if (r.state === 'ready') {
+                    var warnings = yearWarnings(r.src);
+                    r.warn = warnings.length > 0;
+                    r.msgs = r.msgs.concat(warnings);
+                }
             }
         });
-        var rank = okState === 'ready' ? { bad: 0, skip: 1, ready: 2 } : { done: 0, bad: 1, skip: 2 };
-        list.sort(function (a, b) { return rank[a.state] - rank[b.state] || a.row - b.row; });
+        var rank = okState === 'ready' ? { bad: 0, skip: 2, ready: 3 } : { done: 0, bad: 1, skip: 2 };
+        var order = function (r) { return r.warn ? 1 : rank[r.state]; };
+        list.sort(function (a, b) { return order(a) - order(b) || a.row - b.row; });
         return list;
     }
 
@@ -579,6 +834,8 @@
         $('isPending').hidden = n !== 2;
         $('isDone').hidden = n !== 3;
         $('isActHead').hidden = n !== 2;
+        $('isPassHead').hidden = true;
+        $('isStats').hidden = false;
         $('isSave').hidden = n !== 2;
         $('isToList').hidden = n !== 3;
         $('isBack').textContent = n === 3 ? 'นำเข้าไฟล์อื่น' : 'ย้อนกลับ';
@@ -618,6 +875,11 @@
             : bad ? ['bad', 'พร้อมนำเข้า ' + num(good) + ' คน · ต้องแก้ ' + num(bad) + ' แถว', 'แก้แถวที่ผิดก่อน หรือนำเข้าเฉพาะแถวที่พร้อมก็ได้']
             : !good ? ['skip', 'ไม่มีนิสิตใหม่ให้นำเข้า', 'ทั้ง ' + num(skip) + ' แถวซ้ำกับในระบบหรือซ้ำกันในไฟล์ · ถ้าเลือกผิดไฟล์ ให้ย้อนกลับไปเปลี่ยนไฟล์']
             : ['ready', 'พร้อมนำเข้า ' + num(good) + ' คน', skip ? 'อีก ' + num(skip) + ' แถวซ้ำกับในระบบหรือซ้ำกันในไฟล์ ระบบจะข้ามให้' : 'ข้อมูลครบทุกแถว กดนำเข้าได้เลย'];
+        var warn = rows.filter(function (r) { return r.warn; }).length;
+        if (warn) {
+            x[0] = 'bad';
+            x[2] = 'มี ' + num(warn) + ' คนที่ควรตรวจปีที่เข้าหรือชั้นปีก่อน' + (bad || skip ? ' · ' + x[2] : ' ดูข้อความในช่องสถานะ');
+        }
         $('isPending').dataset.tone = x[0];
         $('isVerdictIcon').textContent = '';
         $('isVerdictIcon').appendChild(iconOf(x[0], ''));
@@ -628,7 +890,9 @@
     function renderStats(okState) {
         var box = $('isStats');
         box.textContent = '';
-        [['', 'ทั้งหมด', rows.length], [okState, badges[okState][1], countOf(okState)], ['bad', 'ต้องแก้', countOf('bad')], ['skip', okState === 'done' ? 'ซ้ำ ข้ามแล้ว' : 'ซ้ำ จะข้าม', countOf('skip')]].forEach(function (s) {
+        [['', 'ทั้งหมด', rows.length], [okState, badges[okState][1], countOf(okState)], ['bad', okState === 'done' ? 'ไม่ผ่าน' : 'ต้องแก้', countOf('bad')], ['skip', okState === 'done' ? 'ซ้ำ ข้ามแล้ว' : 'ซ้ำ จะข้าม', countOf('skip')]].filter(function (s) {
+            return okState !== 'done' || s[2] > 0;
+        }).forEach(function (s) {
             var b = el('button', 'si-stat si-stat--' + (s[0] || 'all'));
             b.type = 'button';
             b.dataset.filter = s[0];
@@ -726,12 +990,8 @@
             }
             tr.appendChild(study);
             var st = el('td');
-            st.appendChild(el('span', badges[r.state][0], badges[r.state][1]));
-            if (r.temp) {
-                var pw = el('small', 'block is-temp', 'รหัสผ่านชั่วคราว ');
-                pw.appendChild(el('b', 'code', r.temp));
-                st.appendChild(pw);
-            }
+            var badge = r.state === 'bad' && !$('isDone').hidden ? 'ไม่ผ่าน' : badges[r.state][1];
+            st.appendChild(el('span', badges[r.state][0], badge));
             if (r.courses) {
                 st.appendChild(el('small', 'block muted', 'รายวิชา ' + r.courses));
             }
@@ -743,6 +1003,11 @@
             if (!$('isActHead').hidden) {
                 tr.appendChild(rowActions(r));
             }
+            if (!$('isPassHead').hidden) {
+                var pw = el('td', r.temp ? 'nowrap si-temp-cell' : 'nowrap si-temp-none');
+                pw.appendChild(r.temp ? el('span', 'si-temp', r.temp) : document.createTextNode('—'));
+                tr.appendChild(pw);
+            }
             body.appendChild(tr);
         });
     }
@@ -752,40 +1017,94 @@
     var editing = null;
     var fields = { ieCode: 'student_code', ieName: 'display_name', ieEmail: 'email', iePassword: 'password', iePv: 'program_versions_id', ieYear: 'admission_year', ieLevel: 'current_year_level', ieStarted: 'started_at', ieTerm: 'academic_terms_id', ieCourses: 'courses' };
 
+    function markField(id, text) {
+        $(id + 'Error').textContent = text || '';
+        $(id + 'Error').hidden = !text;
+        if (text) {
+            $(id).setAttribute('aria-invalid', 'true');
+        } else {
+            $(id).removeAttribute('aria-invalid');
+        }
+    }
+
     function showReasons(r) {
-        var box = $('isEditError');
         var ul = $('isEditReasons');
         ul.textContent = '';
-        (r ? r.msgs : []).forEach(function (m) { ul.appendChild(el('li', '', m)); });
-        box.hidden = !ul.children.length;
+        Object.keys(fields).forEach(function (id) { markField(id, ''); });
+        r.msgs.forEach(function (m) {
+            var id = r.state === 'bad' ? Object.keys(fields).filter(function (k) { return columnNames[fields[k]] && m.indexOf(columnNames[fields[k]]) !== -1; })[0] : null;
+            if (!id) {
+                ul.appendChild(el('li', '', m));
+                return;
+            }
+            markField(id, m);
+            if ($('ieMore').contains($(id))) {
+                $('ieMore').open = true;
+            }
+        });
+        $('isEditError').hidden = !ul.children.length;
+        return Object.keys(fields).filter(function (id) { return $(id).hasAttribute('aria-invalid'); }).sort(function (a, b) {
+            return $(a).compareDocumentPosition($(b)) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+        })[0];
+    }
+
+    function fillSelect(id, options, raw, unknown) {
+        var sel = $(id);
+        sel.textContent = '';
+        if (raw && !options.some(function (x) { return String(x[0]) === raw; })) {
+            options = options.concat([[raw, unknown]]);
+        }
+        options.forEach(function (x) {
+            var o = el('option', '', x[1]);
+            o.value = x[0];
+            sel.appendChild(o);
+        });
     }
 
     function openEdit(r, trigger) {
         editing = r.src;
-        $('isEditTitle').textContent = 'แก้ไขแถวที่ ' + r.row;
-        var pv = $('iePv');
-        pv.textContent = '';
-        var def = versions[$('isPv').value];
-        [['', 'ใช้ค่าเริ่มต้น (' + (def ? def.label : 'ไม่ลงทะเบียนหลักสูตร') + ')']].concat(Object.keys(versions).map(function (id) { return [id, versions[id].label + ' · ' + versions[id].name]; })).forEach(function (x) {
-            var o = el('option', '', x[1]);
-            o.value = x[0];
-            pv.appendChild(o);
-        });
-        var raw = getCell(editing, 'program_versions_id');
-        if (raw && !versions[raw]) {
-            var bad = el('option', '', 'รหัส ' + raw + ' (ไม่พบในระบบ)');
-            bad.value = raw;
-            pv.appendChild(bad);
-        }
+        $('isEditSub').textContent = 'แถวที่ ' + r.row + ' ในไฟล์' + (r.name ? ' · ' + r.name : '');
+        var pv = getCell(editing, 'program_versions_id');
+        var level = keptLevel(editing);
+        var term = getCell(editing, 'academic_terms_id');
+        fillSelect('iePv', [['', 'เลือกหลักสูตร']].concat(Object.keys(versions).map(function (id) { return [id, versions[id].label + ' · ' + versions[id].name]; })), pv, 'รหัส ' + pv + ' (ไม่พบในระบบ)');
+        fillSelect('ieLevel', [['', '']].concat([1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return [n, 'ชั้นปี ' + n]; })), level, level + ' (ใช้ไม่ได้)');
+        fillSelect('ieTerm', [['', 'ไม่ระบุ']].concat(terms.map(function (t) { return [t.id_academic_terms, 'ภาค ' + t.term_no + '/' + t.academic_year]; })), term, 'รหัส ' + term + ' (ไม่พบในระบบ)');
         Object.keys(fields).forEach(function (id) { $(id).value = getCell(editing, fields[id]); });
-        showReasons(r);
-        editDialog.open(trigger, $('ieCode'));
+        $('ieLevel').value = level;
+        lastCodeYear = codeYear($('ieCode').value);
+        showAutoLevel();
+        $('ieMore').open = ['ieStarted', 'iePassword', 'ieTerm', 'ieCourses'].some(function (id) { return $(id).value !== ''; });
+        var first = showReasons(r);
+        editDialog.open(trigger, $(first || 'ieCode'));
     }
+
+    var lastCodeYear = '';
+
+    function showAutoLevel() {
+        var auto = autoLevel($('ieYear').value.trim(), $('iePv').value);
+        $('ieLevel').options[0].textContent = auto ? 'ชั้นปี ' + auto + ' (คำนวณจากปีที่เข้า)' : 'คำนวณจากปีที่เข้า';
+    }
+
+    $('isEditForm').addEventListener('input', function (e) {
+        if (e.target.hasAttribute('aria-invalid')) {
+            markField(e.target.id, '');
+        }
+        if (e.target.id === 'ieCode') {
+            var y = codeYear(e.target.value.trim());
+            if (y && ($('ieYear').value.trim() === '' || $('ieYear').value.trim() === lastCodeYear)) {
+                $('ieYear').value = y;
+                markField('ieYear', '');
+            }
+            lastCodeYear = y || lastCodeYear;
+        }
+        showAutoLevel();
+    });
 
     function editBusy(on) {
         var btn = $('isEditSave');
         btn.disabled = on;
-        btn.textContent = on ? 'กำลังตรวจ…' : 'บันทึกและตรวจอีกครั้ง';
+        btn.textContent = on ? 'กำลังตรวจ…' : 'บันทึกการแก้ไข';
         if (on) {
             btn.setAttribute('aria-busy', 'true');
         } else {
@@ -798,9 +1117,22 @@
         if (rechecking) {
             return;
         }
+        var blank = ['iePv', 'ieYear'].filter(function (id) {
+            var empty = !$(id).value.trim();
+            if (empty) {
+                markField(id, id === 'iePv' ? 'เลือกหลักสูตรของนิสิตคนนี้' : 'กรอกปีที่เข้าศึกษา');
+            }
+            return empty;
+        });
+        if (blank.length) {
+            $(blank[0]).focus();
+            return;
+        }
         var row = editing;
-        var before = { cells: row.cells.slice(), head: table.head.slice(), edited: row.edited, touched: table.touched };
+        var before = { cells: row.cells.slice(), head: table.head.slice(), edited: row.edited, touched: table.touched, keep: row.keep, base: row.base };
         Object.keys(fields).forEach(function (id) { setCell(row, fields[id], $(id).value.trim()); });
+        row.keep = $('ieLevel').value ? { year: $('ieYear').value.trim(), level: $('ieLevel').value, manual: true } : null;
+        setBase(row);
         row.edited = true;
         table.touched = true;
         editBusy(true);
@@ -809,6 +1141,8 @@
             if (!res.ok) {
                 row.cells = before.cells;
                 row.edited = before.edited;
+                row.keep = before.keep;
+                row.base = before.base;
                 table.head = before.head;
                 table.touched = before.touched;
                 showReasons({ msgs: ['ยังไม่ได้แก้ไข · ' + (res.error.message || 'ตรวจข้อมูลไม่สำเร็จ')] });
@@ -816,8 +1150,12 @@
             }
             var now = rows.filter(function (r) { return r.src === row; })[0];
             if (now && now.state !== 'ready') {
-                showReasons(now);
-                $('isEditError').scrollIntoView({ block: 'nearest' });
+                var first = showReasons(now);
+                if (first) {
+                    $(first).focus();
+                } else {
+                    $('isEditError').scrollIntoView({ block: 'nearest' });
+                }
                 return;
             }
             editDialog.close();
@@ -838,10 +1176,20 @@
             openEdit(r, b);
             return;
         }
-        changeRows(function () {
-            table.rows = table.rows.filter(function (x) { return x !== r.src; });
-            table.removed = table.removed.concat([r.src]);
-        }, 'นำแถวที่ ' + r.row + ' ออกแล้ว');
+        UI.confirm({
+            title: 'นำ ' + (r.name || r.code || 'แถวที่ ' + r.row) + ' ออกจากรายการ?',
+            text: 'แถวที่ ' + r.row + (r.code ? ' · รหัสนิสิต ' + r.code : '') + ' จะไม่ถูกนำเข้า · ไฟล์ต้นฉบับไม่เปลี่ยน และกดคืนแถวได้ก่อนนำเข้า',
+            ok: 'นำออก',
+            danger: true
+        }).then(function (ok) {
+            if (!ok || rechecking) {
+                return;
+            }
+            changeRows(function () {
+                table.rows = table.rows.filter(function (x) { return x !== r.src; });
+                table.removed = table.removed.concat([r.src]);
+            }, 'นำแถวที่ ' + r.row + ' ออกแล้ว');
+        });
     });
 
     $('isRestore').addEventListener('click', function () {
@@ -910,13 +1258,12 @@
         a.remove();
         window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
         unsaved = false;
-        $('isPassBox').classList.add('is-saved');
-        $('isPasswordsText').textContent = 'ดาวน์โหลดอีกครั้ง';
+        showPassState(true);
         UI.toast('ดาวน์โหลดรหัสผ่านชั่วคราวแล้ว');
     });
 
     window.addEventListener('beforeunload', function (e) {
-        if (unsaved || (table && table.touched)) {
+        if (saving || unsaved || (table && table.touched)) {
             e.preventDefault();
             e.returnValue = '';
         }
@@ -946,6 +1293,7 @@
         rows = [];
         file = null;
         table = null;
+        shared.forEach(function (s) { s.chosen = ''; });
         setAlert('');
         goStep(1);
         renderFile();
@@ -953,25 +1301,113 @@
     }
 
     // ---------- นำเข้า ----------
+    var saveDialog = UI.modal($('isSaveModal'));
+    var saving = false;
+    var saveAction = null;
+
+    saveDialog.onclose = function () {
+        if (!$('isDone').hidden) {
+            window.setTimeout(function () { $('isStepNow').focus({ preventScroll: true }); }, 0);
+        }
+    };
+
+    function saveState(o) {
+        var busy = o.state === 'busy';
+        $('isSaveBox').dataset.state = o.state;
+        if (busy) {
+            $('isSaveBox').setAttribute('aria-busy', 'true');
+        } else {
+            $('isSaveBox').removeAttribute('aria-busy');
+        }
+        var icon = $('isSaveIcon');
+        icon.textContent = '';
+        icon.appendChild(busy ? el('span', 'si-save__spin') : o.state === 'fail' ? el('b', '', '!') : iconOf(o.icon, ''));
+        $('isSaveTitle').textContent = o.title;
+        $('isSaveText').textContent = o.text;
+        var list = $('isSaveList');
+        list.textContent = '';
+        (o.list || []).forEach(function (x) {
+            list.appendChild(el('dt', '', x[0]));
+            list.appendChild(el('dd', x[2] || '', x[1]));
+        });
+        list.hidden = !list.children.length;
+        $('isSaveFoot').hidden = busy;
+        $('isSaveCancel').hidden = !o.cancel;
+        $('isSaveCancel').textContent = o.cancel || '';
+        $('isSaveOk').textContent = o.ok || '';
+        saveAction = o.action || null;
+        (busy ? $('isSaveTitle') : $('isSaveOk')).focus();
+    }
+
+    function askSave() {
+        var good = rows.filter(function (r) { return r.state === 'ready'; });
+        var count = function (key) {
+            var found = {};
+            good.forEach(function (r) { found[r[key] || ''] = (found[r[key] || ''] || 0) + 1; });
+            return found;
+        };
+        var bad = countOf('bad');
+        var skip = countOf('skip');
+        var warn = good.filter(function (r) { return r.warn; }).length;
+        var list = [
+            ['หลักสูตร', summary('program_versions_id', count('pv'))],
+            ['ปีที่เข้า', summary('admission_year', count('year'))]
+        ];
+        if (bad || skip) {
+            list.push(['ไม่นำเข้า', [bad ? 'ต้องแก้ ' + num(bad) + ' แถว' : '', skip ? 'ซ้ำ ' + num(skip) + ' แถว' : ''].filter(Boolean).join(' · '), 'is-note']);
+        }
+        if (warn) {
+            list.push(['ควรตรวจก่อน', 'ปีที่เข้าหรือชั้นปี ' + num(warn) + ' คน', 'is-note']);
+        }
+        return { state: 'ask', icon: 'ask', title: 'นำเข้านิสิต ' + num(good.length) + ' คน?', text: 'ระบบจะสร้างบัญชีทันที และยกเลิกจากหน้านี้ไม่ได้', list: list, cancel: 'กลับไปตรวจ', ok: 'ยืนยันนำเข้า', action: runSave };
+    }
+
     $('isSave').addEventListener('click', function () {
-        if (!file || rechecking) {
+        if (!file || rechecking || saving) {
             return;
         }
-        var btn = this;
-        $('isRows').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
-        $('isRestore').disabled = true;
         setAlert('');
-        btn.disabled = true;
-        $('isBack').disabled = true;
-        $('isSaveHint').textContent = 'กำลังนำเข้า…';
-        send(false).then(function (res) {
-            $('isBack').disabled = false;
-            $('isRestore').disabled = false;
+        saveDialog.open(this, $('isSaveTitle'));
+        saveState(askSave());
+    });
+
+    $('isSaveOk').addEventListener('click', function () {
+        if (saveAction && !saving) {
+            saveAction();
+        }
+    });
+
+    function checkAgain() {
+        saveState({ state: 'busy', title: 'กำลังตรวจรายชื่อ…', text: 'ดูว่าบัญชีถูกสร้างไปแล้วหรือยัง' });
+        recheck().then(function (res) {
             if (!res.ok) {
-                btn.disabled = false;
-                $('isRows').querySelectorAll('button').forEach(function (b) { b.disabled = false; });
-                setAlert((res.error && res.error.message) || 'นำเข้าไม่สำเร็จ · ยังไม่มีบัญชีใดถูกสร้าง');
-                $('isSaveHint').textContent = 'ลองใหม่ได้ทันที';
+                saveState({ state: 'fail', title: 'ยังตรวจไม่ได้', text: res.error.message || 'ตรวจรายชื่อไม่สำเร็จ', cancel: 'ปิด', ok: 'ตรวจอีกครั้ง', action: checkAgain });
+                return;
+            }
+            if (countOf('ready')) {
+                saveState(askSave());
+                return;
+            }
+            saveState({ state: 'ask', icon: 'skip', title: 'ไม่มีรายชื่อที่ต้องนำเข้าแล้ว', text: 'รายชื่อที่ขึ้นว่าซ้ำมีบัญชีในระบบแล้ว ถ้ายังไม่มีรหัสผ่านของนิสิตกลุ่มนี้ ให้แจ้งผู้ดูแลระบบ', ok: 'ดูรายชื่อ', action: saveDialog.close });
+        });
+    }
+
+    function runSave() {
+        var total = countOf('ready');
+        saving = true;
+        saveState({ state: 'busy', title: 'กำลังนำเข้า ' + num(total) + ' คน…', text: 'กรุณาอย่าปิดหรือรีเฟรชหน้านี้' });
+        send(false).then(function (res) {
+            saving = false;
+            if (!res.ok) {
+                var unsure = !res.status || res.status >= 500;
+                saveState({
+                    state: 'fail',
+                    title: unsure ? 'ไม่ได้รับผลการนำเข้า' : 'นำเข้าไม่สำเร็จ',
+                    text: ((res.error && res.error.message) || 'ระบบไม่ตอบกลับ') + (unsure ? ' · ตรวจรายชื่ออีกครั้งก่อนนำเข้าซ้ำ' : ' · ข้อมูลที่แก้ไว้ยังอยู่ครบ'),
+                    cancel: 'กลับไปตรวจ',
+                    ok: unsure ? 'ตรวจรายชื่ออีกครั้ง' : 'ลองใหม่',
+                    action: unsure ? checkAgain : runSave
+                });
                 return;
             }
             var before = {};
@@ -992,25 +1428,55 @@
                 table.touched = false;
             }
             showDone();
+            var done = countOf('done');
+            var temps = tempRows().length;
+            var left = rows.length - done;
+            saveState({
+                state: done ? 'done' : 'ask',
+                icon: done ? 'done' : 'skip',
+                title: done ? 'นำเข้าเรียบร้อย ' + num(done) + ' คน' : 'ไม่มีรายชื่อที่นำเข้าได้',
+                text: temps ? 'ดาวน์โหลดรหัสผ่านชั่วคราวเก็บไว้ก่อนออกจากหน้านี้ เพราะแสดงครั้งเดียว' : done ? 'บัญชีนิสิตพร้อมใช้งานแล้ว' : 'ดูเหตุผลของแต่ละแถวได้ในตาราง',
+                list: done && left ? [['ไม่ได้นำเข้า', num(left) + ' แถว', 'is-note']] : [],
+                cancel: temps ? 'ดูรายละเอียด' : '',
+                ok: temps ? 'ดาวน์โหลดรหัสผ่าน' : 'ดูรายละเอียด',
+                action: function () {
+                    if (temps) {
+                        $('isPasswords').click();
+                    }
+                    saveDialog.close();
+                }
+            });
         });
-    });
+    }
 
     // ---------- เสร็จสิ้น ----------
+    function showPassState(saved) {
+        $('isPassBox').dataset.tone = saved ? 'ready' : 'bad';
+        $('isPassPill').textContent = saved ? 'ดาวน์โหลดแล้ว' : 'ยังไม่ได้ดาวน์โหลด';
+        $('isPassText').textContent = saved ? 'เก็บไฟล์ไว้ในที่ปลอดภัย แล้วแจ้งรหัสผ่านให้นิสิตเป็นรายคน' : 'แสดงครั้งเดียว ถ้าออกจากหน้านี้แล้วจะเปิดดูอีกไม่ได้';
+        $('isPasswordsText').textContent = saved ? 'ดาวน์โหลดอีกครั้ง' : 'ดาวน์โหลดรหัสผ่าน';
+        $('isPasswords').className = 'btn ' + (saved ? 'btn--secondary' : 'btn--primary');
+    }
+
     function showDone() {
         var done = countOf('done');
         var left = rows.length - done;
         var temps = tempRows().length;
         filter = '';
         goStep(3, true);
-        $('isDone').classList.toggle('is-empty', !done);
-        $('isDoneIcon').textContent = done ? '✓' : '!';
+        $('isDone').dataset.tone = done ? 'ready' : 'skip';
+        $('isDoneIcon').textContent = '';
+        $('isDoneIcon').appendChild(iconOf(done ? 'done' : 'skip', ''));
+        $('isDonePill').hidden = !done;
+        $('isDoneFile').textContent = file.name;
         $('isDoneTitle').textContent = done ? 'นำเข้าเรียบร้อย ' + num(done) + ' คน' : 'ไม่มีรายชื่อที่นำเข้าได้';
         $('isDoneText').textContent = left ? 'ไม่ได้นำเข้า ' + num(left) + ' แถว · ดูเหตุผลได้ในตาราง' : table && table.removed.length ? 'บันทึกครบทุกแถวที่เหลือ · นำออกไว้ ' + num(table.removed.length) + ' แถว' : 'ทุกแถวในไฟล์ถูกบันทึกเข้าระบบแล้ว';
         unsaved = temps > 0;
         $('isPassBox').hidden = !temps;
-        $('isPassBox').classList.remove('is-saved');
-        $('isPassTitle').textContent = 'รหัสผ่านชั่วคราว ' + num(temps) + ' คน · ดาวน์โหลดเก็บไว้แจ้งนิสิต';
-        $('isPasswordsText').textContent = 'ดาวน์โหลดรหัสผ่าน';
+        $('isPassHead').hidden = !temps;
+        $('isPassTitle').textContent = 'รหัสผ่านชั่วคราว ' + num(temps) + ' คน';
+        showPassState(false);
+        $('isStats').hidden = !left;
         $('isSaveHint').textContent = '';
         renderStats('done');
         renderRows();

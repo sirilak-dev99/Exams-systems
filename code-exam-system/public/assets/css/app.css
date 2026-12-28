@@ -40226,9 +40226,135 @@ fieldset.field > legend {
   z-index: 1;
 }
 
+.si-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.si-note[hidden] {
+  display: none;
+}
+
+.si-note__btn {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--c-primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.si-note__btn:focus-visible {
+  outline: 3px solid var(--c-dewy);
+  outline-offset: 2px;
+}
+
+.si-preview .si-none {
+  font-weight: 600;
+  color: var(--c-danger);
+}
+
 .si-reasons ul {
   margin: 0;
   padding-left: 18px;
+}
+
+/* ---------- หน้าต่างแก้ไขนิสิต ---------- */
+
+.si-edit .modal__box {
+  max-width: 680px;
+}
+
+.si-edit .si-edit__head {
+  align-items: center;
+  gap: 14px;
+}
+
+.si-edit__icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+}
+
+.si-edit__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.si-edit__body .alert,
+.si-edit__body .form-grid {
+  margin: 0;
+}
+
+.si-edit__part {
+  padding: 16px 18px 18px;
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+}
+
+.si-edit__part h3 {
+  margin: 0 0 12px;
+  padding-left: 10px;
+  border-left: 4px solid var(--c-primary);
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--c-ink);
+}
+
+.si-edit .si-edit__more {
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.si-edit__more small {
+  margin-left: 6px;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: var(--c-text-2);
+}
+
+.si-edit__more .form-grid {
+  padding: 16px 18px 18px;
+  border-top: 1px solid var(--c-line);
+}
+
+.si-edit .field__error:not([hidden]) + .field__hint {
+  display: none;
+}
+
+.si-edit [aria-invalid="true"] {
+  background-color: #FFF5F5;
+}
+
+.si-edit__foot {
+  align-items: center;
+}
+
+@media (max-width: 700px) {
+  .si-edit__part,
+  .si-edit__more .form-grid {
+    padding: 14px;
+  }
+
+  .si-edit__foot .field__hint {
+    flex: 1 1 100%;
+    text-align: center;
+  }
 }
 
 #isRows[aria-busy="true"] {
@@ -40439,62 +40565,156 @@ fieldset.field > legend {
 
 /* ---------- เสร็จสิ้น ---------- */
 
-.si-done {
+#isStats[hidden] {
+  display: none;
+}
+
+#isStats[hidden] + .table-wrap {
+  margin-top: 20px;
+}
+
+.si-verdict[hidden],
+.si-verdict__pill[hidden] {
+  display: none;
+}
+
+.si-verdict[data-tone="ready"] .si-verdict__pill {
+  background: var(--c-success-bg);
+  color: #166534;
+}
+
+#isPending .si-verdict__pill {
+  background: #EEF3FA;
+  color: var(--c-text-2);
+}
+
+#isPassBox[data-tone="bad"] .si-verdict__pill {
+  background: var(--c-warning-bg);
+  color: var(--c-warning);
+}
+
+.si-save__body {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 16px;
-  padding: 24px 24px 4px;
+  gap: 8px;
+  padding: 28px 24px 22px;
+  text-align: center;
 }
 
-.si-done .eb-done__icon {
-  flex: none;
+.si-save__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
 }
 
-.si-done.is-empty .eb-done__icon {
+.si-save__icon span {
+  display: inline-flex;
+}
+
+.si-save__icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+.si-save__icon b {
+  font-size: 30px;
+  line-height: 1;
+}
+
+[data-state="done"] .si-save__icon {
+  background: #15803D;
+  color: #FFFFFF;
+}
+
+[data-state="fail"] .si-save__icon {
   background: var(--c-danger-bg);
   color: var(--c-danger);
 }
 
-.si-done b {
-  font-size: 22px;
+.si-save__spin {
+  width: 32px;
+  height: 32px;
+  border: 4px solid #BFD3EC;
+  border-top-color: var(--c-primary);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+
+.si-save__body h2 {
+  margin: 0;
+  font-size: 21px;
   color: var(--c-ink);
 }
 
-.si-done p {
-  margin: 2px 0 0;
+.si-save #isSaveTitle:focus,
+.si-save #isSaveTitle:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.si-save__body p {
+  margin: 0;
   color: var(--c-text-2);
 }
 
-.si-pass {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 14px;
-  margin: 16px 24px 0;
+.si-save__list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  width: 100%;
+  margin: 10px 0 0;
   padding: 14px 16px;
-  border: 1.5px solid var(--c-warning);
-  border-radius: 14px;
-  background: var(--c-warning-bg);
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  background: #F7F9FC;
+  font-size: 15px;
+  text-align: left;
 }
 
-.si-pass > svg {
-  flex: none;
+.si-save__list[hidden],
+.si-save .modal__foot[hidden],
+.si-save .btn[hidden] {
+  display: none;
+}
+
+.si-save__list dt {
+  color: var(--c-text-2);
+}
+
+.si-save__list dd {
+  margin: 0;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.si-save__list dd.is-note {
   color: var(--c-warning);
 }
 
-.si-pass .grow {
-  flex: 1 1 260px;
-  min-width: 0;
+@media (prefers-reduced-motion: reduce) {
+  .si-save__spin {
+    animation-duration: 2.4s;
+  }
 }
 
-.si-pass b,
-.si-pass .grow span {
-  display: block;
-}
-
-.si-pass.is-saved {
-  border-color: var(--c-line);
+.si-temp {
+  display: inline-block;
+  padding: 3px 10px;
+  border: 1px dashed #B6C6DC;
+  border-radius: 8px;
   background: #F7F9FC;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--c-ink);
+  user-select: all;
 }
 
 @media (max-width: 700px) {
@@ -40503,16 +40723,10 @@ fieldset.field > legend {
     padding: 16px;
   }
 
-  .si-verdict,
-  .si-pass {
+  .si-verdict {
     margin: 16px 16px 0;
   }
 
-  .si-done {
-    padding: 20px 16px 4px;
-  }
-
-  .si-pass .btn,
   .si-sheet .si-template {
     width: 100%;
   }
@@ -40530,6 +40744,16 @@ fieldset.field > legend {
 
   .cat-table--import td:nth-child(6) {
     flex: 1 1 100%;
+  }
+
+  .cat-table--import .si-temp-cell::before {
+    content: "รหัสผ่านชั่วคราว ";
+    color: var(--c-muted);
+    font-size: 14px;
+  }
+
+  .cat-table--import .si-temp-none {
+    display: none;
   }
 
   .si-verdict {
