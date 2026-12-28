@@ -42470,3 +42470,269 @@ fieldset.field > legend {
     padding: 14px 16px;
   }
 }
+
+/* ==================== โปรไฟล์ ==================== */
+
+.pf-head {
+  flex-direction: row;
+  align-items: center;
+  gap: 24px;
+}
+
+.pf-head .home-head__text {
+  flex: 1;
+}
+
+.pf-head h1 {
+  overflow-wrap: anywhere;
+}
+
+.pf-head__avatar {
+  z-index: 1;
+  background: #FFF;
+  color: var(--c-primary);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, .28);
+}
+
+.pf-head__roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pf-head__roles span {
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .92);
+  color: var(--c-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pf-head__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin: 0;
+}
+
+.pf-head__facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.pf-head__facts dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #DCE7F5;
+  font-size: 15px;
+}
+
+.pf-head__facts dd {
+  margin: 0;
+  color: #FFF;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.pf-head__note {
+  margin: 0;
+  color: #DCE7F5;
+  font-size: 14px;
+}
+
+.pf-card__grow,
+.pf-card > .home-sec__body {
+  flex: 1;
+}
+
+.pf-card__grow > .alert {
+  margin: 16px 20px;
+}
+
+.pf-card__note {
+  margin: 0;
+  padding: 12px 20px 14px;
+  border-top: 1px solid var(--c-line-2);
+  background: #F7F9FC;
+  color: var(--c-text-2);
+  font-size: 14px;
+}
+
+.pf-card .cp-form {
+  max-width: none;
+}
+
+.pf-card .cp-form .input {
+  width: 100%;
+  max-width: none;
+}
+
+.pf-perms {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pf-perms li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 20px;
+  color: var(--c-ink);
+}
+
+.pf-perms li + li {
+  border-top: 1px solid var(--c-line-2);
+}
+
+.pf-perms__icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--c-success-bg);
+  color: #166534;
+}
+
+.pf-facts {
+  margin: 0;
+}
+
+.pf-facts > div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 15px 20px;
+}
+
+.pf-facts > div + div {
+  border-top: 1px solid var(--c-line-2);
+}
+
+.pf-facts dt {
+  color: var(--c-text-2);
+}
+
+.pf-facts dd {
+  margin: 0;
+  color: var(--c-ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.pf-facts small {
+  font-weight: 400;
+}
+
+.pf-sum {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 40px;
+  padding: 18px 20px;
+}
+
+.pf-sum__main p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 0 0 8px;
+}
+
+.pf-sum__main b {
+  color: var(--c-ink);
+}
+
+.pf-sum__bar {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #E3E9F1;
+}
+
+.pf-sum__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #2E9E5B;
+}
+
+.pf-sum dl {
+  display: flex;
+  gap: 28px;
+  margin: 0;
+}
+
+.pf-sum dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.pf-sum dt {
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.pf-sum dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--c-ink);
+}
+
+.pf-sum .is-bad dd {
+  color: var(--c-danger);
+}
+
+.pf-year {
+  margin: 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--c-line-2);
+  font-size: 16px;
+  color: var(--c-ink);
+}
+
+@media (min-width: 701px) {
+  .pf-plan th:first-child,
+  .pf-plan td:first-child {
+    width: 40%;
+    padding-left: 20px;
+  }
+}
+
+@media (max-width: 700px) {
+  .pf-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .pf-facts > div {
+    grid-template-columns: 110px minmax(0, 1fr);
+    padding: 13px 16px;
+  }
+
+  .pf-sum {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+
+  .pf-sum dl {
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .pf-plan td:nth-child(1),
+  .pf-plan td:nth-child(4) {
+    flex: 1 1 100%;
+  }
+}
