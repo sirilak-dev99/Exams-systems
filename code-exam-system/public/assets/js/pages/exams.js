@@ -328,9 +328,9 @@
             viewLink.title = 'ดูรายละเอียด';
             viewLink.appendChild(svg('eye'));
             actions.appendChild(viewLink);
-            var edit = actionButton('pencil', 'แก้ไข ' + e.title, { 'data-edit': e.id_exams });
+            var edit = actionButton('pencil', (e.status === 'published' ? 'ดูการตั้งค่า ' : 'แก้ไข ') + e.title, { 'data-edit': e.id_exams });
             edit.disabled = e.status === 'archived';
-            edit.title = e.status === 'archived' ? 'ชุดสอบที่เก็บถาวรแล้วแก้ไขไม่ได้' : 'แก้ไข';
+            edit.title = e.status === 'archived' ? 'ชุดสอบที่เก็บถาวรแล้วแก้ไขไม่ได้' : e.status === 'published' ? 'ดูการตั้งค่า · ปิดการสอบก่อนจึงจะแก้ได้' : 'แก้ไข';
             actions.appendChild(edit);
             actions.appendChild(actionButton('more', 'ตัวเลือกเพิ่มเติมของ ' + e.title, { 'data-more': e.id_exams, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }));
             tr.appendChild(actions);
@@ -575,7 +575,7 @@
             return;
         }
         if (act === 'close') {
-            UI.confirm({ title: 'ปิดการสอบ "' + exam.title + '"?', text: 'นิสิตจะเข้าสอบชุดนี้ไม่ได้อีก · ชุดที่ปิดแล้วเปิดสอบอีกครั้งไม่ได้', ok: 'ปิดการสอบ', danger: true }).then(function (yes) {
+            UI.confirm({ title: 'ปิดการสอบ "' + exam.title + '"?', text: 'นิสิตจะเข้าสอบชุดนี้ไม่ได้อีก · ถ้าต้องการเปิดสอบอีกครั้ง ให้แก้วันและเวลาที่หน้าแก้ไขชุดสอบ', ok: 'ปิดการสอบ', danger: true }).then(function (yes) {
                 if (!yes) {
                     return;
                 }

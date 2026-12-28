@@ -321,6 +321,7 @@
         ].filter(Boolean).join(' · ');
 
         $('edEdit').hidden = x.status === 'archived';
+        $('edEdit').lastChild.nodeValue = x.status === 'published' ? ' ดูการตั้งค่า' : ' แก้ไข';
         $('edEdit').href = Api.url('/exams/create?edit=' + encodeURIComponent(x.id_exams));
         $('edProctor').hidden = x.status !== 'published';
         $('edProctor').href = Api.url('/exams?proctor=' + encodeURIComponent(x.id_exams));
@@ -1275,7 +1276,7 @@
         var reveal = x.show_answer === 'after_announce' || x.show_answer === 'after_close'
             ? '\nนิสิตจะเห็นคะแนนทันทีที่ปิด ตามที่ตั้งไว้ "' + (showLabels[x.show_answer] || x.show_answer) + '"'
             : '';
-        (act === 'close' ? UI.ask('ปิดการสอบ "' + x.title + '"?\nนิสิตจะเข้าสอบชุดนี้ไม่ได้อีก · ชุดที่ปิดแล้วเปิดสอบอีกครั้งไม่ได้' + reveal) : Promise.resolve(true)).then(function (yes) {
+        (act === 'close' ? UI.ask('ปิดการสอบ "' + x.title + '"?\nนิสิตจะเข้าสอบชุดนี้ไม่ได้อีก · ถ้าต้องการเปิดสอบอีกครั้ง ให้แก้วันและเวลาที่หน้าแก้ไขชุดสอบ' + reveal) : Promise.resolve(true)).then(function (yes) {
             if (!yes) {
                 return;
             }

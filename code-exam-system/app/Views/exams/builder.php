@@ -597,7 +597,7 @@ $steps = [
         </div>
         <p id="ebConfirmLead">เมื่อเปิดสอบ นิสิตที่มีสิทธิ์จะเห็นชุดสอบนี้และเข้าสอบได้ตามเวลาที่ตั้งไว้</p>
         <dl class="eb-confirm" id="ebConfirmList"></dl>
-        <p class="qf-hint">หลังมีนิสิตเริ่มสอบแล้ว จะเปลี่ยนรายการข้อสอบและกลุ่มเรียนไม่ได้ (เปลี่ยนเวลาและผู้มีสิทธิ์สอบได้)</p>
+        <p class="qf-hint">หลังมีนิสิตเริ่มสอบแล้ว จะเปลี่ยนรายการข้อสอบและกลุ่มเรียนไม่ได้ (หากต้องเปลี่ยนเวลา ให้ปิดการสอบก่อน)</p>
         <div class="modal__foot">
             <button class="btn btn--ghost" type="button" data-confirm-close>กลับไปแก้</button>
             <button class="btn btn--primary" type="button" id="ebConfirmOk">ยืนยันเปิดสอบ</button>

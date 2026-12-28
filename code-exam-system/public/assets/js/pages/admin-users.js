@@ -478,7 +478,7 @@
         syncStaffBox();
         syncPass();
         $('auDelete').hidden = !u || !!mine || !canAll;
-        dialog.open(trigger, u ? $('fName') : form.querySelector('input[name="role"]:not(:disabled)'));
+        dialog.open(trigger, u || teachersOnly ? $('fName') : form.querySelector('input[name="role"]:not(:disabled)'));
     }
 
     function validate() {

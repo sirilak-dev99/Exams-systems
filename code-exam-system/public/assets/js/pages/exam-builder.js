@@ -137,6 +137,7 @@
     var editStatus = 'draft';
     var lockQuestions = false;
     var lockSections = false;
+    var readOnly = false;
     var createdId = null;
     var originalSections = [];
     var originalQ = {};
@@ -1559,6 +1560,8 @@
                 add($('ebDate'), 'กรุณาเลือกวันและเวลาเริ่ม', 'field');
             } else if (addMinutes(start, Number($('ebDuration').value)) > close) {
                 add($('ebClose'), 'เวลาปิดต้องไม่น้อยกว่าเวลาเริ่ม + เวลาทำข้อสอบ', 'field');
+            } else if (publish && editStatus === 'closed' && close <= new Date()) {
+                add($('ebDate'), 'เวลาสอบผ่านไปแล้ว กรุณาเลือกวันและเวลาใหม่ก่อนเปิดสอบอีกครั้ง', 'field');
             }
         } else if (n === 3) {
             if (publish && checkedSections().length && !chosenPeople().length) {
@@ -1649,6 +1652,15 @@
         if (stepNow === STEPS) {
             renderReview();
         }
+        lockView();
+    }
+
+    // ---------- ดูอย่างเดียว ----------
+    function lockView() {
+        if (!readOnly) {
+            return;
+        }
+        root.querySelectorAll('.eb-stage input, .eb-stage select, .eb-stage textarea, .eb-stage button:not([data-review])').forEach(function (n) { n.disabled = true; });
     }
 
     function queueRefresh() {
@@ -1662,6 +1674,7 @@
         $('ebNext').hidden = last;
         $('ebNext').textContent = backToReview && !last ? 'กลับไปหน้าสรุป' : 'ถัดไป';
         $('ebPublish').hidden = !last || !canPublish;
+        $('ebDraft').hidden = readOnly;
         $('ebDraft').className = 'btn btn--lg ' + (last && !canPublish ? 'btn--primary' : 'btn--secondary');
         var head = $('ebStepNow');
         head.textContent = '';
@@ -1680,6 +1693,7 @@
         stepPanes.forEach(function (pane) { pane.hidden = Number(pane.dataset.step) !== n; });
         refreshSteps();
         updateNav();
+        lockView();
         if (focusHead !== false) {
             $('ebStepsNav').scrollIntoView({ block: 'start', behavior: 'smooth' });
             $('ebStepNow').focus({ preventScroll: true });
@@ -1704,7 +1718,7 @@
             var d = el('div', 'eb-review__row');
             d.appendChild(el('dt', '', row[1]));
             d.appendChild(el('dd', '', row[2]));
-            var btn = el('button', 'btn btn--secondary btn--sm eb-review__edit', 'แก้');
+            var btn = el('button', 'btn btn--secondary btn--sm eb-review__edit', readOnly ? 'ดู' : 'แก้');
             btn.type = 'button';
             btn.dataset.review = row[0];
             btn.appendChild(el('span', 'sr-only', ' ' + row[1]));
@@ -1727,9 +1741,10 @@
         $('ebReviewWarn').hidden = !issues.length;
         $('ebHelpPublish').hidden = !canPublish;
         var help = $('ebHelpDraft');
+        help.hidden = readOnly;
         help.textContent = '';
         help.appendChild(el('b', '', $('ebDraft').textContent));
-        help.appendChild(document.createTextNode(canPublish ? ' · นิสิตยังไม่เห็นชุดสอบนี้ กลับมาแก้ต่อได้ภายหลัง' : ' · การแก้มีผลกับชุดสอบนี้ทันทีหลังบันทึก'));
+        help.appendChild(document.createTextNode(editStatus === 'closed' ? ' · ชุดสอบยังปิดอยู่ นิสิตเข้าสอบไม่ได้' : ' · นิสิตยังไม่เห็นชุดสอบนี้ กลับมาแก้ต่อได้ภายหลัง'));
     }
 
     $('ebReview').addEventListener('click', function (e) {
@@ -1751,7 +1766,7 @@
 
     $('ebNext').addEventListener('click', function () {
         clearErrors();
-        var list = issuesOf(stepNow, false);
+        var list = readOnly ? [] : issuesOf(stepNow, false);
         if (list.length) {
             showIssues(list);
             focusIssue(list[0]);
@@ -1845,6 +1860,9 @@
     }
 
     function save(publish) {
+        if (readOnly) {
+            return;
+        }
         setAlert($('ebError'), '');
         var problems = validate(publish);
         if (problems.length) {
@@ -2012,7 +2030,7 @@
             return publish ? step('เปิดสอบ', quietPost(path + '/publish', {})) : null;
         }).then(function () {
             dirty = false;
-            UI.flash('บันทึกการแก้ไขชุดสอบแล้ว');
+            UI.flash(publish ? 'เปิดสอบเรียบร้อยแล้ว' : 'บันทึกการแก้ไขชุดสอบแล้ว');
             window.location.href = Api.url('/exams?exam=' + encodeURIComponent(editId));
         }, function (err) {
             buttons.forEach(function (b) { b.disabled = false; });
@@ -2069,6 +2087,10 @@
             return;
         }
         var o = currentOffering();
+        if (editStatus === 'closed') {
+            $('ebConfirmLead').textContent = 'นิสิตที่มีสิทธิ์และยังสอบไม่ครบจำนวนครั้ง จะเข้าสอบได้ตามเวลาที่ตั้งไว้ · คะแนนและคำตอบเดิมยังอยู่'
+                + (radio('show') === 'after_announce' || radio('show') === 'after_close' ? ' แต่นิสิตจะไม่เห็นคะแนนจนกว่าจะปิดการสอบอีกครั้ง' : '');
+        }
         var list = $('ebConfirmList');
         list.textContent = '';
         [
@@ -2170,12 +2192,20 @@
                 return;
             }
             editStatus = editId ? x.status : 'draft';
-            var stText = { draft: 'แก้ไขฉบับร่าง', published: 'แก้ไขชุดสอบที่เผยแพร่อยู่ · การแก้มีผลกับนิสิตทันที', closed: 'ชุดสอบที่ปิดแล้ว · แก้ไขรายละเอียดได้ แต่เปิดสอบอีกครั้งไม่ได้' };
-            if (editId) {
+            var stText = { draft: 'แก้ไขฉบับร่าง', published: 'ชุดสอบนี้เผยแพร่อยู่ · ดูการตั้งค่าได้อย่างเดียว', closed: 'ชุดสอบที่ปิดแล้ว · แก้วันและเวลา แล้วเปิดสอบอีกครั้งได้ที่ขั้นสุดท้าย' };
+            readOnly = editStatus === 'published';
+            if (readOnly) {
+                $('ebLocks').querySelector('b').textContent = 'ต้องปิดการสอบก่อนจึงจะแก้ได้';
+                var closeItem = el('li', '', 'กด "ปิดการสอบ" ที่');
+                var closeLink = el('a', '', 'หน้ารายละเอียดชุดสอบ');
+                closeLink.href = Api.url('/exams?exam=' + encodeURIComponent(editId));
+                closeItem.appendChild(closeLink);
+                closeItem.appendChild(document.createTextNode(' แก้ไขแล้วเปิดสอบอีกครั้งได้'));
+                $('ebLockList').textContent = '';
+                $('ebLockList').appendChild(closeItem);
+                $('ebLocks').hidden = false;
+            } else if (editId) {
                 var locks = [];
-                if (x.status === 'closed') {
-                    locks.push('เปิดสอบอีกครั้ง · หากต้องสอบซ่อมให้กด "สร้างรอบสอบซ่อม" ที่หน้ารายละเอียดชุดสอบ');
-                }
                 if (lockQuestions) {
                     locks.push('รายการข้อสอบ · มีการสอบหรือการแก้ข้อระหว่างสอบแล้ว (เปลี่ยนข้อได้ที่หน้าคุมสอบ)');
                 }
@@ -2306,6 +2336,7 @@
             }
         }
         renderAll();
+        lockView();
         dirty = false;
         if (makeup) {
             applyMakeup();
@@ -2347,11 +2378,17 @@
     }
 
     function lockForEdit(x) {
-        document.title = 'แก้ไข ' + x.title + ' · ' + document.title.split('·').slice(1).join('·').trim();
-        $('ebHeading').textContent = 'แก้ไขชุดสอบ';
-        $('ebCrumb').textContent = 'แก้ไข ' + x.title;
+        var verb = readOnly ? 'การตั้งค่า' : 'แก้ไข';
+        document.title = verb + ' ' + x.title + ' · ' + document.title.split('·').slice(1).join('·').trim();
+        $('ebHeading').textContent = verb + 'ชุดสอบ';
+        $('ebCrumb').textContent = verb + ' ' + x.title;
         $('ebDraft').textContent = 'บันทึกการแก้ไข';
-        canPublish = x.status === 'draft';
+        canPublish = !readOnly;
+        if (x.status === 'closed') {
+            $('ebPublish').textContent = 'บันทึกและเปิดสอบอีกครั้ง';
+            $('ebHelpPublish').querySelector('b').textContent = 'บันทึกและเปิดสอบอีกครั้ง';
+            $('ebConfirmTitle').textContent = 'ตรวจก่อนเปิดสอบอีกครั้ง';
+        }
         if (lockQuestions) {
             $('ebQBody').hidden = true;
         }
