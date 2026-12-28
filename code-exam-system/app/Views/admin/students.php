@@ -4,30 +4,50 @@ $crumbTitle  = 'นิสิต';
 $pageScripts = ['/js/enroll-dialog.js', '/js/pages/admin-students.js', '/js/pages/admin-registry.js'];
 require dirname(__DIR__) . '/includes/header.php';
 $canManage   = Security::hasPermission('user.manage') || Security::hasAnyRole(['academic_staff']);
-$canImport   = Security::hasPermission('user.manage');
+$canImport   = Security::hasAnyRole(['admin', 'academic_staff']);
+$canEnroll   = Security::hasPermission('course.manage');
+
+// ---------- ตัวเลขสรุป: [id, ชื่อ, ไอคอน] ----------
+$kpis = [
+    ['Total', 'นิสิตทั้งหมด', 'users'],
+    ['Studying', 'กำลังศึกษา', 'school'],
+    ['Suspended', 'พักการศึกษา', 'calendar'],
+    ['Graduated', 'สำเร็จการศึกษา', 'check'],
+    ['None', 'ยังไม่มีหลักสูตร', 'inbox'],
+];
 ?>
 <div class="at-page" id="adminStudents" data-manage="<?= $canManage ? '1' : '0' ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
-    <?php $banner = [
-        'id'      => 'asTitle',
-        'icon'    => 'users',
-        'title'   => 'นิสิต',
-        'text'    => $canManage ? 'ทะเบียนนิสิต ชั้นปี การจบการศึกษา และรายชื่อในแต่ละรายวิชา' : 'เลือกภาคการศึกษาและรายวิชาเพื่อดูรายชื่อนิสิต',
-    ]; require dirname(__DIR__) . '/includes/page-banner.php'; ?>
+    <section class="home-head nw-head cat-head" aria-labelledby="asTitle">
+        <div class="nw-head__top">
+            <div class="home-head__text">
+                <h1 id="asTitle">นิสิต</h1>
+                <p class="home-head__date"><?= ui_icon('users', 18) ?><span><?= $canManage ? 'ทะเบียนนิสิต ชั้นปี การจบการศึกษา และรายชื่อในแต่ละรายวิชา' : 'เลือกภาคการศึกษาและรายวิชาเพื่อดูรายชื่อนิสิต' ?></span></p>
+            </div>
+            <div class="qbk-actions">
+                <?php if ($canManage && $canImport): ?>
+                    <a class="btn slc-head__btn" data-panel="panelReg" href="<?= Security::escape($appUrl) ?>/import/students"><?= ui_icon('file-plus', 18) ?> นำเข้าจาก Excel</a>
+                <?php endif; ?>
+                <?php if ($canEnroll): ?>
+                    <button class="btn slc-head__btn" type="button" id="sEnroll" data-panel="panelRoster" aria-disabled="true"<?= $canManage ? ' hidden' : '' ?>><?= ui_icon('users', 18) ?> ลงทะเบียนนิสิตเข้ารายวิชา</button>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php if ($canManage): ?>
+            <ul class="home-kpis cat-kpis" aria-label="สรุปสถานะนิสิต">
+                <?php foreach ($kpis as [$key, $label, $icon]): ?>
+                    <li class="cat-kpi"<?= $key === 'None' ? ' id="regNoneCard" hidden' : '' ?>>
+                        <span class="home-kpi__icon" aria-hidden="true"><?= ui_icon($icon, 20) ?></span>
+                        <span class="home-kpi__text"><b id="reg<?= Security::escape($key) ?>">—</b><span id="reg<?= Security::escape($key) ?>Label"><?= Security::escape($label) ?></span></span>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+    </section>
 
-    <?php if ($canManage): ?>
-        <?php /* ---------- สรุป ---------- */ ?>
-        <ul class="cs-tiles" id="regStats" aria-label="สรุปสถานะนิสิต"></ul>
-        <template id="asStatIcons">
-            <span data-icon="users"><?= ui_icon('users', 18) ?></span>
-            <span data-icon="school"><?= ui_icon('school', 18) ?></span>
-            <span data-icon="calendar"><?= ui_icon('calendar', 18) ?></span>
-            <span data-icon="check"><?= ui_icon('check', 18) ?></span>
-        </template>
-    <?php endif; ?>
-
-    <?php /* ---------- แท็บและตัวกรอง ---------- */ ?>
-    <div class="cat-card as-card">
+    <?php /* ---------- แท็บ ตัวกรอง และตาราง ---------- */ ?>
+    <section class="home-sec qbk-sec cat-sheet as-sheet" aria-labelledby="asSheetTitle">
+        <h2 class="sr-only" id="asSheetTitle">จัดการนิสิต</h2>
         <div class="cv-tabbar cat-tabbar cat-tabbar--formal">
             <div class="cv-tabs as-tabline" role="tablist" aria-label="จัดการนิสิต">
                 <?php if ($canManage): ?>
@@ -42,7 +62,7 @@ $canImport   = Security::hasPermission('user.manage');
 
         <?php if ($canManage): ?>
             <?php /* ---------- ตัวกรองทะเบียน ---------- */ ?>
-            <section class="card qb-filters" data-panel="panelReg" role="search" aria-label="ตัวกรองทะเบียนนิสิต">
+            <section class="card qb-filters qbk-filters" data-panel="panelReg" role="search" aria-label="ตัวกรองทะเบียนนิสิต">
                 <label class="qb-filter" for="regProgram">
                     <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('school', 22) ?></span>
                     <span class="qb-filter__text"><b>หลักสูตร</b><select id="regProgram"><option value="">ทุกหลักสูตร</option></select></span>
@@ -60,7 +80,7 @@ $canImport   = Security::hasPermission('user.manage');
         <?php endif; ?>
 
         <?php /* ---------- ตัวกรองรายชื่อ ---------- */ ?>
-        <section class="card qb-filters" data-panel="panelRoster" role="search" aria-label="ตัวกรองรายชื่อตามรายวิชา"<?= $canManage ? ' hidden' : '' ?>>
+        <section class="card qb-filters qbk-filters" data-panel="panelRoster" role="search" aria-label="ตัวกรองรายชื่อตามรายวิชา"<?= $canManage ? ' hidden' : '' ?>>
                 <label class="qb-filter" for="sTerm">
                     <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('calendar', 22) ?></span>
                     <span class="qb-filter__text"><b>ภาคการศึกษา</b><select id="sTerm"><option value="">กำลังโหลด…</option></select></span>
@@ -75,21 +95,13 @@ $canImport   = Security::hasPermission('user.manage');
                 </label>
             <label class="qb-search"><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหานิสิตในรายวิชา</span><input type="search" id="sSearch" placeholder="ชื่อหรือรหัสนิสิต" autocomplete="off"></label>
         </section>
-    </div>
 
-    <?php if ($canManage): ?>
-    <?php /* ---------- ทะเบียนนิสิต ---------- */ ?>
-    <section id="panelReg" role="tabpanel" aria-labelledby="tabReg" class="as-panel">
-        <div class="alert alert--danger" id="arError" role="alert" hidden><b></b></div>
-        <div class="card card--flush">
-            <div class="card__head ex-head">
-                <h2><?= ui_icon('users', 24) ?> ทะเบียนนิสิต</h2>
-                <?php if ($canImport): ?>
-                    <a class="btn btn--secondary" href="<?= Security::escape($appUrl) ?>/import/students"><?= ui_icon('file-plus', 18) ?> นำเข้าจาก Excel</a>
-                <?php endif; ?>
-            </div>
+        <?php if ($canManage): ?>
+        <?php /* ---------- ทะเบียนนิสิต ---------- */ ?>
+        <section id="panelReg" role="tabpanel" aria-labelledby="tabReg" class="as-panel">
+            <div class="alert alert--danger" id="arError" role="alert" hidden><b></b></div>
             <div class="table-wrap">
-                <table class="table qb-table">
+                <table class="table qb-table cat-table cat-table--students">
                     <thead>
                         <tr>
                             <th scope="col">นิสิต</th>
@@ -108,37 +120,22 @@ $canImport   = Security::hasPermission('user.manage');
                 <span id="regCount"></span>
                 <button class="btn btn--secondary btn--sm" type="button" id="regMore" hidden>แสดงเพิ่ม</button>
             </div>
-        </div>
-    </section>
-    <?php endif; ?>
-
-    <?php /* ---------- รายชื่อตามรายวิชา ---------- */ ?>
-    <section id="panelRoster" role="tabpanel" aria-labelledby="tabRoster" class="as-panel" <?= $canManage ? 'hidden' : '' ?>>
-        <?php if (!$canManage): ?>
-            <p class="as-note"><?= ui_icon('lock', 18) ?> ทะเบียนนิสิตและการเลื่อนชั้นปีใช้ได้เฉพาะผู้ดูแลระบบและเจ้าหน้าที่วิชาการ</p>
+        </section>
         <?php endif; ?>
-        <div class="card card--flush">
-            <div class="card__head ex-head">
-                <h2><?= ui_icon('users', 24) ?> รายชื่อนิสิตในรายวิชา</h2>
-                <?php if (Security::hasPermission('course.manage')): ?>
-                    <div class="as-roster-enroll">
-                        <button class="btn btn--primary" type="button" id="sEnroll" aria-disabled="true"><?= ui_icon('users', 18) ?> ลงทะเบียนนิสิตเข้ารายวิชา</button>
-                    </div>
-                <?php endif; ?>
-            </div>
-            <div id="studentList" aria-live="polite"><div class="empty"><?= ui_icon('users', 40) ?><b>เลือกรายวิชาเพื่อดูรายชื่อนิสิต</b></div></div>
-        </div>
-    </section>
 
-    <?php if ($canManage): ?>
-    <?php /* ---------- ประวัติเลื่อนชั้นและจบการศึกษา ---------- */ ?>
-    <section id="panelHist" role="tabpanel" aria-labelledby="tabHist" class="as-panel" hidden>
-        <div class="card card--flush">
-            <div class="card__head ex-head">
-                <h2><?= ui_icon('school', 24) ?> ประวัติเลื่อนชั้นและจบการศึกษา</h2>
-            </div>
+        <?php /* ---------- รายชื่อตามรายวิชา ---------- */ ?>
+        <section id="panelRoster" role="tabpanel" aria-labelledby="tabRoster" class="as-panel" <?= $canManage ? 'hidden' : '' ?>>
+            <?php if (!$canManage): ?>
+            <p class="as-note"><?= ui_icon('lock', 18) ?> ทะเบียนนิสิตและการเลื่อนชั้นปีใช้ได้เฉพาะผู้ดูแลระบบและเจ้าหน้าที่วิชาการ</p>
+            <?php endif; ?>
+            <div id="studentList" aria-live="polite"><div class="empty"><?= ui_icon('users', 40) ?><b>เลือกรายวิชาเพื่อดูรายชื่อนิสิต</b></div></div>
+        </section>
+
+        <?php if ($canManage): ?>
+        <?php /* ---------- ประวัติเลื่อนชั้นและจบการศึกษา ---------- */ ?>
+        <section id="panelHist" role="tabpanel" aria-labelledby="tabHist" class="as-panel" hidden>
             <div class="table-wrap">
-                <table class="table qb-table">
+                <table class="table qb-table cat-table cat-table--history">
                     <thead>
                         <tr>
                             <th scope="col">วันที่บันทึก</th>
@@ -152,12 +149,12 @@ $canImport   = Security::hasPermission('user.manage');
                     <tbody id="histRows" aria-live="polite"></tbody>
                 </table>
             </div>
-        </div>
+        </section>
+        <?php endif; ?>
     </section>
-    <?php endif; ?>
 </div>
 
-<?php if (Security::hasPermission('course.manage')) { require dirname(__DIR__) . '/includes/enroll-modal.php'; } ?>
+<?php if ($canEnroll) { require dirname(__DIR__) . '/includes/enroll-modal.php'; } ?>
 
 <?php if ($canManage): ?>
 <template id="asEye"><?= ui_icon('eye', 20) ?></template>

@@ -93,7 +93,7 @@
         sections.forEach(function (s) { sectionNo[s.id_sections] = s.section_no; });
 
         var wrap  = el('div', 'table-wrap');
-        var table = el('table', 'table qb-table');
+        var table = el('table', 'table qb-table cat-table cat-table--roster');
         var head  = el('tr');
         ['รหัสนิสิต', 'ชื่อ-นามสกุล', 'อีเมล', 'กลุ่ม', 'สถานะ', 'ลงทะเบียนเมื่อ'].forEach(function (label) {
             var th = el('th', '', label);
@@ -121,7 +121,7 @@
         var box = $('studentList');
         box.textContent = '';
         box.appendChild(wrap);
-        box.appendChild(el('div', 'ex-foot', 'ทั้งหมด ' + rows.length + ' คน'));
+        box.appendChild(el('div', 'ex-foot')).appendChild(el('span', '', 'ทั้งหมด ' + rows.length + ' คน'));
     }
 
     // ---------- โหลดข้อมูล ----------

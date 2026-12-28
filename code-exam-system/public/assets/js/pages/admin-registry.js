@@ -34,10 +34,7 @@
             t.setAttribute('aria-selected', String(on));
             t.tabIndex = on ? 0 : -1;
             document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
-            var filters = root.querySelector('[data-panel="' + t.getAttribute('aria-controls') + '"]');
-            if (filters) {
-                filters.hidden = !on;
-            }
+            root.querySelectorAll('[data-panel="' + t.getAttribute('aria-controls') + '"]').forEach(function (n) { n.hidden = !on; });
         });
         placeInk(false);
         if (focus) {
@@ -239,33 +236,20 @@
     }
 
     function renderStats() {
-        var box = $('regStats');
-        box.textContent = '';
-        var count = { total: students.length };
+        var count = {};
         students.forEach(function (s) {
             var st = s.enrollment ? s.enrollment.status : 'none';
             count[st] = (count[st] || 0) + 1;
         });
         var filtered = ['regSearch', 'regProgram', 'regYear', 'regStatus'].some(function (id) { return $(id).value.trim() !== ''; });
         var more = $('regMore').hidden ? '' : '+';
-        var pct = count.total ? Math.round((count.studying || 0) * 100 / count.total) : 0;
-        [[filtered ? 'นิสิตตามตัวกรอง' : 'นิสิตทั้งหมด', count.total + more + ' คน', count.none ? 'ยังไม่มีหลักสูตร ' + count.none + ' คน' : 'ลงทะเบียนหลักสูตรครบทุกคน', 'users', 'blue', count.none > 0],
-            ['กำลังศึกษา', String(count.studying || 0), 'คิดเป็น ' + pct + '% ของนิสิต', 'school', 'sky'],
-            ['พักการศึกษา', String(count.suspended || 0), count.suspended ? 'ควรติดตามสถานะ' : 'ไม่มีนิสิตพักการศึกษา', 'calendar', 'sun'],
-            ['จบการศึกษาแล้ว', String(count.graduated || 0), 'ดูประวัติที่แท็บเลื่อนชั้นและจบ', 'check', 'sky']].forEach(function (c) {
-            var card = el('li', 'cs-tile cs-tile--' + c[4]);
-            var top = el('span', 'cs-tile__top');
-            var ico = el('span', 'cs-tile__icon');
-            ico.setAttribute('aria-hidden', 'true');
-            var src = $('asStatIcons').content.querySelector('[data-icon="' + c[3] + '"]');
-            ico.innerHTML = src ? src.innerHTML : '';
-            top.appendChild(ico);
-            top.appendChild(el('span', 'cs-tile__label', c[0]));
-            card.appendChild(top);
-            card.appendChild(el('b', '', c[1]));
-            card.appendChild(el('span', 'cs-tile__sub' + (c[5] ? ' is-warn' : ''), c[2]));
-            box.appendChild(card);
-        });
+        $('regTotal').textContent = students.length + more + ' คน';
+        $('regTotalLabel').textContent = filtered ? 'นิสิตตามตัวกรอง' : 'นิสิตทั้งหมด';
+        $('regStudying').textContent = (count.studying || 0) + more;
+        $('regSuspended').textContent = (count.suspended || 0) + more;
+        $('regGraduated').textContent = (count.graduated || 0) + more;
+        $('regNone').textContent = (count.none || 0) + more;
+        $('regNoneCard').hidden = !count.none;
     }
 
     function renderStudents() {

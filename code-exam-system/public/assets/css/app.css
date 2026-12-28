@@ -28659,22 +28659,6 @@ small.tk-wait {
   color: var(--c-danger);
 }
 
-@media (max-width: 600px) {
-  #regStats > :first-child {
-    grid-column: auto;
-  }
-}
-
-#regStats {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-@media (max-width: 1100px) {
-  #regStats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 /* ---------- 180. การ์ดสรุปติดตามผลการสอบ ---------- */
 
 .tk-tiles {
@@ -39773,5 +39757,376 @@ fieldset.field > legend {
   .gm-plan .select {
     width: 100%;
     max-width: none;
+  }
+}
+
+/* ==================== นิสิต: แบบเดียวกับหน้าหลักสูตรและรายวิชา ==================== */
+
+.as-sheet .as-panel {
+  gap: 0;
+}
+
+.as-sheet .qbk-filters[hidden] {
+  display: none;
+}
+
+.as-sheet .as-panel > .alert,
+.as-sheet .as-panel > .as-note {
+  margin: 16px 20px 0;
+}
+
+.as-sheet .as-tabline button[aria-selected="true"] svg {
+  color: var(--c-primary);
+}
+
+.cat-head .slc-head__btn[aria-disabled="true"] {
+  opacity: .75;
+}
+
+@media (min-width: 701px) {
+  .cat-sheet.as-sheet .qbk-filters .qb-filter {
+    flex: 1 1 190px;
+  }
+
+  .cat-sheet.as-sheet .qbk-filters .qb-search {
+    flex: 1.6 1 260px;
+  }
+}
+
+/* ---------- รายละเอียดนิสิต ---------- */
+
+.as-detail .as-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 17px;
+}
+
+.as-detail .as-h::before {
+  content: "";
+  flex: none;
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--c-primary);
+}
+
+.as-detail .as-h:first-child {
+  margin-top: 0;
+}
+
+.as-detail #stBody > .muted {
+  margin: 0;
+  font-size: 14.5px;
+}
+
+.as-detail #stBody > .as-enroll__facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.as-detail #stBody > .as-enroll__facts > div {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #EEF3FA;
+}
+
+.as-detail #stBody > .as-enroll__facts dd {
+  font-size: 19px;
+}
+
+/* ---------- ตารางนิสิตเป็นการ์ดบนมือถือ ---------- */
+
+@media (max-width: 700px) {
+  .cat-kpis:has(#regNoneCard[hidden]) .cat-kpi:first-child {
+    grid-column: auto;
+  }
+
+  .cat-table--students td:nth-child(1):not([colspan]) {
+    order: -2;
+    flex: 1 1 calc(100% - 60px);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cat-table--students td.qb-actions {
+    order: -1;
+    flex: none;
+  }
+
+  .cat-table--students td:nth-child(3),
+  .cat-table--roster td:nth-child(2),
+  .cat-table--roster td:nth-child(3),
+  .cat-table--history td:nth-child(2),
+  .cat-table--history td:nth-child(6) {
+    flex: 1 1 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cat-table--students td:nth-child(4)::before {
+    content: "ชั้นปี ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--students td:nth-child(5)::before {
+    content: "เข้าปี ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--roster td:nth-child(4)::before {
+    content: "กลุ่ม ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--roster td:nth-child(6)::before {
+    content: "ลงทะเบียนเมื่อ ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--history td:nth-child(5)::after {
+    content: " คน";
+    color: var(--c-muted);
+  }
+
+  .as-detail #stBody > .as-enroll__facts {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== นำเข้านิสิต: 3 ขั้นตอน ==================== */
+
+.si-steps .eb-steps__list {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.si-steps .eb-steps__btn {
+  cursor: default;
+}
+
+.si-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 0;
+}
+
+.si-body .is-defaults {
+  margin: 0;
+}
+
+.si-body .field__hint {
+  margin: 0;
+}
+
+.si-template {
+  align-self: flex-start;
+}
+
+.si-help {
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+}
+
+.si-help summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-weight: 700;
+  color: var(--c-primary);
+  cursor: pointer;
+}
+
+.si-help summary:focus-visible {
+  outline: 3px solid var(--c-dewy);
+  outline-offset: 2px;
+}
+
+.si-help__body {
+  padding: 4px 16px 16px;
+}
+
+.si-help__body .iq-cols {
+  margin-top: 10px;
+}
+
+/* ---------- ผลการตรวจ ---------- */
+
+.si-pending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 24px 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--c-warning-bg);
+  color: var(--c-warning);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.si-pending svg {
+  flex: none;
+}
+
+.si-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px 24px;
+}
+
+.si-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 16px;
+  border: 1.5px solid var(--c-line);
+  border-radius: 14px;
+  background: #FFFFFF;
+  color: var(--c-text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.si-stat b {
+  font-size: 24px;
+  line-height: 1.2;
+  color: var(--c-ink);
+}
+
+.si-stat--ready b,
+.si-stat--done b {
+  color: #15803D;
+}
+
+.si-stat--bad:not(:disabled) b {
+  color: var(--c-danger);
+}
+
+.si-stat:not(:disabled):hover {
+  border-color: var(--c-primary-line);
+}
+
+.si-stat[aria-pressed="true"] {
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
+}
+
+.si-stat:disabled {
+  cursor: default;
+  opacity: .65;
+}
+
+.si-stat:focus-visible {
+  outline: 3px solid var(--c-dewy);
+  outline-offset: 2px;
+}
+
+.cat-table--import tr.is-bad,
+.cat-table--import tr.is-bad td {
+  background: #FEF6F6;
+}
+
+/* ---------- เสร็จสิ้น ---------- */
+
+.si-done {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 24px 4px;
+}
+
+.si-done .eb-done__icon {
+  flex: none;
+}
+
+.si-done.is-empty .eb-done__icon {
+  background: var(--c-danger-bg);
+  color: var(--c-danger);
+}
+
+.si-done b {
+  font-size: 22px;
+  color: var(--c-ink);
+}
+
+.si-done p {
+  margin: 2px 0 0;
+  color: var(--c-text-2);
+}
+
+.si-pass {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  margin: 16px 24px 0;
+  padding: 14px 16px;
+  border: 1.5px solid var(--c-warning);
+  border-radius: 14px;
+  background: var(--c-warning-bg);
+}
+
+.si-pass > svg {
+  flex: none;
+  color: var(--c-warning);
+}
+
+.si-pass .grow {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.si-pass b,
+.si-pass .grow span {
+  display: block;
+}
+
+.si-pass.is-saved {
+  border-color: var(--c-line);
+  background: #F7F9FC;
+}
+
+@media (max-width: 700px) {
+  .si-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 16px;
+  }
+
+  .si-pending,
+  .si-pass {
+    margin: 16px 16px 0;
+  }
+
+  .si-done {
+    padding: 20px 16px 4px;
+  }
+
+  .si-pass .btn,
+  .si-sheet .si-template {
+    width: 100%;
+  }
+
+  .cat-table--import td:nth-child(1):not([colspan])::before {
+    content: "แถว ";
+    color: var(--c-muted);
+  }
+
+  .cat-table--import td:nth-child(2) {
+    flex: 1 1 calc(100% - 90px);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cat-table--import td:nth-child(6) {
+    flex: 1 1 100%;
   }
 }
