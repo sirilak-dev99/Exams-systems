@@ -377,7 +377,11 @@
             var status = statusOf(e);
             var o = offerings[e.course_offerings_id];
 
-            tr.appendChild(el('td', 'exam-title', e.title)).classList.add('ex-title');
+            var nameTd = el('td', 'exam-title ex-title');
+            var nameLink = el('a', 'er-link', e.title);
+            nameLink.href = Api.url('/exams?exam=' + encodeURIComponent(e.id_exams));
+            nameTd.appendChild(nameLink);
+            tr.appendChild(nameTd);
 
             var course = el('td', 'ex-course');
             course.appendChild(el('b', '', o ? o.course_code : '—'));

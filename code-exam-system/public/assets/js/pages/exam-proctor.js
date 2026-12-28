@@ -151,6 +151,9 @@
                 return;
             }
             var next = res.data.students || [];
+            if (seeing) {
+                loadSee();
+            }
             var sig = JSON.stringify(next);
             if (sig === lastSig) {
                 return;
@@ -183,6 +186,11 @@
         });
     }
 
+    function isWatch(s) {
+        var info = away[s.id_attempts] || {};
+        return !!s.id_attempts && s.participation_status !== 'not_taken' && (Number(s.switch_count) >= 3 || (info.sec || 0) >= 60);
+    }
+
     function duration(sec) {
         var m = Math.floor(sec / 60);
         var s = sec % 60;
@@ -201,8 +209,11 @@
             return td;
         }
         var info = away[s.id_attempts] || {};
-        var heavy = n >= 3 || (info.sec || 0) >= 60;
-        td.appendChild(el('span', 'pc-away' + (heavy ? ' pc-away--warn' : ''), n + ' ครั้ง'));
+        var see = el('button', 'pc-away pc-away--btn' + (isWatch(s) ? ' pc-away--warn' : ''), n + ' ครั้ง');
+        see.type = 'button';
+        see.dataset.see = s.id_attempts;
+        see.setAttribute('aria-label', 'ออกนอกหน้าสอบ ' + n + ' ครั้ง ดูรายละเอียด ' + s.display_name);
+        td.appendChild(see);
         var last = info.last ? parseSql(info.last) : null;
         var note = [];
         if (info.sec) {
@@ -478,6 +489,9 @@
         $('pcDone').textContent = count.submitted;
         $('pcWait').textContent = count.not_taken;
         $('pcAll').textContent = students.length;
+        var watch = students.filter(isWatch).length;
+        $('pcWatch').textContent = watch;
+        $('pcWatch').closest('.qbk-kpi').classList.toggle('is-watch', watch > 0);
         var all = students.length || 1;
         $('pcBarDone').style.width = (count.submitted / all * 100) + '%';
         $('pcBarLive').style.width = (count.in_progress / all * 100) + '%';
@@ -488,7 +502,7 @@
         kpis.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.pcSt === filter)); });
         var chips = $('pcChips');
         chips.textContent = '';
-        [['', 'ทั้งหมด', students.length], ['in_progress', 'กำลังทำ', count.in_progress], ['not_taken', 'ยังไม่เข้าสอบ', count.not_taken], ['submitted', 'ส่งแล้ว', count.submitted]].forEach(function (c) {
+        [['', 'ทั้งหมด', students.length], ['in_progress', 'กำลังทำ', count.in_progress], ['not_taken', 'ยังไม่เข้าสอบ', count.not_taken], ['submitted', 'ส่งแล้ว', count.submitted], ['watch', 'ควรจับตา', watch]].forEach(function (c) {
             var b = el('button', 'er-chip' + (filter === c[0] ? ' is-on' : ''), c[1] + ' ' + c[2]);
             b.type = 'button';
             b.dataset.st = c[0];
@@ -501,12 +515,21 @@
         var order = { in_progress: 0, not_taken: 1, submitted: 2 };
         var list = students.filter(function (s) {
             return (!sec || String(s.sections_id) === sec)
-                && (!filter || s.participation_status === filter)
+                && (!filter || (filter === 'watch' ? isWatch(s) : s.participation_status === filter))
                 && (!term || (String(s.student_code || '') + ' ' + s.display_name).toLowerCase().indexOf(term) !== -1);
         }).sort(function (a, b) {
+            if ($('pcSort').value === 'away') {
+                var d = (Number(b.switch_count) || 0) - (Number(a.switch_count) || 0) || ((away[b.id_attempts] || {}).sec || 0) - ((away[a.id_attempts] || {}).sec || 0);
+                if (d) {
+                    return d;
+                }
+            }
             return order[a.participation_status] - order[b.participation_status] || String(a.student_code || '').localeCompare(String(b.student_code || ''));
         });
         var body = $('pcRows');
+        var held = body.contains(document.activeElement) ? document.activeElement : null;
+        var heldKey = held ? held.className.split(' ')[0] : '';
+        var heldId = held ? held.dataset.see || held.dataset.ctrlAttempt : '';
         body.textContent = '';
         if (!list.length) {
             var tr0 = el('tr');
@@ -522,7 +545,15 @@
             var st = s.participation_status;
             var tr = el('tr', st === 'not_taken' ? 'is-muted' : '');
             var who = el('td', 'pc-name');
-            who.appendChild(el('b', 'block', s.display_name));
+            if (s.id_attempts && st !== 'not_taken') {
+                var name = el('button', 'pc-name__btn', s.display_name);
+                name.type = 'button';
+                name.dataset.see = s.id_attempts;
+                name.title = 'ดูรายละเอียดการสอบ';
+                who.appendChild(name);
+            } else {
+                who.appendChild(el('b', 'block', s.display_name));
+            }
             who.appendChild(el('small', 'muted', s.student_code || ''));
             tr.appendChild(who);
             tr.appendChild(el('td', '', s.section_no || '—'));
@@ -558,6 +589,12 @@
             body.appendChild(tr);
         });
         $('pcCount').textContent = 'แสดง ' + list.length + ' จาก ' + students.length + ' คน';
+        if (heldId) {
+            var again = body.querySelector('.' + heldKey + '[data-see="' + heldId + '"], .' + heldKey + '[data-ctrl-attempt="' + heldId + '"]');
+            if (again) {
+                again.focus({ preventScroll: true });
+            }
+        }
         tick();
     }
 
@@ -598,6 +635,142 @@
     });
     $('pcSection').addEventListener('change', renderRows);
     $('pcSearch').addEventListener('input', renderRows);
+    $('pcSort').addEventListener('change', renderRows);
+
+    // ---------- รายละเอียดรายคน ----------
+    var typeLabels = { tab_switch: 'สลับแท็บ', visibility_hidden: 'สลับแท็บหรือย่อหน้าจอ', window_blur: 'ไปใช้หน้าต่างอื่น', fullscreen_exit: 'ออกจากเต็มจอ', copy_paste: 'คัดลอกหรือวาง' };
+    var seeDialog = UI.modal($('pcSeeModal'));
+    var seeing = null;
+
+    function clockSec(d) {
+        return hm(d) + ':' + pad(d.getSeconds());
+    }
+
+    function seeStudent() {
+        return students.filter(function (s) { return String(s.id_attempts) === seeing; })[0];
+    }
+
+    function openSee(id, trigger) {
+        seeing = String(id);
+        setAlert('pcSeeError', '');
+        ['pcSeeFacts', 'pcSeeTypes', 'pcSeeLog'].forEach(function (x) { $(x).textContent = ''; });
+        $('pcSeeMore').hidden = true;
+        $('pcSeeLog').appendChild(el('li', 'muted', 'กำลังโหลด…'));
+        renderSeeHead();
+        seeDialog.open(trigger);
+        loadSee();
+    }
+
+    function renderSeeHead() {
+        var s = seeStudent();
+        if (!s) {
+            return;
+        }
+        $('pcSeeTitle').textContent = s.display_name;
+        $('pcSeeSub').textContent = [s.student_code, s.section_no ? 'กลุ่ม ' + s.section_no : '', 'ครั้งที่ ' + s.attempt_no, stLabels[s.participation_status]].filter(Boolean).join(' · ');
+        $('pcSeeCtrl').hidden = s.participation_status !== 'in_progress';
+    }
+
+    function loadSee() {
+        var id = seeing;
+        Api.get('/attempts/' + encodeURIComponent(id) + '/proctor-status', { quiet: true }).then(function (res) {
+            if (seeing !== id) {
+                return;
+            }
+            if (!res.ok) {
+                setAlert('pcSeeError', 'โหลดรายละเอียดไม่สำเร็จ: ' + res.error.message);
+                if (!$('pcSeeFacts').children.length) {
+                    $('pcSeeLog').textContent = '';
+                }
+                return;
+            }
+            setAlert('pcSeeError', '');
+            renderSeeHead();
+            renderSee(res.data);
+        });
+    }
+
+    function renderSee(d) {
+        var s = seeStudent() || {};
+        var n = Number(d.switch_count) || 0;
+        var sec = Number(d.away_seconds) || 0;
+        var last = parseSql(d.last_switch_at);
+        var total = (detail.questions || []).length;
+        var facts = [
+            ['ออกนอกหน้าสอบ', n ? n + ' ครั้ง' : 'ไม่มี', n >= 3 || sec >= 60],
+            ['รวมเวลาที่ออก', sec ? duration(sec) : '—', false],
+            ['ล่าสุด', last ? hm(last) + ' น.' : '—', false],
+            ['ตอบแล้ว', (Number(s.answered_count) || 0) + (total ? ' / ' + total : '') + ' ข้อ', false],
+            ['เริ่มสอบ', dayTime(s.started_at), false],
+            s.participation_status === 'submitted' ? ['ส่งเมื่อ', dayTime(s.submitted_at), false] : ['หมดเวลา', dayTime(d.deadline_at), false]
+        ];
+        var dl = $('pcSeeFacts');
+        dl.textContent = '';
+        facts.forEach(function (f) {
+            var box = el('div', f[2] ? 'is-warn' : '');
+            box.appendChild(el('dt', '', f[0]));
+            box.appendChild(el('dd', '', f[1]));
+            dl.appendChild(box);
+        });
+        var types = $('pcSeeTypes');
+        types.textContent = '';
+        Object.keys(d.by_type || {}).forEach(function (k) {
+            types.appendChild(el('li', '', (typeLabels[k] || k) + ' ' + d.by_type[k] + ' ครั้ง'));
+        });
+        var log = $('pcSeeLog');
+        var top = log.scrollTop;
+        log.textContent = '';
+        var events = d.events || [];
+        if (!events.length) {
+            log.appendChild(el('li', 'muted', 'ยังไม่มีเหตุการณ์ · นิสิตอยู่ในหน้าสอบตลอด'));
+        }
+        events.forEach(function (ev) {
+            var meta = ev.meta || {};
+            var at = parseSql(ev.occurred_at);
+            var out = Number(meta.away_seconds) || 0;
+            var li = el('li');
+            var when = at ? (out ? clockSec(new Date(at.getTime() - out * 1000)) + ' – ' : '') + clockSec(at) + ' น.' : '—';
+            li.appendChild(el('span', 'pc-see__time', when));
+            var label = typeLabels[ev.event_type] || ev.event_type;
+            if (ev.event_type === 'copy_paste' && meta.action) {
+                label = meta.action === 'paste' ? 'วางข้อความ' : 'คัดลอกข้อความ';
+            }
+            if (meta.recovered) {
+                label = 'ปิดหรือโหลดหน้าใหม่';
+            }
+            li.appendChild(el('b', '', label));
+            if (ev.event_type !== 'copy_paste') {
+                li.appendChild(el('small', 'muted', out ? duration(out) : typeof meta.away_seconds === 'number' ? 'ไม่ถึง 1 วิ' : 'ไม่ทราบระยะเวลา'));
+            }
+            log.appendChild(li);
+        });
+        log.scrollTop = top;
+        var rest = (Number(d.total_events) || 0) - events.length;
+        $('pcSeeMore').hidden = rest <= 0;
+        $('pcSeeMore').textContent = 'แสดง ' + events.length + ' รายการล่าสุด จากทั้งหมด ' + d.total_events + ' รายการ · เวลารวมคิดจากรายการที่แสดง';
+    }
+
+    seeDialog.onclose = function () {
+        var id = seeing;
+        seeing = null;
+        var b = root.querySelector('#pcRows .pc-name__btn[data-see="' + id + '"]');
+        if (b && !document.contains(seeDialog.trigger)) {
+            b.focus();
+        }
+    };
+
+    $('pcRows').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-see]');
+        if (b) {
+            openSee(b.dataset.see, b);
+        }
+    });
+
+    $('pcSeeCtrl').addEventListener('click', function () {
+        var id = seeing;
+        seeDialog.close();
+        openCtrl(root.querySelector('#pcRows [data-ctrl-attempt="' + id + '"]') || $('pcCtrlOpen'), id);
+    });
 
     // ---------- ปิดการสอบ ----------
     $('pcClose').addEventListener('click', function () {

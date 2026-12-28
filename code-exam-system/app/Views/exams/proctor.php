@@ -11,6 +11,7 @@ $kpis = [
     ['submitted',   'pcDone', 'check', 'ส่งแล้ว',      'qb-stat--ok'],
     ['not_taken',   'pcWait', 'clip',  'ยังไม่เข้าสอบ', ''],
     ['',            'pcAll',  'users', 'มีสิทธิ์สอบ',   ''],
+    ['watch',       'pcWatch', 'eye',  'ควรจับตา',     ''],
 ];
 ?>
 <div class="pc" id="examProctor" data-exam="<?= $examId ?>">
@@ -32,7 +33,7 @@ $kpis = [
                     <small id="pcWindow"></small>
                 </div>
             </div>
-            <ul class="home-kpis" aria-label="สรุปผู้เข้าสอบ · กดเพื่อกรองรายชื่อ">
+            <ul class="home-kpis pc-kpis" aria-label="สรุปผู้เข้าสอบ · กดเพื่อกรองรายชื่อ">
                 <?php foreach ($kpis as [$st, $id, $icon, $label, $mod]): ?>
                     <li><button class="qbk-kpi <?= $mod ?>" type="button" data-pc-st="<?= $st ?>">
                         <span class="home-kpi__icon" aria-hidden="true"><?= ui_icon($icon, 20) ?></span>
@@ -74,6 +75,7 @@ $kpis = [
                 <h2 id="pcListTitle"><span class="home-sec__icon" aria-hidden="true"><?= ui_icon('users', 18) ?></span>นิสิตในห้องสอบ</h2>
                 <div class="pc-tools">
                     <select class="select" id="pcSection" aria-label="กลุ่มเรียน"><option value="">ทุกกลุ่ม</option></select>
+                    <select class="select" id="pcSort" aria-label="เรียงลำดับ"><option value="">เรียงตามสถานะ</option><option value="away">ออกนอกหน้าสอบ มาก → น้อย</option></select>
                     <input class="input" type="search" id="pcSearch" placeholder="ค้นหาชื่อหรือรหัสนิสิต" aria-label="ค้นหานิสิต">
                 </div>
             </div>
@@ -90,7 +92,7 @@ $kpis = [
             </div>
             <div class="ex-foot"><span id="pcCount" aria-live="polite"></span><span class="muted" id="pcUpdated"></span></div>
         </section>
-        <p class="qf-hint" id="pcFoot">ข้อมูลในหน้านี้อัปเดตเองทุก 10 วินาที</p>
+        <p class="qf-hint" id="pcFoot">ข้อมูลในหน้านี้อัปเดตเองทุก 10 วินาที · ควรจับตา = ออกนอกหน้าสอบ 3 ครั้งขึ้นไป หรือรวมตั้งแต่ 1 นาที</p>
 
         <?php /* ---------- ประวัติแก้ข้อสอบ ---------- */ ?>
         <div class="pc-grid">
@@ -139,6 +141,33 @@ $kpis = [
             <button class="btn btn--primary" type="submit" id="pcFixSave">ใช้กับทุกคนทันที</button>
         </div>
     </form>
+</div>
+
+<?php /* ---------- รายละเอียดรายคน ---------- */ ?>
+<div class="modal" id="pcSeeModal" role="dialog" aria-modal="true" aria-labelledby="pcSeeTitle">
+    <div class="modal__box pc-see">
+        <div class="modal__head">
+            <div class="grow">
+                <h2 id="pcSeeTitle">นิสิต</h2>
+                <p class="muted" id="pcSeeSub"></p>
+            </div>
+            <button class="modal__close" type="button" data-modal-close aria-label="ปิด">✕</button>
+        </div>
+        <div class="alert alert--danger" id="pcSeeError" role="alert" hidden><b></b></div>
+        <dl class="pc-see__facts" id="pcSeeFacts"></dl>
+        <section aria-labelledby="pcSeeLogTitle">
+            <h3 id="pcSeeLogTitle">ลำดับเหตุการณ์</h3>
+            <ul class="pc-see__types" id="pcSeeTypes"></ul>
+            <ol class="pc-see__log" id="pcSeeLog"></ol>
+            <p class="muted" id="pcSeeMore" hidden></p>
+        </section>
+        <p class="pc-see__note">ใช้เป็นข้อสังเกต ไม่ใช่หลักฐานทุจริต · การแจ้งเตือนหรือสายเข้าก็ถูกนับได้ และระบบบันทึกเมื่อนิสิตกลับเข้าหน้าสอบ</p>
+        <div class="modal__foot">
+            <button class="btn btn--secondary" type="button" id="pcSeeCtrl" hidden>สั่งการรายคน</button>
+            <span class="grow"></span>
+            <button class="btn btn--ghost" type="button" data-modal-close>ปิด</button>
+        </div>
+    </div>
 </div>
 
 <?php /* ---------- สั่งการระหว่างสอบ ---------- */ ?>
