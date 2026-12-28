@@ -215,7 +215,7 @@
             box.textContent = sent ? 'ไม่มี' : '—';
         }
         keys.forEach(function (k) {
-            box.appendChild(el('span', 'tag', (Number(k) ? 'ปี ' + k : 'ไม่ระบุชั้นปี') + ' · ' + num(years[k]) + ' คน'));
+            box.appendChild(el('span', 'tk-year', (Number(k) ? 'ปี ' + k : 'ไม่ระบุชั้นปี') + ' · ' + num(years[k]) + ' คน'));
         });
         $('tkScoreSum').hidden = false;
     }

@@ -44,20 +44,41 @@ $reportGroups = [
     ],
 ];
 ?>
-<div class="rh sr" id="systemReports" data-user-name="<?= Security::escape((string)($authUser['display_name'] ?? '')) ?>" data-users="<?= $canUsers ? '1' : '0' ?>" data-settings="<?= $canSettings ? '1' : '0' ?>">
+<div class="at-page sr" id="systemReports" data-user-name="<?= Security::escape((string)($authUser['display_name'] ?? '')) ?>" data-users="<?= $canUsers ? '1' : '0' ?>" data-settings="<?= $canSettings ? '1' : '0' ?>">
     <?php /* ---------- แบนเนอร์ ---------- */ ?>
-    <section class="greet hub-hero" aria-labelledby="srPageTitle">
-        <svg class="hub-hero__deco" aria-hidden="true" width="240" height="150" viewBox="180 20 280 160"><path d="M418 34h10v12h12v10h-12v12h-10V56h-12V46h12z" fill="#C9DBF0"/><path d="M120 40h7v9h9v7h-9v9h-7v-9h-9v-7h9z" fill="#FFF2B2"/></svg>
-        <span class="dash-hero__icon" aria-hidden="true"><?= ui_icon('list', 64) ?></span>
-        <div class="greet__text">
-            <h1 id="srPageTitle">รายงาน</h1>
-            <p>รายงานภาพรวมของระบบ · ผู้ใช้ รายวิชา ผลการสอบ คลังข้อสอบ และชุดสอบ · กดแถวเพื่อดูรายละเอียด · รายงานคลังข้อสอบและชุดสอบกรองตามวันที่และสถานะได้ · ส่งออกเป็น Excel หรือ PDF พร้อมเลือกเงื่อนไขได้</p>
+    <section class="home-head nw-head cat-head" aria-labelledby="srPageTitle">
+        <div class="nw-head__top">
+            <div class="home-head__text">
+                <h1 id="srPageTitle">รายงาน</h1>
+                <p class="home-head__date"><?= ui_icon('list', 18) ?><span>ภาพรวมของระบบ ผู้ใช้ รายวิชา ผลการสอบ คลังข้อสอบ และชุดสอบ</span></p>
+            </div>
         </div>
+        <ul class="sr-tips" aria-label="วิธีใช้หน้ารายงาน">
+            <li><?= ui_icon('eye', 18) ?> กดแถวเพื่อดูรายละเอียด</li>
+            <li><?= ui_icon('calendar', 18) ?> คลังข้อสอบและชุดสอบกรองตามวันที่และสถานะได้</li>
+            <li><?= ui_icon('download', 18) ?> ส่งออกเป็น Excel หรือ PDF พร้อมเลือกเงื่อนไข</li>
+        </ul>
     </section>
 
     <div class="sr-layout">
+        <?php /* ---------- ช่องเลือกรายงานบนจอเล็ก ---------- */ ?>
+        <label class="qb-filter sr-pick" for="srPick">
+            <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('list', 22) ?></span>
+            <span class="qb-filter__text"><b>เลือกรายงาน</b><select id="srPick">
+                <?php foreach ($reportGroups as $group => $items): ?>
+                    <?php $items = array_filter($items, fn ($r) => $r[4]); ?>
+                    <?php if (!$items) { continue; } ?>
+                    <optgroup label="<?= Security::escape($group) ?>">
+                        <?php foreach ($items as [$key, $label]): ?>
+                            <option value="<?= Security::escape($key) ?>"><?= Security::escape($label) ?></option>
+                        <?php endforeach; ?>
+                    </optgroup>
+                <?php endforeach; ?>
+            </select></span>
+        </label>
+
         <?php /* ---------- รายการ ---------- */ ?>
-        <nav class="card card--flush sr-menu" aria-label="รายการรายงาน">
+        <nav class="home-sec sr-menu" aria-label="รายการรายงาน">
             <?php foreach ($reportGroups as $group => $items): ?>
                 <?php $items = array_filter($items, fn ($r) => $r[4]); ?>
                 <?php if (!$items) { continue; } ?>
@@ -71,40 +92,43 @@ $reportGroups = [
         </nav>
 
         <?php /* ---------- เนื้อหารายงาน ---------- */ ?>
-        <section class="card card--flush sr-body" aria-labelledby="srHeading">
-            <div class="card__head sr-body__head">
+        <section class="home-sec qbk-sec cat-sheet as-sheet sr-body" aria-labelledby="srHeading">
+            <div class="sr-body__head">
                 <div>
                     <h2 id="srHeading" tabindex="-1"><?= ui_icon('list', 24) ?><span id="srTitle">—</span></h2>
                     <p class="muted" id="srSub"></p>
                 </div>
                 <div class="sr-body__tools">
-                    <label class="qb-search" id="srSearchWrap" hidden><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาในรายงาน</span><input type="search" id="srSearch" placeholder="ค้นหาในรายงาน" autocomplete="off"></label>
-                    <button class="btn btn--secondary" type="button" id="srExportBtn" aria-haspopup="dialog" hidden><?= ui_icon('upload', 18) ?> ส่งออก</button>
+                    <a class="btn btn--ghost" id="srTermLink" href="<?= Security::escape($appUrl) ?>/?view=results" hidden>ดูผลรายชุดสอบ <?= ui_icon('arrow', 16) ?></a>
+                    <button class="btn btn--secondary" type="button" id="srExportBtn" aria-haspopup="dialog" hidden><?= ui_icon('download', 18) ?> ส่งออก</button>
                 </div>
             </div>
             <?php /* ---------- ตัวกรองข้อมูล ---------- */ ?>
-            <form class="sr-filters" id="srFilter" aria-label="ตัวกรองข้อมูลรายงาน" novalidate hidden>
-                <div class="sr-filters__field" role="group" aria-labelledby="srFiDateLabel">
-                    <span class="sr-filters__label" id="srFiDateLabel"><?= ui_icon('calendar', 18) ?> <span id="srFiDateText">วันที่สร้าง</span></span>
-                    <label class="sr-filters__date"><span class="sr-only">ตั้งแต่วันที่</span><input class="input" type="date" id="srFiFrom" aria-describedby="srFiMsg"></label>
-                    <span class="sr-filters__to" aria-hidden="true">ถึง</span>
-                    <label class="sr-filters__date"><span class="sr-only">ถึงวันที่</span><input class="input" type="date" id="srFiTo" aria-describedby="srFiMsg"></label>
-                </div>
-                <label class="sr-filters__field" for="srFiStatus">
-                    <span class="sr-filters__label"><?= ui_icon('tag', 18) ?> <span id="srFiStatusLabel">สถานะ</span></span>
-                    <select class="select" id="srFiStatus"></select>
-                </label>
-                <button class="btn btn--ghost btn--sm sr-filters__clear" type="button" id="srFiClear" hidden><?= ui_icon('refresh', 16) ?> ล้างตัวกรอง</button>
-                <p class="sr-filters__msg" id="srFiMsg" role="alert" hidden></p>
-            </form>
-            <?php /* ---------- ภาคการศึกษา ---------- */ ?>
-            <form class="sr-filters sr-term" id="srTermFilter" aria-label="เลือกภาคการศึกษา" hidden>
-                <label class="sr-filters__field" for="srTerm">
-                    <span class="sr-filters__label"><?= ui_icon('calendar', 18) ?> ภาคการศึกษา</span>
-                    <select class="select" id="srTerm"><option value="">ทุกภาคการศึกษา</option></select>
-                </label>
-                <a class="sr-term__link" href="<?= Security::escape($appUrl) ?>/?view=results">ดูผลรายชุดสอบและนิสิตที่ต้องติดตาม ›</a>
-            </form>
+            <div class="card qb-filters qbk-filters sr-filterbar">
+                <form id="srTermFilter" aria-label="เลือกภาคการศึกษา" hidden>
+                    <label class="qb-filter" for="srTerm">
+                        <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('calendar', 22) ?></span>
+                        <span class="qb-filter__text"><b>ภาคการศึกษา</b><select id="srTerm"><option value="">ทุกภาคการศึกษา</option></select></span>
+                    </label>
+                </form>
+                <form id="srFilter" aria-label="ตัวกรองข้อมูลรายงาน" novalidate hidden>
+                    <label class="qb-filter" for="srFiFrom">
+                        <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('calendar', 22) ?></span>
+                        <span class="qb-filter__text"><b>สร้างตั้งแต่วันที่</b><input type="date" id="srFiFrom" aria-describedby="srFiMsg"></span>
+                    </label>
+                    <label class="qb-filter" for="srFiTo">
+                        <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('calendar', 22) ?></span>
+                        <span class="qb-filter__text"><b>ถึงวันที่</b><input type="date" id="srFiTo" aria-describedby="srFiMsg"></span>
+                    </label>
+                    <label class="qb-filter" for="srFiStatus">
+                        <span class="qb-filter__icon" aria-hidden="true"><?= ui_icon('tag', 22) ?></span>
+                        <span class="qb-filter__text"><b id="srFiStatusLabel">สถานะ</b><select id="srFiStatus"></select></span>
+                    </label>
+                    <button class="btn btn--ghost btn--sm sr-clear" type="button" id="srFiClear" hidden><?= ui_icon('refresh', 16) ?> ล้างตัวกรอง</button>
+                    <p class="sr-filter-msg" id="srFiMsg" role="alert" hidden></p>
+                </form>
+                <label class="qb-search" id="srSearchWrap" hidden><?= ui_icon('search', 20) ?><span class="sr-only">ค้นหาในรายงาน</span><input type="search" id="srSearch" placeholder="ค้นหาในรายงาน" autocomplete="off"></label>
+            </div>
             <div id="srContent" aria-live="polite"><p class="muted">กำลังโหลด…</p></div>
         </section>
     </div>

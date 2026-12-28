@@ -76,10 +76,22 @@ $kpis = [
         <?php /* ---------- ผลคะแนน ---------- */ ?>
         <section id="panelScore" role="tabpanel" aria-labelledby="tabScore" class="as-panel">
             <div class="tk-score-sum" id="tkScoreSum" hidden>
-                <div><small>ชุดสอบที่มีผลสอบ</small><b id="tkSumExams">—</b></div>
-                <div><small>ส่งคำตอบแล้ว</small><b id="tkSumSent">—</b></div>
-                <div><small>ผ่านเกณฑ์ (จากที่ตรวจแล้ว)</small><b id="tkSumPass">—</b><small class="tk-sum-note" id="tkSumPassNote" hidden></small></div>
-                <div><small>ไม่ผ่านเกณฑ์ แยกตามชั้นปี</small><b id="tkSumYear" class="tk-years">—</b></div>
+                <div data-tone="blue">
+                    <span class="tk-sum__icon" aria-hidden="true"><?= ui_icon('file', 20) ?></span>
+                    <div><small>ชุดสอบที่มีผลสอบ</small><b id="tkSumExams">—</b></div>
+                </div>
+                <div data-tone="sky">
+                    <span class="tk-sum__icon" aria-hidden="true"><?= ui_icon('upload', 20) ?></span>
+                    <div><small>ส่งคำตอบแล้ว</small><b id="tkSumSent">—</b></div>
+                </div>
+                <div data-tone="green">
+                    <span class="tk-sum__icon" aria-hidden="true"><?= ui_icon('check', 20) ?></span>
+                    <div><small>ผ่านเกณฑ์ (จากที่ตรวจแล้ว)</small><b id="tkSumPass">—</b><small class="tk-sum-note" id="tkSumPassNote" hidden></small></div>
+                </div>
+                <div data-tone="red">
+                    <span class="tk-sum__icon" aria-hidden="true"><?= ui_icon('users', 20) ?></span>
+                    <div><small>ไม่ผ่านเกณฑ์ แยกตามชั้นปี</small><b id="tkSumYear" class="tk-years">—</b></div>
+                </div>
             </div>
             <div class="table-wrap">
                 <table class="table qb-table cat-table cat-table--scores">

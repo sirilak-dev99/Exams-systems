@@ -93,6 +93,7 @@
         }
         function cell(c, i) {
             var td = el('td', head[i][1] || '');
+            td.dataset.label = head[i][0] || '';
             if (c instanceof Node) {
                 td.appendChild(c);
             } else {
@@ -237,6 +238,7 @@
             $('srSearchWrap').hidden = true;
             $('srFilter').hidden = true;
             $('srTermFilter').hidden = true;
+            $('srTermLink').hidden = true;
             history.pushState({ srDrill: current }, '', window.location.hash || '#' + current);
         }
         drill.list = list;
@@ -309,6 +311,7 @@
         $('srSearchWrap').hidden = !d.search;
         $('srFilter').hidden = !d.filter;
         $('srTermFilter').hidden = !d.term;
+        $('srTermLink').hidden = !d.term;
         var again = Array.prototype.filter.call(d.main.querySelectorAll('.sr-more'), function (b) { return b.getAttribute('aria-label') === 'ดูรายละเอียด ' + d.back; })[0];
         if (again) {
             again.focus({ preventScroll: true });
@@ -366,10 +369,24 @@
         return box;
     }
 
+    function sumTone(label, value) {
+        if (/ผ่าน \/ ไม่ผ่าน/.test(label) || /^0(\D|$)/.test(String(value)) || value === '—') {
+            return '';
+        }
+        if (/ไม่ผ่าน|ไม่สำเร็จ|ขาดสอบ|มีผู้ไม่ผ่าน/.test(label)) {
+            return 'red';
+        }
+        if (/รอตรวจ|ยังไม่|ซ้ำ|เกินมา|พัก/.test(label)) {
+            return 'amber';
+        }
+        return /อัตราผ่าน|กำลังศึกษา|สำเร็จการศึกษา/.test(label) ? 'green' : '';
+    }
+
     function summary(items) {
         var dl = el('dl', 'sr-sum');
         items.forEach(function (it) {
             var d = el('div');
+            d.dataset.tone = sumTone(it[0], it[1]);
             d.appendChild(el('dt', '', it[0]));
             d.appendChild(el('dd', '', it[1]));
             dl.appendChild(d);
@@ -2323,6 +2340,8 @@
         });
         setupFilter();
         $('srTermFilter').hidden = !resultKeys[key];
+        $('srTermLink').hidden = !resultKeys[key];
+        $('srPick').value = key;
         var box = $('srContent');
         box.textContent = '';
         var inner = el('div', 'sr-content');
@@ -2330,7 +2349,7 @@
         handlers[key](inner);
     }
 
-    // ---------- เมนูรายงาน: ติดด้านบนและแถบเลื่อนตาม ----------
+    // ---------- เมนูรายงาน: แถบเลื่อนตามรายการที่เลือก ----------
     var menu = root.querySelector('.sr-menu');
     var topBar = document.querySelector('.topbar');
     var mainBox = document.querySelector('.main');
@@ -2343,13 +2362,13 @@
         return mainBox && /auto|scroll/.test(window.getComputedStyle(mainBox).overflowY) ? mainBox : null;
     }
 
-    function stripMode() {
-        return window.getComputedStyle(menu).flexDirection === 'row';
+    function pickMode() {
+        return !menu.offsetParent;
     }
 
     function moveInk(animate) {
         var a = menu.querySelector('[aria-current]');
-        if (!a || stripMode()) {
+        if (!a || pickMode()) {
             ink.classList.remove('is-ready');
             return;
         }
@@ -2367,21 +2386,6 @@
         }
     }
 
-    function revealCurrent() {
-        var a = menu.querySelector('[aria-current]');
-        if (!a) {
-            return;
-        }
-        var box = menu.getBoundingClientRect();
-        var r = a.getBoundingClientRect();
-        var how = smooth ? 'smooth' : 'auto';
-        if (stripMode()) {
-            menu.scrollTo({ left: menu.scrollLeft + r.left - box.left - (box.width - r.width) / 2, behavior: how });
-        } else if (r.top < box.top + 8 || r.bottom > box.bottom - 8) {
-            menu.scrollTo({ top: menu.scrollTop + r.top - box.top - (box.height - r.height) / 2, behavior: how });
-        }
-    }
-
     function bringBodyIntoView() {
         var top = (topBar ? Math.max(0, topBar.getBoundingClientRect().bottom) : 0) + 12;
         var y = root.querySelector('.sr-body').getBoundingClientRect().top - top;
@@ -2393,13 +2397,11 @@
     }
 
     function syncLayout() {
-        root.style.setProperty('--sr-sticky-top', (topBar ? topBar.offsetHeight : 0) + 'px');
         moveInk(false);
     }
 
     window.addEventListener('resize', function () {
         syncLayout();
-        revealCurrent();
     });
     if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(function () { moveInk(false); });
@@ -2410,15 +2412,12 @@
         if (k !== current) {
             show(k);
             moveInk(true);
-            revealCurrent();
-            if (stripMode()) {
-                $('srHeading').scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
-            } else {
-                bringBodyIntoView();
-            }
+            bringBodyIntoView();
         }
+    });
+    $('srPick').addEventListener('change', function () {
+        window.location.hash = this.value;
     });
     show(window.location.hash.replace('#', ''));
     syncLayout();
-    revealCurrent();
 })();
