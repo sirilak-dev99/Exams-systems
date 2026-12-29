@@ -119,7 +119,7 @@
             options.forEach(function (o, i) {
                 var right = Number(o.is_correct) === 1 && type !== 'short_answer' && type !== 'matching';
                 var li = el('li', right ? 'is-correct' : '');
-                li.appendChild(el('span', 'qver__no', String(o.label || i + 1)));
+                li.appendChild(el('span', 'qver__no', String(i + 1)));
                 li.appendChild(el('span', 'qver__opt', o.text));
                 if (right) {
                     li.appendChild(el('span', 'qver__right', '✓ เฉลย'));

@@ -649,7 +649,7 @@
                 var meta = el('div', 'qvh__meta');
                 var bk = bloomKey(v.bloom_levels_code);
                 var opts = v.options || [];
-                var right = opts.filter(function (o) { return Number(o.is_correct) === 1; }).map(function (o) { return o.label; });
+                var right = opts.filter(function (o) { return Number(o.is_correct) === 1; }).map(function (o) { return opts.indexOf(o) + 1; });
                 meta.appendChild(el('span', 'qvh__tag', 'Bloom · ' + (bloomLabels[bk] || v.bloom_levels_code)));
                 if (opts.length) {
                     meta.appendChild(el('span', 'qvh__tag', opts.length + ' ตัวเลือก'));

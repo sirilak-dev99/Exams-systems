@@ -133,7 +133,7 @@ $kpis = [
         </div>
         <div class="field">
             <label class="field__label" for="pcFixReason">เหตุผล<span class="req">*</span></label>
-            <input class="input" id="pcFixReason" maxlength="255" placeholder="เช่น ตัวเลือก ค. พิมพ์หน่วยผิด" aria-describedby="pcFixReasonError">
+            <input class="input" id="pcFixReason" maxlength="255" placeholder="เช่น ตัวเลือก 3 พิมพ์หน่วยผิด" aria-describedby="pcFixReasonError">
             <small class="field__error" id="pcFixReasonError" hidden></small>
         </div>
         <div class="modal__foot">

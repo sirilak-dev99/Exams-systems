@@ -1265,12 +1265,12 @@
                 input.value = o.id_question_options;
                 input.checked = a.options.indexOf(Number(o.id_question_options)) !== -1;
                 label.appendChild(input);
-                label.appendChild(el('span', 'xp-opt__mark', q.type === 'true_false' ? '' : 'กขคดจฉชซ'.charAt(i)));
+                label.appendChild(el('span', 'xp-opt__mark', q.type === 'true_false' ? '' : String(i + 1)));
                 label.appendChild(el('span', 'xp-opt__text', o.text));
                 if (o.image) {
                     var oi = el('img', 'xp-opt__img');
                     oi.src = Api.mediaUrl(o.image);
-                    oi.alt = 'ภาพประกอบตัวเลือก ' + (q.type === 'true_false' ? '' : 'กขคดจฉชซ'.charAt(i));
+                    oi.alt = 'ภาพประกอบตัวเลือก ' + (q.type === 'true_false' ? '' : String(i + 1));
                     oi.loading = 'lazy';
                     label.appendChild(oi);
                 }

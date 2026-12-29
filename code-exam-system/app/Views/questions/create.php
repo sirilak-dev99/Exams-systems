@@ -58,7 +58,7 @@ $scenarioNew = ($_GET['scenario'] ?? '') === 'new' && empty($_GET['edit']);
         <?php /* ---------- วางจาก Word ---------- */ ?>
         <details class="qf-paste" id="qPasteBox">
             <summary>มีข้อสอบใน Word อยู่แล้ว? วางทั้งข้อตรงนี้ ระบบแยกให้เอง</summary>
-            <textarea class="textarea" id="qPaste" rows="5" aria-label="วางข้อสอบทั้งข้อ" placeholder="1. [โจทย์]&#10;ก. [ตัวเลือก]&#10;*ข. [ตัวเลือกที่ถูก]&#10;ค. [ตัวเลือก]&#10;ง. [ตัวเลือก]"></textarea>
+            <textarea class="textarea" id="qPaste" rows="5" aria-label="วางข้อสอบทั้งข้อ" placeholder="1. [โจทย์]&#10;1. [ตัวเลือก]&#10;*2. [ตัวเลือกที่ถูก]&#10;3. [ตัวเลือก]&#10;4. [ตัวเลือก]"></textarea>
             <div class="qf-paste__foot">
                 <span class="qf-hint">ใส่ * หน้าคำตอบที่ถูก (หลายคำตอบใส่ได้หลายข้อ) · ระบบเติมโจทย์ ตัวเลือก และเฉลยด้านล่างให้</span>
                 <button class="btn btn--secondary btn--sm" type="button" id="qPasteApply">แยกข้อสอบ</button>

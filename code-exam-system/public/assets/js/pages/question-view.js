@@ -186,7 +186,7 @@
         var pairs = q.type === 'matching' ? options.map(function (o) {
             var t = String(o.text || '');
             var at = t.indexOf('=');
-            return at > 0 ? { label: o.label, left: t.slice(0, at).trim(), right: t.slice(at + 1).trim() } : null;
+            return at > 0 ? { left: t.slice(0, at).trim(), right: t.slice(at + 1).trim() } : null;
         }) : [];
         var isPairs = pairs.length && pairs.every(Boolean);
         list.classList.toggle('qv-options--pairs', !!isPairs);
@@ -198,9 +198,9 @@
             head.appendChild(el('span', '', ''));
             head.appendChild(el('span', '', 'คู่ที่ถูกต้อง'));
             list.appendChild(head);
-            pairs.forEach(function (p) {
+            pairs.forEach(function (p, i) {
                 var li = el('li', 'qv-pair');
-                li.appendChild(el('b', '', p.label + '.'));
+                li.appendChild(el('b', '', (i + 1) + '.'));
                 li.appendChild(el('span', '', p.left));
                 li.appendChild(el('span', 'qv-pair__arrow', '→'));
                 li.appendChild(el('span', 'qv-pair__right', p.right));
@@ -208,13 +208,13 @@
                 list.appendChild(li);
             });
         }
-        (isPairs ? [] : options).forEach(function (o) {
+        (isPairs ? [] : options).forEach(function (o, i) {
             var right = Number(o.is_correct) === 1 && q.type !== 'matching' && q.type !== 'short_answer';
             if (Number(o.is_correct) === 1) {
-                correct.push(o.label + '. ' + o.text);
+                correct.push((i + 1) + '. ' + o.text);
             }
             var li = el('li', right ? 'is-correct' : '');
-            li.appendChild(el('b', '', o.label + '.'));
+            li.appendChild(el('b', '', (i + 1) + '.'));
             li.appendChild(el('span', '', o.text));
             if (right) {
                 li.appendChild(el('small', '', '✓ เฉลย'));

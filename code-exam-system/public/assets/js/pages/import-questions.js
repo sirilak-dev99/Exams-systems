@@ -366,7 +366,7 @@
             return num(r.options.length) + ' คู่';
         }
         var right = rightOf(r);
-        return right.length ? right.map(function (o) { return r.type === 'multiple_choice' ? o.label : o.text; }).join(r.type === 'short_answer' ? ' หรือ ' : ', ') : '';
+        return right.length ? right.map(function (o) { return r.type === 'multiple_choice' ? r.options.indexOf(o) + 1 : o.text; }).join(r.type === 'short_answer' ? ' หรือ ' : ', ') : '';
     }
 
     function problemsOf(r) {
@@ -627,9 +627,9 @@
         td.appendChild(el('b', 'qi-text', r.text || '—'));
         if (r.type === 'multiple_choice' || r.type === 'matching') {
             var ul = el('ul', 'qi-list');
-            r.options.forEach(function (o) {
+            r.options.forEach(function (o, i) {
                 var right = r.type === 'multiple_choice' && Number(o.is_correct) === 1;
-                var li = el('li', right ? 'is-right' : '', o.label + '. ' + o.text);
+                var li = el('li', right ? 'is-right' : '', (i + 1) + '. ' + o.text);
                 if (right) {
                     li.appendChild(el('span', 'qi-right', 'เฉลย'));
                 }
@@ -766,7 +766,7 @@
         box.textContent = '';
         draft.forEach(function (o, i) {
             var line = el('div', 'qi-opt');
-            var name = info[0] + ' ' + LABELS[i];
+            var name = info[0] + ' ' + (i + 1);
             if (type === 'multiple_choice') {
                 var tick = el('label', 'qi-opt__tick');
                 var check = el('input');
@@ -775,10 +775,10 @@
                 check.setAttribute('aria-label', name + ' เป็นคำตอบที่ถูก');
                 check.addEventListener('change', function () { o.right = check.checked; });
                 tick.appendChild(check);
-                tick.appendChild(el('b', '', LABELS[i]));
+                tick.appendChild(el('b', '', String(i + 1)));
                 line.appendChild(tick);
             } else {
-                line.appendChild(el('b', 'qi-opt__no', type === 'matching' ? LABELS[i] : String(i + 1)));
+                line.appendChild(el('b', 'qi-opt__no', String(i + 1)));
             }
             if (type === 'matching') {
                 var pair = splitPair(o.text);

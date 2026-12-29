@@ -85,8 +85,7 @@
     var subSel     = $('qSub');
     var scPick     = $('qScPick');
     var list       = $('qOptions');
-    var labels     = 'กขคงจฉ';
-    var MAX_OPTIONS = labels.length;
+    var MAX_OPTIONS = 6;
     var COURSE_KEY = 'qfCourse:' + ((document.querySelector('meta[name="user-id"]') || {}).content || '0');
     var withMarks  = { multiple_choice: true, true_false: true };
     var withRows   = { multiple_choice: true, true_false: true, short_answer: true, matching: true };
@@ -341,7 +340,7 @@
     function relabel() {
         var type = currentType();
         Array.prototype.forEach.call(list.children, function (li, i) {
-            var label = labels.charAt(i);
+            var label = String(i + 1);
             li.querySelector('.qf-option__label').textContent = label;
             var input = li.querySelector('.qf-option__text');
             input.setAttribute('aria-label', 'ตัวเลือก ' + label);
@@ -596,7 +595,7 @@
             if (type === 'matching') {
                 text = text.split('=')[0].trim();
             }
-            box.appendChild(el('span', 'qf-preview__option', (multi ? '☐ ' : '○ ') + labels.charAt(i) + '. ' + (text || '[ตัวเลือก ' + labels.charAt(i) + ']')));
+            box.appendChild(el('span', 'qf-preview__option', (multi ? '☐ ' : '○ ') + (i + 1) + '. ' + (text || '[ตัวเลือก ' + (i + 1) + ']')));
         });
     }
 
@@ -607,8 +606,11 @@
         var lines = $('qPaste').value.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
         var stem = [];
         var opts = [];
+        var lettered = /^\*?\s*[ก-ฮa-zA-Z]\s*[.)]\s*.+$/;
+        var numbered = /^(\*?)\s*(\d{1,2})\s*[.)]\s*(.+)$/;
+        var pattern = lines.slice(1).some(function (l) { return lettered.test(l); }) ? /^(\*?)\s*([ก-ฮa-zA-Z])\s*[.)]\s*(.+)$/ : numbered;
         lines.forEach(function (line) {
-            var m = /^(\*?)\s*([ก-ฮa-zA-Z])\s*[.)]\s*(.+)$/.exec(line);
+            var m = pattern.exec(line);
             if (m && (opts.length || stem.length)) {
                 opts.push({ text: m[3].trim(), correct: m[1] === '*' });
             } else if (!opts.length) {
@@ -616,7 +618,7 @@
             }
         });
         if (!stem.length || opts.length < 2) {
-            toast('แยกข้อสอบไม่ได้ ต้องมีโจทย์และตัวเลือกอย่างน้อย 2 ตัวเลือก เช่น "ก. ข้อความ"', 'danger');
+            toast('แยกข้อสอบไม่ได้ ต้องมีโจทย์และตัวเลือกอย่างน้อย 2 ตัวเลือก เช่น "1. ข้อความ"', 'danger');
             return;
         }
         form.querySelector('input[name="type"][value="multiple_choice"]').checked = true;
@@ -657,7 +659,7 @@
         return Array.prototype.map.call(list.children, function (li, i) {
             var mark = li.querySelector('.qf-option__mark input');
             return {
-                label: labels.charAt(i),
+                label: String(i + 1),
                 text: li.querySelector('.qf-option__text').value.trim(),
                 is_correct: mark ? (mark.checked ? 1 : 0) : 1,
                 sort_order: i + 1

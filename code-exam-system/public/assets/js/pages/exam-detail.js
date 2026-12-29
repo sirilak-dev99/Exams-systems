@@ -811,7 +811,7 @@
 
     // ---------- พิมพ์ชุดข้อสอบ ----------
     var typeLabels = { multiple_choice: 'ปรนัย', true_false: 'ถูก / ผิด', short_answer: 'เติมคำตอบสั้น', matching: 'จับคู่', essay: 'อัตนัย' };
-    var thaiLetters = 'กขคดจฉชซฌญ';
+    var thaiLetters = 'กขคงจฉชซฌญ';
     var versionCache = {};
     var scenarioCache = null;
 
@@ -918,10 +918,6 @@
         }).filter(Boolean);
     }
 
-    function optionLabel(o, i) {
-        return o.label && String(o.label).trim() ? String(o.label).trim() : thaiLetters.charAt(i);
-    }
-
     function correctOf(it) {
         return it.options.filter(function (o) { return Number(o.is_correct) === 1; });
     }
@@ -1011,7 +1007,7 @@
             it.options.forEach(function (o, i) {
                 var ok = withKey && Number(o.is_correct) === 1;
                 var li = el('li', ok ? 'is-correct' : '');
-                li.appendChild(el('b', 'pp-opts__mark', it.type === 'true_false' ? '○' : optionLabel(o, i) + '.'));
+                li.appendChild(el('b', 'pp-opts__mark', it.type === 'true_false' ? '○' : (i + 1) + '.'));
                 li.appendChild(el('span', '', o.text));
                 if (ok) {
                     li.appendChild(el('small', 'pp-ok', '✓ คำตอบที่ถูก'));
@@ -1065,7 +1061,7 @@
     function answerText(it) {
         var right = correctOf(it);
         if (it.type === 'multiple_choice') {
-            return right.map(function (o) { return optionLabel(o, it.options.indexOf(o)); }).join(', ') || '—';
+            return right.map(function (o) { return it.options.indexOf(o) + 1; }).join(', ') || '—';
         }
         if (it.type === 'true_false' || it.type === 'short_answer') {
             return right.map(function (o) { return o.text; }).join(' / ') || '—';
@@ -1245,10 +1241,10 @@
                 box.appendChild(el('p', 'qf-hint', 'นิสิตจะเห็นคอลัมน์ขวาแบบสลับลำดับ'));
             } else if (options.length) {
                 var ol = el('ol', 'qb-view__options');
-                options.forEach(function (o) {
+                options.forEach(function (o, i) {
                     var correct = Number(o.is_correct) === 1 && data.question.type !== 'matching';
                     var li = el('li', correct ? 'is-correct' : '');
-                    li.appendChild(el('b', '', o.label));
+                    li.appendChild(el('b', '', String(i + 1)));
                     li.appendChild(el('span', '', o.text));
                     if (correct) {
                         li.appendChild(el('small', '', 'คำตอบที่ถูก'));
